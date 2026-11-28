@@ -5202,6 +5202,8 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
 
   assert.equal(classifyRewardSlot('唯一级星穹残片 ×1').tier, 'unique');
   assert.equal(classifyRewardSlot('唯一级星穹残片 ×1').label, '唯一');
+  assert.equal(classifyRewardSlot('优良级护符（含稀有微粒与唯一编号） ×1').tier, 'uncommon');
+  assert.equal(classifyRewardSlot('普通级魔药（传说中配方） ×2').tier, 'common');
   assert.equal(classifyRewardSlot('神话级圣杯 ×1').tier, 'mythic');
   assert.equal(classifyRewardSlot('传说级潮汐罗盘 ×1').tier, 'legendary');
   assert.equal(classifyRewardSlot('史诗级海雾凝萃核心（核心层+1档） ×1').tier, 'epic');
@@ -5227,6 +5229,7 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   assert.match(panelCss, /--qh-tier-border:\s*#7b95dd;/);
   assert.match(panelCss, /--qh-tier-border:\s*#64ab6d;/);
   assert.match(panelCss, /--qh-tier-border:\s*#e4d1b0;/);
+  assert.doesNotMatch(panelCss, /\.qh-quest-edit-toggle/);
   assert.match(panelCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(panelJs, /data-reward-display/);
   assert.match(panelJs, /data-edit-mode/);
@@ -5239,8 +5242,8 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['0'].content });
   const updateIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['1'].content });
-  assert.match(plotIdle, /接取卡片的奖励只写明面约定报酬与品质概括，不提前列出未兑现具体物件/);
-  assert.match(updateIdle, /该条 `奖励` 字段只写明面约定货币或基础报酬与「另含对应品质额外收获」，不把板上未兑现具体物件逐条抄入/);
+  assert.match(plotIdle, /接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品/);
+  assert.match(updateIdle, /其中 `奖励` 字段只写明面货币或基础报酬，以及「另含对应品质额外收获」，不要把板上未兑现的具体物品逐条抄入/);
 });
 
 test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角任务日记（零历史回喂）', () => {

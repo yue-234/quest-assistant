@@ -46,7 +46,7 @@ export function cleanRewardDisplayText(raw) {
   const text = String(raw ?? '').trim();
   if (!text) return '';
   return text
-    .replace(/[（(]\s*(?:核心层|中坚层|基础层|原等级|同等级|品质\+1档?|仅核心层\+1档?)[^）)]*[）)]/g, '')
+    .replace(/[（(]\s*(?:核心层|中坚层|基础层|原等级|同等级|品质\s*\+\s*1\s*档?|仅核心层\s*\+\s*1\s*档?)[^）)]*[）)]/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim() || text;
 }
@@ -82,32 +82,33 @@ function inferTierFromRankAndSlot(rank, category, slot) {
 
 /**
  * 解析单条预期收益的品质色阶与短标签（纯前端规则，零世界书改动）。
+ * 优先识别带「级」的显式品级前缀，避免括号补充说明或道具名字里的品质词误判。
  * 返回 { tier, label, fullLabel }。
  */
 export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '' } = {}) {
   const text = cleanRewardDisplayText(rawText);
 
-  if (/唯一/.test(text)) {
-    return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
-  }
-  if (/神话|神级|神器|不朽/.test(text)) {
-    return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
-  }
-  if (/传说|传奇/.test(text)) {
-    return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
-  }
-  if (/史诗/.test(text)) {
-    return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
-  }
-  if (/稀有/.test(text)) {
-    return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
-  }
-  if (/精良/.test(text)) {
-    return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
-  }
-  if (/优良|优秀/.test(text)) {
-    return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
-  }
+  // 1) 显式品级标签（带「级」或开头定级），避免受后文括号或物品名称影响
+  if (/唯一级/.test(text)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+  if (/(?:神话级|神级)/.test(text)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
+  if (/(?:传说级|传奇级)/.test(text)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
+  if (/史诗级/.test(text)) return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
+  if (/稀有级/.test(text)) return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
+  if (/精良级/.test(text)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
+  if (/(?:优良级|优秀级)/.test(text)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
+  if (/普通级/.test(text)) return { tier: 'common', label: '普通', fullLabel: '普通品质' };
+
+  // 2) 未带「级」字后缀时的品质关键词识别（剥离尾随括号备注后再匹配）
+  const bare = text.replace(/[（(][^）)]*[）)]/g, '').trim() || text;
+  if (/唯一/.test(bare)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+  if (/神话|神器|不朽/.test(bare)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
+  if (/传说|传奇/.test(bare)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
+  if (/史诗/.test(bare)) return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
+  if (/稀有/.test(bare)) return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
+  if (/精良/.test(bare)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
+  if (/优良|优秀/.test(bare)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
+
+  // 3) 非装备类别（货币 / 凭证 / 声望）与常规普通词汇
   if (/金币|银币|铜币|帝冕币|票据|赏金|货币|资金|\d+\s*[Zz](?:\b|[^a-zA-Z])/.test(text)) {
     return { tier: 'currency', label: '货币', fullLabel: '货币赏金' };
   }
@@ -117,7 +118,7 @@ export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = ''
   if (/声望|名望|好感|人脉|情报|头衔|爵位/.test(text)) {
     return { tier: 'reputation', label: '声望', fullLabel: '声望人脉' };
   }
-  if (/普通|常见|常规/.test(text)) {
+  if (/普通|常见|常规/.test(bare)) {
     return { tier: 'common', label: '普通', fullLabel: '普通品质' };
   }
 
