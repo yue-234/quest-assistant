@@ -1,4 +1,5 @@
 // 冒险手记辅助视图模块：公共 DOM 构建、待阅结案回执条、风物志（本区风物 + 世界余波剪报）与第一视角冒险日记。
+import { classifyRewardSlot, cleanRewardDisplayText } from './rewardDisplay.js';
 
 export function el(tag, className, children, attrs, events) {
   const node = document.createElement(tag);
@@ -100,7 +101,7 @@ function diaryOutcomeMeta(rawOutcome) {
 }
 
 /** 渲染「待阅结案回执」区域；无回执时返回 null。 */
-export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary } = {}) {
+export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryRewards = false } = {}) {
   const list = Array.isArray(receipts) ? receipts : [];
   if (list.length === 0) return null;
 
@@ -146,10 +147,20 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary } = {}) {
         const isLost = !isClaimed && (!!rw.lost || rw.state === 'lost');
         const mark = isClaimed ? '✓' : (isLost ? '✕' : '□');
         const cls = isClaimed ? 'is-claimed' : (isLost ? 'is-lost' : 'is-open');
+        const cleanTxt = cleanRewardDisplayText(rw.text);
+        let displayTxt = cleanTxt || `收益 ${rw.slot || ''}`;
+        if (mysteryRewards && !isClaimed) {
+          const info = classifyRewardSlot(rw.text, {
+            slot: rw.slot,
+            category: r.category,
+            rank: r.rank,
+          });
+          displayTxt = isLost ? `${info.fullLabel}（未获得）` : `${info.fullLabel} ?`;
+        }
         rwRow.append(
           el('span', `qh-receipt-rw ${cls}`, [
             el('span', 'qh-receipt-rw-mark', mark),
-            el('span', 'qh-receipt-rw-txt', rw.text || `收益 ${rw.slot || ''}`),
+            el('span', 'qh-receipt-rw-txt', displayTxt),
           ]),
         );
       });

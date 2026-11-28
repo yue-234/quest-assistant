@@ -21,6 +21,13 @@ import { ENTRY_MODES, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled, writeMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import {
+  REWARD_DISPLAY_MODES,
+  classifyRewardSlot,
+  cleanRewardDisplayText,
+  readRewardDisplayMode,
+  writeRewardDisplayMode,
+} from './rewardDisplay.js';
+import {
   BASELINE_SCRIPT_TAG,
   DEFAULT_SCRIPT_REF,
   checkWorldbookCompatibility,
@@ -62,6 +69,7 @@ const ui = {
   entryMode: ENTRY_MODES.FAB,
   motionEnabled: true,
   themePref: THEME_PREFS.LIGHT,
+  rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY,
   latestTag: '',
   latestTagState: 'idle',
   latestCheckedAt: 0,
@@ -704,13 +712,16 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
         ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
         : `预期收益 · ${totalSlots} 栏`));
   const canEditThisQuest = !!(ui.questEditRewards && item.accepted && !item.fromFormalOnly);
+  const useMystery = ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
   const rewardNote = item.fromFormalOnly
-    ? '来自原版任务列表，只读展示'
+    ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
     : (canEditThisQuest
-      ? '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕）'
+      ? (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
+        ? '修改模式已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕）'
+        : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕）')
       : (ui.questEditRewards
         ? '接取后可在修改模式中切换收益状态'
-        : '模糊预告 · 兑现打 ✓ · 错失标 ✕'));
+        : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')));
 
   const rewardHeadRight = el('div', 'qh-rewards-head-right');
   if (!inPocket && canEditMode && item.accepted && !item.fromFormalOnly) {
@@ -736,7 +747,7 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
     rewardHeadRight.append(el('span', 'qh-quest-rewards-note', rewardNote));
   }
 
-  const rewardBox = el('div', 'qh-quest-rewards' + (canEditThisQuest ? ' is-editing' : ''));
+  const rewardBox = el('div', 'qh-quest-rewards' + (canEditThisQuest ? ' is-editing' : '') + (useMystery ? ' is-mystery-box' : ''));
   rewardBox.append(
     el('div', 'qh-quest-rewards-head', [
       el('span', 'qh-quest-rewards-title', rewardTitle),
@@ -748,43 +759,102 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
   }
 
   if (rewardItems.length > 0) {
-    const chips = el('div', 'qh-quest-reward-grid');
-    rewardItems.forEach((rw) => {
-      const isClaimed = !!rw.claimed;
-      const isLost = !isClaimed && !!rw.lost;
-      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : '');
-      const statusStamp = isClaimed
-        ? el('span', 'qh-reward-stamp is-claimed', '✓')
-        : (isLost ? el('span', 'qh-reward-stamp is-lost', '✕') : el('span', 'qh-reward-stamp is-open', '□'));
-      const children = [
-        statusStamp,
-        el('span', 'qh-quest-reward-idx', String(rw.slot).padStart(2, '0')),
-        el('span', 'qh-quest-reward-text', rw.text),
-      ];
-      if (canEditThisQuest) {
-        const nextTitle = isClaimed
-          ? '点击切换为已失效 ✕'
-          : (isLost ? '点击恢复为待获得 □' : '点击标记为已兑现 ✓');
-        chips.append(
+    if (useMystery) {
+      const mysteryGrid = el('div', 'qh-quest-reward-grid is-mystery');
+      const revealedList = [];
+      rewardItems.forEach((rw) => {
+        const isClaimed = !!rw.claimed;
+        const isLost = !isClaimed && !!rw.lost;
+        const info = classifyRewardSlot(rw.text, {
+          slot: rw.slot,
+          category: item.category,
+          rank: item.rank,
+        });
+        const cleanTxt = cleanRewardDisplayText(rw.text);
+        const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
+        const slotIdx = String(rw.slot).padStart(2, '0');
+        const tip = isClaimed
+          ? `已兑现（${info.fullLabel}）：${cleanTxt}`
+          : (isLost ? `已错失 · ${info.fullLabel}` : `未知收益 · ${info.fullLabel}（兑现后揭晓）`);
+
+        mysteryGrid.append(
           el(
-            'button',
-            'qh-quest-reward-chip is-editable' + stateCls,
-            children,
-            { type: 'button', title: nextTitle },
-            {
-              click: () => run(
-                '已更新收益状态',
-                (s) => cycleQuestRewardState(s, item.id, rw.slot, item.title),
-                { redraw: false },
-              ),
-            },
+            'div',
+            `qh-mystery-slot is-tier-${info.tier}${stateCls}`,
+            [
+              el('span', 'qh-mystery-idx', slotIdx),
+              isClaimed
+                ? el('span', 'qh-mystery-corner is-claimed', '✓')
+                : (isLost ? el('span', 'qh-mystery-corner is-lost', '✕') : null),
+              el('span', 'qh-mystery-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
+              el('span', 'qh-mystery-tier', isLost ? `${info.label}·错失` : info.label),
+            ],
+            { title: tip, 'aria-label': tip, 'data-tier': info.tier },
           ),
         );
-      } else {
-        chips.append(el('div', 'qh-quest-reward-chip' + stateCls, children));
+
+        if (isClaimed) {
+          revealedList.push({ slotIdx, info, text: cleanTxt });
+        }
+      });
+      rewardBox.append(mysteryGrid);
+
+      if (revealedList.length > 0) {
+        const revBox = el('div', 'qh-mystery-revealed', [
+          el('div', 'qh-mystery-revealed-head', `已揭晓战利品 · ${revealedList.length} 项`),
+          el(
+            'div',
+            'qh-mystery-revealed-list',
+            revealedList.map((entry) => el('div', `qh-mystery-revealed-item is-tier-${entry.info.tier}`, [
+              el('span', 'qh-mystery-revealed-mark', '✓'),
+              el('span', 'qh-mystery-revealed-idx', entry.slotIdx),
+              el('span', 'qh-mystery-revealed-tag', entry.info.label),
+              el('span', 'qh-mystery-revealed-text', entry.text),
+            ])),
+          ),
+        ]);
+        rewardBox.append(revBox);
       }
-    });
-    rewardBox.append(chips);
+    } else {
+      const chips = el('div', 'qh-quest-reward-grid');
+      rewardItems.forEach((rw) => {
+        const isClaimed = !!rw.claimed;
+        const isLost = !isClaimed && !!rw.lost;
+        const cleanTxt = cleanRewardDisplayText(rw.text);
+        const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : '');
+        const statusStamp = isClaimed
+          ? el('span', 'qh-reward-stamp is-claimed', '✓')
+          : (isLost ? el('span', 'qh-reward-stamp is-lost', '✕') : el('span', 'qh-reward-stamp is-open', '□'));
+        const children = [
+          statusStamp,
+          el('span', 'qh-quest-reward-idx', String(rw.slot).padStart(2, '0')),
+          el('span', 'qh-quest-reward-text', cleanTxt),
+        ];
+        if (canEditThisQuest) {
+          const nextTitle = isClaimed
+            ? '点击切换为已失效 ✕'
+            : (isLost ? '点击恢复为待获得 □' : '点击标记为已兑现 ✓');
+          chips.append(
+            el(
+              'button',
+              'qh-quest-reward-chip is-editable' + stateCls,
+              children,
+              { type: 'button', title: nextTitle },
+              {
+                click: () => run(
+                  '已更新收益状态',
+                  (s) => cycleQuestRewardState(s, item.id, rw.slot, item.title),
+                  { redraw: false },
+                ),
+              },
+            ),
+          );
+        } else {
+          chips.append(el('div', 'qh-quest-reward-chip' + stateCls, children));
+        }
+      });
+      rewardBox.append(chips);
+    }
   } else {
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));
   }
@@ -945,6 +1015,7 @@ function renderBoardView(state, qb, { regionDisplay, canEditMode, compact }) {
   }
 
   const receiptsNode = renderReceiptsStrip(qb.receipts, {
+    mysteryRewards: ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY,
     onDismiss: (receiptId) => run(
       '已收起结案回执',
       (s) => {
@@ -1436,6 +1507,21 @@ function switchThemePref(nextPref) {
   }
 }
 
+function switchRewardDisplayMode(nextMode) {
+  const normalized = writeRewardDisplayMode(host.writeStorage, nextMode);
+  const changed = normalized !== ui.rewardDisplayMode;
+  ui.rewardDisplayMode = normalized;
+  render();
+  if (changed) {
+    toast(
+      normalized === REWARD_DISPLAY_MODES.MYSTERY
+        ? '已切换为「神秘盲盒」收益预览（仅示品质，兑现揭晓）'
+        : '已切换为「完整明文」收益显示',
+      'ok',
+    );
+  }
+}
+
 function renderSettingsView({ compact }) {
   const meta = getVersionMeta();
   const verVal = ui.verDraftText !== null
@@ -1584,6 +1670,45 @@ function renderSettingsView({ compact }) {
           'data-motion': 'off',
         },
         { click: () => switchMotionPref(false) },
+      ),
+    ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '预期收益显示'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '神秘品质盲盒'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '仅展示品质框与「？」，已兑现后自动揭晓，修改模式临时展开'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? 'true' : 'false',
+          'data-reward-display': REWARD_DISPLAY_MODES.MYSTERY,
+        },
+        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.MYSTERY) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '完整明文列表'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '直接列出每栏预期收益名称与数量'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? 'true' : 'false',
+          'data-reward-display': REWARD_DISPLAY_MODES.DETAIL,
+        },
+        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
       ),
     ]),
   ]);
@@ -2175,6 +2300,7 @@ app = {
     ui.entryMode = readEntryMode(host.readStorage);
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
+    ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.verDraftText = null;
     if (ui.activeTab === 'settings') {
       ui.activeTab = ui.prevTab || 'board';
@@ -2337,6 +2463,7 @@ export function mount(options = {}) {
   ui.entryMode = readEntryMode(host.readStorage);
   ui.motionEnabled = readMotionEnabled(host.readStorage);
   ui.themePref = readThemePref(host.readStorage);
+  ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
   root.classList.toggle('qh-no-motion', !ui.motionEnabled);
   applyTheme(ui.themePref);
   container.append(root);

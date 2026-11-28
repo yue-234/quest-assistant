@@ -1665,6 +1665,265 @@ body {
   color: var(--qh-ink-muted);
 }
 
+/* 预期收益神秘品质盲盒网格（PC 默认 5 列：10 栏两行 / 5 栏一行 / 3 栏一行） */
+.qh-quest-reward-grid.is-mystery {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qh-mystery-slot {
+  --qh-tier-border: #87735d;
+  --qh-tier-fg: #5e4d3b;
+  --qh-tier-bg: rgba(135, 115, 93, 0.1);
+  --qh-tier-glow: rgba(135, 115, 93, 0.18);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 74px;
+  padding: 12px 6px 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--qh-tier-border);
+  background:
+    radial-gradient(85% 65% at 50% 25%, var(--qh-tier-bg) 0%, transparent 78%),
+    var(--qh-paper-card);
+  box-shadow:
+    0 2px 6px rgba(58, 36, 23, 0.08),
+    0 0 0 1px rgba(255, 250, 238, 0.45) inset;
+  user-select: none;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.qh-mystery-slot:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 10px var(--qh-tier-glow),
+    0 0 0 1px var(--qh-tier-bg) inset;
+}
+
+.qh-mystery-idx {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--qh-ink-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.qh-mystery-corner {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.qh-mystery-corner.is-claimed {
+  background: var(--qh-moss);
+  color: #f6fbf8;
+}
+
+.qh-mystery-corner.is-lost {
+  background: var(--qh-crimson);
+  color: #fff6f2;
+}
+
+.qh-mystery-glyph {
+  font-family: var(--qh-font-serif);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--qh-tier-fg);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.qh-mystery-tier {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: var(--qh-tier-fg);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 暖昼（浅色）八档品质色阶 */
+.qh-mystery-slot.is-tier-mythic,
+.qh-mystery-revealed-item.is-tier-mythic {
+  --qh-tier-border: #b83227;
+  --qh-tier-fg: #96231a;
+  --qh-tier-bg: rgba(184, 50, 39, 0.12);
+  --qh-tier-glow: rgba(184, 50, 39, 0.24);
+}
+
+.qh-mystery-slot.is-tier-legendary,
+.qh-mystery-revealed-item.is-tier-legendary {
+  --qh-tier-border: #c76f12;
+  --qh-tier-fg: #994f06;
+  --qh-tier-bg: rgba(199, 111, 18, 0.14);
+  --qh-tier-glow: rgba(199, 111, 18, 0.26);
+}
+
+.qh-mystery-slot.is-tier-epic,
+.qh-mystery-revealed-item.is-tier-epic {
+  --qh-tier-border: #7b47a8;
+  --qh-tier-fg: #5e2f87;
+  --qh-tier-bg: rgba(123, 71, 168, 0.12);
+  --qh-tier-glow: rgba(123, 71, 168, 0.24);
+}
+
+.qh-mystery-slot.is-tier-rare,
+.qh-mystery-revealed-item.is-tier-rare {
+  --qh-tier-border: #1e6b8a;
+  --qh-tier-fg: #145069;
+  --qh-tier-bg: rgba(30, 107, 138, 0.12);
+  --qh-tier-glow: rgba(30, 107, 138, 0.24);
+}
+
+.qh-mystery-slot.is-tier-uncommon,
+.qh-mystery-revealed-item.is-tier-uncommon {
+  --qh-tier-border: #2d7a55;
+  --qh-tier-fg: #1e593d;
+  --qh-tier-bg: rgba(45, 122, 85, 0.12);
+  --qh-tier-glow: rgba(45, 122, 85, 0.22);
+}
+
+.qh-mystery-slot.is-tier-common,
+.qh-mystery-revealed-item.is-tier-common {
+  --qh-tier-border: #87735d;
+  --qh-tier-fg: #5e4d3b;
+  --qh-tier-bg: rgba(135, 115, 93, 0.1);
+  --qh-tier-glow: rgba(135, 115, 93, 0.2);
+}
+
+.qh-mystery-slot.is-tier-currency,
+.qh-mystery-revealed-item.is-tier-currency {
+  --qh-tier-border: #b88424;
+  --qh-tier-fg: #855b0d;
+  --qh-tier-bg: rgba(184, 132, 36, 0.13);
+  --qh-tier-glow: rgba(184, 132, 36, 0.24);
+}
+
+.qh-mystery-slot.is-tier-reputation,
+.qh-mystery-revealed-item.is-tier-reputation {
+  --qh-tier-border: #1d6b73;
+  --qh-tier-fg: #145056;
+  --qh-tier-bg: rgba(29, 107, 115, 0.11);
+  --qh-tier-glow: rgba(29, 107, 115, 0.22);
+}
+
+.qh-mystery-slot.is-claimed {
+  background:
+    radial-gradient(85% 65% at 50% 25%, var(--qh-moss-soft) 0%, transparent 80%),
+    var(--qh-paper-hi);
+}
+
+.qh-mystery-slot.is-claimed .qh-mystery-glyph {
+  font-family: var(--qh-font-sans);
+  font-size: 20px;
+  color: var(--qh-moss);
+}
+
+.qh-mystery-slot.is-lost {
+  border-style: dashed;
+  opacity: 0.72;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(169, 50, 38, 0.06) 0 4px,
+      transparent 4px 9px
+    ),
+    var(--qh-paper-deep);
+}
+
+.qh-mystery-slot.is-lost .qh-mystery-glyph {
+  font-family: var(--qh-font-sans);
+  font-size: 19px;
+  color: var(--qh-crimson);
+}
+
+.qh-mystery-slot.is-lost .qh-mystery-tier {
+  text-decoration: line-through;
+  color: #8f261b;
+}
+
+/* 盲盒下方：已兑现战利品自动揭晓区 */
+.qh-mystery-revealed {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(139, 96, 36, 0.26);
+}
+
+.qh-mystery-revealed-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--qh-moss);
+  margin-bottom: 5px;
+}
+
+.qh-mystery-revealed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.qh-mystery-revealed-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--qh-moss-soft);
+  border: 1px solid rgba(47, 122, 87, 0.3);
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--qh-ink);
+}
+
+.qh-mystery-revealed-mark {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--qh-moss);
+}
+
+.qh-mystery-revealed-idx {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--qh-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-mystery-revealed-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--qh-tier-border);
+  background: var(--qh-tier-bg);
+  color: var(--qh-tier-fg);
+}
+
+.qh-mystery-revealed-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
 .qh-quest-foot {
   display: flex;
   align-items: center;
@@ -2631,6 +2890,31 @@ body {
   .qh-quest-reward-grid {
     grid-template-columns: 1fr;
   }
+
+  /* 手机竖屏盲盒：3 列舒展排布（10 栏 4 矮行、5 栏 2 行、3 栏 1 行） */
+  .qh-quest-reward-grid.is-mystery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-mystery-slot {
+    min-height: 64px;
+    padding: 10px 4px 7px;
+  }
+
+  .qh-mystery-glyph {
+    font-size: 20px;
+  }
+
+  .qh-mystery-tier {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 340px) {
+  .qh-quest-reward-grid.is-mystery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 桌面窄宽（769px ~ 920px）：精简顶栏副标题与书签文案，避免合上按钮被裁切 */
@@ -2707,6 +2991,17 @@ body {
   .qh-top-right {
     order: 3;
   }
+
+  /* 手机矮横屏：宽屏横置切回 5 列盲盒，节省垂直高度 */
+  .qh-quest-reward-grid.is-mystery {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-mystery-slot {
+    min-height: 58px;
+    padding: 9px 4px 6px;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -2723,7 +3018,7 @@ html[data-qh-theme="dark"] {
   --qh-leather-light: #261f19;
   --qh-brass: #c99d56;
   --qh-brass-bright: #e7c98a;
-  --qh-brass-deep: #9c7942;
+  --qh-brass-deep: #bf9855;
   --qh-paper: #1b1815;
   --qh-paper-hi: #221e1a;
   --qh-paper-card: #27221d;
@@ -3421,4 +3716,126 @@ html[data-qh-theme="dark"] {
 
 .qh[data-theme="dark"] .qh-toast.err {
   background: rgba(114, 24, 18, 0.96);
+}
+
+/* 暗色皮肤下的八档神秘品质盲盒与已揭晓战利品 */
+.qh[data-theme="dark"] .qh-mystery-slot {
+  background:
+    radial-gradient(85% 65% at 50% 25%, var(--qh-tier-bg) 0%, transparent 78%),
+    rgba(30, 26, 22, 0.96);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 244, 220, 0.04) inset;
+}
+
+.qh[data-theme="dark"] .qh-mystery-glyph {
+  text-shadow: 0 1px 6px var(--qh-tier-glow);
+}
+
+.qh[data-theme="dark"] .qh-mystery-corner.is-claimed {
+  background: #276e4d;
+  color: #f1fbf5;
+}
+
+.qh[data-theme="dark"] .qh-mystery-corner.is-lost {
+  background: #a53429;
+  color: #fff6f2;
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-mythic,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-mythic {
+  --qh-tier-border: #ef7d68;
+  --qh-tier-fg: #ffb4a3;
+  --qh-tier-bg: rgba(239, 125, 104, 0.16);
+  --qh-tier-glow: rgba(239, 125, 104, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-legendary,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-legendary {
+  --qh-tier-border: #f0a944;
+  --qh-tier-fg: #ffd084;
+  --qh-tier-bg: rgba(240, 169, 68, 0.16);
+  --qh-tier-glow: rgba(240, 169, 68, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-epic,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-epic {
+  --qh-tier-border: #b98ce8;
+  --qh-tier-fg: #dcc4ff;
+  --qh-tier-bg: rgba(185, 140, 232, 0.16);
+  --qh-tier-glow: rgba(185, 140, 232, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-rare,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-rare {
+  --qh-tier-border: #5eb9e0;
+  --qh-tier-fg: #a1dff8;
+  --qh-tier-bg: rgba(94, 185, 224, 0.16);
+  --qh-tier-glow: rgba(94, 185, 224, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-uncommon,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-uncommon {
+  --qh-tier-border: #62c291;
+  --qh-tier-fg: #9be5be;
+  --qh-tier-bg: rgba(98, 194, 145, 0.16);
+  --qh-tier-glow: rgba(98, 194, 145, 0.32);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-common,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-common {
+  --qh-tier-border: #8c7f6f;
+  --qh-tier-fg: #cfc3b2;
+  --qh-tier-bg: rgba(140, 127, 111, 0.15);
+  --qh-tier-glow: rgba(140, 127, 111, 0.28);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-currency,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-currency {
+  --qh-tier-border: #dfb256;
+  --qh-tier-fg: #f7da95;
+  --qh-tier-bg: rgba(223, 178, 86, 0.16);
+  --qh-tier-glow: rgba(223, 178, 86, 0.32);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-reputation,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-reputation {
+  --qh-tier-border: #57b8bf;
+  --qh-tier-fg: #9ce0e6;
+  --qh-tier-bg: rgba(87, 184, 191, 0.16);
+  --qh-tier-glow: rgba(87, 184, 191, 0.32);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-claimed {
+  background:
+    radial-gradient(85% 65% at 50% 25%, rgba(99, 193, 146, 0.18) 0%, transparent 80%),
+    rgba(30, 34, 30, 0.96);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-lost {
+  opacity: 0.78;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(227, 113, 98, 0.08) 0 4px,
+      transparent 4px 9px
+    ),
+    rgba(24, 20, 18, 0.92);
+}
+
+.qh[data-theme="dark"] .qh-mystery-slot.is-lost .qh-mystery-tier {
+  color: #f39589;
+}
+
+.qh[data-theme="dark"] .qh-mystery-revealed {
+  border-top-color: rgba(201, 157, 86, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-mystery-revealed-item {
+  background: rgba(99, 193, 146, 0.12);
+  border-color: rgba(99, 193, 146, 0.32);
+}
+
+.qh[data-theme="dark"] .qh-mystery-revealed-idx {
+  color: var(--qh-ink-sub);
 }

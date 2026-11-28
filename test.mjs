@@ -82,6 +82,15 @@ import {
   readThemePref,
   writeThemePref,
 } from './src/themePref.js';
+import {
+  REWARD_DISPLAY_KEY,
+  REWARD_DISPLAY_MODES,
+  normalizeRewardDisplayMode,
+  readRewardDisplayMode,
+  writeRewardDisplayMode,
+  cleanRewardDisplayText,
+  classifyRewardSlot,
+} from './src/rewardDisplay.js';
 import { mountFab } from './src/fab.js';
 import { mountWand } from './src/wand.js';
 import {
@@ -5170,6 +5179,47 @@ test('暗色皮肤主题：themePref 归一化/持久化/系统解析与面板/F
   assert.match(runtimeJs, /getThemePref/);
   assert.match(runtimeJs, /setThemePref/);
   assert.match(fabJs, /is-theme-dark/);
+});
+
+test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、八档品质识别与双端样式接入', () => {
+  const mem = new Map();
+  const read = (k) => (mem.has(k) ? mem.get(k) : null);
+  const write = (k, v) => mem.set(k, String(v));
+
+  assert.equal(REWARD_DISPLAY_KEY, 'quest_helper_reward_display_v1');
+  assert.equal(normalizeRewardDisplayMode(''), REWARD_DISPLAY_MODES.MYSTERY);
+  assert.equal(normalizeRewardDisplayMode('mystery'), REWARD_DISPLAY_MODES.MYSTERY);
+  assert.equal(normalizeRewardDisplayMode('detail'), REWARD_DISPLAY_MODES.DETAIL);
+  assert.equal(normalizeRewardDisplayMode('full'), REWARD_DISPLAY_MODES.DETAIL);
+  assert.equal(readRewardDisplayMode(read), REWARD_DISPLAY_MODES.MYSTERY);
+  assert.equal(writeRewardDisplayMode(write, 'detail'), REWARD_DISPLAY_MODES.DETAIL);
+  assert.equal(mem.get(REWARD_DISPLAY_KEY), 'detail');
+  assert.equal(readRewardDisplayMode(read), REWARD_DISPLAY_MODES.DETAIL);
+
+  assert.equal(cleanRewardDisplayText('史诗级海雾凝萃核心（核心层+1档） ×1'), '史诗级海雾凝萃核心 ×1');
+  assert.equal(cleanRewardDisplayText('稀有级魔导法杖 ×1'), '稀有级魔导法杖 ×1');
+
+  assert.equal(classifyRewardSlot('神话级圣杯 ×1').tier, 'mythic');
+  assert.equal(classifyRewardSlot('传说级潮汐罗盘 ×1').tier, 'legendary');
+  assert.equal(classifyRewardSlot('史诗级海雾凝萃核心（核心层+1档） ×1').tier, 'epic');
+  assert.equal(classifyRewardSlot('稀有级魔导法杖 ×1').tier, 'rare');
+  assert.equal(classifyRewardSlot('优良级冰抗/水抗药剂 ×4').tier, 'uncommon');
+  assert.equal(classifyRewardSlot('精良船长披风 ×1').label, '精良');
+  assert.equal(classifyRewardSlot('85000Z 帝冕币（或等值金狮商会票据）').tier, 'currency');
+  assert.equal(classifyRewardSlot('捕雾者行会中级通行徽记 ×1').label, '凭证');
+  assert.equal(classifyRewardSlot('雾晶港海上商团基础声望').label, '声望');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A' }).tier, 'epic');
+  assert.equal(classifyRewardSlot('基础补给包 ×2', { slot: 9, category: '剧情任务', rank: 'C' }).tier, 'common');
+
+  const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  const panelJs = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.match(panelCss, /\.qh-quest-reward-grid\.is-mystery/);
+  assert.match(panelCss, /\.qh-mystery-slot\.is-tier-epic/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-mystery-slot\.is-tier-epic/);
+  assert.match(panelCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(panelJs, /data-reward-display/);
+  assert.match(panelJs, /qh-mystery-slot/);
+  assert.match(panelJs, /qh-mystery-revealed/);
 });
 
 test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角任务日记（零历史回喂）', () => {
