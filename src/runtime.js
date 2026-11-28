@@ -16,7 +16,7 @@ import {
   markReplyReceived,
   replySettleRemainingMs,
 } from './commit.js';
-import { SCRIPT_VERSION } from './data.js';
+import { SCRIPT_VERSION, WORLDBOOK_VERSION } from './data.js';
 import * as host from './host.js';
 import { mountFab } from './fab.js';
 import { mountWand } from './wand.js';
@@ -269,6 +269,7 @@ export function start() {
       remoteManaged,
       canSwitchVersion: true,
       scriptVersion: SCRIPT_VERSION,
+      worldbookVersion: WORLDBOOK_VERSION,
       defaultRef: loader?.defaultRef || DEFAULT_SCRIPT_REF,
       loadedRef: loader?.loadedRef || selfBoot?.ref || SCRIPT_VERSION,
       loadedOrigin: loader?.loadedOrigin || selfBoot?.origin || '',

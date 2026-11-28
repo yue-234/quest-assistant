@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { SCRIPT_VERSION } from './src/data.js';
+import { SCRIPT_VERSION, WORLDBOOK_VERSION } from './src/data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -86,14 +86,14 @@ function createWorldbookEntry({ uid, comment, order, content }) {
   };
 }
 
-/** 生成按当前版本号命名的标准世界书导出文件名。 */
-export function worldbookFilename(version = SCRIPT_VERSION) {
+/** 生成按当前世界书版本号命名的标准世界书导出文件名。 */
+export function worldbookFilename(version = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
   return `命定任务助手世界书${ver}.json`;
 }
 
 /** 从单一 EJS 源码导出双条目标准酒馆世界书 JSON（剧情引导 + 变量更新，统一使用 [mvu_plot] 供主模型注入）。 */
-export function buildWorldbookJson(ejsContent, version = SCRIPT_VERSION) {
+export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
   const normalized = String(ejsContent ?? '').replace(/\r\n/g, '\n');
   const roleConstRe = /const\s+_wbRole\s*=\s*['"]all['"]\s*;/;
   const roleMetaRe = /\/\/\s*@role\s+all\b/;
@@ -201,10 +201,10 @@ export async function build() {
   fs.writeFileSync(outTxtFile, finalCode, 'utf8');
   fs.writeFileSync(outDistFile, finalCode, 'utf8');
 
-  // 3. 清理历史世界书交付文件并导出按当前版本号命名的标准酒馆双条目世界书 JSON
+  // 3. 清理历史世界书交付文件并导出按当前世界书版本号命名的标准酒馆双条目世界书 JSON
   const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
-  const worldbookJson = buildWorldbookJson(ejsContent, SCRIPT_VERSION);
-  const targetWorldbookName = worldbookFilename(SCRIPT_VERSION);
+  const worldbookJson = buildWorldbookJson(ejsContent, WORLDBOOK_VERSION);
+  const targetWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
   const legacyWbName = '⭐导入这个-命定任务助手世界书.json';
   const versionedWbRe = /^命定任务助手世界书v\d+\.\d+\.\d+.*\.json$/i;
   for (const name of fs.readdirSync(__dirname)) {
@@ -217,7 +217,7 @@ export async function build() {
 
   const kb = (Buffer.byteLength(finalCode, 'utf8') / 1024).toFixed(1);
   const wbComments = Object.values(worldbookJson.entries).map((e) => e.comment).join(' + ');
-  console.log(`构建完成：${outFile} & ${outTxtFile} & ${outDistFile} (${kb} KB) + ${outWorldbookFile} (${wbComments})`);
+  console.log(`构建完成(${SCRIPT_VERSION})：${outFile} & ${outTxtFile} & ${outDistFile} (${kb} KB) + ${outWorldbookFile} (${wbComments})`);
 }
 
 const isMain = (() => {

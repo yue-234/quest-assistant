@@ -1,7 +1,7 @@
 // 独立任务助手「冒险手记」主界面。运行在同源 iframe 中，通过 host.js 读写酒馆数据，
 // 点击操作经 commit.js 写回最新楼层 /事件/任务情报板。
 
-import { DATA, SCRIPT_VERSION } from './data.js';
+import { DATA, SCRIPT_VERSION, WORLDBOOK_VERSION } from './data.js';
 import { readState, effectiveChatCount, CORE_NAME, SPEAKER } from './state.js';
 import {
   toggleQuestIntent,
@@ -1160,6 +1160,7 @@ function getVersionMeta() {
     remoteManaged: false,
     canSwitchVersion: true,
     scriptVersion: SCRIPT_VERSION,
+    worldbookVersion: WORLDBOOK_VERSION,
     defaultRef: DEFAULT_SCRIPT_REF,
     loadedRef: SCRIPT_VERSION,
     loadedOrigin: '',
@@ -1282,8 +1283,11 @@ function syncVersionControls() {
 
   const hintEl = root.querySelector('.qh-setting-ver-hint');
   if (hintEl) {
-    const exampleRef = wbCheck.worldbookVersion || ui.latestTag || meta.scriptVersion || BASELINE_SCRIPT_TAG;
-    hintEl.textContent = `请保证世界书与脚本版本号一致；对照上方「世界书版本」或「最新版本」输入目标版本号（如 ${exampleRef}）点击「切换版本」热重载。`;
+    const exampleRef = ui.latestTag || meta.scriptVersion || BASELINE_SCRIPT_TAG;
+    const wbCompatNote = meta.worldbookVersion && meta.worldbookVersion !== meta.scriptVersion
+      ? `（当前脚本 ${meta.scriptVersion} 与 ${meta.worldbookVersion} 世界书兼容，无需重导世界书）`
+      : '';
+    hintEl.textContent = `请保证世界书与脚本版本兼容${wbCompatNote}；对照上方「最新版本」输入目标版本号（如 ${exampleRef}）点击「切换版本」热重载。`;
   }
 }
 
@@ -1343,7 +1347,7 @@ async function applyScriptRef(rawRef) {
   }
   const normalized = normalizeScriptRef(rawRef);
   if (!normalized) {
-    toast('请输入有效的版本号（如 v2.0.0 或 main）', 'err');
+    toast('请输入有效的版本号（如 v2.0.1 或 main）', 'err');
     return;
   }
   const defaultRef = meta.defaultRef || DEFAULT_SCRIPT_REF;

@@ -359,6 +359,12 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
       message: `已检测到「${wbInfo.title || '任务助手'}」，但子标题未标注版本号`,
     };
   }
+  const expectedWbRaw = scriptMeta?.worldbookVersion;
+  const expectedWbVer = extractVersionFromText(expectedWbRaw) || normalizeScriptRef(expectedWbRaw);
+  const usingCurrentScript = !loadedRef
+    || loadedRef === 'main'
+    || (scriptMeta?.scriptVersion && compareSemverTags(loadedRef, scriptMeta.scriptVersion) === 0);
+
   if (scriptVer && compareSemverTags(wbInfo.version, scriptVer) === 0) {
     return {
       status: 'matched',
@@ -368,12 +374,22 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
       message: '世界书与脚本版本匹配',
     };
   }
+  if (usingCurrentScript && expectedWbVer && compareSemverTags(wbInfo.version, expectedWbVer) === 0) {
+    return {
+      status: 'matched',
+      mismatch: false,
+      worldbookVersion: wbInfo.version,
+      scriptVersion: scriptVer,
+      message: `世界书与当前脚本兼容（世界书无更新，沿用 ${expectedWbVer}）`,
+    };
+  }
+  const targetWbVer = (usingCurrentScript && expectedWbVer) || scriptVer || '未知';
   return {
     status: 'mismatch',
     mismatch: true,
     worldbookVersion: wbInfo.version,
     scriptVersion: scriptVer,
-    message: `世界书版本 ${wbInfo.version} 与当前脚本 ${scriptVer || '未知'} 不匹配，建议更新至一致版本`,
+    message: `世界书版本 ${wbInfo.version} 与当前脚本 ${scriptVer || '未知'} 不匹配，建议更新世界书至 ${targetWbVer}`,
   };
 }
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 
-import { DATA, SCRIPT_VERSION } from './src/data.js';
+import { DATA, SCRIPT_VERSION, WORLDBOOK_VERSION } from './src/data.js';
 import {
   questBoardState,
   stripQuestBackendTags,
@@ -152,7 +152,7 @@ const ejsSource = fs.readFileSync(path.join(__dirname, '任务助手-世界书.e
 const builtScriptPath = path.join(__dirname, '⭐粘这个-任务助手脚本.js');
 const builtScriptTxtPath = path.join(__dirname, '⭐粘这个-任务助手脚本.txt');
 const builtDistScriptPath = path.join(__dirname, 'dist', 'quest-assistant.js');
-const builtWorldbookName = worldbookFilename(SCRIPT_VERSION);
+const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 const remoteLoaderPath = path.join(__dirname, '⭐粘这个-远程自动更新脚本.js');
 
@@ -2924,13 +2924,13 @@ test(`构建产物 ⭐粘这个-任务助手脚本.js、.txt、dist/quest-assist
   const wbJson = JSON.parse(fs.readFileSync(builtWorldbookPath, 'utf8'));
   assert.equal(txtCode, code, '⭐粘这个-任务助手脚本.txt 应与 .js 产物完全一致');
   assert.equal(distCode, code, 'dist/quest-assistant.js 应与 .js 产物完全一致');
-  const builtWbJson = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const builtWbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.deepEqual(wbJson, builtWbJson, `${builtWorldbookName} 应与 buildWorldbookJson 产物完全一致`);
-  assert.equal(wbJson?.entries?.['0']?.comment, `[mvu_plot]任务助手-剧情引导${SCRIPT_VERSION}`);
+  assert.equal(wbJson?.entries?.['0']?.comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
   assert.equal(wbJson?.entries?.['0']?.order, 1150);
   assert.equal(wbJson?.entries?.['0']?.constant, true);
   assert.equal(wbJson?.entries?.['0']?.disable, false);
-  assert.equal(wbJson?.entries?.['1']?.comment, `[mvu_plot]任务助手-变量更新${SCRIPT_VERSION}`);
+  assert.equal(wbJson?.entries?.['1']?.comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
   assert.equal(wbJson?.entries?.['1']?.order, 99999);
   assert.equal(wbJson?.entries?.['1']?.constant, true);
   assert.equal(wbJson?.entries?.['1']?.disable, false);
@@ -2942,6 +2942,7 @@ test(`构建产物 ⭐粘这个-任务助手脚本.js、.txt、dist/quest-assist
   assert.match(code, /quest-helper-fab/);
   assert.match(code, /quest-helper-wand-item/);
   assert.match(code, /quest_helper_entry_mode_v1/);
+  assert.match(code, /quest_helper_theme_v1/);
   assert.match(code, /quest_helper_script_ref_v1/);
   assert.match(code, /v1\.4\.0/);
   assert.match(code, new RegExp(SCRIPT_VERSION.replace(/\./g, '\\.')));
@@ -3193,12 +3194,26 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.match(compatPartial.message, /变量更新 \[mvu_plot\]/);
 
   // buildWorldbookJson 双 [mvu_plot] 子条目派生、版本一致性校验、角色隔离、主模型单轮重扫时序与标准协议校验
-  assert.throws(() => buildWorldbookJson('no role marker', SCRIPT_VERSION), /_wbRole/);
+  assert.throws(() => buildWorldbookJson('no role marker', WORLDBOOK_VERSION), /_wbRole/);
   assert.throws(() => buildWorldbookJson(ejsSource, 'v9.9.9'), /@version/);
-  const dualJson = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
-  assert.equal(dualJson.entries['0'].comment, `[mvu_plot]任务助手-剧情引导${SCRIPT_VERSION}`);
+  const dualJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  assert.equal(dualJson.entries['0'].comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
   assert.equal(dualJson.entries['0'].order, 1150);
-  assert.equal(dualJson.entries['1'].comment, `[mvu_plot]任务助手-变量更新${SCRIPT_VERSION}`);
+  assert.equal(dualJson.entries['1'].comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
+
+  // 纯前端升级兼容：脚本 v2.0.1（worldbookVersion: v2.0.0）与 v2.0.0 世界书应判定 matched（0 告警），旧版 v1.4.13 仍报 mismatch
+  const wbV200 = { supported: true, found: true, enabled: true, version: 'v2.0.0' };
+  const compatV201 = checkWorldbookCompatibility(wbV200, { loadedRef: 'main', scriptVersion: 'v2.0.1', worldbookVersion: 'v2.0.0' });
+  assert.equal(compatV201.status, 'matched');
+  assert.equal(compatV201.mismatch, false);
+  assert.match(compatV201.message, /沿用 v2\.0\.0/);
+  const compatV201Tag = checkWorldbookCompatibility(wbV200, { loadedRef: 'v2.0.1', scriptVersion: 'v2.0.1', worldbookVersion: 'v2.0.0' });
+  assert.equal(compatV201Tag.status, 'matched');
+  assert.equal(compatV201Tag.mismatch, false);
+  const compatV1413 = checkWorldbookCompatibility({ supported: true, found: true, enabled: true, version: 'v1.4.13' }, { loadedRef: 'main', scriptVersion: 'v2.0.1', worldbookVersion: 'v2.0.0' });
+  assert.equal(compatV1413.status, 'mismatch');
+  assert.equal(compatV1413.mismatch, true);
+  assert.match(compatV1413.message, /建议更新世界书至 v2\.0\.0/);
   assert.equal(dualJson.entries['1'].order, 99999);
   assert.doesNotMatch(dualJson.entries['0'].comment, /\[mvu_update\]/i);
   assert.doesNotMatch(dualJson.entries['1'].comment, /\[mvu_update\]/i);
@@ -3983,7 +3998,7 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
 });
 
 test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演与延迟引爆', () => {
-  const dual = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotSrc = dual.entries['0'].content;
   const updateSrc = dual.entries['1'].content;
 
@@ -4267,7 +4282,7 @@ test('审计回归：前端导演/关注方向契约（displayTitle、顺序无�
 });
 
 test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进并存、二段、多引信合并与跨区引爆）', () => {
-  const dual = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotSrc = dual.entries['0'].content;
   const updateSrc = dual.entries['1'].content;
   const chat2 = [{ is_user: true, mes: '日常走动' }, { is_user: false, mes: '街道安静' }];
@@ -4513,7 +4528,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
   assert.equal(multiState.items[0].accepted, true);
   assert.equal(multiState.items[0].displayTitle, '调查古井（团队）');
 
-  const dual = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotSrc = dual.entries['0'].content;
   const updateSrc = dual.entries['1'].content;
   const chat2 = [{ is_user: true, mes: '查看古井' }, { is_user: false, mes: '井水平静' }];
@@ -4878,7 +4893,7 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
   assert.equal(questBoardState(unlockedSpaced.stat).items[0].intent, false);
 
   const ejsSource = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
-  const dual = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const updateSrc = dual.entries['1'].content;
   const spacedUpdateOut = renderEjs(spacedObjStat, { chat: [{ is_user: true, mes: 'hi' }], lastUserMessageId: 0, source: updateSrc });
   assert.match(spacedUpdateOut, /\[1✓\]金币 ×100/);
@@ -5678,7 +5693,7 @@ test('边界加固：多回执墓碑上限、位置防撞、稀疏空洞、原�
 });
 
 test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收益措辞与移动端/FAB 前端修复契约', () => {
-  const dual = buildWorldbookJson(ejsSource, SCRIPT_VERSION);
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const updateSrc = dual.entries['1'].content;
   const chat2 = [{ is_user: true, mes: '继续' }, { is_user: false, mes: '周围一片安静' }];
 
