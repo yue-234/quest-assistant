@@ -604,6 +604,12 @@ body {
   border-color: rgba(194, 120, 22, 0.3);
 }
 
+.qh-sheet-badge.is-edit {
+  background: var(--qh-moss-soft);
+  color: #215b40;
+  border-color: rgba(47, 122, 87, 0.32);
+}
+
 .qh-subhead {
   margin: 12px 0 7px;
   font-size: 11.5px;
@@ -1709,7 +1715,8 @@ body {
   left: 6px;
   font-size: 9.5px;
   font-weight: 700;
-  color: var(--qh-ink-muted);
+  color: var(--qh-ink-sub);
+  opacity: 0.78;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -1760,69 +1767,82 @@ body {
   text-overflow: ellipsis;
 }
 
-/* 暖昼（浅色）八档品质色阶 */
+/* 暖昼（浅色）七档官方品质色阶 + 货币/凭证收敛区分 */
+.qh-mystery-slot.is-tier-unique,
+.qh-mystery-revealed-item.is-tier-unique {
+  --qh-tier-border: #48ad98;
+  --qh-tier-fg: #1d6b5b;
+  --qh-tier-bg: rgba(90, 197, 175, 0.16);
+  --qh-tier-glow: rgba(90, 197, 175, 0.28);
+}
+
 .qh-mystery-slot.is-tier-mythic,
 .qh-mystery-revealed-item.is-tier-mythic {
-  --qh-tier-border: #b83227;
-  --qh-tier-fg: #96231a;
-  --qh-tier-bg: rgba(184, 50, 39, 0.12);
-  --qh-tier-glow: rgba(184, 50, 39, 0.24);
+  --qh-tier-border: #f2464a;
+  --qh-tier-fg: #b02024;
+  --qh-tier-bg: rgba(242, 70, 74, 0.12);
+  --qh-tier-glow: rgba(242, 70, 74, 0.24);
 }
 
 .qh-mystery-slot.is-tier-legendary,
 .qh-mystery-revealed-item.is-tier-legendary {
-  --qh-tier-border: #c76f12;
-  --qh-tier-fg: #994f06;
-  --qh-tier-bg: rgba(199, 111, 18, 0.14);
-  --qh-tier-glow: rgba(199, 111, 18, 0.26);
+  --qh-tier-border: #e09c19;
+  --qh-tier-fg: #8c5a00;
+  --qh-tier-bg: rgba(244, 179, 48, 0.16);
+  --qh-tier-glow: rgba(244, 179, 48, 0.28);
 }
 
 .qh-mystery-slot.is-tier-epic,
 .qh-mystery-revealed-item.is-tier-epic {
-  --qh-tier-border: #7b47a8;
-  --qh-tier-fg: #5e2f87;
-  --qh-tier-bg: rgba(123, 71, 168, 0.12);
-  --qh-tier-glow: rgba(123, 71, 168, 0.24);
+  --qh-tier-border: #a665df;
+  --qh-tier-fg: #6b2fa8;
+  --qh-tier-bg: rgba(190, 128, 244, 0.15);
+  --qh-tier-glow: rgba(190, 128, 244, 0.26);
 }
 
 .qh-mystery-slot.is-tier-rare,
 .qh-mystery-revealed-item.is-tier-rare {
-  --qh-tier-border: #1e6b8a;
-  --qh-tier-fg: #145069;
-  --qh-tier-bg: rgba(30, 107, 138, 0.12);
-  --qh-tier-glow: rgba(30, 107, 138, 0.24);
+  --qh-tier-border: #6f8ad6;
+  --qh-tier-fg: #344d96;
+  --qh-tier-bg: rgba(123, 149, 221, 0.15);
+  --qh-tier-glow: rgba(123, 149, 221, 0.26);
 }
 
 .qh-mystery-slot.is-tier-uncommon,
 .qh-mystery-revealed-item.is-tier-uncommon {
-  --qh-tier-border: #2d7a55;
-  --qh-tier-fg: #1e593d;
-  --qh-tier-bg: rgba(45, 122, 85, 0.12);
-  --qh-tier-glow: rgba(45, 122, 85, 0.22);
+  --qh-tier-border: #64ab6d;
+  --qh-tier-fg: #2c6b34;
+  --qh-tier-bg: rgba(100, 171, 109, 0.15);
+  --qh-tier-glow: rgba(100, 171, 109, 0.24);
 }
 
 .qh-mystery-slot.is-tier-common,
 .qh-mystery-revealed-item.is-tier-common {
-  --qh-tier-border: #87735d;
-  --qh-tier-fg: #5e4d3b;
-  --qh-tier-bg: rgba(135, 115, 93, 0.1);
-  --qh-tier-glow: rgba(135, 115, 93, 0.2);
+  --qh-tier-border: #cbb186;
+  --qh-tier-fg: #6b5638;
+  --qh-tier-bg: rgba(228, 209, 176, 0.3);
+  --qh-tier-glow: rgba(203, 177, 134, 0.28);
 }
 
 .qh-mystery-slot.is-tier-currency,
 .qh-mystery-revealed-item.is-tier-currency {
-  --qh-tier-border: #b88424;
-  --qh-tier-fg: #855b0d;
-  --qh-tier-bg: rgba(184, 132, 36, 0.13);
-  --qh-tier-glow: rgba(184, 132, 36, 0.24);
+  --qh-tier-border: rgba(166, 138, 92, 0.56);
+  --qh-tier-fg: #755b33;
+  --qh-tier-bg: rgba(186, 158, 112, 0.11);
+  --qh-tier-glow: rgba(166, 138, 92, 0.16);
 }
 
 .qh-mystery-slot.is-tier-reputation,
 .qh-mystery-revealed-item.is-tier-reputation {
-  --qh-tier-border: #1d6b73;
-  --qh-tier-fg: #145056;
-  --qh-tier-bg: rgba(29, 107, 115, 0.11);
-  --qh-tier-glow: rgba(29, 107, 115, 0.22);
+  --qh-tier-border: rgba(106, 128, 138, 0.54);
+  --qh-tier-fg: #445863;
+  --qh-tier-bg: rgba(106, 128, 138, 0.1);
+  --qh-tier-glow: rgba(106, 128, 138, 0.15);
+}
+
+.qh-mystery-slot.is-tier-currency,
+.qh-mystery-slot.is-tier-reputation {
+  border-width: 1px;
 }
 
 .qh-mystery-slot.is-claimed {
@@ -1903,7 +1923,7 @@ body {
   flex-shrink: 0;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--qh-ink-muted);
+  color: var(--qh-ink-sub);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2397,6 +2417,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.qh-setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .qh-setting-divider {
@@ -3183,6 +3209,11 @@ html[data-qh-theme="dark"] {
   border-color: rgba(226, 164, 76, 0.36);
 }
 
+.qh[data-theme="dark"] .qh-sheet-badge.is-edit {
+  color: #82d7ac;
+  border-color: rgba(99, 193, 146, 0.38);
+}
+
 /* 暗色实心按钮与激活胶囊（深沉饱和底 + 暖白字，保障高对比度） */
 .qh[data-theme="dark"] .qh-btn--teal {
   background: linear-gradient(165deg, #21757d 0%, #195b62 62%, #13474d 100%);
@@ -3742,68 +3773,76 @@ html[data-qh-theme="dark"] {
   color: #fff6f2;
 }
 
+.qh[data-theme="dark"] .qh-mystery-slot.is-tier-unique,
+.qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-unique {
+  --qh-tier-border: #5ac5af;
+  --qh-tier-fg: #5ac5af;
+  --qh-tier-bg: rgba(90, 197, 175, 0.16);
+  --qh-tier-glow: rgba(90, 197, 175, 0.34);
+}
+
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-mythic,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-mythic {
-  --qh-tier-border: #ef7d68;
-  --qh-tier-fg: #ffb4a3;
-  --qh-tier-bg: rgba(239, 125, 104, 0.16);
-  --qh-tier-glow: rgba(239, 125, 104, 0.34);
+  --qh-tier-border: #f2464a;
+  --qh-tier-fg: #ff7073;
+  --qh-tier-bg: rgba(242, 70, 74, 0.16);
+  --qh-tier-glow: rgba(242, 70, 74, 0.34);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-legendary,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-legendary {
-  --qh-tier-border: #f0a944;
-  --qh-tier-fg: #ffd084;
-  --qh-tier-bg: rgba(240, 169, 68, 0.16);
-  --qh-tier-glow: rgba(240, 169, 68, 0.34);
+  --qh-tier-border: #f4b330;
+  --qh-tier-fg: #f4b330;
+  --qh-tier-bg: rgba(244, 179, 48, 0.15);
+  --qh-tier-glow: rgba(244, 179, 48, 0.34);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-epic,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-epic {
-  --qh-tier-border: #b98ce8;
-  --qh-tier-fg: #dcc4ff;
-  --qh-tier-bg: rgba(185, 140, 232, 0.16);
-  --qh-tier-glow: rgba(185, 140, 232, 0.34);
+  --qh-tier-border: #be80f4;
+  --qh-tier-fg: #be80f4;
+  --qh-tier-bg: rgba(190, 128, 244, 0.15);
+  --qh-tier-glow: rgba(190, 128, 244, 0.34);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-rare,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-rare {
-  --qh-tier-border: #5eb9e0;
-  --qh-tier-fg: #a1dff8;
-  --qh-tier-bg: rgba(94, 185, 224, 0.16);
-  --qh-tier-glow: rgba(94, 185, 224, 0.34);
+  --qh-tier-border: #7b95dd;
+  --qh-tier-fg: #90a8ea;
+  --qh-tier-bg: rgba(123, 149, 221, 0.16);
+  --qh-tier-glow: rgba(123, 149, 221, 0.34);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-uncommon,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-uncommon {
-  --qh-tier-border: #62c291;
-  --qh-tier-fg: #9be5be;
-  --qh-tier-bg: rgba(98, 194, 145, 0.16);
-  --qh-tier-glow: rgba(98, 194, 145, 0.32);
+  --qh-tier-border: #64ab6d;
+  --qh-tier-fg: #76bf7f;
+  --qh-tier-bg: rgba(100, 171, 109, 0.16);
+  --qh-tier-glow: rgba(100, 171, 109, 0.32);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-common,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-common {
-  --qh-tier-border: #8c7f6f;
-  --qh-tier-fg: #cfc3b2;
-  --qh-tier-bg: rgba(140, 127, 111, 0.15);
-  --qh-tier-glow: rgba(140, 127, 111, 0.28);
+  --qh-tier-border: #e4d1b0;
+  --qh-tier-fg: #e4d1b0;
+  --qh-tier-bg: rgba(228, 209, 176, 0.14);
+  --qh-tier-glow: rgba(228, 209, 176, 0.28);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-currency,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-currency {
-  --qh-tier-border: #dfb256;
-  --qh-tier-fg: #f7da95;
-  --qh-tier-bg: rgba(223, 178, 86, 0.16);
-  --qh-tier-glow: rgba(223, 178, 86, 0.32);
+  --qh-tier-border: rgba(186, 162, 120, 0.56);
+  --qh-tier-fg: #d9c39e;
+  --qh-tier-bg: rgba(186, 162, 120, 0.11);
+  --qh-tier-glow: rgba(186, 162, 120, 0.18);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-tier-reputation,
 .qh[data-theme="dark"] .qh-mystery-revealed-item.is-tier-reputation {
-  --qh-tier-border: #57b8bf;
-  --qh-tier-fg: #9ce0e6;
-  --qh-tier-bg: rgba(87, 184, 191, 0.16);
-  --qh-tier-glow: rgba(87, 184, 191, 0.32);
+  --qh-tier-border: rgba(132, 154, 166, 0.56);
+  --qh-tier-fg: #b4c8d3;
+  --qh-tier-bg: rgba(132, 154, 166, 0.11);
+  --qh-tier-glow: rgba(132, 154, 166, 0.18);
 }
 
 .qh[data-theme="dark"] .qh-mystery-slot.is-claimed {

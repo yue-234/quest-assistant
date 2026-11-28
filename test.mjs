@@ -5200,6 +5200,8 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   assert.equal(cleanRewardDisplayText('史诗级海雾凝萃核心（核心层+1档） ×1'), '史诗级海雾凝萃核心 ×1');
   assert.equal(cleanRewardDisplayText('稀有级魔导法杖 ×1'), '稀有级魔导法杖 ×1');
 
+  assert.equal(classifyRewardSlot('唯一级星穹残片 ×1').tier, 'unique');
+  assert.equal(classifyRewardSlot('唯一级星穹残片 ×1').label, '唯一');
   assert.equal(classifyRewardSlot('神话级圣杯 ×1').tier, 'mythic');
   assert.equal(classifyRewardSlot('传说级潮汐罗盘 ×1').tier, 'legendary');
   assert.equal(classifyRewardSlot('史诗级海雾凝萃核心（核心层+1档） ×1').tier, 'epic');
@@ -5214,13 +5216,31 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
 
   const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
   const panelJs = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  const panelViewsJs = fs.readFileSync(path.join(__dirname, 'src/panelViews.js'), 'utf8');
   assert.match(panelCss, /\.qh-quest-reward-grid\.is-mystery/);
-  assert.match(panelCss, /\.qh-mystery-slot\.is-tier-epic/);
-  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-mystery-slot\.is-tier-epic/);
+  assert.match(panelCss, /\.qh-mystery-slot\.is-tier-unique/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-mystery-slot\.is-tier-unique/);
+  assert.match(panelCss, /--qh-tier-border:\s*#5ac5af;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#f2464a;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#f4b330;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#be80f4;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#7b95dd;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#64ab6d;/);
+  assert.match(panelCss, /--qh-tier-border:\s*#e4d1b0;/);
   assert.match(panelCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(panelJs, /data-reward-display/);
+  assert.match(panelJs, /data-edit-mode/);
+  assert.doesNotMatch(panelJs, /✎ 修改收益|✎ 修改/);
+  assert.doesNotMatch(panelViewsJs, /✎ 修改模式/);
   assert.match(panelJs, /qh-mystery-slot/);
   assert.match(panelJs, /qh-mystery-revealed/);
+
+  // 方案 A：世界书接取协议防止 /任务列表 奖励与 <task_info> 提前泄出具体物件名
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['0'].content });
+  const updateIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['1'].content });
+  assert.match(plotIdle, /接取卡片的奖励只写明面约定报酬与品质概括，不提前列出未兑现具体物件/);
+  assert.match(updateIdle, /该条 `奖励` 字段只写明面约定货币或基础报酬与「另含对应品质额外收获」，不把板上未兑现具体物件逐条抄入/);
 });
 
 test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角任务日记（零历史回喂）', () => {

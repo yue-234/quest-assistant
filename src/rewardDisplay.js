@@ -87,6 +87,9 @@ function inferTierFromRankAndSlot(rank, category, slot) {
 export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '' } = {}) {
   const text = cleanRewardDisplayText(rawText);
 
+  if (/唯一/.test(text)) {
+    return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+  }
   if (/神话|神级|神器|不朽/.test(text)) {
     return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
   }

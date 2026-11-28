@@ -287,10 +287,8 @@ export function renderLoreView(
   {
     regionDisplay = '未识别区域',
     editMode = false,
-    canEditMode = false,
     confirmDeleteTrait = '',
     compact = false,
-    onToggleEditMode,
     onToggleConfirm,
     onDeleteTrait,
   } = {},
@@ -310,15 +308,7 @@ export function renderLoreView(
       ]),
       el('div', 'qh-sheet-head-right', [
         el('span', 'qh-sheet-badge', `${localEntries.length} 条`),
-        canEditMode
-          ? el(
-              'button',
-              'qh-quest-edit-toggle' + (editMode ? ' is-on' : ''),
-              editMode ? '✓ 完成修改' : '✎ 修改模式',
-              { type: 'button', title: editMode ? '退出修改模式' : '开启后可删除过时或误记的风物词条' },
-              { click: () => onToggleEditMode?.() },
-            )
-          : null,
+        editMode ? el('span', 'qh-sheet-badge is-edit', '修改模式') : null,
       ]),
     ]);
     section.append(head);

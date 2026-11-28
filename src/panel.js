@@ -630,7 +630,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
 }
 
 /** 渲染选中任务的完整卷宗内容（PC 右页与手机便签展开态共用）。 */
-function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}) {
+function renderQuestDossier(item, { inPocket = false } = {}) {
   const catCls = questCatClass(item.category);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
 
@@ -717,35 +717,17 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
     ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
     : (canEditThisQuest
       ? (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
-        ? '修改模式已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕）'
-        : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕）')
+        ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
+        : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
       : (ui.questEditRewards
         ? '接取后可在修改模式中切换收益状态'
         : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')));
 
-  const rewardHeadRight = el('div', 'qh-rewards-head-right');
-  if (!inPocket && canEditMode && item.accepted && !item.fromFormalOnly) {
-    rewardHeadRight.append(
-      el(
-        'button',
-        'qh-quest-edit-toggle' + (ui.questEditRewards ? ' is-on' : ''),
-        ui.questEditRewards ? '✓ 完成修改' : '✎ 修改收益',
-        {
-          type: 'button',
-          title: ui.questEditRewards ? '退出修改模式' : '开启后可点击收益在待获得 / 已兑现 / 已失效间轮换',
-        },
-        {
-          click: () => {
-            ui.questEditRewards = !ui.questEditRewards;
-            if (!ui.questEditRewards) ui.confirmDeleteTrait = '';
-            render();
-          },
-        },
-      ),
-    );
-  } else {
-    rewardHeadRight.append(el('span', 'qh-quest-rewards-note', rewardNote));
-  }
+  const rewardHeadRight = el('div', 'qh-rewards-head-right', [
+    canEditThisQuest
+      ? el('span', 'qh-sheet-badge is-edit', '修改模式')
+      : el('span', 'qh-quest-rewards-note', rewardNote),
+  ]);
 
   const rewardBox = el('div', 'qh-quest-rewards' + (canEditThisQuest ? ' is-editing' : '') + (useMystery ? ' is-mystery-box' : ''));
   rewardBox.append(
@@ -754,7 +736,7 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
       rewardHeadRight,
     ]),
   );
-  if (!inPocket && canEditThisQuest) {
+  if (canEditThisQuest) {
     rewardBox.append(el('div', 'qh-quest-rewards-subnote', rewardNote));
   }
 
@@ -937,7 +919,7 @@ function renderQuestDossier(item, { canEditMode = false, inPocket = false } = {}
 }
 
 /** 渲染「委托板」视图（PC 双页手记 / Mobile 随身便签本）。 */
-function renderBoardView(state, qb, { regionDisplay, canEditMode, compact }) {
+function renderBoardView(state, qb, { regionDisplay, compact }) {
   const activeCategory = ['全部', '剧情任务', '本地主线', '支线任务'].includes(ui.questCategory)
     ? ui.questCategory
     : '全部';
@@ -997,22 +979,6 @@ function renderBoardView(state, qb, { regionDisplay, canEditMode, compact }) {
       ),
     );
   });
-  if (compact && canEditMode) {
-    filterBar.append(
-      el(
-        'button',
-        'qh-quest-edit-toggle' + (ui.questEditRewards ? ' is-on' : ''),
-        ui.questEditRewards ? '✓ 完成' : '✎ 修改',
-        { type: 'button', title: '修改已接取任务收益状态' },
-        {
-          click: () => {
-            ui.questEditRewards = !ui.questEditRewards;
-            render();
-          },
-        },
-      ),
-    );
-  }
 
   const receiptsNode = renderReceiptsStrip(qb.receipts, {
     mysteryRewards: ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY,
@@ -1086,7 +1052,7 @@ function renderBoardView(state, qb, { regionDisplay, canEditMode, compact }) {
 
         card.append(headerBtn);
         if (expanded) {
-          card.append(renderQuestDossier(item, { canEditMode, inPocket: true }));
+          card.append(renderQuestDossier(item, { inPocket: true }));
         }
         mobileList.append(card);
       });
@@ -1206,7 +1172,7 @@ function renderBoardView(state, qb, { regionDisplay, canEditMode, compact }) {
   ]);
 
   const rightContent = selectedItem
-    ? renderQuestDossier(selectedItem, { canEditMode, inPocket: false })
+    ? renderQuestDossier(selectedItem, { inPocket: false })
     : el('div', 'qh-parchment-empty qh-dossier-empty', [
         el('div', 'qh-parchment-empty-seal', '卷'),
         el('div', 'qh-parchment-empty-title', '右侧卷宗待展阅'),
@@ -1522,6 +1488,22 @@ function switchRewardDisplayMode(nextMode) {
   }
 }
 
+function switchEditMode(enabled) {
+  const next = !!enabled;
+  const changed = next !== ui.questEditRewards;
+  ui.questEditRewards = next;
+  if (!next) ui.confirmDeleteTrait = '';
+  render();
+  if (changed) {
+    toast(
+      next
+        ? '已开启修改模式：可前往「委托板」调整收益或「风物志」删除词条（合上手记自动关闭）'
+        : '已关闭修改模式',
+      'ok',
+    );
+  }
+}
+
 function renderSettingsView({ compact }) {
   const meta = getVersionMeta();
   const verVal = ui.verDraftText !== null
@@ -1779,14 +1761,63 @@ function renderSettingsView({ compact }) {
     el('div', 'qh-setting-hint qh-setting-ver-hint'),
   ]);
 
+  const editGroup = el('section', 'qh-setting-group', [
+    el('div', 'qh-sheet-kicker', 'EDIT MODE · 数据纠错与词条维护'),
+    el('h2', 'qh-sheet-title', '修改模式'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.questEditRewards ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '关闭修改'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '防误触保护，保持只读与神秘盲盒状态'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.questEditRewards ? 'true' : 'false',
+          'data-edit-mode': 'off',
+        },
+        { click: () => switchEditMode(false) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.questEditRewards ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启修改'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '可在「委托板」调整已接取收益、「风物志」删除词条'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.questEditRewards ? 'true' : 'false',
+          'data-edit-mode': 'on',
+        },
+        { click: () => switchEditMode(true) },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '开启后，已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。',
+    ),
+  ]);
+
   if (compact) {
-    return el('div', 'qh-mobile-scroll qh-pocket-settings', [entryGroup, verGroup]);
+    return el('div', 'qh-mobile-scroll qh-pocket-settings', [entryGroup, editGroup, verGroup]);
   }
 
   return el('div', 'qh-spread qh-spread--settings', [
     el('section', 'qh-page-sheet qh-page-left', [entryGroup]),
     el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
-    el('section', 'qh-page-sheet qh-page-right', [verGroup]),
+    el('section', 'qh-page-sheet qh-page-right', [
+      el('div', 'qh-setting-stack', [verGroup, editGroup]),
+    ]),
   ]);
 }
 
@@ -1957,29 +1988,13 @@ function render(options = {}) {
       diarySignature: '',
     };
     const regionDisplay = qb.regionName || qb.boardRegionName || '未识别区域';
-    const localEntries = Array.isArray(qb.aftermath?.localEntries) ? qb.aftermath.localEntries : [];
-    const worldEntries = Array.isArray(qb.aftermath?.worldEntries) ? qb.aftermath.worldEntries : [];
-    const editableAccepted = typeof qb.counts?.editableAccepted === 'number'
-      ? qb.counts.editableAccepted
-      : (qb.items || []).filter((x) => x.accepted && !x.fromFormalOnly).length;
-    const canEditMode = editableAccepted > 0 || localEntries.length > 0 || worldEntries.length > 0;
-    if (!canEditMode) {
-      ui.questEditRewards = false;
-      ui.confirmDeleteTrait = '';
-    }
 
     if (ui.activeTab === 'lore') {
       view = renderLoreView(qb, {
         regionDisplay,
         editMode: ui.questEditRewards,
-        canEditMode,
         confirmDeleteTrait: ui.confirmDeleteTrait,
         compact,
-        onToggleEditMode: () => {
-          ui.questEditRewards = !ui.questEditRewards;
-          if (!ui.questEditRewards) ui.confirmDeleteTrait = '';
-          render();
-        },
         onToggleConfirm: (uid) => {
           ui.confirmDeleteTrait = uid;
           render();
@@ -2013,7 +2028,7 @@ function render(options = {}) {
     } else if (ui.activeTab === 'settings') {
       view = renderSettingsView({ compact });
     } else {
-      view = renderBoardView(stateNow, qb, { regionDisplay, canEditMode, compact });
+      view = renderBoardView(stateNow, qb, { regionDisplay, compact });
     }
   } catch (error) {
     console.error('[任务助手] 页面渲染失败：', error);
