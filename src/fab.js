@@ -139,6 +139,26 @@ const FAB_CSS = `
   );
   box-shadow: -1px 0 1px rgba(24, 13, 6, 0.45);
 }
+#${FAB_ID}.is-theme-dark .qh-fab-book {
+  background: linear-gradient(155deg, #27201a 0%, #181310 54%, #0c0907 100%);
+  border-color: rgba(201, 157, 86, 0.46);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.72),
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    1px 1px 0 rgba(231, 201, 138, 0.16) inset,
+    -2px 0 3px rgba(0, 0, 0, 0.6) inset;
+}
+#${FAB_ID}.is-theme-dark .qh-fab-spine {
+  background: linear-gradient(90deg, #0b0806 0%, #201a15 55%, #0b0806 100%);
+  border-right-color: rgba(201, 157, 86, 0.24);
+}
+#${FAB_ID}.is-theme-dark .qh-fab-pages {
+  background: repeating-linear-gradient(
+    90deg,
+    #4c4338 0 1px,
+    #312b24 1px 2px
+  );
+}
 #${FAB_ID} .qh-fab-clasp {
   display: block;
   width: 24px;
@@ -496,6 +516,9 @@ export function mountFab(doc, win, { onOpen } = {}) {
     },
     setMotionEnabled(enabled) {
       btn.classList.toggle('is-no-motion', !enabled);
+    },
+    setTheme(theme) {
+      btn.classList.toggle('is-theme-dark', theme === 'dark');
     },
     destroy() {
       destroyed = true;

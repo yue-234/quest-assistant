@@ -22,6 +22,7 @@ import { mountFab } from './fab.js';
 import { mountWand } from './wand.js';
 import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
+import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
@@ -88,7 +89,9 @@ export function start() {
   let lastUnread = false;
   let entryMode = readEntryMode(host.readStorage);
   let motionEnabled = readMotionEnabled(host.readStorage);
+  let themePref = readThemePref(host.readStorage);
   let entryControl = null;
+  const resolvedTheme = () => resolveTheme(themePref, typeof win.matchMedia === 'function' ? (q) => win.matchMedia(q) : null);
 
   const toast = (message, kind = 'error') => {
     const t = win.toastr;
@@ -220,6 +223,10 @@ export function start() {
         motionEnabled = !!enabled;
         entryControl?.setMotionEnabled?.(motionEnabled);
       };
+      panel.onThemeChange = (nextPref, resolved) => {
+        themePref = normalizeThemePref(nextPref);
+        entryControl?.setTheme?.(resolved || resolvedTheme());
+      };
       panel.onUnreadSync = () => syncEntryUnread();
       panel.getScriptMeta = getScriptMeta;
       panel.onScriptRefChange = async (nextRef) => {
@@ -317,6 +324,7 @@ export function start() {
     entryControl.setHidden(panelOpened);
     entryControl.setUnread(lastUnread);
     entryControl.setMotionEnabled?.(motionEnabled);
+    entryControl.setTheme?.(resolvedTheme());
     return entryMode;
   };
 
@@ -364,6 +372,27 @@ export function start() {
 
   mountActiveEntry(entryMode);
   syncEntryUnread();
+
+  if (typeof win.matchMedia === 'function') {
+    const darkMedia = win.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = () => {
+      if (themePref !== THEME_PREFS.AUTO) return;
+      const resolved = resolvedTheme();
+      entryControl?.setTheme?.(resolved);
+      try {
+        frame?.contentWindow?.questHelperPanel?.syncTheme?.(themePref);
+      } catch {
+        /* 忽略 */
+      }
+    };
+    if (typeof darkMedia.addEventListener === 'function') {
+      darkMedia.addEventListener('change', onSchemeChange);
+      stops.push(() => darkMedia.removeEventListener('change', onSchemeChange));
+    } else if (typeof darkMedia.addListener === 'function') {
+      darkMedia.addListener(onSchemeChange);
+      stops.push(() => darkMedia.removeListener(onSchemeChange));
+    }
+  }
 
   // TavernHelper 的 eventOn / tavern_events 按脚本 iframe 注入在当前作用域 globalThis 上
   const events = globalThis.tavern_events || win.tavern_events || (win.parent && win.parent.tavern_events);
@@ -645,6 +674,18 @@ export function start() {
       const next = writeEntryMode(host.writeStorage, mode);
       mountActiveEntry(next);
       return next;
+    },
+    getThemePref: () => themePref,
+    setThemePref: (pref) => {
+      themePref = writeThemePref(host.writeStorage, pref);
+      const resolved = resolvedTheme();
+      entryControl?.setTheme?.(resolved);
+      try {
+        frame?.contentWindow?.questHelperPanel?.syncTheme?.(themePref);
+      } catch {
+        /* 忽略 */
+      }
+      return themePref;
     },
     getScriptMeta,
   };

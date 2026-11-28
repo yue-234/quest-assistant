@@ -19,6 +19,7 @@ import { commit, generating, replySettleRemainingMs } from './commit.js';
 import * as host from './host.js';
 import { ENTRY_MODES, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled, writeMotionEnabled } from './motionPref.js';
+import { THEME_PREFS, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import {
   BASELINE_SCRIPT_TAG,
   DEFAULT_SCRIPT_REF,
@@ -60,6 +61,7 @@ const ui = {
   confirmDeleteTrait: '',
   entryMode: ENTRY_MODES.FAB,
   motionEnabled: true,
+  themePref: THEME_PREFS.LIGHT,
   latestTag: '',
   latestTagState: 'idle',
   latestCheckedAt: 0,
@@ -1401,6 +1403,35 @@ function switchMotionPref(enabled) {
   }
 }
 
+function applyTheme(pref = ui.themePref) {
+  const resolved = resolveTheme(pref, typeof window !== 'undefined' ? window.matchMedia?.bind(window) : null);
+  if (root) root.dataset.theme = resolved;
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.dataset.qhTheme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+  }
+  return resolved;
+}
+
+function switchThemePref(nextPref) {
+  const normalized = writeThemePref(host.writeStorage, nextPref);
+  const changed = normalized !== ui.themePref;
+  ui.themePref = normalized;
+  const resolved = applyTheme(normalized);
+  if (typeof app?.onThemeChange === 'function') {
+    app.onThemeChange(normalized, resolved);
+  }
+  render();
+  if (changed) {
+    const label = normalized === THEME_PREFS.DARK
+      ? '已切换为「暮夜炭纸」暗色皮肤'
+      : (normalized === THEME_PREFS.AUTO
+        ? `已设为「跟随系统」皮肤（当前：${resolved === THEME_PREFS.DARK ? '暗色' : '浅色'}）`
+        : '已切换为「暖昼羊皮」浅色皮肤');
+    toast(label, 'ok');
+  }
+}
+
 function renderSettingsView({ compact }) {
   const meta = getVersionMeta();
   const verVal = ui.verDraftText !== null
@@ -1408,8 +1439,67 @@ function renderSettingsView({ compact }) {
     : (meta.overrideRef || meta.loadedRef || meta.defaultRef);
 
   const entryGroup = el('section', 'qh-setting-group', [
-    el('div', 'qh-sheet-kicker', 'ENTRY & MOTION · 入口与翻页动效'),
+    el('div', 'qh-sheet-kicker', 'APPEARANCE & ENTRY · 外观与入口偏好'),
     el('h2', 'qh-sheet-title', '外观与入口偏好'),
+    el('div', 'qh-setting-label', '手记皮肤主题'),
+    el('div', 'qh-setting-choices qh-setting-choices--3', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.LIGHT ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-light', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '暖昼羊皮'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '胡桃皮框与暖米羊皮纸'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.LIGHT ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.LIGHT,
+        },
+        { click: () => switchThemePref(THEME_PREFS.LIGHT) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.DARK ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-dark', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '暮夜炭纸'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '黑曜皮面与暗炭纸，夜间护眼'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.DARK ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.DARK,
+        },
+        { click: () => switchThemePref(THEME_PREFS.DARK) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.AUTO ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-auto', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '跟随系统'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '随设备深浅模式自动切换'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.AUTO ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.AUTO,
+        },
+        { click: () => switchThemePref(THEME_PREFS.AUTO) },
+      ),
+    ]),
+    el('div', 'qh-setting-divider'),
     el('div', 'qh-setting-label', '面板入口位置'),
     el('div', 'qh-setting-choices', [
       el(
@@ -2080,11 +2170,13 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.entryMode = readEntryMode(host.readStorage);
     ui.motionEnabled = readMotionEnabled(host.readStorage);
+    ui.themePref = readThemePref(host.readStorage);
     ui.verDraftText = null;
     if (ui.activeTab === 'settings') {
       ui.activeTab = ui.prevTab || 'board';
     }
     root.classList.toggle('qh-no-motion', !ui.motionEnabled);
+    applyTheme(ui.themePref);
     root.classList.add('qh-open');
 
     const room = root.querySelector('.qh-room');
@@ -2217,6 +2309,15 @@ app = {
       if (toastEl) toastEl.className = 'qh-toast';
     }
   },
+
+  syncTheme(pref) {
+    ui.themePref = pref !== undefined ? writeThemePref(null, pref) : readThemePref(host.readStorage);
+    const resolved = applyTheme(ui.themePref);
+    if (root && root.classList.contains('qh-open') && ui.activeTab === 'settings') {
+      render();
+    }
+    return resolved;
+  },
 };
 
 window.questHelperPanel = app;
@@ -2231,7 +2332,9 @@ export function mount(options = {}) {
   root = buildShell();
   ui.entryMode = readEntryMode(host.readStorage);
   ui.motionEnabled = readMotionEnabled(host.readStorage);
+  ui.themePref = readThemePref(host.readStorage);
   root.classList.toggle('qh-no-motion', !ui.motionEnabled);
+  applyTheme(ui.themePref);
   container.append(root);
   if (!mounted) {
     document.addEventListener('keydown', (e) => {
@@ -2268,6 +2371,22 @@ export function mount(options = {}) {
     };
     window.addEventListener('resize', onViewportChange);
     window.visualViewport?.addEventListener('resize', onViewportChange);
+
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSchemeChange = () => {
+        if (ui.themePref !== THEME_PREFS.AUTO) return;
+        const resolved = applyTheme(ui.themePref);
+        if (typeof app?.onThemeChange === 'function') {
+          app.onThemeChange(ui.themePref, resolved);
+        }
+      };
+      if (typeof darkMedia.addEventListener === 'function') {
+        darkMedia.addEventListener('change', onSchemeChange);
+      } else if (typeof darkMedia.addListener === 'function') {
+        darkMedia.addListener(onSchemeChange);
+      }
+    }
 
     mounted = true;
   }

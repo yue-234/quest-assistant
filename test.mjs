@@ -74,6 +74,14 @@ import {
   readMotionEnabled,
   writeMotionEnabled,
 } from './src/motionPref.js';
+import {
+  THEME_PREFS,
+  THEME_PREF_KEY,
+  normalizeThemePref,
+  resolveTheme,
+  readThemePref,
+  writeThemePref,
+} from './src/themePref.js';
 import { mountFab } from './src/fab.js';
 import { mountWand } from './src/wand.js';
 import {
@@ -5082,6 +5090,10 @@ test('前端手记配置与牛皮书悬浮入口：motionPref、mountFab 丝带�
   assert.equal(btn.classList.contains('has-unread'), true);
   fab.setMotionEnabled(false);
   assert.equal(btn.classList.contains('is-no-motion'), true);
+  fab.setTheme('dark');
+  assert.equal(btn.classList.contains('is-theme-dark'), true);
+  fab.setTheme('light');
+  assert.equal(btn.classList.contains('is-theme-dark'), false);
   fab.setHidden(true);
   assert.equal(btn.classList.contains('is-hidden'), true);
   btn.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() {} });
@@ -5100,6 +5112,49 @@ test('前端手记配置与牛皮书悬浮入口：motionPref、mountFab 丝带�
   assert.match(panelCss, /max-height:\s*540px.*orientation:\s*landscape/s);
   assert.doesNotMatch(panelJs, /isRace|⚡\s*多方竞速|⚡竞速/);
   assert.doesNotMatch(`${panelCss}\n${panelJs}\n${panelViewsJs}`, /UNNCore|unn-core-studio|unn-core-fab/);
+});
+
+test('暗色皮肤主题：themePref 归一化/持久化/系统解析与面板/FAB 暗色规则完整接入', () => {
+  const mem = new Map();
+  const read = (k) => (mem.has(k) ? mem.get(k) : null);
+  const write = (k, v) => mem.set(k, String(v));
+
+  assert.equal(THEME_PREF_KEY, 'quest_helper_theme_v1');
+  assert.equal(normalizeThemePref(''), THEME_PREFS.LIGHT);
+  assert.equal(normalizeThemePref('unknown'), THEME_PREFS.LIGHT);
+  assert.equal(normalizeThemePref('DARK'), THEME_PREFS.DARK);
+  assert.equal(normalizeThemePref('auto'), THEME_PREFS.AUTO);
+  assert.equal(normalizeThemePref('system'), THEME_PREFS.AUTO);
+
+  assert.equal(readThemePref(read), THEME_PREFS.LIGHT);
+  assert.equal(writeThemePref(write, 'dark'), THEME_PREFS.DARK);
+  assert.equal(mem.get(THEME_PREF_KEY), 'dark');
+  assert.equal(readThemePref(read), THEME_PREFS.DARK);
+  assert.equal(writeThemePref(write, 'auto'), THEME_PREFS.AUTO);
+  assert.equal(readThemePref(read), THEME_PREFS.AUTO);
+
+  assert.equal(resolveTheme('dark', () => ({ matches: false })), THEME_PREFS.DARK);
+  assert.equal(resolveTheme('light', () => ({ matches: true })), THEME_PREFS.LIGHT);
+  assert.equal(resolveTheme('auto', () => ({ matches: true })), THEME_PREFS.DARK);
+  assert.equal(resolveTheme('auto', () => ({ matches: false })), THEME_PREFS.LIGHT);
+  assert.equal(resolveTheme('auto', null), THEME_PREFS.LIGHT);
+
+  const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  const panelJs = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  const runtimeJs = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
+  const fabJs = fs.readFileSync(path.join(__dirname, 'src/fab.js'), 'utf8');
+
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]/);
+  assert.match(panelCss, /html\[data-qh-theme="dark"\]\s*\{\s*color-scheme:\s*dark;/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-clipping-card/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-receipts-slot/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-setting-choice/);
+  assert.match(panelJs, /data-theme-pref/);
+  assert.match(panelJs, /switchThemePref/);
+  assert.match(runtimeJs, /onThemeChange/);
+  assert.match(runtimeJs, /getThemePref/);
+  assert.match(runtimeJs, /setThemePref/);
+  assert.match(fabJs, /is-theme-dark/);
 });
 
 test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角任务日记（零历史回喂）', () => {
