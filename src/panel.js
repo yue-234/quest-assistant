@@ -1418,7 +1418,7 @@ async function applyScriptRef(rawRef) {
   }
   const normalized = normalizeScriptRef(rawRef);
   if (!normalized) {
-    toast('请输入有效的版本号（如 v2.0.1 或 main）', 'err');
+    toast('请输入有效的版本号（如 v2.0.2 或 main）', 'err');
     return;
   }
   const defaultRef = meta.defaultRef || DEFAULT_SCRIPT_REF;

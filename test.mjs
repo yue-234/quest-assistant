@@ -2952,6 +2952,7 @@ test(`构建产物 ⭐粘这个-任务助手脚本.js、.txt、dist/quest-assist
   assert.match(code, /quest-helper-wand-item/);
   assert.match(code, /quest_helper_entry_mode_v1/);
   assert.match(code, /quest_helper_theme_v1/);
+  assert.match(code, /quest_helper_reward_display_v1/);
   assert.match(code, /quest_helper_script_ref_v1/);
   assert.match(code, /v1\.4\.0/);
   assert.match(code, new RegExp(SCRIPT_VERSION.replace(/\./g, '\\.')));
