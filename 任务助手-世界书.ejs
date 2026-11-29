@@ -8,7 +8,7 @@ const _emitUpdate = _wbRole !== 'plot';
 // 项目地址：https://github.com/yue-234/quest-assistant
 // 下面 @data 一段与 src/data.js 的 DATA 保持同一份口径。
 // @data-begin
-const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":1,"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":1,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14}};
+const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":2,"storyRaceAdvanceDays":3,"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":1,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14}};
 // @data-end
 
 const _int = (v) => { const m = String(v ?? '').replace(/[,，]/g, '').match(/-?\d+/); return m ? Number(m[0]) : 0; };
@@ -938,7 +938,8 @@ for (let i = _chatList.length - 1; i >= 0 && _scanMsgs.length < 2; i -= 1) {
 const _lastMsgRaw = _scanMsgs.join('\n');
 const _lastMsgNorm = _stripTaskTitle(_lastMsgRaw);
 const _storyAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyAdvanceDays)) || 5;
-const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 1;
+const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 2;
+const _storyRaceAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyRaceAdvanceDays)) || 3;
 const _populatedLocRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)/;
 const _populatedEndRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 const _isolatedLocRe = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|峡谷|墓穴|地宫|地下城|古墓|禁地|荒原|山谷|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
@@ -1160,9 +1161,11 @@ const _qbItems = _qbRawList
         ? Math.max(0, _curDayOrd - lastEvolveOrd)
         : 0;
       const stagedSameDay = stagedOrd !== null && _curDayOrd !== null && stagedOrd >= _curDayOrd;
-      raceNewTick = !stagedFailClose && !stagedSameDay && (_qbRegionChanged || idleDays >= _raceAdvanceDays);
+      const raceDueDays = cat === '剧情任务' ? _storyRaceAdvanceDays : _raceAdvanceDays;
+      const raceRegionTrigger = _qbRegionChanged && cat !== '剧情任务';
+      raceNewTick = !stagedFailClose && !stagedSameDay && (raceRegionTrigger || idleDays >= raceDueDays);
       if (raceNewTick) {
-        advanceReason = _qbRegionChanged ? '竞速跨区' : `竞速搁置 ${idleDays} 天`;
+        advanceReason = raceRegionTrigger ? '竞速跨区' : `竞速搁置 ${idleDays} 天`;
       } else if (hasStagedRace && !_isIsolatedLoc) {
         advanceReason = '竞速待揭晓';
       }

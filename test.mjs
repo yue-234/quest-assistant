@@ -5403,7 +5403,8 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const updateSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
   const chat2 = [{ is_user: true, mes: '继续前进' }, { is_user: false, mes: '四周寂静无声' }];
 
-  assert.equal(DATA.questBoard.raceAdvanceDays, 1);
+  assert.equal(DATA.questBoard.raceAdvanceDays, 2);
+  assert.equal(DATA.questBoard.storyRaceAdvanceDays, 3);
 
   // 1) gatingIdle 0 字节增量：写入历史 任务日记 / 待阅回执 / 竞速暂存 时 plot 与 update 均 0 增量且 < 2200 字符
   const idleBase = {
@@ -5474,26 +5475,26 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   });
 
   for (const isoLoc of ['铁炉堡-旧城区-地牢', '艾尔登大陆-黑石地下城', '白港镇-南郊荒野']) {
-    const isoUpd = renderEjs(makeRaceStat(isoLoc, '复兴纪元488年-6月-11日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
+    const isoUpd = renderEjs(makeRaceStat(isoLoc, '复兴纪元488年-6月-12日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
     assertCleanOutput(isoUpd, `race-iso-${isoLoc}`);
     assert.match(isoUpd, /疑似与外界隔绝的区域，按正文实际场景判断/);
     assert.match(isoUpd, /隔绝暂存Patch/);
     assert.doesNotMatch(isoUpd, /无来源报点|请结合实际场景判断|有份量的|人设口吻|第三人称战报/);
   }
 
-  // 同日隔绝防双扣：若 最近演化日 已为今日（6月-11日），即使位于黑石地下城（跨区域名）也不再重复演进
+  // 同日隔绝防双扣：若 最近演化日 已为今日（6月-12日），即使位于黑石地下城（跨区域名）也不再重复演进
   const sameDayIso = renderEjs(
-    makeRaceStat('艾尔登大陆-黑石地下城', '复兴纪元488年-6月-11日', {
-      竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-11日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
+    makeRaceStat('艾尔登大陆-黑石地下城', '复兴纪元488年-6月-12日', {
+      竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-12日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
     }),
     { chat: chat2, lastUserMessageId: 1, source: updateSrc },
   );
   assert.doesNotMatch(sameDayIso, /待演进:竞速/);
 
-  // 多日隔绝保留前日风声数组：6月-12日仍在铁炉堡-旧城区-地牢时，隔绝暂存Patch 保留前日风声数组且不覆写
+  // 多日隔绝保留前日风声数组：6月-14日仍在铁炉堡-旧城区-地牢时，隔绝暂存Patch 保留前日风声数组且不覆写
   const day2Iso = renderEjs(
-    makeRaceStat('铁炉堡-旧城区-地牢', '复兴纪元488年-6月-12日', {
-      竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-11日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
+    makeRaceStat('铁炉堡-旧城区-地牢', '复兴纪元488年-6月-14日', {
+      竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-12日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
     }),
     { chat: chat2, lastUserMessageId: 1, source: updateSrc },
   );
@@ -5501,8 +5502,8 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.match(day2Iso, /新增环境侧面风声/);
 
   // 回到可流通环境（荒野-商队驿站）：flush 释放暂存失效 + 清暂存Patch；plot 零加粗输出竞速风声
-  const returnStat = makeRaceStat('铁炉堡-旧城区-商队驿站', '复兴纪元488年-6月-11日', {
-    竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-11日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
+  const returnStat = makeRaceStat('铁炉堡-旧城区-商队驿站', '复兴纪元488年-6月-12日', {
+    竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-12日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
   });
   const returnPlot = renderEjs(returnStat, { chat: chat2, lastUserMessageId: 1, source: plotSrc });
   const returnUpd = renderEjs(returnStat, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
@@ -5512,10 +5513,23 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.match(returnUpd, /失效Patch.*"path":\s*"\/事件\/任务情报板\/已失效"/);
   assert.match(returnUpd, /清暂存Patch.*"op":\s*"remove",\s*"path":\s*"\/事件\/任务情报板\/竞速暂存"/);
 
+  // 分级竞速节奏：本地主线 1 天不误扣（2 天才扣）；跨城剧情任务 2 天及正常跨区换城均不秒扣，满 3 天才触发竞速搁置
+  const localDay1NoHit = renderEjs(makeRaceStat('铁炉堡-旧城区', '复兴纪元488年-6月-11日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
+  assert.doesNotMatch(localDay1NoHit, /待演进:竞速/);
+  const storyRaceStat = (loc, day) => {
+    const st = makeRaceStat(loc, day);
+    st['事件']['任务情报板']['列表'][0]['类别'] = '剧情任务';
+    return st;
+  };
+  const storyCrossDay2NoHit = renderEjs(storyRaceStat('暮林城-旅馆', '复兴纪元488年-6月-12日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
+  assert.doesNotMatch(storyCrossDay2NoHit, /待演进:竞速/, '跨城剧情任务正常跨区且未满 3 天时不应秒扣竞速');
+  const storyDay3Hit = renderEjs(storyRaceStat('暮林城-旅馆', '复兴纪元488年-6月-13日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
+  assert.match(storyDay3Hit, /待演进:竞速搁置 3 天/);
+
   // 3) 【假象余震】【多方竞速】一阶段 40% 软保护（5 栏最多 2 栏非核心）+ 触顶回城 warningOnly 仍补发未公开暂存的 失效Patch + plot 盲演不泄密
   const asRaceStat = makeRaceStat(
     '铁炉堡-商业街',
-    '复兴纪元488年-6月-13日',
+    '复兴纪元488年-6月-14日',
     {
       竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-12日', 待失效: [2, 3], 待揭晓风声: ['旧港仓连夜清空'] } },
     },
