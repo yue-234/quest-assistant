@@ -5543,6 +5543,12 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.doesNotMatch(diaryUpd, /历史隐私正文AAA111|历史隐私正文BBB222|旧续篇CCC333/);
   assert.match(diaryUpd, /"op":"insert","path":"\/事件\/任务情报板\/任务日记\/0\/续篇","value":\[/);
   assert.match(diaryUpd, /"op":"insert","path":"\/事件\/任务情报板\/任务日记\/1\/续篇\/-"/);
+  assert.match(diaryUpd, /最近已记：复兴纪元488年-6月-10日·已记主篇；续写Patch：/);
+  assert.match(diaryUpd, /最近已记：6月-11日·后续；续写Patch：/);
+  assert.match(diaryUpd, /已建主篇，不重复新建：《守门人风波》\(6月-11日·后续\)、《秘银争锋》\(复兴纪元488年-6月-10日·已记主篇\)/);
+  assert.match(diaryUpd, /按事件节点触发与防重，不按自然日设限/);
+  assert.match(diaryUpd, /常规移动、普通战斗、一般询问及普通采集交付支线不写日记/);
+  assert.doesNotMatch(diaryUpd, /请勿重复新建|揭破|推进至|隐藏隐情|尚未建过|赶路|打听|跑腿/);
   assert.match(returnUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
 });
 
@@ -6272,4 +6278,45 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
   };
   const petUpd = renderEjs(petDiaryStat, { chat: chat2, lastUserMessageId: 1, geoData: redhillGeo, source: dual.entries['1'].content });
   assert.match(petUpd, /变形、宠物或伪装身份同行或见证/);
+
+  // 3) 静态审查加固：简介含「失败」不误判已失败、同槽位 claimed/lost 冲突时以 claimed 为准、无 key 细化不残留旧省键死循环
+  const auditHardeningStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-09月-02日-星期二-13:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: 'redhill_province',
+        区域: '红丘省',
+        已兑现: { q_clash: [1] },
+        已失效: { q_clash: [1] },
+        列表: [],
+      },
+    },
+  };
+  const prevWithClash = {
+    世界: auditHardeningStat.世界,
+    任务列表: { '护送失败者的商队': { 状态: '已完成', 进展: '[9月-2日] 已平安护送抵达风车镇' } },
+    事件: {
+      任务情报板: {
+        区域键: 'redhill_province',
+        区域: '红丘省',
+        列表: [{ id: 'q_clash', 类别: '本地主线', 等级: 'C', 标题: '护送失败者的商队', 简介: '一名失败商人委托的普通护送', 预期收益: ['护符 ×1'] }],
+      },
+    },
+  };
+  const clashRes = maintainQuestBoard(auditHardeningStat, { historyStats: [auditHardeningStat, prevWithClash], geoData: redhillGeo });
+  const clashState = readState(clashRes.stat, { geoData: redhillGeo });
+  assert.equal(clashState.questBoard.receipts[0].outcome, 'done');
+  assert.equal(clashState.questBoard.receipts[0].rewards[0].claimed, true);
+  assert.equal(clashState.questBoard.receipts[0].rewards[0].lost, false);
+  // 即使无 geoData、仅靠文本路径「红丘省-风车镇」细化时 region.key 为 normGeo('风车镇')，且再无 geoData 下不循环
+  assert.equal(hasPendingMaintenance(clashRes.stat, { historyStats: [auditHardeningStat, prevWithClash], geoData: redhillGeo }), false);
+
+  const rootProvGeo = {
+    places: [
+      { id: 'prov_root', name: '红丘省', labels: ['行省'], is_geographic: true, parent: '' },
+      { id: 'windmill_only', name: '风车镇', labels: ['城镇'], is_geographic: true, parent: 'prov_root' },
+    ],
+  };
+  assert.equal(isDirectProvinceChild({ key: 'windmill_only', name: '风车镇', raw: '风车镇' }, 'prov_root', '红丘省', rootProvGeo), true);
 });

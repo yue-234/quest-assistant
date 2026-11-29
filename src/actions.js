@@ -1230,23 +1230,24 @@ function buildReceiptRecord({
   const stageRumor = raceStage
     ? (Array.isArray(raceStage['待揭晓风声']) ? raceStage['待揭晓风声'][raceStage['待揭晓风声'].length - 1] : raceStage['待揭晓风声'])
     : '';
-  const reason = extractLastProgressClause(formal?.progress)
+  const failEvidenceReason = extractLastProgressClause(formal?.progress)
     || extractLastProgressClause(prevFormal?.progress)
-    || extractLastProgressClause(r['进展'] || r['动态'] || r['最新进展'] || r['简介'])
+    || extractLastProgressClause(r['进展'] || r['动态'] || r['最新进展'])
     || extractLastProgressClause(stageRumor);
+  const reason = failEvidenceReason || extractLastProgressClause(r['简介']);
 
   const statusText = text(formal?.status || prevFormal?.status || '').trim();
   const explicitDone = /(?:已完成|完成)/.test(statusText) && !FAILED_OR_CANCELED_RE.test(statusText);
-  const hasExplicitClaimed = rawRewards.some((rw, rwIdx) => {
+  const slotFlags = rawRewards.map((rw, rwIdx) => {
+    const slot = rwIdx + 1;
     const cleanText = cleanRewardText(rw) || rw;
     const compact = cleanText.replace(/\s+/g, '');
-    return CLAIMED_MARK_RE.test(rw) || claimedInfo.slots.has(rwIdx + 1) || claimedInfo.texts.has(compact);
+    const claimed = CLAIMED_MARK_RE.test(rw) || claimedInfo.slots.has(slot) || claimedInfo.texts.has(compact);
+    const explicitLost = LOST_MARK_RE.test(rw) || lostInfo.slots.has(slot) || lostInfo.texts.has(compact);
+    return { slot, cleanText, claimed, explicitLost };
   });
-  const hasExplicitLost = rawRewards.some((rw, rwIdx) => {
-    const cleanText = cleanRewardText(rw) || rw;
-    const compact = cleanText.replace(/\s+/g, '');
-    return LOST_MARK_RE.test(rw) || lostInfo.slots.has(rwIdx + 1) || lostInfo.texts.has(compact);
-  });
+  const hasExplicitClaimed = slotFlags.some((f) => f.claimed);
+  const hasExplicitLost = slotFlags.some((f) => !f.claimed && f.explicitLost);
 
   let outcomeLabel = '已完成';
   if (ABANDONED_STATUS_RE.test(statusText)) {
@@ -1259,29 +1260,20 @@ function buildReceiptRecord({
     outcomeLabel = '已失败';
   } else if (!hasExplicitClaimed && hasExplicitLost) {
     outcomeLabel = '已失败';
-  } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(reason)) {
+  } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(failEvidenceReason)) {
     outcomeLabel = '已失败';
   } else if (hasExplicitLost) {
     outcomeLabel = '折损结案';
   }
 
   const autoClaimFormal = Boolean(fromFormalOnly && outcomeLabel === '已完成');
-  const rewardsSummary = rawRewards.map((rawRw, rwIdx) => {
-    const slot = rwIdx + 1;
-    const cleanText = cleanRewardText(rawRw) || rawRw;
-    const compact = cleanText.replace(/\s+/g, '');
-    const explicitLost = LOST_MARK_RE.test(rawRw)
-      || lostInfo.slots.has(slot)
-      || lostInfo.texts.has(compact);
-    const claimed = CLAIMED_MARK_RE.test(rawRw)
-      || claimedInfo.slots.has(slot)
-      || claimedInfo.texts.has(compact)
-      || (autoClaimFormal && !explicitLost);
-    const lost = !claimed && explicitLost;
+  const rewardsSummary = slotFlags.map(({ slot, cleanText, claimed, explicitLost }) => {
+    const finalClaimed = claimed || (autoClaimFormal && !explicitLost);
+    const lost = !finalClaimed && explicitLost;
     return {
       栏号: slot,
       文本: cleanText,
-      状态: claimed ? 'claimed' : (lost ? 'lost' : 'open'),
+      状态: finalClaimed ? 'claimed' : (lost ? 'lost' : 'open'),
     };
   });
 
@@ -1909,6 +1901,7 @@ export function needsProvinceRegionRefine(stat, { geoData = null } = {}) {
   const boardKey = safeStr(board['区域键']).trim();
   const boardName = safeStr(board['区域']).trim();
   if (!boardKey && !boardName) return false;
+  if (boardName === region.name && (!region.key || boardKey === region.key)) return false;
   return isDirectProvinceChild(region, boardKey, boardName, geoData);
 }
 
@@ -1919,6 +1912,7 @@ export function refineProvinceRegion(stat, { geoData = null } = {}) {
   const next = draft(stat);
   const board = next['事件'][BOARD_KEY];
   if (region.key) board['区域键'] = region.key;
+  else delete board['区域键'];
   if (region.name) board['区域'] = region.name;
   return { stat: next, done: `已细化当前驻地区域至「${region.name || region.key}」` };
 }

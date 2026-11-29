@@ -79,7 +79,7 @@ const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群�
 const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
 const _settlementLabelRe = /^(?:城镇|城市|城邦|主城|王都|都市|村镇|村落|聚落|港口|要塞|学院|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
-const _provinceLabelRe = /(?:行省|省份|州|郡|自治区|地块|区域|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
+const _provinceLabelRe = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 const _geoData = (() => {
   try {
     if (typeof getLocalVar === 'function') {
@@ -178,18 +178,10 @@ const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
       const k = _normGeo(kr), n = _normGeo(nr);
       return places.find((p) => p && p.is_geographic !== false && ((k && _normGeo(p.id) === k) || (n && _normGeo(p.name) === n))) || null;
     };
-    const depthOf = (p) => {
-      let d = 0, cur = p;
-      const seen = new Set();
-      while (cur && cur.parent && !seen.has(cur.parent) && byId[cur.parent]) {
-        seen.add(cur.parent); cur = byId[cur.parent]; d += 1;
-      }
-      return d;
-    };
     const rPlace = findP(region.key, region.name);
     const bPlace = findP(bKeyRaw, bNameRaw);
     if (rPlace && bPlace && rPlace.id !== bPlace.id) {
-      return rPlace.parent === bPlace.id && depthOf(bPlace) >= 1 && _isProvincePlace(bPlace, bNameRaw || bPlace.name);
+      return rPlace.parent === bPlace.id && _isProvincePlace(bPlace, bNameRaw || bPlace.name);
     }
   }
   const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
@@ -969,11 +961,19 @@ const _isIsolatedLoc = (() => {
 const _diaryIndexMeta = _rawDiaryArr
   .map((entry, idx) => {
     const d = _obj(entry);
-    const dQuestId = _txt(d['任务id'] ?? d['任务ID'] ?? d['任务编号'] ?? d.questId ?? '').trim();
-    const dTitle = _stripBackendTags(_txt(d['标题'] ?? d.title).trim()) || _txt(d['标题'] ?? d.title).trim();
+    const dQuestId = _txt(d['任务id'] || d['任务ID'] || d['任务编号'] || d.questId).trim();
+    const dTitle = _stripBackendTags(_txt(d['标题'] || d.title).trim()) || _txt(d['标题'] || d.title).trim();
+    const rawSeq = d['续篇'];
+    const sequels = Array.isArray(rawSeq) ? rawSeq : (rawSeq && typeof rawSeq === 'object' ? [rawSeq] : []);
+    const lastSeq = sequels.length ? _obj(sequels[sequels.length - 1]) : null;
+    const rawLastDate = _txt(lastSeq ? (lastSeq['日期'] || lastSeq['结案日']) : (d['日期'] || d['结案日'])).trim();
+    const lastDate = _normalizeDay(rawLastDate) || rawLastDate;
+    const lastTag = _txt(lastSeq ? (lastSeq['标签'] || lastSeq['类型']) : (d['结局'] || d['终局'])).trim()
+      || (lastSeq ? '后续' : '已记主篇');
+    const lastNode = [lastDate, lastTag].filter(Boolean).join('·');
     const hasSequelKey = Object.prototype.hasOwnProperty.call(d, '续篇');
     const hasSequelArr = hasSequelKey && Array.isArray(d['续篇']);
-    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), hasSequelKey, hasSequelArr };
+    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), lastNode, hasSequelKey, hasSequelArr };
   })
   .filter((x) => x.questId || x.title);
 const _diaryCoreStopRe = /(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g;
@@ -1737,7 +1737,8 @@ const _diaryContinueHint = (it) => {
   const patch = it.diaryMeta.hasSequelArr
     ? JSON.stringify({ op: 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇/-`, value: sequelItem })
     : JSON.stringify({ op: it.diaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });
-  return `｜日记续写索引：${idx}（续写Patch：${patch}）`;
+  const nodeHint = it.diaryMeta.lastNode ? `最近已记：${it.diaryMeta.lastNode}；` : '';
+  return `｜日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
 };
 const _qbShowDiaryRule = _emitUpdate && (_qbHasTracked || _qbHasFormalOnlyActive || _qbItems.some((it) => it.mentioned));
 const _advTargetLabel = _hasNonRaceDue && _hasRaceDue
@@ -1851,8 +1852,13 @@ _%>
 <%- _ind %>    剧情追加: 剧情中 NPC 给出新委托或触发 `/任务列表` 新任务时不受参考配额限制，用 `insert` 追加至 `/事件/任务情报板/列表/-`（对象型用 `insert` 新键），已写 `/任务列表` 的保持同 `标题`<% if (_qbNeedGen) { %>；按下方对应体量的等级、栏位与字段规格补全<% } else { %>；按体量定级：剧情任务（C~S 级｜6 栏｜仅第 1 栏+1 档）、本地主线（D~S 级｜3 栏｜全栏原等级，未限定等级时二者常规最高为 A 级）、支线任务（D~B 级｜2 栏｜全栏原等级）；补全 `id`/`类别`/`等级`/`标题`/`方式`/`引导`/`地点`（单站）/`时限`/`摘要`（平实公开，不泄露真相与私下疑点）/`预期收益`，剧情与主线附隐藏 `真相`（并附 `更新日`）<% } %>
 <%- _ind %>    区域与世界词条: 保存在 `/事件/任务情报板/余波`，格式 `[绿/黄/红]【2~6字短标签】30~50字客观现状`（绿=利好稳定、黄=隐患波动、红=危机封锁）；只写当前可见实体变化（控制权、封锁、物价、环境、法令、商路等），禁止以 <user> 或冒险者为主语写战绩记录，禁止空泛描述。<% if (_qbNeedInitAftermathRule) { %>首次进入尚未记录词条的区域（初始化、跨区迁入或重扫且当前区域无词条）时，在生成任务列表前，先按当前世界书设定与近期剧情为当前区域默认写入 3 条常驻词条（分属不同维度，如商贸、治安、设施、环境、势力等，不复述待生成任务摘要，彼此逻辑自洽，不重复、不自相矛盾）；禁止 3 绿、3 黄、3 红（每区至少包含 2 种色阶），也不得每区机械套用 1 绿 1 黄 1 红，按各地实际繁荣度、秩序与局势做差异化组合（如安定商都偏 2 绿 1 黄或 2 绿 1 红，隐患较多的城镇偏 1 绿 2 黄或 2 黄 1 红，动荡前线偏 1 黄 2 红或 1 绿 2 红）。<% } %>`世界` 词条同样使用 `[绿/黄/红]` 色阶，不默认生成，仅剧情任务或重大剧情与事件链引发的跨大区或全大陆级重大后果允许写入或改写 `世界`（常驻每区与 `世界` 各自最多 <%- _maxAftermath %> 条，超出替换最旧项）。有明确截止期的短期活动、盛会、招生、临时戒严或短期灾害写为限时词条（额外叠加，不占常驻名额，每区与 `世界` 最多额外叠加 <%- _maxTempAftermath %> 条<% if (_qbNeedInitAftermathRule) { %>；当地正有短期活动时应先写满 3 条常驻词条，再额外追加 1~<%- _maxTempAftermath %> 条限时词条<% } %>），格式 `[绿/黄/红][至YYYY年-M月-D日]【2~6字短标签】30~50字客观现状`，到期自动失效移除。剧情任务、本地主线（完结、失败或搁置恶化）或非任务的重大剧情与事件链变故（如敌对势力袭击城镇、灾害、政变、控制权变更等）产生实质变化时，无论停留当地还是返回旧区域，都可以即时新增、改写或移除对应区域词条，并随局势同步升降色阶（恶化转黄或升红，好转降黄或转绿；本地主线按具体城市或区域名归档；支线任务与日常琐事不改写词条）；重大任务完结写入 `[绿]` 词条时，如果 `真相` 留有受损势力或权力真空，可在对应区域同步写入 1 条 `[黄]` 隐患词条。<% if (_qbNeedRevisitAftermathRule) { %>返回已有词条的旧区域时：离开满 <%- _regionRevisitDays %> 天时，可根据期间剧情与局势演进或改写 1 条词条（没有明显变化时保持不变）；离开不足 <%- _regionRevisitDays %> 天时不得无故改动词条，但如果期间已有明确剧情变故、已到期的预告事件（如预告的袭击、灾害、政变等）或任务后果实际波及该区域，仍按剧情改写对应词条。<% } %><% if (!_hasQb) { %>首次初始化整板时，将首批词条直接写入下方 `insert /事件/任务情报板` 的 `余波` 字段中，不再单独 `insert /事件/任务情报板/余波`<% } else if (!_hasAftermath) { %>首次写入用 `{ "op": "insert", "path": "/事件/任务情报板/余波", "value": { "<区域名或世界>": ["[绿/黄/红]【短标签】..."] } }`（同轮多键合并写入同一对象）<% } else { %>对已有区域键用 `replace`、新区域键用 `insert` 更新 `/事件/任务情报板/余波/<区域名或世界>`<% } %>
 <%- _ind %>    路径: <% if (!_hasQb) { %>`/事件/任务情报板` 未创建，用 `{ "op": "insert", "path": "/事件/任务情报板", "value": { "区域键": <%- JSON.stringify(_region.key || 'unknown') %>, "区域": <%- JSON.stringify(_region.name || '当前区域') %>, "更新日": <%- JSON.stringify(_day) %>,<% if (_day) { %> "区域访问日": { <%- JSON.stringify(_visitRegionKey) %>: <%- JSON.stringify(_day) %> },<% } %><% if (_qbNeedInitAftermathRule) { %> "余波": { <%- JSON.stringify(_visitRegionKey) %>: [ "[绿/黄/红]【短标签】..." ] },<% } %> "列表": [ ... ] } }`；**禁止对 `/事件` 执行 insert 或 replace**<% } else if (!_qbTouchBoard && _qbExistKeys.length > 0 && !_visitPatchHint) { %>仅按需更新 `/事件/任务情报板` 下对应子字段（保留其余全部控制键；**禁止整块覆写 `/事件` 或 `/事件/任务情报板`**）<% } else if (_qbMissKeys.length === 0) { %>分别用 `replace` 更新 `/事件/任务情报板` 下的 `区域键`<% if (_qbRegionChanged && _region.key) { %>（`<%- _region.key %>`）<% } %>、`区域`、`更新日`、`列表`（保留<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else if (_qbExistKeys.length === 0) { %>`/事件/任务情报板` 仅含控制字段，分别用 `insert` 写入 `/事件/任务情报板` 下的 `区域键`<% if (_region.key) { %>（`<%- _region.key %>`）<% } %>、`区域`、`更新日`、`列表`（保留<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else { %>对已存在键（<%- _qbExistKeys.map((k) => '`' + k + '`').join('、') %>）用 `replace`、对缺失键（<%- _qbMissKeys.map((k) => '`' + k + '`').join('、') %>）用 `insert` 更新 `/事件/任务情报板` 下对应字段<% if (_qbRegionChanged && _region.key) { %>（`区域键` 写 `<%- _region.key %>`）<% } %>（保留<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } %><% if (_visitPatchHint) { %>；同步区域访问日用 <%- _visitPatchHint %><% } %><% if (_qbMode === 'rescan' && _hasQb) { %>；重扫写入后同步执行 `{ "op": "remove", "path": "/事件/任务情报板/待重扫" }`<% } %>
-<% if (_qbShowDiaryRule) { _%>
-<%- _ind %>    任务日记: `剧情任务` 或 `本地主线` 结案（或遇到重大转折），以及重要的 `支线任务` 结案同轮，以 <user> 第一人称与当前角色性格、口吻静默写入 `/事件/任务情报板/任务日记`（<%- _hasDiaryArr ? '用 `insert` 追加到 `/事件/任务情报板/任务日记/-`' : '首次用 `insert` 创建 `/事件/任务情报板/任务日记` 数组；同轮首次写入多篇时合并放入同一个 `insert /事件/任务情报板/任务日记` 数组，不重复 `insert` 同一路径' %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录），对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`/`心情`/`正文`（80~160 字个人经历、心境、私下印象与察觉的异样）/`角注`（选填短句）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇
+<% if (_qbShowDiaryRule) {
+  const _recentDiaryTags = _diaryIndexMeta
+    .slice(-3)
+    .reverse()
+    .map((x) => `《${x.title || x.questId}》${x.lastNode ? `(${x.lastNode})` : ''}`);
+_%>
+<%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，以 <user> 第一人称与当前角色性格、口吻静默写入 `/事件/任务情报板/任务日记`：(1) `剧情任务` 或 `本地主线` 结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且满足以下至少一项：揭露隐情、改写区域余波词条或导致关键同伴关系重大变化。常规移动、普通战斗、一般询问及普通采集交付支线不写日记。主篇只建 1 次，同一事件节点禁止重复追记；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）。<%- _hasDiaryArr ? '新建主篇用 `insert` 追加到 `/事件/任务情报板/任务日记/-`' : '首次新建用 `insert` 创建 `/事件/任务情报板/任务日记` 数组；同轮首次写入多篇时合并放入同一个 `insert /事件/任务情报板/任务日记` 数组，不重复 `insert` 同一路径' %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`/`心情`/`正文`（80~160 字个人经历、心境、私下印象与察觉的异样）/`角注`（选填短句）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇<%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
 <% } _%>
 <% if (_qbNeedGen) { _%>
 <%- _ind %>  生成规格（品质与禁项沿用<任务与委托规则>；区域世界书已规定任务等级范围时优先按该范围生成，未限定时常规最高为 A 级；下列条数为参考配额，剧情追加不受上限限制）:

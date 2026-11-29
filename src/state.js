@@ -146,7 +146,7 @@ const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环
 const PROVINCE_REGION_SUFFIX = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const SETTLEMENT_NAME_SUFFIX = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
 const SETTLEMENT_LABEL_RE = /^(?:城镇|城市|城邦|主城|王都|都市|村镇|村落|聚落|港口|要塞|学院|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
-const PROVINCE_LABEL_RE = /(?:行省|省份|州|郡|自治区|地块|区域|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
+const PROVINCE_LABEL_RE = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 
 function isProvincePlace(place, fallbackName = '') {
   const name = text(place && place.name).trim() || text(fallbackName).trim();
@@ -165,18 +165,6 @@ function findPlaceByKeyOrName(places, keyRaw, nameRaw) {
     if ((k && normGeo(p.id) === k) || (n && normGeo(p.name) === n)) return p;
   }
   return null;
-}
-
-function geoPlaceDepth(byId, place) {
-  let d = 0;
-  let cur = place;
-  const seen = new Set();
-  while (cur && cur.parent && !seen.has(cur.parent) && byId[cur.parent]) {
-    seen.add(cur.parent);
-    cur = byId[cur.parent];
-    d += 1;
-  }
-  return d;
 }
 
 function normGeo(v) {
@@ -313,11 +301,7 @@ export function isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData
     const rPlace = findPlaceByKeyOrName(places, region.key, region.name);
     const bPlace = findPlaceByKeyOrName(places, boardKeyRaw, boardNameRaw);
     if (rPlace && bPlace && rPlace.id !== bPlace.id) {
-      return (
-        rPlace.parent === bPlace.id
-        && geoPlaceDepth(byId, bPlace) >= 1
-        && isProvincePlace(bPlace, boardNameRaw || bPlace.name)
-      );
+      return rPlace.parent === bPlace.id && isProvincePlace(bPlace, boardNameRaw || bPlace.name);
     }
   }
   const parsedBoard = resolveRegionText(boardNameRaw || boardKeyRaw, geoData);
