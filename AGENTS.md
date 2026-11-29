@@ -8,6 +8,7 @@
   - 构建、测试与 CDN 工具：[build.mjs](build.mjs)、[test.mjs](test.mjs)、[tools/purge-cdn.mjs](tools/purge-cdn.mjs)
   - 更新日志与文档：[CHANGELOG.md](CHANGELOG.md)、[README.md](README.md)、[使用说明.md](使用说明.md)
 - **提示词去古风与标准化（重要）**：编写、修改或审查 [任务助手-世界书.ejs](任务助手-世界书.ejs) 及任何模型提示词时，必须按 [prompt-style](.agents/skills/prompt-style/SKILL.md) 与 [提示词写作与古风清理](docs/archaic-wording-cleanup.md) 审校语体、文风、`<user>` 指代、变量契约与冗余表述。
+- **Token 估算口径**：估算世界书条目或提示词注入的 Token 消耗时，查阅 [Gemini 分词器与 Token 估算参考](docs/gemini-tokenizer-estimation.md)。
 - **配置口径同步**：[src/data.js](src/data.js) 中的 `DATA` 与 [任务助手-世界书.ejs](任务助手-世界书.ejs) 顶部的 `@data-begin` ~ `@data-end` 必须保持同一份口径。
 - **构建与发版节奏**：
   - 阶段性修改默认提交并推送到远端 `main` 分支，**不要擅自升版本号、重新打包交付物或打 Git Tag**，避免产生半成品发布包。
