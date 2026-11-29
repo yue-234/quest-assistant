@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-11-30
+
+### `v2.2.0`（`0203677` ~ 本次发版）
+
+> **兼容提示**：本版本同步更新了世界书条目与前端脚本，**需导入新版 `v2.2.0` 世界书（[命定任务助手世界书v2.2.0.json](命定任务助手世界书v2.2.0.json)）并升级脚本至 `v2.2.0`**。
+
+#### 重要更新
+- **【直属省镇同区延续细化与全大陆分区泛化】**（`0203677`、`96ac89b`、`59c38e5`）【需更新脚本】【需更新世界书】：
+  - 统一前后端省镇延续识别（[src/state.js](src/state.js) `isProvincePlace` / `isDirectProvinceChild` 与 [任务助手-世界书.ejs](任务助手-世界书.ejs) `_isProvincePlace` / `_isDirectProvinceChild`），支持从省级/大区级板（如 `红丘省`、诺斯加德地块、索伦蒂斯自治区/区域、精灵之森及沙漠绿洲区域等）直接进入下级聚落（如 `风车镇`）时延续原任务板与余波而不误触发跨区洗板；同时排除城镇/修道院/主城等聚落误判。
+  - 在 [src/actions.js](src/actions.js) 新增 `needsProvinceRegionRefine` / `refineProvinceRegion` 并接入 `maintainQuestBoard`，后台静默把粗粒度省区标注细化为直属下级聚落名，保证后续前往同省邻城时能准确触发换区。
+- **【原版 `/任务列表` 结案回执兜底与变形/宠物日记视角】**（`0203677`）：
+  - 在 [src/state.js](src/state.js) 与 [src/actions.js](src/actions.js) 打通未上墙原版 `/任务列表` 任务的 AI 隐式结案回执截获与奖励自动兑现归档（`formalEntriesOf`、`findAiRemovedClosedEntries`、`buildReceiptRecord`），修复仅走原版任务列表且被直接 `remove` 后手记既无结案展示又无记录的断档问题。
+  - 在 [任务助手-世界书.ejs](任务助手-世界书.ejs) `任务日记` 规则中明确包含 `<user>` 以变形、宠物或伪装身份同行或见证的重要任务，统一以 `<user>` 内心第一人称写入。
+- **【任务日记按事件节点防重与客观触发门槛】**（`59c38e5`）【需更新世界书】：
+  - 在 [任务助手-世界书.ejs](任务助手-世界书.ejs) 新增 `_diaryIndexMeta` 末节点摘要提取、`最近已记` 提示与末尾 `已建主篇，不重复新建` 摘要索引（严格受控于 `_qbShowDiaryRule`，零透传 `正文` 与 `角注`，`gatingIdle` 空闲回合保持 0 字节增量）。
+  - 明确 `重大转折`（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）与重要 `支线任务`（揭露隐情、改写区域余波词条或导致关键同伴关系重大变化）门槛；实行按事件节点防重、不按自然日设限，保障同一游戏日内推进到新转折或最终结案时仍可按 `续写Patch` 追加 `续篇`。
+
+#### 优化
+- **【语体标准化与去古风收口】**（`59c38e5`）：
+  - 按 [prompt-style](.agents/skills/prompt-style/SKILL.md) 清理新增日记与省区提示词中的口语及冗余词（详见 [docs/archaic-wording-cleanup.md](docs/archaic-wording-cleanup.md)），并经多轮 DS4.1f 连续接力及平实文风对比探针验证通过。
+
+#### 修复
+- **【静态审查加固与边界修复】**（`59c38e5`）：
+  - 修复 `refineProvinceRegion` 在无 `region.key` 时残留旧省 `区域键` 触发维护循环的问题，并移除 `geoPlaceDepth >= 1` 限制以兼容根层行省配置。
+  - 修复 `buildReceiptRecord` 因 `简介` 含失败字眼误判 `已失败` 及同槽位 `claimed`/`lost` 冲突时的终局判定不一致，同时强化世界书 `_diaryIndexMeta` 对单对象 `续篇` 与空日期/空标签的兼容回落。
+
+#### 其他
+- **【`v2.2.0` 正式打包发布】**（本次发版）【需更新脚本】【需更新世界书】：
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 `.ejs @version` 至 `v2.2.0`，运行 `node build.mjs` 生成全套前端脚本产物与 [命定任务助手世界书v2.2.0.json](命定任务助手世界书v2.2.0.json)，并同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
+
+---
+
 ## 2026-11-29
 
 ### `v2.1.2`（`9b9eff7` ~ 本次发版）
