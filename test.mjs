@@ -1444,9 +1444,9 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.match(out, /②多方筹码/);
   assert.match(out, /③未解代价/);
   assert.match(out, /采用三段式波折/);
-  assert.match(out, /多线轮换悬疑反转、灾变探索、护送破局等骨架/);
-  assert.match(out, /剧情任务只从悬疑反转、灾变探索、护送破局中轮换，不选多方竞速/);
-  assert.match(out, /仅限本地主线选用，不用于剧情任务；公开摘要与引导须流露竞争急切感/);
+  assert.match(out, /只从悬疑反转、灾变探索、护送破局三种骨架中轮换/);
+  assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
+  assert.match(out, /仅限本地主线选用，在公开摘要与引导中写明时间紧迫与他方争抢态势/);
   assert.match(out, /含 1 次认知偏差或利益取舍/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
@@ -5537,8 +5537,9 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const raceWindowStat = makeRaceStat('铁炉堡-广场', '复兴纪元488年-6月-10日');
   const raceWindowPlot = renderEjs(raceWindowStat, { chat: chat2, lastUserMessageId: 1, source: plotSrc });
   assert.equal((raceWindowPlot.match(/\*\*[^*]+\*\*/g) || []).length, 0);
-  assert.match(raceWindowPlot, /竞速窗口: 已跟踪或点名的「秘银争锋」已有他方争夺先机/);
-  assert.match(raceWindowPlot, /不报具体天数上限或失效栏号/);
+  assert.match(raceWindowPlot, /竞速窗口: 当前跟踪或点名的「秘银争锋」已有他方争夺先机/);
+  assert.match(raceWindowPlot, /不写出具体天数上限或失效栏号/);
+  assert.doesNotMatch(raceWindowPlot, /尚稳|乃至|失分|模糊安全预期/);
 
   // 3) 【假象余震】【多方竞速】一阶段 40% 软保护（5 栏最多 2 栏非核心）+ 触顶回城 warningOnly 仍补发未公开暂存的 失效Patch + plot 盲演不泄密
   const asRaceStat = makeRaceStat(
@@ -5583,9 +5584,9 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.match(diaryUpd, /已建主篇，不重复新建：《守门人风波》\(6月-11日·后续\)、《秘银争锋》\(复兴纪元488年-6月-10日·已记主篇\)/);
   assert.match(diaryUpd, /按事件节点触发与防重，不按自然日设限/);
   assert.match(diaryUpd, /常规移动、普通战斗、一般询问及普通采集交付支线不写日记/);
-  assert.match(diaryUpd, /失败或折损时需在第一人称视角内直接讲明卡在哪个环节、因何失手或被谁阻断/);
-  assert.match(diaryUpd, /失败或折损时填写直白复盘短句，点明本次问题所在/);
-  assert.doesNotMatch(diaryUpd, /请勿重复新建|揭破|推进至|隐藏隐情|尚未建过|赶路|打听|跑腿/);
+  assert.match(diaryUpd, /失败或折损时在第一人称视角内写明卡在哪个环节、为什么失手或被谁阻断/);
+  assert.match(diaryUpd, /失败或折损时必填复盘短句，点明本次问题所在/);
+  assert.doesNotMatch(diaryUpd, /请勿重复新建|揭破|推进至|隐藏隐情|尚未建过|赶路|打听|跑腿|因何|讲明/);
   assert.match(returnUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
 });
 
