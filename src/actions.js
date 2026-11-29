@@ -10,7 +10,7 @@ import {
   mergeRewardMapEntries, normalizeQuestRewards,
   CLAIMED_MARK_RE, LOST_MARK_RE,
   stripTaskTitle, matchFormalTask, extractHistoryStats, wasInHistoryFormalTasks,
-  isAftermathEntryExpired,
+  isAftermathEntryExpired, normalizeRawDiaryItems,
 } from './state.js';
 
 export { CORE_NAME, SPEAKER };
@@ -1837,6 +1837,25 @@ export function sweepClosedQuests(stat, current = {}) {
   return { stat: next, done: '已清理已完结的任务情报' };
 }
 
+/** 检测「任务日记」是否因首次写入 `任务日记/-` 等原因落成了非数组对象容器且含有效条目。 */
+export function hasMalformedDiaryContainer(stat) {
+  const board = boardNode(stat);
+  if (!Object.prototype.hasOwnProperty.call(board, '任务日记')) return false;
+  const raw = board['任务日记'];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  return normalizeRawDiaryItems(raw).length > 0;
+}
+
+/** 将非数组形态的「任务日记」静默归一化为标准数组，保证后续 `任务日记/-` 正常追加不覆盖。 */
+export function normalizeDiaryContainer(stat) {
+  if (!hasMalformedDiaryContainer(stat)) return { skip: true };
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  const items = normalizeRawDiaryItems(board['任务日记']).map((item) => JSON.parse(JSON.stringify(item)));
+  board['任务日记'] = items;
+  return { stat: next, done: '已规范化任务日记数组结构' };
+}
+
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
@@ -1847,6 +1866,7 @@ export function hasPendingMaintenance(
   if (hasClosedQuestLeftovers(stat, { chat, historyStats })) return true;
   const board = boardNode(stat);
   if (board['列表'] && needsQuestAcceptedRecord(stat)) return true;
+  if (hasMalformedDiaryContainer(stat)) return true;
   if (hasExpiredAftermath(stat)) return true;
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
   if (hasExpiredDirectorLeads(stat, { chatCount, chat })) return true;
@@ -1854,7 +1874,7 @@ export function hasPendingMaintenance(
   return false;
 }
 
-/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
+/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
   { floor, chatCount, chat, historyStats, lastIsAssistant } = {},
@@ -1882,6 +1902,13 @@ export function maintainQuestBoard(
   if (boardNode(cur)['列表'] && needsQuestAcceptedRecord(cur)) {
     cur = recordAcceptedQuests(cur).stat;
     changed = true;
+  }
+  if (hasMalformedDiaryContainer(cur)) {
+    const normRes = normalizeDiaryContainer(cur);
+    if (normRes && normRes.stat) {
+      cur = normRes.stat;
+      changed = true;
+    }
   }
   if (hasExpiredAftermath(cur)) {
     cur = sweepExpiredAftermath(cur).stat;

@@ -6080,3 +6080,74 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   assert.match(isoAll, /  隔绝留白:/, '单条目 all 模式在隔绝地城且存在 竞速暂存（即使本轮未到竞速演化）也应注入 隔绝留白');
   assert.doesNotMatch(isoAll, /井口传闻|暂存中暂存/);
 });
+
+test('任务日记容器容错与后台数组化自愈：兼容 { "-": {...} }、数字键对象与单条对象', () => {
+  const sampleDiary = {
+    任务id: 'plot_fengyu_01',
+    标题: '星辉平原的折光裂隙与旧纪元星骸',
+    类别: '剧情任务',
+    区域: '奥古斯提姆帝国',
+    日期: '复兴纪元488年-5月-31日',
+    结局: '完成（秘库折损止损结案）',
+    心情: '欣慰与坦然',
+    正文: '一天一夜的星夜兼程，总算赶在今晚大彗星升上天顶前陪西尔维娅回到了镜湖山谷。',
+    角注: '有亚伯拉罕家族和宫廷法师这枚联合金印在手，以后办事就更方便了。',
+  };
+
+  // 1) MVU 首次对不存在的父路径执行 insert /任务日记/- 生成的 { "-": {...} } 形态
+  const dashObjStat = {
+    世界: { 地点: '奥古斯提姆帝国', 时间: '复兴纪元488年-5月-31日-22:00' },
+    事件: {
+      任务情报板: {
+        区域键: '奥古斯提姆帝国',
+        区域: '奥古斯提姆帝国',
+        更新日: '复兴纪元488年-5月-31日',
+        任务日记: { '-': sampleDiary },
+        列表: [],
+      },
+    },
+  };
+  const stDash = readState(dashObjStat);
+  assert.equal(stDash.questBoard.diaryCount, 1);
+  assert.equal(stDash.questBoard.diaryEntries[0].questId, 'plot_fengyu_01');
+  assert.equal(stDash.questBoard.diaryEntries[0].title, '星辉平原的折光裂隙与旧纪元星骸');
+  assert.equal(stDash.questBoard.diaryEntries[0].note, sampleDiary.角注);
+
+  // 后台维护应检出并静默修复为标准数组，修复后不再重复触发
+  assert.equal(hasPendingMaintenance(dashObjStat), true);
+  const maintained = maintainQuestBoard(dashObjStat);
+  assert.equal(maintained.skip, undefined);
+  assert.equal(Array.isArray(maintained.stat.事件.任务情报板.任务日记), true);
+  assert.equal(maintained.stat.事件.任务情报板.任务日记.length, 1);
+  assert.equal(maintained.stat.事件.任务情报板.任务日记[0].标题, sampleDiary.标题);
+  assert.equal(hasPendingMaintenance(maintained.stat), false);
+
+  // 2) 单条对象形态（忘记套外层数组 []）
+  const singleObjStat = {
+    世界: { 地点: '奥古斯提姆帝国', 时间: '复兴纪元488年-5月-31日-22:00' },
+    事件: { 任务情报板: { 区域键: '奥古斯提姆帝国', 列表: [], 任务日记: sampleDiary } },
+  };
+  assert.equal(readState(singleObjStat).questBoard.diaryCount, 1);
+  const fixedSingle = maintainQuestBoard(singleObjStat);
+  assert.equal(Array.isArray(fixedSingle.stat.事件.任务情报板.任务日记), true);
+  assert.equal(fixedSingle.stat.事件.任务情报板.任务日记.length, 1);
+
+  // 3) 数字键对象形态（按数字升序还原顺序）
+  const numericObjStat = {
+    世界: { 地点: '奥古斯提姆帝国', 时间: '复兴纪元488年-5月-31日-22:00' },
+    事件: {
+      任务情报板: {
+        区域键: '奥古斯提姆帝国',
+        列表: [],
+        任务日记: {
+          '1': { 标题: '第二篇日记', 正文: '第二篇正文' },
+          '0': { 标题: '第一篇日记', 正文: '第一篇正文' },
+        },
+      },
+    },
+  };
+  const stNum = readState(numericObjStat);
+  assert.equal(stNum.questBoard.diaryCount, 2);
+  assert.equal(stNum.questBoard.diaryEntries[0].title, '第一篇日记');
+  assert.equal(stNum.questBoard.diaryEntries[1].title, '第二篇日记');
+});

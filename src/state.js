@@ -519,11 +519,40 @@ export function stripQuestBackendTags(raw) {
     .trim();
 }
 
-function parseDiaryEntries(rawDiary) {
-  if (!Array.isArray(rawDiary)) return [];
+function isDiaryItemRecord(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  return Boolean(
+    text(item['标题'] ?? item.title).trim()
+    || text(item['正文'] ?? item['内容'] ?? item.body).trim(),
+  );
+}
+
+/** 将数组、单条对象或对象映射形态（如 { "-": {...} } / { "0": {...} }）的原始任务日记统一提取为条目数组。 */
+export function normalizeRawDiaryItems(rawDiary) {
+  if (Array.isArray(rawDiary)) {
+    return rawDiary.filter((item) => isDiaryItemRecord(item));
+  }
+  if (!rawDiary || typeof rawDiary !== 'object') return [];
+  if (isDiaryItemRecord(rawDiary)) return [rawDiary];
+  const keys = Object.keys(rawDiary);
+  const allNumeric = keys.length > 1 && keys.every((k) => /^\d+$/.test(k));
+  const orderedKeys = allNumeric ? keys.slice().sort((a, b) => Number(a) - Number(b)) : keys;
   const out = [];
-  for (let idx = 0; idx < rawDiary.length; idx += 1) {
-    const item = rawDiary[idx];
+  for (const key of orderedKeys) {
+    const val = rawDiary[key];
+    if (isDiaryItemRecord(val)) {
+      out.push(val);
+    }
+  }
+  return out;
+}
+
+function parseDiaryEntries(rawDiary) {
+  const rawList = Array.isArray(rawDiary) ? rawDiary : normalizeRawDiaryItems(rawDiary);
+  if (!rawList.length) return [];
+  const out = [];
+  for (let idx = 0; idx < rawList.length; idx += 1) {
+    const item = rawList[idx];
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const r = obj(item);
     const title = text(r['标题'] ?? r.title).trim();
