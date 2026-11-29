@@ -1379,6 +1379,9 @@ const _qbHasStoryItem = _qbItems.some((it) => it.category === '剧情任务');
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
   : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
+const _qbBoardCatalogItems = _qbNeedResetList
+  ? []
+  : _qbItems.filter((it) => !it.accepted && !it.intent && !it.mentioned);
 const _qbNeedInitAftermathRule = (_qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'rescan') && _localAftermathShown.length === 0;
 const _qbNeedRevisitAftermathRule = _qbMode === 'relocate' && _localAftermathShown.length > 0;
 const _qbHasLocked = _qbItems.some((it) => it.intent);
@@ -1759,6 +1762,20 @@ const _removePatchHint = (it) => {
   if (_qbListIsArr) return `{ "op": "remove", "path": "/事件/任务情报板/列表/${it.rawIdx}" }`;
   return `{ "op": "remove", "path": ${JSON.stringify(`/事件/任务情报板/列表/${_escPtr(it.rawKey)}`)} }`;
 };
+const _renderBoardCatalog = (indent) => {
+  if (!_qbBoardCatalogItems.length) return '';
+  const head = `${indent}在板可接（本地委托沿用原标题与内容，不改名合并重编；按需带出不全抄，突发私事可另起）:`;
+  const rows = _qbBoardCatalogItems.map((it) => {
+    const t = _stripBackendTags(it.title) || it.title;
+    const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
+    const loc = it.location && it.location !== _region.name ? it.location : '';
+    const meta = [catShort, it.rank, loc, it.deadline ? `时限${it.deadline}` : ''].filter(Boolean).join('|');
+    const summary = it.summary || it.guide || '';
+    const guide = it.guide && it.summary && it.guide !== it.summary ? `｜引:${it.guide}` : '';
+    return `${indent}- [${meta}] ${t}${summary ? `：${summary}` : ''}${guide}`;
+  });
+  return `${[head, ...rows].join('\n')}\n`;
+};
 _%>
 <% if (!_emitUpdate) { _%>
 <任务情报板>
@@ -1810,6 +1827,7 @@ _%>
     - [<%- it.id %>｜<%- it.category %>｜<%- it.rank %>级｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %>
 <% }) _%>
 <% } _%>
+<% if (_qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog('  ') %><% } _%>
 <% if (_localAftermathShown.length || _worldAftermathShown.length) { _%>
   当前词条（持续生效的客观现状）:
 <% if (_localAftermathShown.length) { _%>
@@ -1957,6 +1975,7 @@ _%>
 <% } _%>
 <% }) _%>
 <% } _%>
+<% if (_emitPlot && !_qbNeedGen && _qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog(`${_ind}  `) %><% } _%>
 <% if (_qbNeedGen && _qbIgnored.length) { _%>
 <%- _ind %>  已忽略（不重复生成同类任务）: <%- _qbIgnored.join('、') %>
 <% } _%>

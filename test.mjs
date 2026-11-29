@@ -385,7 +385,7 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留剧情/已接取/
   assert.match(allDropUpdate, /当前没有需保留的旧任务，按当前区域全新生成/);
 });
 
-test('EJS 未接取冻结：未接取任务不演进且常规不展示给 AI，用户主动提及后按需透传', () => {
+test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透在板可接目录，用户主动提及后按需透传真相与收益', () => {
   const stat = {
     主角: { 等级: 5 },
     世界: { 地点: '白石镇', 时间: '复兴纪元488年-3月-16日-10:00' },
@@ -407,17 +407,23 @@ test('EJS 未接取冻结：未接取任务不演进且常规不展示给 AI，�
   assertCleanOutput(frozenOut, 'frozen');
   assert.match(frozenOut, /同区域常规停留/);
   assert.doesNotMatch(frozenOut, /待演进/);
-  assert.doesNotMatch(frozenOut, /白石暗潮/);
-  assert.doesNotMatch(frozenOut, /商队失联/);
+  // 常规长显仅输出无剧透的公开摘要目录，绝不泄露幕后真相与未兑现具体收益
+  assert.match(frozenOut, /在板可接（/);
+  assert.match(frozenOut, /白石暗潮：远方商路异动/);
+  assert.match(frozenOut, /商队失联/);
+  assert.doesNotMatch(frozenOut, /教团跨城筹备仪式|史诗护符|金币 ×300/);
+  assert.doesNotMatch(frozenOut, /板上任务:/);
 
   const mentionedOut = renderEjs(stat, {
     chat: [{ mes: '根据手头的地区情报，我顺着线索动身前往「白石暗潮」。' }],
     lastUserMessageId: 0,
   });
   assertCleanOutput(mentionedOut, 'mentioned');
+  assert.match(mentionedOut, /板上任务:/);
   assert.match(mentionedOut, /白石暗潮/);
   assert.match(mentionedOut, /教团跨城筹备仪式/);
-  assert.doesNotMatch(mentionedOut, /商队失联/);
+  assert.match(mentionedOut, /史诗护符/);
+  assert.doesNotMatch(mentionedOut, /金币 ×300/);
 });
 
 test('EJS advance 模式：已接取剧情任务搁置满 5 日自动演进', () => {
@@ -447,7 +453,8 @@ test('EJS advance 模式：已接取剧情任务搁置满 5 日自动演进', ()
   assert.match(out, /剧情任务搁置演进/);
   assert.match(out, /待演进:已搁置 6 天/);
   assert.match(out, /静默同步至 `\/任务列表`（不双写任务情报板），需要时在正文中通过当地传闻或情报渠道自然带出一句/);
-  assert.doesNotMatch(out, /商队失联/);
+  assert.doesNotMatch(out, /\[q2｜本地主线｜C级/);
+  assert.doesNotMatch(out, /金币 ×300/);
 });
 
 // ---------------------------------------------------------------------------
