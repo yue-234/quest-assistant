@@ -102,11 +102,14 @@ import {
   writeScriptRef,
   compareSemverTags,
   fetchLatestScriptTag,
+  fetchRemoteScriptTags,
   hasNewerScriptVersion,
   extractVersionFromText,
+  resolveWorldbookVersionForScript,
   isQuestAssistantEntry,
   inspectWorldbookEntries,
   checkWorldbookCompatibility,
+  summarizeWorldbookReleaseCompatibility,
   fetchAvailableScriptRefs,
   fetchScriptByRef,
   worldbookCompatibilityBadge,
@@ -3667,6 +3670,92 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     throw new Error('offline');
   });
   assert.deepEqual(fallbackRefs, ['main', 'v1.4.0']);
+});
+
+test('版本兼容映射与适配当前世界书最新前端推算：v2.0.3 / v2.0.4 / v2.1.0 规则验证', async () => {
+  // 1) 版本 -> 世界书基准映射规则
+  assert.equal(resolveWorldbookVersionForScript('v2.0.0'), 'v2.0.0');
+  assert.equal(resolveWorldbookVersionForScript('v2.0.2'), 'v2.0.0');
+  assert.equal(resolveWorldbookVersionForScript('v2.0.3'), 'v2.0.3');
+  assert.equal(resolveWorldbookVersionForScript('v2.0.4'), 'v2.0.3');
+  assert.equal(resolveWorldbookVersionForScript('v2.1.0'), 'v2.1.0');
+  assert.equal(resolveWorldbookVersionForScript('v2.1.3'), 'v2.1.0');
+  assert.equal(resolveWorldbookVersionForScript('v3.0.2'), 'v3.0.0');
+  assert.equal(resolveWorldbookVersionForScript('v1.4.12'), 'v1.4.12');
+  assert.equal(resolveWorldbookVersionForScript('main'), '');
+
+  // 热切换旧兼容版未显式传 worldbookVersion 时，也能按版本号推导对应世界书基准
+  const wb203 = { supported: true, found: true, enabled: true, version: 'v2.0.3' };
+  const compat204 = checkWorldbookCompatibility(wb203, { loadedRef: 'v2.0.4', scriptVersion: 'v2.1.0' });
+  assert.equal(compat204.status, 'matched');
+  assert.equal(compat204.mismatch, false);
+  assert.match(compat204.message, /沿用 v2\.0\.3/);
+
+  // 2) 拉取正式语义版本列表（排除非正式/分支标签、降序去重）
+  const remoteTags = await fetchRemoteScriptTags(async (url) => {
+    if (url.includes('api.github.com')) {
+      return {
+        ok: true,
+        json: async () => ([
+          { name: 'main' },
+          { name: 'v2.0.3' },
+          { name: 'v2.1.1' },
+          { name: 'v2.0.4' },
+          { name: 'v2.1.0' },
+          { name: 'v2.0.0' },
+        ]),
+      };
+    }
+    return { ok: false };
+  });
+  assert.deepEqual(remoteTags, ['v2.1.1', 'v2.1.0', 'v2.0.4', 'v2.0.3', 'v2.0.0']);
+
+  // 3) 场景 A：远端已发布 2.1.0/2.1.1，玩家仍使用 2.0.3 世界书 + 2.0.3 前端
+  const sumA = summarizeWorldbookReleaseCompatibility(remoteTags, wb203, { loadedRef: 'v2.0.3', scriptVersion: 'v2.0.3' });
+  assert.equal(sumA.latestWorldbookVersion, 'v2.1.0');
+  assert.equal(sumA.latestScriptVersion, 'v2.1.1');
+  assert.equal(sumA.compatibleScriptVersion, 'v2.0.4');
+  assert.equal(sumA.hasWorldbookUpdate, true);
+  assert.equal(sumA.hasCompatibleScriptUpdate, true);
+  assert.equal(sumA.hasAnyScriptUpdate, true);
+
+  // 4) 场景 B：玩家仍用 2.0.3 世界书，已升到适配最新前端 2.0.4
+  const sumB = summarizeWorldbookReleaseCompatibility(remoteTags, wb203, { loadedRef: 'v2.0.4', scriptVersion: 'v2.0.4' });
+  assert.equal(sumB.compatibleScriptVersion, 'v2.0.4');
+  assert.equal(sumB.hasWorldbookUpdate, true);
+  assert.equal(sumB.hasCompatibleScriptUpdate, false);
+
+  // 5) 场景 C：玩家已升级世界书到 2.1.0，脚本停留在 2.1.0，提醒可升至 2.1.1
+  const sumC = summarizeWorldbookReleaseCompatibility(
+    remoteTags,
+    { supported: true, found: true, enabled: true, version: 'v2.1.0' },
+    { loadedRef: 'v2.1.0', scriptVersion: 'v2.1.0' },
+  );
+  assert.equal(sumC.latestWorldbookVersion, 'v2.1.0');
+  assert.equal(sumC.compatibleScriptVersion, 'v2.1.1');
+  assert.equal(sumC.hasWorldbookUpdate, false);
+  assert.equal(sumC.hasCompatibleScriptUpdate, true);
+
+  // 6) 场景 D：纯前端发版阶段（远端最高仅到 2.0.4，世界书仍以 2.0.3 为最新）
+  const sumD = summarizeWorldbookReleaseCompatibility(
+    ['v2.0.4', 'v2.0.3', 'v2.0.2', 'v2.0.0'],
+    wb203,
+    { loadedRef: 'v2.0.3', scriptVersion: 'v2.0.3' },
+  );
+  assert.equal(sumD.latestWorldbookVersion, 'v2.0.3');
+  assert.equal(sumD.compatibleScriptVersion, 'v2.0.4');
+  assert.equal(sumD.hasWorldbookUpdate, false);
+  assert.equal(sumD.hasCompatibleScriptUpdate, true);
+
+  // 7) 场景 E：仅 1.4.x 老世界书不误跨到 2.x 前端
+  const sumE = summarizeWorldbookReleaseCompatibility(
+    ['v2.1.0', 'v2.0.4', 'v1.4.12'],
+    { supported: true, found: true, enabled: true, version: 'v1.4.12' },
+    { loadedRef: 'v1.4.12', scriptVersion: 'v1.4.12' },
+  );
+  assert.equal(sumE.compatibleScriptVersion, 'v1.4.12');
+  assert.equal(sumE.hasWorldbookUpdate, true);
+  assert.equal(sumE.hasCompatibleScriptUpdate, false);
 });
 
 test('内置 fetchScriptByRef：四节点回退、内容校验与记住可用节点', async () => {

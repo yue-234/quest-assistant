@@ -13,7 +13,7 @@ export const CDN_ORIGINS = [
   'https://gcore.jsdelivr.net',
 ];
 export const JSDELIVR_VERSIONS_URL = `https://data.jsdelivr.net/v1/packages/gh/${SCRIPT_REPO}`;
-export const GITHUB_TAGS_URL = `https://api.github.com/repos/${SCRIPT_REPO}/tags?per_page=30`;
+export const GITHUB_TAGS_URL = `https://api.github.com/repos/${SCRIPT_REPO}/tags?per_page=100`;
 
 /** 校验并归一化版本号/分支名（支持去掉前导 @；空或非法输入返回空字符串）。 */
 export function normalizeScriptRef(raw) {
@@ -73,6 +73,20 @@ export function extractVersionFromText(text) {
   const matches = [...String(text ?? '').matchAll(/(?:^|[^a-zA-Z0-9_.])v?(\d+\.\d+(?:\.\d+)?)(?=$|[^a-zA-Z0-9_.])/gi)];
   if (!matches.length) return '';
   return `v${matches[matches.length - 1][1]}`;
+}
+
+/** 根据发版约定推算指定前端版本号配套的世界书基准版本。 */
+export function resolveWorldbookVersionForScript(scriptVer) {
+  const ver = extractVersionFromText(scriptVer) || normalizeScriptRef(scriptVer);
+  const parsed = parseSemverTag(ver);
+  if (!parsed) return '';
+  if (parsed.major === 2 && parsed.minor === 0) {
+    return parsed.patch >= 3 ? 'v2.0.3' : 'v2.0.0';
+  }
+  if (parsed.major >= 3 || (parsed.major === 2 && parsed.minor >= 1)) {
+    return `v${parsed.major}.${parsed.minor}.0`;
+  }
+  return `v${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
 /** 判断一条世界书条目是否属于「任务助手」（避免主世界书中普通说明/备忘误判）。 */
@@ -359,11 +373,12 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
       message: `已检测到「${wbInfo.title || '任务助手'}」，但子标题未标注版本号`,
     };
   }
-  const expectedWbRaw = scriptMeta?.worldbookVersion;
-  const expectedWbVer = extractVersionFromText(expectedWbRaw) || normalizeScriptRef(expectedWbRaw);
   const usingCurrentScript = !loadedRef
     || loadedRef === 'main'
     || (scriptMeta?.scriptVersion && compareSemverTags(loadedRef, scriptMeta.scriptVersion) === 0);
+  const derivedWbVer = resolveWorldbookVersionForScript(scriptVer);
+  const expectedWbRaw = usingCurrentScript ? (scriptMeta?.worldbookVersion || derivedWbVer) : derivedWbVer;
+  const expectedWbVer = extractVersionFromText(expectedWbRaw) || normalizeScriptRef(expectedWbRaw);
 
   if (scriptVer && compareSemverTags(wbInfo.version, scriptVer) === 0) {
     return {
@@ -374,7 +389,7 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
       message: '世界书与脚本版本匹配',
     };
   }
-  if (usingCurrentScript && expectedWbVer && compareSemverTags(wbInfo.version, expectedWbVer) === 0) {
+  if (expectedWbVer && compareSemverTags(wbInfo.version, expectedWbVer) === 0) {
     return {
       status: 'matched',
       mismatch: false,
@@ -383,7 +398,7 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
       message: `世界书与当前脚本兼容（世界书无更新，沿用 ${expectedWbVer}）`,
     };
   }
-  const targetWbVer = (usingCurrentScript && expectedWbVer) || scriptVer || '未知';
+  const targetWbVer = expectedWbVer || scriptVer || '未知';
   return {
     status: 'mismatch',
     mismatch: true,
@@ -475,12 +490,93 @@ async function queryRemoteTags(fetchFn) {
   return collect(jsdVersions, (v) => (typeof v === 'string' ? v : v?.version));
 }
 
+/** 实时获取已发布的正式语义版本号 Tag 列表（降序去重），失败时返回空数组。 */
+export async function fetchRemoteScriptTags(fetchFn = globalThis.fetch) {
+  const tags = await queryRemoteTags(fetchFn);
+  if (!tags.length) return [];
+  const out = [];
+  for (const t of tags) {
+    const ver = extractVersionFromText(t);
+    if (!ver || !parseSemverTag(ver)) continue;
+    if (!out.some((item) => compareSemverTags(item, ver) === 0)) out.push(ver);
+  }
+  return out.sort(compareSemverTags);
+}
+
 /** 实时获取最新发布的版本 Tag（按语义化版本号降序取最高），失败时返回空字符串。 */
 export async function fetchLatestScriptTag(fetchFn = globalThis.fetch) {
   const tags = await queryRemoteTags(fetchFn);
   if (!tags.length) return '';
   const sorted = tags.slice().sort(compareSemverTags);
   return sorted[0] || '';
+}
+
+/** 根据远端 Tag 列表推算「最新世界书版本」与「适配当前世界书的最新前端版本」。 */
+export function summarizeWorldbookReleaseCompatibility(remoteTags = [], wbInfo = null, scriptMeta = {}) {
+  const releaseTags = [];
+  for (const t of Array.isArray(remoteTags) ? remoteTags : []) {
+    const ver = extractVersionFromText(t);
+    if (!ver || !parseSemverTag(ver)) continue;
+    if (!releaseTags.some((item) => compareSemverTags(item, ver) === 0)) releaseTags.push(ver);
+  }
+  releaseTags.sort(compareSemverTags);
+
+  const latestScriptVersion = releaseTags[0] || '';
+  const wbVersions = [];
+  for (const t of releaseTags) {
+    const wb = resolveWorldbookVersionForScript(t);
+    if (wb && !wbVersions.some((item) => compareSemverTags(item, wb) === 0)) {
+      wbVersions.push(wb);
+    }
+  }
+  wbVersions.sort(compareSemverTags);
+  const latestWorldbookVersion = wbVersions[0] || '';
+
+  const loadedRef = normalizeScriptRef(scriptMeta?.loadedRef);
+  const scriptRaw = (!loadedRef || loadedRef === 'main') ? scriptMeta?.scriptVersion : loadedRef;
+  const currentScriptVersion = extractVersionFromText(scriptRaw) || '';
+  const currentWorldbookVersion = wbInfo?.version ? extractVersionFromText(wbInfo.version) : '';
+
+  let compatibleScriptVersion = '';
+  if (currentWorldbookVersion && releaseTags.length) {
+    const wbParsed = parseSemverTag(currentWorldbookVersion);
+    const wbBase = resolveWorldbookVersionForScript(currentWorldbookVersion);
+    for (const tag of releaseTags) {
+      if (wbParsed && wbParsed.major >= 2) {
+        const tagWb = resolveWorldbookVersionForScript(tag);
+        if (tagWb && wbBase && compareSemverTags(tagWb, wbBase) === 0 && compareSemverTags(tag, currentWorldbookVersion) <= 0) {
+          compatibleScriptVersion = tag;
+          break;
+        }
+      } else if (compareSemverTags(tag, currentWorldbookVersion) === 0) {
+        compatibleScriptVersion = tag;
+        break;
+      }
+    }
+  }
+
+  return {
+    latestScriptVersion,
+    latestWorldbookVersion,
+    currentWorldbookVersion,
+    currentScriptVersion,
+    compatibleScriptVersion,
+    hasWorldbookUpdate: Boolean(
+      latestWorldbookVersion
+      && currentWorldbookVersion
+      && compareSemverTags(latestWorldbookVersion, currentWorldbookVersion) < 0,
+    ),
+    hasCompatibleScriptUpdate: Boolean(
+      compatibleScriptVersion
+      && currentScriptVersion
+      && compareSemverTags(compatibleScriptVersion, currentScriptVersion) < 0,
+    ),
+    hasAnyScriptUpdate: Boolean(
+      latestScriptVersion
+      && currentScriptVersion
+      && compareSemverTags(latestScriptVersion, currentScriptVersion) < 0,
+    ),
+  };
 }
 
 /** 拉取已发布版本列表并补齐 main 与基准版本。 */

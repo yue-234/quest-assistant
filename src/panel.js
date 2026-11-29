@@ -31,10 +31,11 @@ import {
   BASELINE_SCRIPT_TAG,
   DEFAULT_SCRIPT_REF,
   checkWorldbookCompatibility,
-  fetchLatestScriptTag,
+  fetchRemoteScriptTags,
   hasNewerScriptVersion,
   normalizeScriptRef,
   readScriptRef,
+  summarizeWorldbookReleaseCompatibility,
   worldbookCompatibilityBadge,
 } from './scriptRef.js';
 import {
@@ -71,6 +72,7 @@ const ui = {
   themePref: THEME_PREFS.LIGHT,
   rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY,
   latestTag: '',
+  remoteTags: [],
   latestTagState: 'idle',
   latestCheckedAt: 0,
   worldbookInfo: null,
@@ -1224,6 +1226,7 @@ function syncVersionControls() {
   const meta = getVersionMeta();
   const canSwitch = meta.canSwitchVersion !== false;
   const wbCheck = checkWorldbookCompatibility(ui.worldbookInfo, meta);
+  const releaseSummary = summarizeWorldbookReleaseCompatibility(ui.remoteTags, ui.worldbookInfo, meta);
   const hasUpdate = hasNewerScriptVersion(ui.latestTag, meta);
   const showDot = !!wbCheck.mismatch;
 
@@ -1261,18 +1264,29 @@ function syncVersionControls() {
 
   const wbVerEl = root.querySelector('.qh-setting-wb-ver');
   const wbBadgeEl = root.querySelector('.qh-setting-wb-badge');
+  const wbCompatRow = root.querySelector('.qh-setting-wb-compat-row');
+  const wbCompatEl = root.querySelector('.qh-setting-wb-compat');
+  const wbCompatBtn = root.querySelector('.qh-setting-wb-compat-btn');
   const wbSubEl = root.querySelector('.qh-setting-wb-sub');
   if (wbVerEl) {
     if (ui.worldbookState === 'loading' && !ui.worldbookInfo) {
-      wbVerEl.textContent = '世界书版本：检测中…';
+      wbVerEl.textContent = '当前世界书：检测中…';
     } else if (wbCheck.worldbookVersion) {
-      wbVerEl.textContent = `世界书版本：${wbCheck.worldbookVersion}`;
+      if (ui.latestTagState === 'loading' && !releaseSummary.latestWorldbookVersion) {
+        wbVerEl.textContent = `当前世界书：${wbCheck.worldbookVersion}（最新：查询中…）`;
+      } else if (releaseSummary.latestWorldbookVersion) {
+        wbVerEl.textContent = releaseSummary.hasWorldbookUpdate
+          ? `当前世界书：${wbCheck.worldbookVersion}（最新：${releaseSummary.latestWorldbookVersion}）`
+          : `当前世界书：${wbCheck.worldbookVersion}（已最新）`;
+      } else {
+        wbVerEl.textContent = `当前世界书：${wbCheck.worldbookVersion}`;
+      }
     } else if (ui.worldbookInfo?.found && !ui.worldbookInfo.enabled) {
-      wbVerEl.textContent = '世界书版本：未启用';
+      wbVerEl.textContent = '当前世界书：未启用';
     } else if (ui.worldbookInfo?.found) {
-      wbVerEl.textContent = '世界书版本：未标注';
+      wbVerEl.textContent = '当前世界书：未标注';
     } else {
-      wbVerEl.textContent = '世界书版本：未检测到';
+      wbVerEl.textContent = '当前世界书：未检测到';
     }
   }
   if (wbBadgeEl) {
@@ -1282,6 +1296,62 @@ function syncVersionControls() {
     });
     wbBadgeEl.textContent = badge.text;
     wbBadgeEl.classList.add(`is-${badge.tone}`);
+  }
+  if (wbCompatRow && wbCompatEl) {
+    if (!wbCheck.worldbookVersion) {
+      wbCompatRow.hidden = true;
+      if (wbCompatBtn) wbCompatBtn.hidden = true;
+    } else {
+      wbCompatRow.hidden = false;
+      wbCompatEl.classList.remove('is-ok', 'is-action', 'is-warn', 'is-muted');
+      const canHotSwitch = canSwitch && typeof app?.onScriptRefChange === 'function';
+      const compatVer = releaseSummary.compatibleScriptVersion;
+      let actionRef = '';
+      let actionLabel = '';
+
+      if (ui.latestTagState === 'loading' && !ui.remoteTags.length) {
+        wbCompatEl.textContent = '适配当前最新前端：查询中…';
+        wbCompatEl.classList.add('is-muted');
+      } else if (compatVer) {
+        if (releaseSummary.hasCompatibleScriptUpdate) {
+          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（可更新）`;
+          wbCompatEl.classList.add('is-action');
+          actionRef = compatVer;
+          actionLabel = `切至 ${compatVer}`;
+        } else if (wbCheck.status === 'mismatch') {
+          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（当前脚本版本过高）`;
+          wbCompatEl.classList.add('is-warn');
+          actionRef = compatVer;
+          actionLabel = `切回 ${compatVer}`;
+        } else if (releaseSummary.hasWorldbookUpdate) {
+          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（当前线已最新）`;
+          wbCompatEl.classList.add('is-ok');
+        } else {
+          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（已最新）`;
+          wbCompatEl.classList.add('is-ok');
+        }
+      } else if (ui.latestTagState === 'error') {
+        wbCompatEl.textContent = '适配当前最新前端：暂未获取';
+        wbCompatEl.classList.add('is-muted');
+      } else {
+        wbCompatEl.textContent = releaseSummary.latestWorldbookVersion
+          ? `适配当前最新前端：无更高兼容版（建议升级世界书至 ${releaseSummary.latestWorldbookVersion}）`
+          : '适配当前最新前端：无更高兼容版';
+        wbCompatEl.classList.add('is-warn');
+      }
+
+      if (wbCompatBtn) {
+        if (actionRef && canHotSwitch) {
+          wbCompatBtn.hidden = false;
+          wbCompatBtn.disabled = !!ui.switchingRef;
+          wbCompatBtn.dataset.ref = actionRef;
+          wbCompatBtn.textContent = ui.switchingRef ? '切换中…' : actionLabel;
+        } else {
+          wbCompatBtn.hidden = true;
+          wbCompatBtn.dataset.ref = '';
+        }
+      }
+    }
   }
   if (wbSubEl) {
     if (wbCheck.mismatch || wbCheck.status === 'version_unannotated') {
@@ -1309,26 +1379,26 @@ function syncVersionControls() {
   if (latestEl) {
     latestEl.classList.remove('is-newer', 'is-muted');
     if (ui.latestTagState === 'loading') {
-      latestEl.textContent = '最新版本：查询中…';
+      latestEl.textContent = '最新前端：查询中…';
       latestEl.classList.add('is-muted');
     } else if (ui.latestTag) {
-      latestEl.textContent = hasUpdate ? `最新版本：${ui.latestTag}（有更新）` : `最新版本：${ui.latestTag}`;
+      latestEl.textContent = hasUpdate ? `最新前端：${ui.latestTag}（有更新）` : `最新前端：${ui.latestTag}`;
       if (hasUpdate) latestEl.classList.add('is-newer');
     } else if (ui.latestTagState === 'error') {
-      latestEl.textContent = '最新版本：暂未获取';
+      latestEl.textContent = '最新前端：暂未获取';
       latestEl.classList.add('is-muted');
     } else {
-      latestEl.textContent = `最新版本：${meta.scriptVersion}`;
+      latestEl.textContent = `最新前端：${meta.scriptVersion}`;
     }
   }
 
   const hintEl = root.querySelector('.qh-setting-ver-hint');
   if (hintEl) {
-    const exampleRef = ui.latestTag || meta.scriptVersion || BASELINE_SCRIPT_TAG;
+    const exampleRef = releaseSummary.compatibleScriptVersion || ui.latestTag || meta.scriptVersion || BASELINE_SCRIPT_TAG;
     const wbCompatNote = meta.worldbookVersion && meta.worldbookVersion !== meta.scriptVersion
-      ? `（当前脚本 ${meta.scriptVersion} 与 ${meta.worldbookVersion} 世界书兼容，无需重导世界书）`
+      ? `（当前脚本 ${meta.scriptVersion} 兼容 ${meta.worldbookVersion} 世界书）`
       : '';
-    hintEl.textContent = `请保证世界书与脚本版本兼容${wbCompatNote}；对照上方「最新版本」输入目标版本号（如 ${exampleRef}）点击「切换版本」热重载。`;
+    hintEl.textContent = `保持世界书与脚本兼容${wbCompatNote}；可输入版本号（如 ${exampleRef}）点击「切换版本」热重载。`;
   }
 }
 
@@ -1367,9 +1437,10 @@ async function refreshLatestTag({ force = false } = {}) {
   syncVersionControls();
   tagFetchPromise = (async () => {
     try {
-      const tag = await fetchLatestScriptTag(globalThis.fetch);
-      ui.latestTag = tag;
-      ui.latestTagState = tag ? 'ready' : 'error';
+      const tags = await fetchRemoteScriptTags(globalThis.fetch);
+      ui.remoteTags = tags;
+      ui.latestTag = tags[0] || '';
+      ui.latestTagState = ui.latestTag ? 'ready' : 'error';
       ui.latestCheckedAt = Date.now();
     } finally {
       tagFetchPromise = null;
@@ -1742,14 +1813,29 @@ function renderSettingsView({ compact }) {
     el('h2', 'qh-sheet-title', '兼容性检查与热切换'),
     el('div', 'qh-setting-wb-box', [
       el('div', 'qh-setting-wb-row', [
-        el('div', 'qh-setting-wb-ver', '世界书版本：检测中…'),
+        el('div', 'qh-setting-wb-ver', '当前世界书：检测中…'),
         el('span', 'qh-setting-wb-badge is-muted', '检测中'),
       ]),
+      el('div', 'qh-setting-wb-compat-row', [
+        el('div', 'qh-setting-wb-compat', ''),
+        el(
+          'button',
+          'qh-setting-wb-compat-btn',
+          '',
+          { type: 'button', hidden: true },
+          {
+            click: (e) => {
+              const targetRef = e?.currentTarget?.dataset?.ref || '';
+              if (targetRef) void applyScriptRef(targetRef);
+            },
+          },
+        ),
+      ], { hidden: true }),
       el('div', 'qh-setting-wb-sub', '正在检查当前启用的世界书条目…'),
     ]),
     el('div', 'qh-setting-label-row', [
       el('div', 'qh-setting-label', '脚本版本（jsDelivr）'),
-      el('span', 'qh-setting-latest', `最新版本：${SCRIPT_VERSION}`),
+      el('span', 'qh-setting-latest', `最新前端：${SCRIPT_VERSION}`),
     ]),
     el('div', 'qh-setting-ver-meta', `当前版本：${SCRIPT_VERSION}`),
     el('div', 'qh-setting-ver-row', [
