@@ -6161,6 +6161,15 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
       { id: 'redhill_province', name: '红丘省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
       { id: 'windmill_town', name: '风车镇', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
       { id: 'evening_forest_city', name: '暮林城', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
+      { id: 'aesnia_province', name: '艾瑟尼亚省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'whitestone_town', name: '白石镇', labels: ['城镇'], is_geographic: true, parent: 'aesnia_province' },
+      { id: 'whitestone_abbey', name: '白石修道院', labels: ['修道院'], is_geographic: true, parent: 'whitestone_town' },
+      { id: 'nosgard', name: '诺斯加德联盟', labels: ['联盟'], is_geographic: true, parent: '' },
+      { id: 'cloudrest_basin', name: '云息盆地', labels: ['地块'], is_geographic: true, parent: 'nosgard' },
+      { id: 'white_sun_city', name: '白曜城', labels: ['城镇'], is_geographic: true, parent: 'cloudrest_basin' },
+      { id: 'solentis', name: '索伦蒂斯王国', labels: ['王国'], is_geographic: true, parent: '' },
+      { id: 'serelia', name: '赛瑞利亚', labels: ['自治区'], is_geographic: true, parent: 'solentis' },
+      { id: 'celestial_theater', name: '苍籁剧场', labels: ['剧场'], is_geographic: true, parent: 'serelia' },
     ],
   };
   const locWindmill = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-风车镇-东区南侧-风车镇冒险者公会分部大厅';
@@ -6177,6 +6186,11 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
   assert.equal(isDirectProvinceChild(rWindmill, 'redhill_province', '红丘省', redhillGeo), true);
   assert.equal(sameRegion(rWindmill, 'redhill_province', '红丘省', redhillGeo), true);
   assert.equal(sameRegion(resolveRegionText(locWindmill), '红丘省', '红丘省'), true);
+  // 外国地块/自治区大区普适性：云息盆地↔白曜城、赛瑞利亚(自治区)↔苍籁剧场均同区延续，但城镇↔下级地标(白石镇↔白石修道院)仍保持换区
+  assert.equal(sameRegion(resolveRegionText('诺斯加德联盟-云息盆地-白曜城', redhillGeo), 'cloudrest_basin', '云息盆地', redhillGeo), true);
+  assert.equal(sameRegion(resolveRegionText('诺斯加德联盟-云息盆地-白曜城'), '云息盆地', '云息盆地'), true);
+  assert.equal(sameRegion(resolveRegionText('索伦蒂斯王国-赛瑞利亚-苍籁剧场', redhillGeo), 'serelia', '赛瑞利亚', redhillGeo), true);
+  assert.equal(sameRegion(resolveRegionText('奥古斯提姆帝国-艾瑟尼亚省-白石镇-白石修道院', redhillGeo), 'whitestone_town', '白石镇', redhillGeo), false);
   // 出镇到红丘省野外：不误判跨区；前往同省另一城市暮林城：正常换区
   assert.equal(sameRegion(rProvince, 'windmill_town', '风车镇', redhillGeo), true);
   assert.equal(sameRegion(rEvening, 'windmill_town', '风车镇', redhillGeo), false);

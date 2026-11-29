@@ -143,13 +143,18 @@ const QUEST_CATEGORY_ORDER = { 剧情任务: 0, 本地主线: 1, 支线任务: 2
 const SUB_PLACE_SUFFIX =
   /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|水渠|监牢|囚室|甬道|回廊)$/;
 const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
-const PROVINCE_REGION_SUFFIX = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区)$/;
+const PROVINCE_REGION_SUFFIX = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
+const SETTLEMENT_NAME_SUFFIX = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
+const SETTLEMENT_LABEL_RE = /^(?:城镇|城市|城邦|主城|王都|都市|村镇|村落|聚落|港口|要塞|学院|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
+const PROVINCE_LABEL_RE = /(?:行省|省份|州|郡|自治区|地块|区域|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 
 function isProvincePlace(place, fallbackName = '') {
   const name = text(place && place.name).trim() || text(fallbackName).trim();
-  if (name && PROVINCE_REGION_SUFFIX.test(name)) return true;
   const labels = Array.isArray(place && place.labels) ? place.labels : [];
-  return labels.some((l) => /行省|省份|州|郡/.test(text(l)));
+  if (labels.some((l) => SETTLEMENT_LABEL_RE.test(text(l).trim()))) return false;
+  if (name && SETTLEMENT_NAME_SUFFIX.test(name) && !PROVINCE_REGION_SUFFIX.test(name)) return false;
+  if (name && PROVINCE_REGION_SUFFIX.test(name)) return true;
+  return labels.some((l) => PROVINCE_LABEL_RE.test(text(l).trim()));
 }
 
 function findPlaceByKeyOrName(places, keyRaw, nameRaw) {
