@@ -1652,10 +1652,18 @@ body {
   color: var(--qh-ink-muted);
 }
 
-/* 预期收益神秘品质盲盒网格（PC 默认 5 列：10 栏两行 / 5 栏一行 / 3 栏一行） */
+/* 预期收益神秘品质盲盒网格（PC 默认 3 列：6 栏两行 / 3 栏一行；2 栏走 2 列，老 10 栏兼容 5 列） */
 .qh-quest-reward-grid.is-mystery {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+.qh-quest-reward-grid.is-mystery.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.qh-quest-reward-grid.is-mystery.is-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .qh-mystery-slot {
@@ -2898,9 +2906,15 @@ body {
     grid-template-columns: 1fr;
   }
 
-  /* 手机竖屏盲盒：3 列舒展排布（10 栏 4 矮行、5 栏 2 行、3 栏 1 行） */
-  .qh-quest-reward-grid.is-mystery {
+  /* 手机竖屏盲盒：默认 3 列（6 栏 2 行 / 3 栏 1 行），2 栏撑满 2 列 */
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 
@@ -3003,10 +3017,18 @@ body {
     order: 3;
   }
 
-  /* 手机矮横屏：宽屏横置切回 5 列盲盒，节省垂直高度 */
+  /* 手机矮横屏：默认 3 列（2 栏 2 列、老 10 栏保持 5 列），节省垂直高度 */
   .qh-quest-reward-grid.is-mystery {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .qh-mystery-slot {

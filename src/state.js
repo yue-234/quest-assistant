@@ -251,6 +251,7 @@ export function resolveRegionText(rawText, geoData = null) {
   while (
     trimmed.length > 1
     && SUB_PLACE_SUFFIX.test(trimmed[trimmed.length - 1])
+    && !/(?:核心区|自治区|特区|战区|行政区)$/.test(trimmed[trimmed.length - 1])
     && !(trimmed.length === 2 && MACRO_REGION_SUFFIX.test(trimmed[0]))
   ) {
     trimmed = trimmed.slice(0, -1);
@@ -1150,7 +1151,7 @@ export function questBoardState(stat, current = {}) {
         rewardItems,
         claimedCount,
         lostCount,
-        expectedSlots: cfg.rewardSlots,
+        expectedSlots: rewardItems.length || cfg.rewardSlots,
         intent,
         staleRegion,
         diaryIndex,

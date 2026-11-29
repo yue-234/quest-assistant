@@ -14,13 +14,13 @@ export const DATA = {
     /** 已接取且带【多方竞速】标签的任务搁置满该世界日数即触发一次竞速演进（未接取时冻结）。 */
     raceAdvanceDays: 1,
     /**
-     * 三大类别：建议上限、核心层品质偏移（+1 为仅核心层在 <任务与委托规则> 基础上上调 1 档，其余栏位按原等级）、
+     * 三大类别：建议上限、核心层品质偏移（+1 为仅剧情任务第 1 栏核心层在 <任务与委托规则> 基础上上调 1 档，其余栏位与主线/支线均按原等级）、
      * 固定预期收益栏位数与跨区保留规则。
      */
     categories: {
-      剧情任务: { max: 2, rewardSlots: 10, qualityShift: 1, crossRegion: true },
-      本地主线: { max: 2, rewardSlots: 5, qualityShift: 1, crossRegion: false },
-      支线任务: { max: 3, rewardSlots: 3, qualityShift: 0, crossRegion: false },
+      剧情任务: { max: 2, rewardSlots: 6, qualityShift: 1, crossRegion: true },
+      本地主线: { max: 2, rewardSlots: 3, qualityShift: 0, crossRegion: false },
+      支线任务: { max: 3, rewardSlots: 2, qualityShift: 0, crossRegion: false },
     },
     maxItems: 7,
     maxIgnored: 12,

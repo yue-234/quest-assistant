@@ -742,7 +742,10 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
 
   if (rewardItems.length > 0) {
     if (useMystery) {
-      const mysteryGrid = el('div', 'qh-quest-reward-grid is-mystery');
+      const mysteryColsCls = rewardItems.length <= 2
+        ? ' is-cols-2'
+        : (rewardItems.length >= 7 ? ' is-cols-5' : '');
+      const mysteryGrid = el('div', `qh-quest-reward-grid is-mystery${mysteryColsCls}`);
       const revealedList = [];
       rewardItems.forEach((rw) => {
         const isClaimed = !!rw.claimed;
@@ -751,6 +754,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
           slot: rw.slot,
           category: item.category,
           rank: item.rank,
+          totalSlots: rewardItems.length,
         });
         const cleanTxt = cleanRewardDisplayText(rw.text);
         const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');

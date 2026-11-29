@@ -51,31 +51,43 @@ export function cleanRewardDisplayText(raw) {
     .trim() || text;
 }
 
-function inferTierFromRankAndSlot(rank, category, slot) {
+function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
   const r = String(rank ?? '').trim().toUpperCase();
   const cat = String(category ?? '').trim();
   const s = Number(slot);
+  const tot = Number(totalSlots) || 0;
   let band = 'mid';
   if (cat === '剧情任务') {
-    band = s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base');
+    band = tot >= 8
+      ? (s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base'))
+      : (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'));
   } else if (cat === '本地主线') {
-    band = s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base');
+    band = tot >= 5
+      ? (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'))
+      : (s === 1 ? 'core' : (s === 2 ? 'mid' : 'base'));
   } else if (cat === '支线任务') {
-    band = 'base';
+    const effRank = (r === 'S' || r === 'A') ? 'B' : r;
+    if (effRank === 'B') return s <= 1 ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
+    if (effRank === 'C') return s <= 1 ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
+    return { tier: 'common', label: '普通' };
   }
   if (band === 'base') {
     if (r === 'S' || r === 'A') return { tier: 'uncommon', label: '优良' };
     return { tier: 'common', label: '普通' };
   }
   if (band === 'core') {
-    if (r === 'S') return { tier: 'legendary', label: '传说' };
-    if (r === 'A') return { tier: 'epic', label: '史诗' };
-    if (r === 'B' || r === 'C') return { tier: 'rare', label: '稀有' };
-    return { tier: 'uncommon', label: '优良' };
+    // 仅剧情任务核心层允许 +1 档（S 级顶到神话），本地主线核心按任务原等级封顶
+    const allowShift = cat === '剧情任务';
+    if (r === 'S') return allowShift ? { tier: 'mythic', label: '神话' } : { tier: 'legendary', label: '传说' };
+    if (r === 'A') return allowShift ? { tier: 'legendary', label: '传说' } : { tier: 'epic', label: '史诗' };
+    if (r === 'B') return allowShift ? { tier: 'epic', label: '史诗' } : { tier: 'rare', label: '稀有' };
+    if (r === 'C') return allowShift ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
+    return allowShift ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
   }
   // mid
-  if (r === 'S') return { tier: 'epic', label: '史诗' };
-  if (r === 'A' || r === 'B') return { tier: 'rare', label: '稀有' };
+  if (r === 'S') return { tier: 'legendary', label: '传说' };
+  if (r === 'A') return { tier: 'epic', label: '史诗' };
+  if (r === 'B') return { tier: 'rare', label: '稀有' };
   if (r === 'C') return { tier: 'uncommon', label: '优良' };
   return { tier: 'common', label: '普通' };
 }
@@ -85,7 +97,7 @@ function inferTierFromRankAndSlot(rank, category, slot) {
  * 优先识别带「级」的显式品级前缀，避免括号补充说明或道具名字里的品质词误判。
  * 返回 { tier, label, fullLabel }。
  */
-export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '' } = {}) {
+export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '', totalSlots = 0 } = {}) {
   const text = cleanRewardDisplayText(rawText);
 
   // 1) 显式品级标签（带「级」或开头定级），避免受后文括号或物品名称影响
@@ -122,7 +134,7 @@ export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = ''
     return { tier: 'common', label: '普通', fullLabel: '普通品质' };
   }
 
-  const inferred = inferTierFromRankAndSlot(rank, category, slot);
+  const inferred = inferTierFromRankAndSlot(rank, category, slot, totalSlots);
   return {
     tier: inferred.tier,
     label: inferred.label,

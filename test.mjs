@@ -208,8 +208,8 @@ test('EJS init 模式：首次初始化任务情报板 + 通用事件链承接�
   assert.match(out, /未在上下文中激活的事件链不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
   assert.match(out, /生成规格/);
-  assert.match(out, /B~S 级/);
-  assert.match(out, /收益 10 栏/);
+  assert.match(out, /按阶段 C~A 级为主.*可开 S 级/);
+  assert.match(out, /收益 6 栏/);
   assert.match(out, /串联多个城市或区域/);
   assert.match(out, /禁止用 `→` 串联多站路线/);
   assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
@@ -1467,8 +1467,8 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
   assert.match(out, /NPC 不首轮揭示 `真相`/);
-  assert.match(out, /中段（累计已结算 3~6 栏 \/ 本地主线 2~3 栏份额）触发旧线索重新解释或第三方争夺筹码/);
-  assert.match(out, /终局前（累计已结算 7~9 栏 \/ 本地主线 4 栏份额）触发不可逆代价取舍/);
+  assert.match(out, /中段（累计已结算 2~4 栏 \/ 本地主线 1 栏份额）触发旧线索重新解释或第三方争夺筹码/);
+  assert.match(out, /终局前（累计已结算 5 栏 \/ 本地主线 2 栏份额）触发不可逆代价取舍/);
   assert.match(out, /以替代战利品置换约定尾款，守住剩余有效收益底线/);
   assert.match(out, /终局不临时引入缺乏铺垫的反派或万能解法/);
   assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
@@ -1795,19 +1795,22 @@ test('限时 Buff 词条：解析、常驻3+限时2共存、过期隐藏/0注入
 });
 
 test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n✕]/[n□] 渲染', () => {
-  // 1) init 输出：收益高→低分层规格（剧情 1~3 / 4~7 / 8~10；本地主线 1 / 2~3 / 4~5）
+  // 1) init 输出：收益高→低分层规格（剧情 1 / 2~3 / 4~6；本地主线 1 / 2 / 3；支线 2 栏封顶 B 级；未限区域常规最高 A 级）
   const initOut = renderEjs({
     世界: { 地点: '雾晶港-主城', 时间: '复兴纪元488年-6月-10日-12:00' },
     事件: {},
   });
   assertCleanOutput(initOut, 'reward-tier-init');
-  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>，仅核心层可\+1 档，其余按原等级；下列条数为参考配额，剧情追加不受上限限制）/);
-  assert.match(initOut, /支线任务（2~3 条，限本区｜数小时~7 天｜全栏原等级，无\+1 档｜收益 3 栏）/);
-  assert.match(initOut, /剧情任务（10 栏）与本地主线（5 栏）按高价值在前、基础在后排布（剧情第 1~3 栏为核心层、第 4~7 栏为中坚层进阶装备\/配方\/实用资源、第 8~10 栏为基础层金币\/常规材料\/补给\/普通声望；本地主线第 1 栏为核心层、第 2~3 栏为中坚层、第 4~5 栏为基础层），仅核心层可\+1 档且不得超限，中坚层、基础层与全部支线任务（3 栏）都按任务原等级品质发放/);
+  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>，仅剧情第 1 栏可\+1 档，其余按原等级；区域世界书已规定任务等级范围时优先按该范围生成，未限定时常规最高仅生成到 A 级；下列条数为参考配额，剧情追加不受上限限制）/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级封顶，限本区｜数小时~7 天｜全栏原等级，无\+1 档｜收益 2 栏）/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏为核心层且唯一可\+1 档至最高神话、第 2~3 栏为中坚层进阶资源\/配方\/盟约、第 4~6 栏为基础层货币\/补给\/大区声望，成品装备至多 1~2 件）与本地主线（3 栏：第 1 栏核心、第 2 栏中坚、第 3 栏基础，全栏原等级，至多 1 件成品核心物）/);
+  assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
+  assert.match(initOut, /禁止生成「唯一」品质/);
   assert.match(initOut, /写法上与普通支线保持一致，不泄露幕后真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露/);
-  assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层）/);
+  assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
+  assert.match(initOut, /仅 S 级剧情任务可涉及六层神话与七层成神/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
-  assert.match(initOut, /总兑现不低于剩余有效栏位底线/);
+  assert.match(initOut, /达成全部公开目标且未触发折损时如实兑现剩余有效栏位/);
 
   // 2) maintain 输出：4 档折损与失效、已兑现不倒扣、追回边界、失效Patch 范围（剧情+主线有，支线无）与三态标记渲染
   const maintainStat = {
@@ -1899,14 +1902,14 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assertCleanOutput(maintainOut, 'reward-loss-maintain');
 
   // 4 档折损规则与边界口径
-  assert.match(maintainOut, /折损与失效: 剧情任务与本地主线（剧情 1~3 核心 \/ 4~7 中坚 \/ 8~10 基础，本地主线 1 \/ 2~3 \/ 4~5）/);
+  assert.match(maintainOut, /折损与失效: 剧情任务与本地主线（剧情 1 核心 \/ 2~3 中坚 \/ 4~6 基础，本地主线 1 \/ 2 \/ 3）/);
   assert.match(maintainOut, /已标记 `\[✓\]` 不转为失效/);
   assert.match(maintainOut, /轻度折损划除剧情 2 栏（中坚 1 \+ 基础 1）或本地主线 1 栏（中坚优先）/);
-  assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层）/);
+  assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；常规按 D~S 对应一~五层，仅 S 级剧情线可涉及六层神话与七层成神且不提高奖励上限）/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
   assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），任务推进或完结时可借他们留下的动向或线索，按「剧情追加」引出高一级的新任务/);
-  assert.match(maintainOut, /中度折损划除剧情 2~3 栏或本地主线 2 栏，跨层混合（核心层保留至少 1 栏，也不只划基础）/);
-  assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 2~3 栏、本地主线仅留 1~2 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
+  assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
+  assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
   assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
   assert.match(maintainOut, /标记 `\[✕\]` 的栏位本任务不再发放，剩余有效 `\[□\]` 照常兑现/);
   assert.match(maintainOut, /如果 <user> 后续在剧情外另行设法追回对应物件，按正常剧情判定成败，不得因曾标记 `\[✕\]` 而强行判定失败/);
@@ -2335,6 +2338,35 @@ test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与�
   const nineS2 = parseAdvLine(outNineStep2, 'q1');
   assert.equal(nineS2.failClose, true, '尾声折损后再继续搁置应正常彻底失败结案');
   assert.equal(nineS2.patch, null);
+
+  // 新版 6 栏剧情完整四阶段演进（1 核心 / 2~3 中坚 / 4~6 基础）：6 -> 4 -> 2 -> 1(剥离[1]) -> 0
+  const storyRewards6 = ['传说圣剑 ×1', '史诗护甲 ×1', '秘银配方 ×1', '金币 ×300', '药水×2', '公会声望 +10'];
+  const n6S1 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6 })), 'q1');
+  assert.equal(n6S1.stageLabel, '轻度演进');
+  assert.equal(n6S1.newlyLost.length, 2);
+  assert.equal(n6S1.newlyLost.includes(1), false, '6 栏剧情阶段 1 不动第 1 栏核心');
+  assert.equal(n6S1.newlyLost.filter((n) => n === 2 || n === 3).length, 1, '6 栏阶段 1 抽 1 中坚');
+  assert.equal(n6S1.newlyLost.filter((n) => n >= 4 && n <= 6).length, 1, '6 栏阶段 1 抽 1 基础');
+  const n6S2 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: n6S1.newlyLost } })), 'q1');
+  assert.equal(n6S2.stageLabel, '中度演进');
+  assert.equal(n6S2.newlyLost.length, 2);
+  assert.equal(n6S2.newlyLost.includes(1), false, '6 栏阶段 2 应保留唯一核心栏 1');
+  const n6S2All = [...n6S1.newlyLost, ...n6S2.newlyLost];
+  const n6S3 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: n6S2All } })), 'q1');
+  assert.equal(n6S3.stageLabel, '重度止损');
+  assert.deepEqual(n6S3.newlyLost, [1], '6 栏阶段 3 应剥离唯一核心并保留最后 1 栏基础');
+  const n6S4 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: [...n6S2All, ...n6S3.newlyLost] } })), 'q1');
+  assert.equal(n6S4.failClose, true);
+  assert.equal(n6S4.patch, null);
+
+  // 新版 3 栏本地主线（非竞速降级时轻度/中度均逐栏扣减：3 -> 2 -> 1 -> 0，不一次扣 2 栏）
+  const localRewards3 = ['史诗盾牌 ×1', '秘银甲片 ×2', '金币 ×150'];
+  const l3S1 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: localRewards3 })), 'q1');
+  assert.equal(l3S1.stageLabel, '轻度演进');
+  assert.deepEqual(l3S1.newlyLost, [2], '3 栏主线阶段 1 应先仅划 1 栏中坚 [2]，不动核心 [1]');
+  const l3S2 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: localRewards3, lostMap: { q1: [2] } })), 'q1');
+  assert.equal(l3S2.stageLabel, '中度演进');
+  assert.deepEqual(l3S2.newlyLost, [3], '3 栏主线阶段 2 保留核心 [1] 并划除基础 [3]');
 });
 
 test('前端 已失效 解析、三态循环切换与 ignoreQuest / sweepClosedQuests 清理联动', () => {
@@ -4424,7 +4456,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信/);
   assert.doesNotMatch(multiLeadUpdateOut, /没有变动时跳过写板/);
   assert.match(multiLeadUpdateOut, /因果引爆: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
-  assert.match(multiLeadUpdateOut, /类别按影响范围定为 `本地主线`（5 栏）或 `剧情任务`（跨区用，10 栏）/);
+  assert.match(multiLeadUpdateOut, /类别按影响范围定为 `本地主线`（3 栏）或 `剧情任务`（跨区用，6 栏）/);
   assert.match(multiLeadUpdateOut, /"path": "\/事件\/任务情报板\/导演状态\/待引爆\/0"/);
 
   // 同轮 relocate 不得引爆旧引信
@@ -4758,7 +4790,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1 });
-  assert.match(allAllOut, /初段 0~2 栏或主线 0~1 栏/);
+  assert.match(allAllOut, /初段 0~1 栏或主线 0 栏/);
   assert.equal((allAllOut.match(/实际发放某栏收益时/g) || []).length, 1);
   assert.doesNotMatch(allAllOut, /明牌|抢跑|断链变数|正派立场|完全正直自洽|软倾斜|抓走|多方竞价|危机倒计时/);
 });
@@ -5213,8 +5245,13 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   assert.equal(classifyRewardSlot('85000Z 帝冕币（或等值金狮商会票据）').tier, 'currency');
   assert.equal(classifyRewardSlot('捕雾者行会中级通行徽记 ×1').label, '凭证');
   assert.equal(classifyRewardSlot('雾晶港海上商团基础声望').label, '声望');
-  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A' }).tier, 'epic');
-  assert.equal(classifyRewardSlot('基础补给包 ×2', { slot: 9, category: '剧情任务', rank: 'C' }).tier, 'common');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A' }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'S' }).tier, 'mythic');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '本地主线', rank: 'A' }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘战利品 ×1', { slot: 1, category: '支线任务', rank: 'B' }).tier, 'rare');
+  assert.equal(classifyRewardSlot('神秘战利品 ×1', { slot: 1, category: '支线任务', rank: 'S' }).tier, 'rare');
+  assert.equal(classifyRewardSlot('基础补给包 ×2', { slot: 9, category: '剧情任务', rank: 'C', totalSlots: 10 }).tier, 'common');
+  assert.equal(classifyRewardSlot('基础补给包 ×2', { slot: 6, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'common');
 
   const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
   const panelJs = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
@@ -5790,6 +5827,7 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   const silverLoc = '阿斯塔利亚大陆东南-索伦蒂斯王国-银月湾核心区-银帆城-金狮集市外围-白石高架街';
   assert.equal(resolveRegionText(silverLoc, silverGeo).name, '银帆城');
   assert.equal(resolveRegionText('索伦蒂斯王国-银月湾核心区', silverGeo).name, '银月湾核心区');
+  assert.equal(resolveRegionText('索伦蒂斯王国-银月湾核心区').name, '银月湾核心区');
   assert.equal(resolveRegionText('银帆城-金狮集市外围').name, '银帆城');
   const silverStay = renderEjs(
     {

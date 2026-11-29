@@ -154,6 +154,7 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
             slot: rw.slot,
             category: r.category,
             rank: r.rank,
+            totalSlots: rewards.length,
           });
           displayTxt = isLost ? `${info.fullLabel}（未获得）` : `${info.fullLabel} ?`;
         }
