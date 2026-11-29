@@ -1447,6 +1447,8 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.match(out, /只从悬疑反转、灾变探索、护送破局三种骨架中轮换/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /仅限本地主线选用，在公开摘要与引导中写明时间紧迫与他方争抢态势/);
+  assert.match(out, /公开摘要或引导应写明可见的路况隐患、物资缺口或待核实的接应节点/);
+  assert.match(out, /现场留有可供初步排查的异常迹象/);
   assert.match(out, /含 1 次认知偏差或利益取舍/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
@@ -3532,7 +3534,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const allOut = renderEjs(extraRescanStat, { chat: mainTurnChat11, lastUserMessageId: 10 });
   assert.doesNotMatch(
     `${plotOut}\n${updateOut}\n${allOut}`,
-    /属于必执行的|另行额外|严禁|务必|切勿|大部中坚|不泄真相|不另行重复|无可用线索时|一并移出/,
+    /属于必执行的|另行额外|严禁|务必|切勿|大部中坚|不泄真相|不另行重复|无可用线索时|一并移出|须写出|须给出|不泄伏击|硬拆|吃亏|底牌|有据可备|路况风声/,
   );
 
   // effectiveChatCount & EJS system 隐藏消息排除 + rescan 保留同区 地点/引导/更新日 及 预期收益 去前缀说明
