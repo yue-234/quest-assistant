@@ -10,7 +10,7 @@ import {
   mergeRewardMapEntries, normalizeQuestRewards,
   CLAIMED_MARK_RE, LOST_MARK_RE,
   stripTaskTitle, matchFormalTask, extractHistoryStats, wasInHistoryFormalTasks,
-  isAftermathEntryExpired, normalizeRawDiaryItems,
+  isAftermathEntryExpired, normalizeRawDiaryItems, isDirectProvinceChild, formalEntriesOf,
 } from './state.js';
 
 export { CORE_NAME, SPEAKER };
@@ -689,18 +689,7 @@ export function clearQuestRescan(stat) {
   return { stat: next, done: '地区重扫标记已清空' };
 }
 
-function formalEntriesOf(stat) {
-  return Object.entries(obj(obj(stat)['任务列表']))
-    .map(([k, v]) => {
-      const f = obj(v);
-      return {
-        key: text(k).trim(),
-        status: text(f['状态']).trim(),
-        progress: text(f['进展']).trim(),
-      };
-    })
-    .filter((t) => !!t.key);
-}
+
 
 function boardEntriesOf(board) {
   const out = [];
@@ -1202,6 +1191,7 @@ function buildReceiptRecord({
   id,
   rawKey = '',
   hasExplicitId = true,
+  fromFormalOnly = false,
   entry,
   stat,
   board,
@@ -1215,8 +1205,9 @@ function buildReceiptRecord({
   if (!cleanTitle) return null;
   const itemId = text(id).trim() || cleanTitle;
   const category = normalizeQuestCategory(r['类别']);
-  const rankMatch = safeStr(r['等级']).trim().toUpperCase().match(/[SABCD]/);
-  const rank = rankMatch ? rankMatch[0] : 'C';
+  const rawRank = safeStr(r['等级']).trim();
+  const rankMatch = rawRank.toUpperCase().match(/[SABCD]/);
+  const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' ? '原版' : 'C');
 
   const curClaimed = obj(board['已兑现']);
   const curLost = obj(board['已失效']);
@@ -1232,27 +1223,7 @@ function buildReceiptRecord({
     ...mergeRewardMapEntries(curLost, itemId, rawTitle, rawKey, extraKeys),
   ]);
   const rawRewards = normalizeQuestRewards(r['预期收益']);
-  const rewardsSummary = rawRewards.map((rawRw, rwIdx) => {
-    const slot = rwIdx + 1;
-    const cleanText = cleanRewardText(rawRw) || rawRw;
-    const compact = cleanText.replace(/\s+/g, '');
-    const claimed = CLAIMED_MARK_RE.test(rawRw)
-      || claimedInfo.slots.has(slot)
-      || claimedInfo.texts.has(compact);
-    const lost = !claimed && (
-      LOST_MARK_RE.test(rawRw)
-      || lostInfo.slots.has(slot)
-      || lostInfo.texts.has(compact)
-    );
-    return {
-      栏号: slot,
-      文本: cleanText,
-      状态: claimed ? 'claimed' : (lost ? 'lost' : 'open'),
-    };
-  });
 
-  const claimedCount = rewardsSummary.filter((x) => x['状态'] === 'claimed').length;
-  const lostCount = rewardsSummary.filter((x) => x['状态'] === 'lost').length;
   const raceStage = findRaceStageEntry(board, itemId, rawTitle, rawKey, r)
     || (prevBoard ? findRaceStageEntry(prevBoard, itemId, rawTitle, rawKey, r) : null);
 
@@ -1261,27 +1232,58 @@ function buildReceiptRecord({
     : '';
   const reason = extractLastProgressClause(formal?.progress)
     || extractLastProgressClause(prevFormal?.progress)
-    || extractLastProgressClause(r['进展'] || r['动态'] || r['最新进展'])
+    || extractLastProgressClause(r['进展'] || r['动态'] || r['最新进展'] || r['简介'])
     || extractLastProgressClause(stageRumor);
 
   const statusText = text(formal?.status || prevFormal?.status || '').trim();
   const explicitDone = /(?:已完成|完成)/.test(statusText) && !FAILED_OR_CANCELED_RE.test(statusText);
+  const hasExplicitClaimed = rawRewards.some((rw, rwIdx) => {
+    const cleanText = cleanRewardText(rw) || rw;
+    const compact = cleanText.replace(/\s+/g, '');
+    return CLAIMED_MARK_RE.test(rw) || claimedInfo.slots.has(rwIdx + 1) || claimedInfo.texts.has(compact);
+  });
+  const hasExplicitLost = rawRewards.some((rw, rwIdx) => {
+    const cleanText = cleanRewardText(rw) || rw;
+    const compact = cleanText.replace(/\s+/g, '');
+    return LOST_MARK_RE.test(rw) || lostInfo.slots.has(rwIdx + 1) || lostInfo.texts.has(compact);
+  });
+
   let outcomeLabel = '已完成';
   if (ABANDONED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已放弃';
   } else if (FAILED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已失败';
   } else if (explicitDone) {
-    outcomeLabel = lostCount > 0 ? '折损结案' : '已完成';
+    outcomeLabel = hasExplicitLost ? '折损结案' : '已完成';
   } else if (raceStage && raceStage['待失败结案'] === true) {
     outcomeLabel = '已失败';
-  } else if (claimedCount === 0 && lostCount > 0) {
+  } else if (!hasExplicitClaimed && hasExplicitLost) {
     outcomeLabel = '已失败';
-  } else if (claimedCount === 0 && EXPLICIT_FAIL_REASON_RE.test(reason)) {
+  } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(reason)) {
     outcomeLabel = '已失败';
-  } else if (lostCount > 0) {
+  } else if (hasExplicitLost) {
     outcomeLabel = '折损结案';
   }
+
+  const autoClaimFormal = Boolean(fromFormalOnly && outcomeLabel === '已完成');
+  const rewardsSummary = rawRewards.map((rawRw, rwIdx) => {
+    const slot = rwIdx + 1;
+    const cleanText = cleanRewardText(rawRw) || rawRw;
+    const compact = cleanText.replace(/\s+/g, '');
+    const explicitLost = LOST_MARK_RE.test(rawRw)
+      || lostInfo.slots.has(slot)
+      || lostInfo.texts.has(compact);
+    const claimed = CLAIMED_MARK_RE.test(rawRw)
+      || claimedInfo.slots.has(slot)
+      || claimedInfo.texts.has(compact)
+      || (autoClaimFormal && !explicitLost);
+    const lost = !claimed && explicitLost;
+    return {
+      栏号: slot,
+      文本: cleanText,
+      状态: claimed ? 'claimed' : (lost ? 'lost' : 'open'),
+    };
+  });
 
   const closedDay = worldDay(stat) || normalizeDay(board['更新日']) || '';
   const rec = {
@@ -1417,8 +1419,6 @@ function findAiRemovedClosedEntries(stat, current = {}) {
   if (!prevStat) return [];
   const prevBoard = boardNode(prevStat);
   const prevEntries = boardEntriesOf(prevBoard);
-  if (!prevEntries.length) return [];
-
   const curEntries = boardEntriesOf(board);
   const curExplicitIdSet = new Set();
   const curTitleSet = new Set();
@@ -1530,8 +1530,51 @@ function findAiRemovedClosedEntries(stat, current = {}) {
       id: e.id,
       rawKey: e.rawKey,
       hasExplicitId: e.hasExplicitId,
+      fromFormalOnly: false,
       formal: curFormal,
       prevFormal,
+      prevBoard,
+    });
+  }
+
+  // 同步捕获仅存在于原版 /任务列表（「剧情同步」未上墙）且本轮被 AI 移除或标为完结的任务
+  for (const pf of prevFormalList) {
+    if (!pf || !pf.key) continue;
+    if (CLOSED_TASK_RE.test(pf.status)) continue;
+    const onPrevBoard = prevEntries.some((e) => e.title && matchFormalTask([pf], e.title));
+    const onCurBoard = curEntries.some((e) => e.title && matchFormalTask([pf], e.title));
+    if (onPrevBoard || onCurBoard) continue;
+    const curFormal = matchFormalTask(curFormalList, pf.key);
+    if (curFormal && !CLOSED_TASK_RE.test(curFormal.status)) continue;
+    const pfNorm = stripTaskTitle(pf.key);
+    if (ignoredSet.has(pf.key) || (pfNorm && ignoredNormSet.has(pfNorm))) continue;
+    const synthId = `formal:${pf.key}`;
+    const alreadyCaptured = existingReceiptsInfo.some((r) => (
+      (pfNorm && r.norm && pfNorm === r.norm)
+      || r.id === synthId
+    ));
+    if (alreadyCaptured) continue;
+    const hintText = `${pf.detail || ''} ${pf.key}`;
+    const synthCategory = hintText.includes('剧情')
+      ? '剧情任务'
+      : (hintText.includes('主线') ? '本地主线' : '支线任务');
+    const rankMatch = hintText.match(/(?<![A-Za-z0-9])([SABCD])\s*级/i);
+    const synthRank = rankMatch ? rankMatch[1].toUpperCase() : '原版';
+    matched.push({
+      entry: {
+        标题: pf.key,
+        类别: synthCategory,
+        等级: synthRank,
+        预期收益: pf.reward,
+        进展: pf.progress || pf.goal || pf.detail || '',
+        简介: pf.detail || '',
+      },
+      id: synthId,
+      rawKey: '',
+      hasExplicitId: false,
+      fromFormalOnly: true,
+      formal: curFormal,
+      prevFormal: pf,
       prevBoard,
     });
   }
@@ -1554,6 +1597,7 @@ export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, 
       id: c.id,
       rawKey: c.rawKey,
       hasExplicitId: c.hasExplicitId,
+      fromFormalOnly: Boolean(c.fromFormalOnly),
       entry: c.entry,
       stat,
       board,
@@ -1856,16 +1900,40 @@ export function normalizeDiaryContainer(stat) {
   return { stat: next, done: '已规范化任务日记数组结构' };
 }
 
+/** 检测当前是否从「省级父区」细化进入其直属下级城镇（如 红丘省 → 风车镇），需静默更新任务板区域标注以免后续同省异城漏切。 */
+export function needsProvinceRegionRefine(stat, { geoData = null } = {}) {
+  const board = boardNode(stat);
+  if (!hasBoardObject(stat)) return false;
+  const region = resolveRegion(stat, geoData);
+  if (!region.name && !region.key) return false;
+  const boardKey = safeStr(board['区域键']).trim();
+  const boardName = safeStr(board['区域']).trim();
+  if (!boardKey && !boardName) return false;
+  return isDirectProvinceChild(region, boardKey, boardName, geoData);
+}
+
+/** 静默将「任务情报板」的粗粒度省级区域名细化为当前直属下级城镇名（保留所有任务与词条）。 */
+export function refineProvinceRegion(stat, { geoData = null } = {}) {
+  if (!needsProvinceRegionRefine(stat, { geoData })) return { skip: true };
+  const region = resolveRegion(stat, geoData);
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  if (region.key) board['区域键'] = region.key;
+  if (region.name) board['区域'] = region.name;
+  return { stat: next, done: `已细化当前驻地区域至「${region.name || region.key}」` };
+}
+
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
   if (hasClosedQuestLeftovers(stat, { chat, historyStats })) return true;
   const board = boardNode(stat);
   if (board['列表'] && needsQuestAcceptedRecord(stat)) return true;
+  if (needsProvinceRegionRefine(stat, { geoData })) return true;
   if (hasMalformedDiaryContainer(stat)) return true;
   if (hasExpiredAftermath(stat)) return true;
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
@@ -1874,10 +1942,10 @@ export function hasPendingMaintenance(
   return false;
 }
 
-/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
+/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -1902,6 +1970,13 @@ export function maintainQuestBoard(
   if (boardNode(cur)['列表'] && needsQuestAcceptedRecord(cur)) {
     cur = recordAcceptedQuests(cur).stat;
     changed = true;
+  }
+  if (needsProvinceRegionRefine(cur, { geoData })) {
+    const refRes = refineProvinceRegion(cur, { geoData });
+    if (refRes && refRes.stat) {
+      cur = refRes.stat;
+      changed = true;
+    }
   }
   if (hasMalformedDiaryContainer(cur)) {
     const normRes = normalizeDiaryContainer(cur);

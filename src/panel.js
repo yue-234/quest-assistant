@@ -1996,6 +1996,7 @@ function render(options = {}) {
       floor: curFloor,
       chatCount: curCount,
       chat: chatSnapshot,
+      geoData: currentGeoData(),
     })
   ) {
     sweeping = true;
@@ -2008,6 +2009,7 @@ function render(options = {}) {
           floor: liveFloor,
           chatCount: liveCount,
           chat: liveChat,
+          geoData: currentGeoData(),
         });
       },
       { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },

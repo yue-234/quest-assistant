@@ -28,6 +28,8 @@ import {
   parseLostSet,
   normalizeDay,
   resolveRegionText,
+  sameRegion,
+  isDirectProvinceChild,
   CLAIMED_MARK_RE,
   LOST_MARK_RE,
 } from './src/state.js';
@@ -6150,4 +6152,110 @@ test('任务日记容器容错与后台数组化自愈：兼容 { "-": {...} }�
   assert.equal(stNum.questBoard.diaryCount, 2);
   assert.equal(stNum.questBoard.diaryEntries[0].title, '第一篇日记');
   assert.equal(stNum.questBoard.diaryEntries[1].title, '第二篇日记');
+});
+
+test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（剧情同步）移除自动补全回执', () => {
+  const redhillGeo = {
+    places: [
+      { id: 'augustium_empire', name: '奥古斯提姆帝国', is_geographic: true, parent: '' },
+      { id: 'redhill_province', name: '红丘省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'windmill_town', name: '风车镇', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
+      { id: 'evening_forest_city', name: '暮林城', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
+    ],
+  };
+  const locWindmill = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-风车镇-东区南侧-风车镇冒险者公会分部大厅';
+  const locProvinceWild = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-南缘麦田橡木林缘';
+  const locEveningForest = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-暮林城-西门';
+
+  const rWindmill = resolveRegionText(locWindmill, redhillGeo);
+  const rProvince = resolveRegionText(locProvinceWild, redhillGeo);
+  const rEvening = resolveRegionText(locEveningForest, redhillGeo);
+  assert.equal(rWindmill.name, '风车镇');
+  assert.equal(rProvince.name, '红丘省');
+
+  // 1) 板上为父省红丘省，进入直属下级风车镇：判定同区延续（不提示旧情报、不洗板），无 geoData 也兼容
+  assert.equal(isDirectProvinceChild(rWindmill, 'redhill_province', '红丘省', redhillGeo), true);
+  assert.equal(sameRegion(rWindmill, 'redhill_province', '红丘省', redhillGeo), true);
+  assert.equal(sameRegion(resolveRegionText(locWindmill), '红丘省', '红丘省'), true);
+  // 出镇到红丘省野外：不误判跨区；前往同省另一城市暮林城：正常换区
+  assert.equal(sameRegion(rProvince, 'windmill_town', '风车镇', redhillGeo), true);
+  assert.equal(sameRegion(rEvening, 'windmill_town', '风车镇', redhillGeo), false);
+
+  const provinceBoardStat = {
+    世界: { 地点: locWindmill, 时间: '复兴纪元488年-09月-02日-星期二-12:15' },
+    事件: {
+      任务情报板: {
+        区域键: 'redhill_province',
+        区域: '红丘省',
+        更新日: '复兴纪元488年-9月-2日',
+        余波: { 红丘省: ['[绿]【秋酿时节】风车镇麦酒销路旺盛'] },
+        列表: [{ id: 'q1', 类别: '支线任务', 等级: 'C', 标题: '清剿南缘袭羊魔狼群', 预期收益: ['金币 ×100'] }],
+      },
+    },
+  };
+  const qbView = readState(provinceBoardStat, { geoData: redhillGeo }).questBoard;
+  assert.equal(qbView.regionChanged, false);
+  assert.equal(qbView.aftermath.local.length, 1);
+
+  // 世界书侧也不触发 relocate 洗板，且日记规则明确含变形/宠物同行第一人称
+  const chat2 = [{ is_user: false, mes: '前文' }, { is_user: true, mes: '入镇交接' }];
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const updOut = renderEjs(provinceBoardStat, { chat: chat2, lastUserMessageId: 1, geoData: redhillGeo, source: dual.entries['1'].content });
+  assert.doesNotMatch(updOut, /已跨区域迁入|旧情报/);
+
+  // 后台静默把粗粒度省名细化为具体下级镇（保留全部任务），此后前往暮林城可准确识别换区
+  assert.equal(hasPendingMaintenance(provinceBoardStat, { geoData: redhillGeo }), true);
+  const refined = maintainQuestBoard(provinceBoardStat, { geoData: redhillGeo });
+  assert.equal(refined.stat.事件.任务情报板.区域, '风车镇');
+  assert.equal(refined.stat.事件.任务情报板.区域键, 'windmill_town');
+  assert.equal(refined.stat.事件.任务情报板.列表.length, 1);
+  assert.equal(hasPendingMaintenance(refined.stat, { geoData: redhillGeo }), false);
+
+  // 2) 纯原版 /任务列表（「剧情同步」未上墙）支线被 AI 直接 remove 结算后，自动补全待阅结案回执
+  const prevFormalStat = {
+    世界: { 地点: locWindmill, 时间: '复兴纪元488年-09月-02日-星期二-11:15' },
+    任务列表: {
+      '采收晨露甜酒花与清路（个人）': {
+        状态: '进行中',
+        简介: 'D级委托，随米莉安采收两袋甜酒花送往风味酒馆后门验收领赏。',
+        奖励: '650Z 帝冕币、风味陈酿麦酒',
+        进展: '[9月-2日] 已采满甜酒花抵达东门外',
+      },
+    },
+    事件: {
+      任务情报板: {
+        区域键: 'windmill_town',
+        区域: '风车镇',
+        列表: [{ id: 'q1', 类别: '支线任务', 等级: 'C', 标题: '清剿南缘袭羊魔狼群', 预期收益: ['金币 ×100'] }],
+      },
+    },
+  };
+  const curAfterRemoveStat = {
+    世界: { 地点: locWindmill, 时间: '复兴纪元488年-09月-02日-星期二-12:15' },
+    任务列表: {},
+    事件: prevFormalStat.事件,
+  };
+  assert.equal(hasPendingMaintenance(curAfterRemoveStat, { historyStats: [curAfterRemoveStat, prevFormalStat], geoData: redhillGeo }), true);
+  const settledRes = maintainQuestBoard(curAfterRemoveStat, {
+    historyStats: [curAfterRemoveStat, prevFormalStat],
+    chatCount: 2,
+    geoData: redhillGeo,
+  });
+  const settledState = readState(settledRes.stat, { geoData: redhillGeo });
+  assert.equal(settledState.questBoard.receipts.length, 1);
+  assert.equal(settledState.questBoard.unreadReceiptCount, 1);
+  assert.equal(settledState.questBoard.receipts[0].title, '采收晨露甜酒花与清路（个人）');
+  assert.equal(settledState.questBoard.receipts[0].outcome, 'done');
+  assert.equal(settledState.questBoard.receipts[0].rank, 'D');
+  assert.equal(settledState.questBoard.receipts[0].rewards.every((rw) => rw.claimed), true);
+  assert.equal(hasPendingMaintenance(settledRes.stat, { historyStats: [curAfterRemoveStat, prevFormalStat], geoData: redhillGeo }), false);
+
+  // 世界书日记规则包含宠物/变形同行提示
+  const petDiaryStat = {
+    世界: { 地点: locWindmill, 时间: '复兴纪元488年-09月-02日-星期二-12:15' },
+    任务列表: prevFormalStat.任务列表,
+    事件: prevFormalStat.事件,
+  };
+  const petUpd = renderEjs(petDiaryStat, { chat: chat2, lastUserMessageId: 1, geoData: redhillGeo, source: dual.entries['1'].content });
+  assert.match(petUpd, /变形、宠物或伪装身份同行或见证/);
 });

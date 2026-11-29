@@ -143,6 +143,36 @@ const QUEST_CATEGORY_ORDER = { 剧情任务: 0, 本地主线: 1, 支线任务: 2
 const SUB_PLACE_SUFFIX =
   /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|水渠|监牢|囚室|甬道|回廊)$/;
 const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
+const PROVINCE_REGION_SUFFIX = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区)$/;
+
+function isProvincePlace(place, fallbackName = '') {
+  const name = text(place && place.name).trim() || text(fallbackName).trim();
+  if (name && PROVINCE_REGION_SUFFIX.test(name)) return true;
+  const labels = Array.isArray(place && place.labels) ? place.labels : [];
+  return labels.some((l) => /行省|省份|州|郡/.test(text(l)));
+}
+
+function findPlaceByKeyOrName(places, keyRaw, nameRaw) {
+  const k = normGeo(keyRaw);
+  const n = normGeo(nameRaw);
+  for (const p of places) {
+    if (!p || p.is_geographic === false) continue;
+    if ((k && normGeo(p.id) === k) || (n && normGeo(p.name) === n)) return p;
+  }
+  return null;
+}
+
+function geoPlaceDepth(byId, place) {
+  let d = 0;
+  let cur = place;
+  const seen = new Set();
+  while (cur && cur.parent && !seen.has(cur.parent) && byId[cur.parent]) {
+    seen.add(cur.parent);
+    cur = byId[cur.parent];
+    d += 1;
+  }
+  return d;
+}
 
 function normGeo(v) {
   return text(v).trim().toLowerCase().replace(/\s+/g, '');
@@ -265,7 +295,40 @@ export function resolveRegion(stat, geoData = null) {
   return resolveRegionText(obj(obj(stat)['世界'])['地点'], geoData);
 }
 
-function sameRegion(region, boardKeyRaw, boardNameRaw, geoData = null) {
+/** 判断 childRegion 是否为 board（省级父区）下的直属下级聚落/地区。 */
+export function isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData = null) {
+  if (!region || (!region.key && !region.name)) return false;
+  if (!boardKeyRaw && !boardNameRaw) return false;
+  const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
+  if (places.length) {
+    const byId = Object.create(null);
+    for (const p of places) {
+      if (p && p.id) byId[p.id] = p;
+    }
+    const rPlace = findPlaceByKeyOrName(places, region.key, region.name);
+    const bPlace = findPlaceByKeyOrName(places, boardKeyRaw, boardNameRaw);
+    if (rPlace && bPlace && rPlace.id !== bPlace.id) {
+      return (
+        rPlace.parent === bPlace.id
+        && geoPlaceDepth(byId, bPlace) >= 1
+        && isProvincePlace(bPlace, boardNameRaw || bPlace.name)
+      );
+    }
+  }
+  const parsedBoard = resolveRegionText(boardNameRaw || boardKeyRaw, geoData);
+  const provName = text(boardNameRaw || parsedBoard.name).trim();
+  if (!provName || !PROVINCE_REGION_SUFFIX.test(provName)) return false;
+  const provNorm = normGeo(provName);
+  const childNorm = normGeo(region.name);
+  if (!childNorm || childNorm === provNorm) return false;
+  const segs = splitLoc(region.raw || '').map(normGeo).filter(Boolean);
+  for (let i = 0; i + 1 < segs.length; i += 1) {
+    if (segs[i] === provNorm && segs[i + 1] === childNorm) return true;
+  }
+  return false;
+}
+
+export function sameRegion(region, boardKeyRaw, boardNameRaw, geoData = null) {
   if (!region.key && !region.name) return true;
   if (!boardKeyRaw && !boardNameRaw) return true;
   const rk = normGeo(region.key);
@@ -278,6 +341,10 @@ function sameRegion(region, boardKeyRaw, boardNameRaw, geoData = null) {
   const pbn = normGeo(parsedBoard.name);
   if ((rk && pbk && pbk === rk) || (rn && pbn && pbn === rn)) return true;
   if (rn && ((bn && bn.endsWith(rn)) || (bk && bk.endsWith(rn)))) return true;
+  if (isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData)) return true;
+  if (parsedBoard.name && isDirectProvinceChild({ ...parsedBoard, raw: text(boardNameRaw || boardKeyRaw) }, region.key, region.name, geoData)) {
+    return true;
+  }
   return false;
 }
 
@@ -695,8 +762,9 @@ function parseReceipts(rawReceipts, diaryEntries) {
     const id = text(r['id'] ?? r['编号'] ?? r.id ?? '').trim() || `rcpt${idx + 1}`;
     const displayTitle = stripQuestBackendTags(title) || title;
     const category = normalizeQuestCategory(r['类别'] ?? r.category);
-    const rankMatch = text(r['等级'] ?? r.rank).trim().toUpperCase().match(/[SABCD]/);
-    const rank = rankMatch ? rankMatch[0] : 'C';
+    const rawRank = text(r['等级'] ?? r.rank).trim();
+    const rankMatch = rawRank.toUpperCase().match(/[SABCD]/);
+    const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' ? '原版' : 'C');
     const { outcome, outcomeLabel } = normalizeReceiptOutcome(r['终局'] ?? r['结局'] ?? r.outcomeLabel ?? r.outcome);
     const reason = text(r['原因'] ?? r.reason).trim();
     const rawClosedDay = text(r['结案日'] ?? r['日期'] ?? r.closedDay).trim();
@@ -962,6 +1030,23 @@ export function isAftermathEntryExpired(raw, currentDay) {
   return parseAftermathEntry(raw, currentDay).expired;
 }
 
+/** 读取原版 /任务列表 下的正式任务条目列表（供 state.js 与 actions.js 共用）。 */
+export function formalEntriesOf(stat) {
+  return Object.entries(obj(obj(stat)['任务列表']))
+    .map(([k, v]) => {
+      const f = obj(v);
+      return {
+        key: text(k).trim(),
+        status: text(f['状态']).trim(),
+        progress: text(f['进展']).trim(),
+        detail: text(f['详情'] || f['描述'] || f['说明'] || f['简介']).trim(),
+        goal: text(f['目标'] || f['当前目标']).trim(),
+        reward: f['奖励'] ?? f['报酬'] ?? f['预期收益'] ?? '',
+      };
+    })
+    .filter((t) => !!t.key);
+}
+
 /** 读取当前任务情报板状态。 */
 export function questBoardState(stat, current = {}) {
   const board = boardNode(stat);
@@ -993,19 +1078,7 @@ export function questBoardState(stat, current = {}) {
   const claimedMap = obj(board['已兑现']);
   const lostMap = obj(board['已失效']);
 
-  const formalList = Object.entries(obj(obj(stat)['任务列表']))
-    .map(([k, v]) => {
-      const f = obj(v);
-      return {
-        key: text(k).trim(),
-        status: text(f['状态']).trim(),
-        progress: text(f['进展']).trim(),
-        detail: text(f['详情'] || f['描述'] || f['说明']).trim(),
-        goal: text(f['目标'] || f['当前目标']).trim(),
-        reward: f['奖励'] ?? f['报酬'] ?? f['预期收益'] ?? '',
-      };
-    })
-    .filter((t) => !!t.key);
+  const formalList = formalEntriesOf(stat);
 
   const rawList = [];
   if (Array.isArray(board['列表'])) {

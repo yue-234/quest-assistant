@@ -508,6 +508,7 @@ export function start() {
       floor: curFloor,
       chatCount: curCount,
       chat: chatSnapshot,
+      geoData: readHostGeoData(),
     })) {
       refreshOpenPanel();
       return;
@@ -525,6 +526,7 @@ export function start() {
             floor: liveFloor,
             chatCount: liveCount,
             chat: liveChat,
+            geoData: readHostGeoData(),
           });
         },
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
@@ -592,6 +594,7 @@ export function start() {
       floor: curFloor,
       chatCount: curCount,
       chat,
+      geoData: readHostGeoData(),
     });
   };
   const onPassiveRefresh = (clearSettle = false) => {
