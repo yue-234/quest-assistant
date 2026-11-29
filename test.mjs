@@ -1444,7 +1444,9 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.match(out, /②多方筹码/);
   assert.match(out, /③未解代价/);
   assert.match(out, /采用三段式波折/);
-  assert.match(out, /多线轮换悬疑反转、多方竞速、灾变探索、护送破局等骨架/);
+  assert.match(out, /多线轮换悬疑反转、灾变探索、护送破局等骨架/);
+  assert.match(out, /剧情任务只从悬疑反转、灾变探索、护送破局中轮换，不选多方竞速/);
+  assert.match(out, /仅限本地主线选用，不用于剧情任务；公开摘要与引导须流露竞争急切感/);
   assert.match(out, /含 1 次认知偏差或利益取舍/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
@@ -5530,6 +5532,13 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   delete storyDay3WithFreshBoard['事件']['任务情报板']['列表'][0]['更新日'];
   const storyDay3Hit = renderEjs(storyDay3WithFreshBoard, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.match(storyDay3Hit, /待演进:竞速搁置 3 天/, '全板更新日刷新不应吞掉单条竞速任务的进展日期');
+
+  // 刚接取/点名尚未演进的本地【多方竞速】任务，plot 侧输出无数字剧透的 竞速窗口 模糊安全期提示；常规未接取未点名时 0 注入
+  const raceWindowStat = makeRaceStat('铁炉堡-广场', '复兴纪元488年-6月-10日');
+  const raceWindowPlot = renderEjs(raceWindowStat, { chat: chat2, lastUserMessageId: 1, source: plotSrc });
+  assert.equal((raceWindowPlot.match(/\*\*[^*]+\*\*/g) || []).length, 0);
+  assert.match(raceWindowPlot, /竞速窗口: 已跟踪或点名的「秘银争锋」已有他方争夺先机/);
+  assert.match(raceWindowPlot, /不报具体天数上限或失效栏号/);
 
   // 3) 【假象余震】【多方竞速】一阶段 40% 软保护（5 栏最多 2 栏非核心）+ 触顶回城 warningOnly 仍补发未公开暂存的 失效Patch + plot 盲演不泄密
   const asRaceStat = makeRaceStat(
