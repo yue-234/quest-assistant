@@ -3261,7 +3261,21 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const compatV1413 = checkWorldbookCompatibility({ supported: true, found: true, enabled: true, version: 'v1.4.13' }, { loadedRef: 'main', scriptVersion: 'v2.0.1', worldbookVersion: 'v2.0.0' });
   assert.equal(compatV1413.status, 'mismatch');
   assert.equal(compatV1413.mismatch, true);
+  assert.equal(compatV1413.mismatchDirection, 'worldbook_outdated');
   assert.match(compatV1413.message, /建议更新世界书至 v2\.0\.0/);
+
+  // 世界书高于当前脚本时（例如已导入 v2.1.0 世界书但脚本还停留在 v2.0.3），必须引导更新脚本而非退回旧版世界书
+  const compatWbNewer = checkWorldbookCompatibility(
+    { supported: true, found: true, enabled: true, version: 'v2.1.0' },
+    { loadedRef: 'v2.0.3', scriptVersion: 'v2.0.3', worldbookVersion: 'v2.0.3' },
+  );
+  assert.equal(compatWbNewer.status, 'mismatch');
+  assert.equal(compatWbNewer.mismatch, true);
+  assert.equal(compatWbNewer.mismatchDirection, 'script_outdated');
+  assert.match(compatWbNewer.message, /高于当前脚本.*请更新或切换脚本/);
+  assert.doesNotMatch(compatWbNewer.message, /建议更新世界书/);
+  assert.deepEqual(worldbookCompatibilityBadge(compatWbNewer, {}), { text: '脚本偏低 · 请更新脚本', tone: 'warn' });
+
   assert.equal(dualJson.entries['1'].order, 99999);
   assert.doesNotMatch(dualJson.entries['0'].comment, /\[mvu_update\]/i);
   assert.doesNotMatch(dualJson.entries['1'].comment, /\[mvu_update\]/i);

@@ -1333,6 +1333,9 @@ function syncVersionControls() {
       } else if (ui.latestTagState === 'error') {
         wbCompatEl.textContent = '适配当前最新前端：暂未获取';
         wbCompatEl.classList.add('is-muted');
+      } else if (wbCheck.mismatchDirection === 'script_outdated') {
+        wbCompatEl.textContent = `适配当前最新前端：需 ${wbCheck.worldbookVersion} 配套脚本（请更新或切换脚本）`;
+        wbCompatEl.classList.add('is-warn');
       } else {
         wbCompatEl.textContent = releaseSummary.latestWorldbookVersion
           ? `适配当前最新前端：无更高兼容版（建议升级世界书至 ${releaseSummary.latestWorldbookVersion}）`

@@ -399,12 +399,18 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
     };
   }
   const targetWbVer = expectedWbVer || scriptVer || '未知';
+  const scriptOutdated = Boolean(
+    expectedWbVer && compareSemverTags(wbInfo.version, expectedWbVer) < 0,
+  );
   return {
     status: 'mismatch',
     mismatch: true,
+    mismatchDirection: scriptOutdated ? 'script_outdated' : 'worldbook_outdated',
     worldbookVersion: wbInfo.version,
     scriptVersion: scriptVer,
-    message: `世界书版本 ${wbInfo.version} 与当前脚本 ${scriptVer || '未知'} 不匹配，建议更新世界书至 ${targetWbVer}`,
+    message: scriptOutdated
+      ? `世界书 ${wbInfo.version} 高于当前脚本 ${scriptVer || '未知'}，请更新或切换脚本至适配版本（如 ${wbInfo.version}）`
+      : `世界书版本 ${wbInfo.version} 与当前脚本 ${scriptVer || '未知'} 不匹配，建议更新世界书至 ${targetWbVer}`,
   };
 }
 
@@ -421,6 +427,7 @@ export function worldbookCompatibilityBadge(wbCheck, wbInfo, { loading = false }
     if (wbCheck.status === 'missing_mvu_tag') return { text: '缺少 [mvu_plot] 标签', tone: 'warn' };
     if (wbCheck.status === 'version_unannotated') return { text: '部分未标版本', tone: 'warn' };
     if (wbInfo?.versionConflict) return { text: '双条目版本不一致', tone: 'warn' };
+    if (wbCheck.mismatchDirection === 'script_outdated') return { text: '脚本偏低 · 请更新脚本', tone: 'warn' };
     return { text: '版本不匹配 · 建议更新', tone: 'warn' };
   }
   return { text: wbCheck?.status === 'unversioned' ? '无版本号' : '未识别', tone: 'muted' };
