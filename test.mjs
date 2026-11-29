@@ -5777,6 +5777,28 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   assert.equal(resolveRegionText('艾尔登大陆-黑石地下城').name, '黑石地下城');
   assert.equal(resolveRegionText('霜语城-港口').name, '港口');
   assert.equal(resolveRegionText('雾晶港', { places: [{ id: 'p1', name: '雾晶港', is_geographic: true, importance: 'not_a_number', keywords: ['雾晶港'] }] }).name, '雾晶港');
+  const silverGeo = {
+    places: [
+      { id: 'cont', name: '阿斯塔利亚大陆东南', is_geographic: true, parent: '' },
+      { id: 'kingdom', name: '索伦蒂斯王国', is_geographic: true, parent: 'cont' },
+      { id: 'bay', name: '银月湾核心区', is_geographic: true, parent: 'kingdom' },
+      { id: 'silver_sail', name: '银帆城', is_geographic: true, parent: 'bay', keywords: ['银帆城'] },
+      { id: 'monastery', name: '白石修道院', is_geographic: true, parent: 'silver_sail', keywords: ['白石', '修道院'] },
+      { id: 'gold_market', name: '金狮集市', is_geographic: true, parent: 'silver_sail', keywords: ['金狮'] },
+    ],
+  };
+  const silverLoc = '阿斯塔利亚大陆东南-索伦蒂斯王国-银月湾核心区-银帆城-金狮集市外围-白石高架街';
+  assert.equal(resolveRegionText(silverLoc, silverGeo).name, '银帆城');
+  assert.equal(resolveRegionText('索伦蒂斯王国-银月湾核心区', silverGeo).name, '银月湾核心区');
+  assert.equal(resolveRegionText('银帆城-金狮集市外围').name, '银帆城');
+  const silverStay = renderEjs(
+    {
+      世界: { 地点: silverLoc, 时间: '复兴纪元488年-3月-15日' },
+      事件: { 任务情报板: { 区域键: 'silver_sail', 区域: '银帆城', 列表: [{ id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '城内巡逻', 预期收益: ['金币 ×10'] }] } },
+    },
+    { chat: chat2, lastUserMessageId: 1, geoData: silverGeo, source: updateSrc },
+  );
+  assert.doesNotMatch(silverStay, /跨区域迁移|白石修道院/, '白石高架街不得因 keywords 短词子串或子场所误判成白石修道院');
 
   for (const [loc, expectRegion] of [
     ['阿斯塔利亚大陆-雾晶港-学院下水道-古代地牢', '雾晶港'],

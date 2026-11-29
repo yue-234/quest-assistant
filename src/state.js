@@ -141,7 +141,7 @@ export function boardNode(stat) {
 
 const QUEST_CATEGORY_ORDER = { 剧情任务: 0, 本地主线: 1, 支线任务: 2 };
 const SUB_PLACE_SUFFIX =
-  /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|水渠|监牢|囚室|甬道|回廊)$/;
+  /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|水渠|监牢|囚室|甬道|回廊)$/;
 const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 
 function normGeo(v) {
@@ -189,27 +189,49 @@ export function resolveRegionText(rawText, geoData = null) {
     };
 
     const nQuery = normGeo(raw);
-    const segs = splitLoc(raw).map(normGeo).filter(Boolean);
+    const rawSegs = splitLoc(raw);
+    const segs = rawSegs.map(normGeo).filter(Boolean);
+    const allPrefixMacro = (idx) => idx > 0 && rawSegs.slice(0, idx).every((s) => MACRO_REGION_SUFFIX.test(s));
+    const macroTwoSeg = rawSegs.length === 2 && MACRO_REGION_SUFFIX.test(rawSegs[0]);
+    const isMacroZone = (s) => /(?:核心区|自治区|特区|战区|行政区)$/.test(s);
     let bestPlace = null;
     let bestScore = null;
 
     for (const place of places) {
       if (!place || place.is_geographic === false) continue;
+      const placeNameRaw = text(place.name).trim();
+      const normName = normGeo(placeNameRaw);
+      const normId = normGeo(place.id);
       const tokens = [place.id, place.name, ...(Array.isArray(place.keywords) ? place.keywords : [])]
         .map(normGeo)
         .filter(Boolean);
       const d = depthOf(place);
       const imp = Number.isFinite(Number(place.importance)) ? Number(place.importance) : 0;
+      const placeIsSub = !macroTwoSeg && !!placeNameRaw && SUB_PLACE_SUFFIX.test(placeNameRaw) && !isMacroZone(placeNameRaw);
       for (const tk of tokens) {
+        const isPrimaryTk = tk === normName || tk === normId;
         let sc = null;
-        if (nQuery === tk) sc = [2, d, 4, segs.length, imp, tk.length];
+        if (nQuery === tk) {
+          sc = [2, placeIsSub ? 0 : 1, 4, d, segs.length, imp, tk.length];
+        }
         for (let i = 0; i < segs.length; i += 1) {
+          const segIsSub = !macroTwoSeg && !allPrefixMacro(i) && SUB_PLACE_SUFFIX.test(rawSegs[i]) && !isMacroZone(rawSegs[i]);
+          const nonSub = (!placeIsSub || allPrefixMacro(i)) && !segIsSub ? 1 : 0;
           let cur = null;
-          if (segs[i] === tk) cur = [2, d, 3, i, imp, tk.length];
-          else if (segs[i].includes(tk)) cur = [2, d, 2, i, imp, tk.length];
+          if (segs[i] === tk) {
+            cur = [2, nonSub, 3, d, i, imp, tk.length];
+          } else if (segs[i].includes(tk)) {
+            if (isPrimaryTk) {
+              cur = [2, nonSub, 2, d, i, imp, tk.length];
+            } else if (tk.length >= 2) {
+              cur = [2, nonSub, 1, d, i, imp, tk.length];
+            }
+          }
           if (cur && (!sc || cmp(cur, sc) > 0)) sc = cur;
         }
-        if (!sc && nQuery.includes(tk)) sc = [1, d, 1, 0, imp, tk.length];
+        if (!sc && nQuery.includes(tk)) {
+          sc = [1, placeIsSub ? 0 : 1, isPrimaryTk ? 2 : 1, d, 0, imp, tk.length];
+        }
         if (sc && (!bestScore || cmp(sc, bestScore) > 0)) {
           bestScore = sc;
           bestPlace = place;
