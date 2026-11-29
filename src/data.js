@@ -1,9 +1,9 @@
 // 独立任务助手配置数据。与「任务助手-世界书.ejs」开头的 _data 保持同一份口径。
 
 export const DATA_VERSION = 1;
-export const SCRIPT_VERSION = 'v2.2.0';
+export const SCRIPT_VERSION = 'v2.3.0';
 /** 与当前脚本配套的世界书基准版本（纯前端更新时可保持不变，与既有世界书直接兼容）。 */
-export const WORLDBOOK_VERSION = 'v2.2.0';
+export const WORLDBOOK_VERSION = 'v2.3.0';
 
 export const DATA = {
   questBoard: {
