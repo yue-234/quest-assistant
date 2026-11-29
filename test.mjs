@@ -5523,8 +5523,13 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   };
   const storyCrossDay2NoHit = renderEjs(storyRaceStat('暮林城-旅馆', '复兴纪元488年-6月-12日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.doesNotMatch(storyCrossDay2NoHit, /待演进:竞速/, '跨城剧情任务正常跨区且未满 3 天时不应秒扣竞速');
-  const storyDay3Hit = renderEjs(storyRaceStat('暮林城-旅馆', '复兴纪元488年-6月-13日'), { chat: chat2, lastUserMessageId: 1, source: updateSrc });
-  assert.match(storyDay3Hit, /待演进:竞速搁置 3 天/);
+  const storyDay3WithFreshBoard = storyRaceStat('暮林城-旅馆', '复兴纪元488年-6月-13日');
+  storyDay3WithFreshBoard['事件']['任务情报板']['区域键'] = '暮林城';
+  storyDay3WithFreshBoard['事件']['任务情报板']['区域'] = '暮林城';
+  storyDay3WithFreshBoard['事件']['任务情报板']['更新日'] = '复兴纪元488年-6月-12日';
+  delete storyDay3WithFreshBoard['事件']['任务情报板']['列表'][0]['更新日'];
+  const storyDay3Hit = renderEjs(storyDay3WithFreshBoard, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
+  assert.match(storyDay3Hit, /待演进:竞速搁置 3 天/, '全板更新日刷新不应吞掉单条竞速任务的进展日期');
 
   // 3) 【假象余震】【多方竞速】一阶段 40% 软保护（5 栏最多 2 栏非核心）+ 触顶回城 warningOnly 仍补发未公开暂存的 失效Patch + plot 盲演不泄密
   const asRaceStat = makeRaceStat(

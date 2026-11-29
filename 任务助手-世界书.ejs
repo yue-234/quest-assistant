@@ -1125,7 +1125,8 @@ const _qbItems = _qbRawList
       _qbClosedTitles.push(closedTag);
       return null;
     }
-    const updatedDay = _normalizeDay(r['更新日']) || _boardUpdatedDay;
+    const ownUpdatedDay = _normalizeDay(r['更新日']);
+    const updatedDay = ownUpdatedDay || _boardUpdatedDay;
     const truth = _txt(r['真相'] || r['幕后真相']).trim();
     const isRace = /【\s*多方竞速\s*】/.test(`${truth} ${title}`);
     const isAftershockStage1 = (_hasAftershockTag(truth) || _hasAftershockTag(title) || _hasAftershockFuse(truth))
@@ -1145,7 +1146,7 @@ const _qbItems = _qbRawList
     const stagedLastDay = stagedData ? _txt(stagedData['最近演化日']).trim() : '';
     const hasStagedRace = !!(raceStageInfo && (stagedLost.length > 0 || stagedRumors.length > 0 || stagedFailClose));
 
-    // 未接取任务状态冻结：普通剧情任务沿用 5 天周期；已接取的【多方竞速】剧情/本地主线启用短周期与隔绝暂存
+    // 未接取任务状态冻结：普通剧情任务沿用 5 天周期；已接取的【多方竞速】本地主线 2 天、跨城剧情 3 天，且不因全板 更新日 回退清零单条进度
     let idleDays = 0;
     let advanceReason = '';
     let raceNewTick = false;
@@ -1154,9 +1155,9 @@ const _qbItems = _qbRawList
       const ordCandidates = [
         _lastDayOrdInText(formal.progress),
         stagedOrd,
-        _dayOrdinal(updatedDay),
+        _dayOrdinal(ownUpdatedDay),
       ].filter((x) => x !== null);
-      const lastEvolveOrd = ordCandidates.length ? Math.max(...ordCandidates) : null;
+      const lastEvolveOrd = ordCandidates.length ? Math.max(...ordCandidates) : _dayOrdinal(_boardUpdatedDay);
       idleDays = _curDayOrd !== null && lastEvolveOrd !== null
         ? Math.max(0, _curDayOrd - lastEvolveOrd)
         : 0;
