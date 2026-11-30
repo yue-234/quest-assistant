@@ -29,7 +29,7 @@
 
 1. **安装前端脚本（三选一）**：
    - **方式 A · 远程自动更新版（推荐）**：复制 [`⭐粘这个-远程自动更新脚本.js`](./⭐粘这个-远程自动更新脚本.js) 的全部内容，在酒馆脚本助手（TavernHelper）中新建脚本粘贴并启用。默认跟随 `main` 最新构建（推送清缓存后自动同步，按 `testingcf` / `cdn` / `fastly` / `gcore` 四个 jsDelivr 节点自动回退），也可在设置页中随时切换并固定为老版本（如 `v1.4.13`）。
-   - **方式 B · 单行 `import` 直链版**：在酒馆脚本助手中写入下面一行（使用 `@main` 追新，或改成 `@v2.3.0` 等 Tag 固定版本；进入设置页可查看实时最新版本号并手动输入切换热重载）：
+   - **方式 B · 单行 `import` 直链版**：在酒馆脚本助手中写入下面一行（使用 `@main` 追新，或改成 `@v2.3.1` 等 Tag 固定版本；进入设置页可查看实时最新版本号并手动输入切换热重载）：
      ```js
      import 'https://testingcf.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js'
      ```
@@ -59,6 +59,7 @@
     ├── state.js                      # 区域识别、去后缀匹配、日记/回执解析与完结判定
     ├── actions.js                    # 锁定、忽略、重扫、打勾、回执截获清理与清扫动作
     ├── host.js / commit.js           # 宿主变量读写、并发队列与 MVU 提交封装
+    ├── frameLayout.js                # 顶层窗口爬升与面板 iframe !important / 像素自愈防护
     ├── panel.js / panelViews.js      # 冒险手记主控制器与回执/风物志/日记辅助视图
     ├── panel.css                     # 桌面双页手记与手机便携便签本样式
     ├── fab.js                        # 可拖拽弱磁吸立体牛皮手记悬浮入口
@@ -80,8 +81,8 @@ node build.mjs
 # 运行全部单元测试
 node --test test.mjs
 
-# 发布新版本 Tag（例如 v2.3.0）供玩家切换
-git tag v2.3.0 && git push origin v2.3.0
+# 发布新版本 Tag（例如 v2.3.1）供玩家切换
+git tag v2.3.1 && git push origin v2.3.1
 
 # 推送 main 后主动刷新 jsDelivr @main 缓存
 node tools/purge-cdn.mjs

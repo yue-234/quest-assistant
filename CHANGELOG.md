@@ -6,7 +6,22 @@
 
 ## 2026-11-30
 
-### `v2.3.0`（`0e14083` ~ 本次发版）
+### `v2.3.1`（`f445f06` ~ 本次发版）
+
+> **兼容提示**：本版本为纯前端兼容修复补丁（未修改世界书条目），**无需重新导入世界书**，直接兼容 `v2.3.0` 世界书（仅更新前端脚本即可）。
+
+#### 修复
+- **【移动端 / TauriTavern 面板 `iframe` 尺寸防护与顶层窗口爬升】**（`f445f06`）【需更新脚本】【无需更新世界书】：
+  - 针对移动端（含 TauriTavern）下外部主题美化 CSS 或嵌套运行环境可能导致面板 `<iframe id="quest-helper-studio">` 宽高被覆写并退回浏览器默认 `300×150` 的问题，新增 [src/frameLayout.js](src/frameLayout.js) 供 [src/host.js](src/host.js) 与 [src/runtime.js](src/runtime.js) 共用：
+  - 将单层 `window.parent` 升级为沿同源 `parent` 链安全爬升至最顶层宿主窗口的 `resolveHostWindow()`，避免多层嵌套 iframe 限制面板尺寸。
+  - 为面板 `iframe` 增加内联 `!important` 全屏样式与宿主 `<style id="quest-helper-frame-style">` 双重防护（锁定 `position: fixed`、`100vw/100dvw × 100vh/100dvh`、清除 `max-width/max-height/aspect-ratio/transform/zoom/contain`），并优先挂载到 `document.documentElement` 以绕开 `body` 上的固定/变换含块约束。
+  - 在打开面板、首帧、`load` 与 `resize` / `visualViewport.resize` 时执行 `syncFrameBox()`，若实测 `getBoundingClientRect()` 仍偏离视口超过 `2px`，自动以 `!important` 强制写回当前视口像素宽高并纠正位置偏移。
+
+#### 其他
+- **【`v2.3.1` 正式打包发布】**（本次发版）【需更新脚本】【无需更新世界书】：
+  - 保持 `WORLDBOOK_VERSION`（`v2.3.0`）与 [任务助手-世界书.ejs](任务助手-世界书.ejs) 不变，升级 `SCRIPT_VERSION` 至 `v2.3.1`，运行 `node build.mjs` 重新打包前端分发产物并同步更新 [README.md](README.md) 与 [使用说明.md](使用说明.md)。
+
+### `v2.3.0`（`0e14083` ~ `6ee41a1`）
 
 > **兼容提示**：本版本同步更新了世界书条目与配置版本号，**需导入新版 `v2.3.0` 世界书（[命定任务助手世界书v2.3.0.json](命定任务助手世界书v2.3.0.json)）并升级脚本至 `v2.3.0`**。
 
