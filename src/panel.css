@@ -2850,7 +2850,7 @@ body {
     height: 100vh;
     height: 100dvh;
     max-height: 100dvh;
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     border-radius: 0;
     border: 0;
     box-shadow: none;

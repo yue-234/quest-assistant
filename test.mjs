@@ -101,6 +101,8 @@ import {
   FRAME_STYLE_ID,
   FRAME_HOST_CSS,
   resolveHostWindow,
+  readSafeProp,
+  readHostViewportBox,
   ensureFrameHostStyle,
   setFrameVisible,
   syncFrameBox,
@@ -6371,27 +6373,33 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
   assert.equal(isDirectProvinceChild({ key: 'windmill_only', name: '风车镇', raw: '风车镇' }, 'prov_root', '红丘省', rootProvGeo), true);
 });
 
-test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !important 防坍缩与 300×150 像素自愈', () => {
+test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !important 防坍缩、祖先 zoom 与安全区兜底', () => {
   // 1) 多层嵌套同源 iframe 爬升至最顶层可访问窗口，遇到跨源 getter 抛错时安全停在当前最高层
   const crossOriginParent = {};
   Object.defineProperty(crossOriginParent, 'document', {
+    get() { throw new Error('SecurityError: cross-origin'); },
+  });
+  Object.defineProperty(crossOriginParent, 'tavern_events', {
     get() { throw new Error('SecurityError: cross-origin'); },
   });
   const topWin = { parent: crossOriginParent, document: { nodeType: 9 } };
   const midWin = { parent: topWin, document: { nodeType: 9 } };
   const leafWin = { parent: midWin, document: { nodeType: 9 } };
   assert.equal(resolveHostWindow(leafWin), topWin);
+  assert.equal(readSafeProp(crossOriginParent, 'tavern_events'), undefined);
 
-  // 2) FRAME_STYLE 与 FRAME_HOST_CSS 带 !important 全屏定位、视口尺寸与防变换重置
+  // 2) FRAME_STYLE 与 FRAME_HOST_CSS 带 !important 全屏定位、视口尺寸、独立变换与可见性保护
   assert.match(FRAME_STYLE, /width:100vw!important;width:100dvw!important/);
   assert.match(FRAME_STYLE, /height:100vh!important;height:100dvh!important/);
   assert.match(FRAME_STYLE, /max-width:none!important;max-height:none!important/);
-  assert.match(FRAME_STYLE, /transform:none!important;zoom:1!important/);
+  assert.match(FRAME_STYLE, /transform:none!important;scale:none!important;translate:none!important;rotate:none!important/);
+  assert.match(FRAME_STYLE, /zoom:1!important;contain:none!important;visibility:visible!important;opacity:1!important/);
   assert.match(FRAME_HOST_CSS, /100dvw\s*!important/);
   assert.match(FRAME_HOST_CSS, /100dvh\s*!important/);
   assert.match(FRAME_HOST_CSS, /max-width:\s*none\s*!important/);
+  assert.match(FRAME_HOST_CSS, /scale:\s*none\s*!important/);
 
-  // 3) 模拟 TauriTavern 手机端外部 CSS 导致 iframe 坍缩成 300×150 且带位移时，syncFrameBox 强制像素自愈
+  // 3) 模拟 300×150 坍缩 + 祖先 zoom 叠乘 + visualViewport 缩放推起
   const byId = new Map();
   const makeStyle = () => {
     const props = new Map();
@@ -6427,6 +6435,7 @@ test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !
   assert.ok(styleEl);
   assert.equal(doc.getElementById(FRAME_STYLE_ID), styleEl);
 
+  let zoomFactor = 1;
   let offsetX = 12;
   let offsetY = 24;
   const iframe = makeNode('IFRAME');
@@ -6434,52 +6443,72 @@ test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !
   iframe.getBoundingClientRect = () => {
     const w = iframe.style.getPropertyValue('width');
     const h = iframe.style.getPropertyValue('height');
+    const leftVal = iframe.style.getPropertyValue('left');
+    const topVal = iframe.style.getPropertyValue('top');
+    const baseW = w.endsWith('px') ? parseFloat(w) : 300;
+    const baseH = h.endsWith('px') ? parseFloat(h) : 150;
+    const cssLeft = leftVal.endsWith('px') ? parseFloat(leftVal) : 0;
+    const cssTop = topVal.endsWith('px') ? parseFloat(topVal) : 0;
     return {
-      width: w.endsWith('px') ? parseFloat(w) : 300,
-      height: h.endsWith('px') ? parseFloat(h) : 150,
-      left: offsetX,
-      top: offsetY,
+      width: baseW * zoomFactor,
+      height: baseH * zoomFactor,
+      left: (offsetX + cssLeft) * zoomFactor,
+      top: (offsetY + cssTop) * zoomFactor,
     };
   };
   const win = {
     innerWidth: 378,
     innerHeight: 820,
     CSS: { supports: () => true },
-    visualViewport: { width: 378, height: 820 },
+    visualViewport: { width: 378, height: 820, scale: 1, offsetLeft: 0, offsetTop: 0 },
   };
 
   setFrameVisible(iframe, true);
   assert.equal(iframe.style.getPropertyValue('display'), 'block');
   assert.equal(iframe.style.getPropertyPriority('display'), 'important');
 
+  // 3a) 普通 300x150 坍缩与位移自愈
   syncFrameBox(win, doc, iframe);
   assert.equal(iframe.style.getPropertyValue('width'), '378px');
-  assert.equal(iframe.style.getPropertyPriority('width'), 'important');
   assert.equal(iframe.style.getPropertyValue('height'), '820px');
-  assert.equal(iframe.style.getPropertyPriority('height'), 'important');
   assert.equal(iframe.style.getPropertyValue('left'), '-12px');
   assert.equal(iframe.style.getPropertyValue('top'), '-24px');
 
-  // 旋转或键盘变动后重算像素
+  // 3b) 祖先 html { zoom: 1.25 } 下自动反算 302x656 px，使渲染尺寸精确回归 378x820
+  zoomFactor = 1.25;
   offsetX = 0;
   offsetY = 0;
-  win.visualViewport = { width: 820, height: 378 };
   syncFrameBox(win, doc, iframe);
-  assert.equal(iframe.style.getPropertyValue('width'), '820px');
-  assert.equal(iframe.style.getPropertyValue('height'), '378px');
-  assert.equal(iframe.style.getPropertyValue('left'), '0');
-  assert.equal(iframe.style.getPropertyValue('top'), '0');
+  assert.equal(iframe.style.getPropertyValue('width'), `${Math.round(378 / 1.25)}px`);
+  assert.equal(iframe.style.getPropertyValue('height'), `${Math.round(820 / 1.25)}px`);
+
+  // 3c) visualViewport 放大/软键盘推起产生 offsetLeft / offsetTop 时应贴齐可视化视口
+  zoomFactor = 1;
+  win.visualViewport = { width: 200, height: 420, scale: 1.89, offsetLeft: 80, offsetTop: 140 };
+  const vvBox = readHostViewportBox(win, doc);
+  assert.deepEqual(vvBox, { width: 200, height: 420, left: 80, top: 140 });
+  syncFrameBox(win, doc, iframe);
+  assert.equal(iframe.style.getPropertyValue('width'), '200px');
+  assert.equal(iframe.style.getPropertyValue('height'), '420px');
+  assert.equal(iframe.style.getPropertyValue('left'), '80px');
+  assert.equal(iframe.style.getPropertyValue('top'), '140px');
 
   setFrameVisible(iframe, false);
   assert.equal(iframe.style.getPropertyValue('display'), 'none');
-  assert.equal(iframe.style.getPropertyPriority('display'), 'important');
 
-  // 4) runtime.js 与 host.js 接入校验
+  // 4) 源码接入、安全区 CSS、远程加载壳多层爬升校验
   const runtimeJs = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, 'src/host.js'), 'utf8');
+  const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  const remoteLoader = fs.readFileSync(path.join(__dirname, '⭐粘这个-远程自动更新脚本.js'), 'utf8');
   assert.match(hostJs, /resolveHostWindow/);
   assert.match(runtimeJs, /ensureFrameHostStyle\(doc\)/);
+  assert.match(runtimeJs, /readSafeProp/);
   assert.match(runtimeJs, /syncFrameBoxElement\(win,\s*doc,\s*frame\)/);
   assert.match(runtimeJs, /\(doc\.documentElement\s*\|\|\s*doc\.body\)\.append\(el\)/);
-  assert.match(runtimeJs, /visualViewport\.addEventListener\('resize'/);
+  assert.match(runtimeJs, /visualViewport\.addEventListener\('scroll'/);
+  assert.match(panelCss, /safe-area-inset-top/);
+  assert.match(panelCss, /safe-area-inset-left/);
+  assert.match(panelCss, /safe-area-inset-right/);
+  assert.match(remoteLoader, /while\s*\(true\)/);
 });

@@ -6,7 +6,7 @@ import { resolveHostWindow } from './frameLayout.js';
 
 const parentWindow = typeof window === 'undefined' ? globalThis : resolveHostWindow(window);
 
-function helper(name) {
+export function helper(name) {
   const own = globalThis[name];
   if (typeof own === 'function') return own;
   const shared = parentWindow.TavernHelper?.[name];
@@ -20,7 +20,7 @@ function helper(name) {
   return null;
 }
 
-function stContext() {
+export function stContext() {
   try {
     const ctx = parentWindow.SillyTavern?.getContext?.();
     if (ctx) return ctx;
@@ -334,6 +334,25 @@ export async function readActiveWorldbookInfo() {
     }
   }
   return inspectWorldbookEntries(bookEntriesList);
+}
+
+export function readLastFloor() {
+  const id = readLastMessageIdNum();
+  return id >= 0 ? id : null;
+}
+
+export function readGeoData() {
+  try {
+    const getVars = helper('getVariables');
+    if (typeof getVars !== 'function') return null;
+    const vars = getVars({ type: 'chat' });
+    if (vars && vars.runtime_geo_compact_data && typeof vars.runtime_geo_compact_data === 'object') {
+      return vars.runtime_geo_compact_data;
+    }
+  } catch {
+    /* 退回路径兜底 */
+  }
+  return null;
 }
 
 export { parentWindow };

@@ -35,6 +35,7 @@ import {
   FRAME_STYLE,
   FRAME_STYLE_ID,
   ensureFrameHostStyle,
+  readSafeProp,
   resolveHostWindow,
   setFrameVisible,
   syncFrameBox as syncFrameBoxElement,
@@ -102,7 +103,7 @@ export function start() {
 
   const readHostChat = () => {
     try {
-      const st = win.SillyTavern || (win.parent && win.parent.SillyTavern);
+      const st = readSafeProp(win, 'SillyTavern') || readSafeProp(readSafeProp(win, 'parent'), 'SillyTavern');
       if (!st) return null;
       const ctxChat = typeof st.getContext === 'function' ? st.getContext()?.chat : null;
       if (Array.isArray(ctxChat)) return ctxChat;
@@ -113,30 +114,9 @@ export function start() {
     return null;
   };
 
-  const readHostGeoData = () => {
-    try {
-      const getVars = win.TavernHelper?.getVariables || win.getVariables;
-      if (typeof getVars !== 'function') return null;
-      const vars = getVars({ type: 'chat' });
-      if (vars && vars.runtime_geo_compact_data && typeof vars.runtime_geo_compact_data === 'object') {
-        return vars.runtime_geo_compact_data;
-      }
-    } catch {
-      /* 忽略 */
-    }
-    return null;
-  };
+  const readHostGeoData = () => host.readGeoData?.() ?? null;
 
-  const readHostFloor = () => {
-    try {
-      const id = win.TavernHelper?.getLastMessageId?.();
-      if (typeof id === 'number' && id >= 0) return id;
-    } catch {
-      /* 忽略 */
-    }
-    const chat = readHostChat();
-    return chat && chat.length > 0 ? chat.length - 1 : null;
-  };
+  const readHostFloor = () => host.readLastFloor?.() ?? null;
 
   const syncFrameBox = () => {
     if (stopped || !panelOpened) return;
@@ -388,11 +368,19 @@ export function start() {
   const onViewportResize = () => syncFrameBox();
   if (typeof win.addEventListener === 'function') {
     win.addEventListener('resize', onViewportResize);
-    stops.push(() => win.removeEventListener('resize', onViewportResize));
+    win.addEventListener('scroll', onViewportResize, { passive: true });
+    stops.push(() => {
+      win.removeEventListener('resize', onViewportResize);
+      win.removeEventListener('scroll', onViewportResize);
+    });
   }
   if (win.visualViewport && typeof win.visualViewport.addEventListener === 'function') {
     win.visualViewport.addEventListener('resize', onViewportResize);
-    stops.push(() => win.visualViewport?.removeEventListener?.('resize', onViewportResize));
+    win.visualViewport.addEventListener('scroll', onViewportResize);
+    stops.push(() => {
+      win.visualViewport?.removeEventListener?.('resize', onViewportResize);
+      win.visualViewport?.removeEventListener?.('scroll', onViewportResize);
+    });
   }
 
   if (typeof win.matchMedia === 'function') {
@@ -417,10 +405,16 @@ export function start() {
   }
 
   // TavernHelper 的 eventOn / tavern_events 按脚本 iframe 注入在当前作用域 globalThis 上
-  const events = globalThis.tavern_events || win.tavern_events || (win.parent && win.parent.tavern_events);
-  const eventOn = typeof globalThis.eventOn === 'function'
-    ? globalThis.eventOn
-    : (typeof win.eventOn === 'function' ? win.eventOn : (win.parent && win.parent.eventOn));
+  const winParent = readSafeProp(win, 'parent');
+  const events = readSafeProp(globalThis, 'tavern_events')
+    || readSafeProp(win, 'tavern_events')
+    || readSafeProp(winParent, 'tavern_events');
+  const ownEventOn = readSafeProp(globalThis, 'eventOn');
+  const winEventOn = readSafeProp(win, 'eventOn');
+  const parentEventOn = readSafeProp(winParent, 'eventOn');
+  const eventOn = typeof ownEventOn === 'function'
+    ? ownEventOn
+    : (typeof winEventOn === 'function' ? winEventOn : (typeof parentEventOn === 'function' ? parentEventOn : null));
   const stCtx = (() => {
     try { return win.SillyTavern?.getContext?.() || null; } catch { return null; }
   })();
@@ -434,9 +428,12 @@ export function start() {
         if (typeof handle === 'function') stops.push(handle);
         else if (handle && typeof handle.stop === 'function') stops.push(() => handle.stop());
         else {
-          const removeListener = typeof globalThis.eventRemoveListener === 'function'
-            ? globalThis.eventRemoveListener
-            : (typeof win.eventRemoveListener === 'function' ? win.eventRemoveListener : null);
+          const ownRemove = readSafeProp(globalThis, 'eventRemoveListener');
+          const winRemove = readSafeProp(win, 'eventRemoveListener');
+          const parentRemove = readSafeProp(winParent, 'eventRemoveListener');
+          const removeListener = typeof ownRemove === 'function'
+            ? ownRemove
+            : (typeof winRemove === 'function' ? winRemove : (typeof parentRemove === 'function' ? parentRemove : null));
           if (removeListener) stops.push(() => removeListener(name, handler));
         }
       } catch {

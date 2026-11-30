@@ -364,11 +364,23 @@ export function mountFab(doc, win, { onOpen } = {}) {
     const rawH = (vv && Number.isFinite(vv.height) && vv.height > 0)
       ? vv.height
       : (win.innerHeight || doc.documentElement.clientHeight || 640);
+    const hasVvOffset = !!(
+      vv
+      && (
+        (Number.isFinite(vv.scale) && Math.abs(vv.scale - 1) > 0.02)
+        || Math.abs(vv.offsetLeft || 0) > 2
+        || Math.abs(vv.offsetTop || 0) > 2
+      )
+    );
+    const offX = hasVvOffset ? Math.round(vv.offsetLeft || 0) : 0;
+    const offY = hasVvOffset ? Math.round(vv.offsetTop || 0) : 0;
     const vw = Math.max(FAB_W + EDGE_MARGIN * 2, rawW);
     const vh = Math.max(FAB_H + TOP_SAFE + BOTTOM_SAFE, rawH);
-    const minY = Math.min(TOP_SAFE, Math.max(EDGE_MARGIN, vh - FAB_H - EDGE_MARGIN));
-    const maxY = Math.max(minY, vh - FAB_H - BOTTOM_SAFE);
-    return { vw, vh, minX: EDGE_MARGIN, maxX: Math.max(EDGE_MARGIN, vw - FAB_W - EDGE_MARGIN), minY, maxY };
+    const minX = offX + EDGE_MARGIN;
+    const maxX = Math.max(minX, offX + vw - FAB_W - EDGE_MARGIN);
+    const minY = offY + Math.min(TOP_SAFE, Math.max(EDGE_MARGIN, vh - FAB_H - EDGE_MARGIN));
+    const maxY = Math.max(minY, offY + vh - FAB_H - BOTTOM_SAFE);
+    return { offX, offY, vw, vh, minX, maxX, minY, maxY };
   };
 
   const applyPos = (x, y) => {
@@ -424,8 +436,8 @@ export function mountFab(doc, win, { onOpen } = {}) {
     if (!dragged) return;
     const b = bounds();
     applyPos(
-      clamp(originX + dx, EDGE_MARGIN, b.maxX),
-      clamp(originY + dy, EDGE_MARGIN, Math.max(EDGE_MARGIN, b.vh - FAB_H - EDGE_MARGIN)),
+      clamp(originX + dx, b.minX, b.maxX),
+      clamp(originY + dy, b.offY + EDGE_MARGIN, Math.max(b.offY + EDGE_MARGIN, b.offY + b.vh - FAB_H - EDGE_MARGIN)),
     );
   };
 
@@ -504,6 +516,7 @@ export function mountFab(doc, win, { onOpen } = {}) {
   btn.addEventListener('keydown', onKeyDown);
   win.addEventListener('resize', onResize);
   win.visualViewport?.addEventListener('resize', onResize);
+  win.visualViewport?.addEventListener('scroll', onResize);
   doc.addEventListener('visibilitychange', onVisibility);
   onVisibility();
 
@@ -537,6 +550,7 @@ export function mountFab(doc, win, { onOpen } = {}) {
       win.removeEventListener('pointercancel', onPointerCancel);
       win.removeEventListener('resize', onResize);
       win.visualViewport?.removeEventListener('resize', onResize);
+      win.visualViewport?.removeEventListener('scroll', onResize);
       doc.removeEventListener('visibilitychange', onVisibility);
       btn.remove();
       style.remove();

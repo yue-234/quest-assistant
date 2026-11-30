@@ -144,8 +144,10 @@ function resetTransientFocusUi({ focusToggle = false, collapse = true } = {}) {
 // ---------------------------------------------------------------------------
 
 function chatArray() {
+  const ctx = host.stContext?.();
+  if (Array.isArray(ctx?.chat)) return ctx.chat;
   try {
-    for (const win of [window.parent, window]) {
+    for (const win of [host.parentWindow, window]) {
       const st = win?.SillyTavern;
       if (!st) continue;
       const fromContext = typeof st.getContext === 'function' ? st.getContext()?.chat : null;
@@ -159,8 +161,10 @@ function chatArray() {
 }
 
 function lastFloor() {
+  const fromHost = host.readLastFloor?.();
+  if (typeof fromHost === 'number' && fromHost >= 0) return fromHost;
   try {
-    for (const win of [window.parent, window]) {
+    for (const win of [host.parentWindow, window]) {
       const id = win?.TavernHelper?.getLastMessageId?.();
       if (typeof id === 'number' && id >= 0) return id;
     }
@@ -203,8 +207,10 @@ function currentStat() {
 }
 
 function currentGeoData() {
+  const fromHost = host.readGeoData?.();
+  if (fromHost && typeof fromHost === 'object') return fromHost;
   try {
-    for (const win of [window.parent, window]) {
+    for (const win of [host.parentWindow, window]) {
       const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
       if (typeof getVars !== 'function') continue;
       const vars = getVars({ type: 'chat' });

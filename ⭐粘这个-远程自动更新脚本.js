@@ -18,12 +18,19 @@
   ];
 
   function parentWindow() {
-    try {
-      if (window.parent && window.parent !== window) return window.parent;
-    } catch {
-      /* 跨源退回自身 */
+    let cur = window;
+    while (true) {
+      try {
+        if (cur.parent && cur.parent !== cur && cur.parent.document) {
+          cur = cur.parent;
+          continue;
+        }
+      } catch {
+        /* 跨源退回当前可访问最顶层 */
+      }
+      break;
     }
-    return window;
+    return cur;
   }
 
   function readStorage(key) {
