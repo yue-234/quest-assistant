@@ -226,7 +226,7 @@ test('EJS init 模式：首次初始化任务情报板 + 通用事件链承接�
   assert.match(out, /未在上下文中激活的事件链不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
   assert.match(out, /生成规格/);
-  assert.match(out, /按阶段 C~A 级为主.*可生成 S 级/);
+  assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
   assert.match(out, /收益 6 栏/);
   assert.match(out, /串联多个城市或区域/);
   assert.match(out, /禁止用 `→` 串联多站路线/);
@@ -1453,16 +1453,13 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /①表里落差/);
-  assert.match(out, /②多方筹码/);
-  assert.match(out, /③未解代价/);
+  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并紧跟 1~2 个微词条标签 `\[4字词条\]`/);
+  assert.match(out, /本轮剧情推荐：/);
+  assert.match(out, /本轮本地主线推荐：/);
   assert.match(out, /采用三段式波折/);
-  assert.match(out, /只从悬疑反转、灾变探索、护送破局三种骨架中轮换/);
+  assert.match(out, /从悬疑反转、灾变探索、护送破局、阵营调停、收容干预、拼图寻踪、错案翻查七种骨架中轮换/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
-  assert.match(out, /仅限本地主线选用，在公开摘要与引导中写明时间紧迫与他方争抢态势/);
-  assert.match(out, /公开摘要或引导应写明可见的路况隐患、物资缺口或待核实的接应节点/);
-  assert.match(out, /现场留有可供初步排查的异常迹象/);
-  assert.match(out, /含 1 次认知偏差或利益取舍/);
+  assert.match(out, /按所选骨架与微词条设置明确过程门槛与取舍/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
   assert.match(out, /可在对应区域同步写入 1 条 `\[黄\]` 隐患词条/);
@@ -1830,18 +1827,19 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
     事件: {},
   });
   assertCleanOutput(initOut, 'reward-tier-init');
-  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；区域世界书已规定任务等级范围时优先按该范围生成，未限定时常规最高为 A 级；下列条数为参考配额，剧情追加不受上限限制）/);
-  assert.match(initOut, /支线任务（2~3 条，D~B 级，限本区｜数小时~7 天｜全栏原等级｜收益 2 栏）/);
-  assert.match(initOut, /剧情任务（6 栏：第 1 栏为核心层且唯一可\+1 档至最高神话、第 2~3 栏为中坚层进阶资源\/配方\/盟约、第 4~6 栏为基础层货币\/补给\/大区声望，成品装备至多 1~2 件）与本地主线（3 栏：第 1 栏核心、第 2 栏中坚、第 3 栏基础，全栏原等级，本地主线 S 级最高为传说，至多 1 件成品核心物）/);
+  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜数小时~7 天｜全栏原等级｜收益 2 栏）/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心仅 B 级及以上圆满结案可\+1 档，最高神话，全单成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
+  assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
-  assert.match(initOut, /禁止生成「唯一」品质/);
+  assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /写法上与普通支线保持一致，不泄露幕后真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
-  assert.match(initOut, /达成全部公开目标且未触发折损时如实兑现剩余有效栏位（不以主观评价为由克扣）/);
-  assert.doesNotMatch(initOut, /禁塞|精选小件|上探|可开 S|不靠主观|不使用主观|未限区域|止于/);
+  assert.match(initOut, /圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放/);
+  assert.doesNotMatch(initOut, /禁塞|精选小件|上探|可开 S|不靠主观|不使用主观|未限区域|止于|大区声望|当地声望人情/);
 
   // 2) maintain 输出：4 档折损与失效、已兑现不倒扣、追回边界、失效Patch 范围（剧情+主线有，支线无）与三态标记渲染
   const maintainStat = {
@@ -4125,11 +4123,11 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
   assert.equal(beforeState.director, undefined);
   assert.equal(beforeState.items[0]?.truth, undefined);
 
-  // sweepClosedQuests 截获引信：上限最多 2 条、假象余震至多 1 条，并采用两段式顺序无关计算（同轮新种 假象余震 置冷却 3，不被同轮 q_seq1 误扣）
+  // sweepClosedQuests 截获引信：上限最多 2 条、假象余震至多 1 条，并采用两段式顺序无关计算（同轮新种 假象余震 置冷却 4，不被同轮 q_seq1 误扣）
   const swept = sweepClosedQuests(baseStat, { chatCount: 10 }).stat;
   const director = swept['事件']['任务情报板']['导演状态'];
   assert.ok(director);
-  assert.equal(director['余震冷却'], 3);
+  assert.equal(director['余震冷却'], 4);
   assert.equal(director['待引爆'].length, 2);
   assert.equal(director['待引爆'][0]['标题'], '守门人正名');
   assert.equal(director['待引爆'][0]['类型'], '假象余震');
@@ -4146,9 +4144,9 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
   assert.equal(hasExpiredDirectorLeads(swept, { chatCount: 24 }), true);
   const expSwept = sweepExpiredDirectorLeads(swept, { chatCount: 24 }).stat;
   assert.equal(expSwept['事件']['任务情报板']['导演状态']['待引爆'], undefined);
-  assert.equal(expSwept['事件']['任务情报板']['导演状态']['余震冷却'], 3);
+  assert.equal(expSwept['事件']['任务情报板']['导演状态']['余震冷却'], 4);
 
-  // 2 条普通主线结案递减冷却（3 -> 1），再结案 1 条降至 0 且队列为空时自动销毁整个 导演状态 节点
+  // 2 条普通主线结案递减冷却（4 -> 2），再结案 2 条降至 0 且队列为空时自动销毁整个 导演状态 节点
   const objCleanStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
     任务列表: { '主线乙': { 状态: '已完成' }, '主线丙': { 状态: '已完成' } },
@@ -4161,13 +4159,14 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
           a: { 类别: '本地主线', 等级: 'C', 标题: '主线乙', 真相: '【灾变探索】普通主线一' },
           b: { 类别: '剧情任务', 等级: 'B', 标题: '主线丙', 真相: '【多方竞速】普通剧情二' },
           c: { 类别: '本地主线', 等级: 'C', 标题: '主线丁', 真相: '【护送破局】普通主线三' },
+          d: { 类别: '本地主线', 等级: 'C', 标题: '主线戊', 真相: '【收容干预】普通主线四' },
         },
       },
     },
   };
   const stepOneCd = sweepClosedQuests(objCleanStat, { chatCount: 25 }).stat;
-  assert.equal(stepOneCd['事件']['任务情报板']['导演状态']['余震冷却'], 1);
-  stepOneCd['任务列表'] = { '主线丁': { 状态: '已完成' } };
+  assert.equal(stepOneCd['事件']['任务情报板']['导演状态']['余震冷却'], 2);
+  stepOneCd['任务列表'] = { '主线丁': { 状态: '已完成' }, '主线戊': { 状态: '已完成' } };
   const zeroCd = sweepClosedQuests(stepOneCd, { chatCount: 26 }).stat;
   assert.equal(zeroCd['事件']['任务情报板']['导演状态'], undefined);
 });
@@ -4403,8 +4402,8 @@ test('审计回归：前端导演/关注方向契约（displayTitle、顺序无�
       },
     },
   }, { chatCount: 10 }).stat['事件']['任务情报板']['导演状态'];
-  assert.equal(orderA['余震冷却'], 3);
-  assert.equal(orderB['余震冷却'], 3);
+  assert.equal(orderA['余震冷却'], 4);
+  assert.equal(orderB['余震冷却'], 4);
 
   // 3) 【假象余震二段】归入正常主线结案，递减冷却而不触发 Stage-1 保护；彻底失败/取消的一阶段假象余震不写余震引信
   const stage2AndFail = sweepClosedQuests({
@@ -4524,7 +4523,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(allBlindOut, /已接取:守门人风波/);
   assert.doesNotMatch(allBlindOut, /【假象余震】守门人风波/);
   assert.match(allBlindOut, /幕后真相：所有证词与档案表面自洽/);
-  assert.match(allBlindOut, /（仅正常完结写入，彻底失败或放弃时不写；正文正面推进，不提前点破引信）/);
+  assert.match(allBlindOut, /（仅一阶段圆满结案且没有失效栏位时写入，普通完成、彻底失败或放弃时不写；正文正面推进，不提前点破引信）/);
   assert.match(allBlindOut, /"标题":"守门人风波".*"触发后消息数":5.*"过期消息数":15.*"区域":"雾晶港-西门"/);
 
   // 单轮 all 模式在 重扫/迁入 同时保留活跃主线时，仍必须输出 波折节拍 与 折损与失效
@@ -4583,14 +4582,14 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4, source: updateSrc });
-  assert.match(multiLeadUpdateOut, /多条带引信任务同轮结案留种时合并写入同一个 `待引爆` 数组/);
-  assert.match(multiLeadUpdateOut, /只要同轮包含一阶段 `假象余震` 留种，`余震冷却` 统一设为 `3`/);
-  assert.match(multiLeadUpdateOut, /非余震主线正常结案同步降冷却：.*"value":1/);
+  assert.match(multiLeadUpdateOut, /多条符合留种条件的带引信任务同轮结案时合并写入同一个 `待引爆` 数组/);
+  assert.match(multiLeadUpdateOut, /只要同轮包含一阶段 `假象余震` 圆满留种，`余震冷却` 统一设为 `4`/);
+  assert.match(multiLeadUpdateOut, /非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）/);
   assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信/);
   assert.doesNotMatch(multiLeadUpdateOut, /没有变动时跳过写板/);
   assert.match(multiLeadUpdateOut, /因果引爆: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
   assert.match(multiLeadUpdateOut, /类别按影响范围定为 `本地主线`（3 栏）或 `剧情任务`（跨区用，6 栏）/);
-  assert.match(multiLeadUpdateOut, /"path": "\/事件\/任务情报板\/导演状态\/待引爆\/0"/);
+  assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）/);
 
   // 同轮 relocate 不得引爆旧引信
   const relocateLeadOut = renderEjs({
@@ -4668,7 +4667,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   }, { chat: Array.from({ length: mc }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: mc - 1, source: updateSrc });
   const recLines = new Set(
     [2, 4, 6, 8, 10, 12]
-      .map((mc) => (makeRescanAt(mc).match(/本轮优先推荐骨架：[^\n]+/) || [])[0] || '')
+      .map((mc) => (makeRescanAt(mc).match(/骨架与词条: [^\n]+/) || [])[0] || '')
       .filter(Boolean),
   );
   assert.ok(recLines.size >= 2);
@@ -4716,7 +4715,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
   multiDoneStat['任务列表']['调查古井'].状态 = '已完成';
   const multiSwept = sweepClosedQuests(multiDoneStat, { chatCount: 10 }).stat;
   assert.equal(multiSwept['事件']['任务情报板']['列表'].length, 0);
-  assert.equal(multiSwept['事件']['任务情报板']['导演状态']['余震冷却'], 3);
+  assert.equal(multiSwept['事件']['任务情报板']['导演状态']['余震冷却'], 4);
   assert.equal(multiSwept['事件']['任务情报板']['导演状态']['待引爆'][0]['引信'], '井底刻痕比城史更古老');
 
   // 2) isAftershockQuestEntry 对同时含 来源:'余震衍生' 与 【假象余震二段】 正常递减冷却；toggleQuestIntent/ignoreQuest Toast 去标签
@@ -5115,7 +5114,7 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4 });
   assert.match(causalDueAll, /因果引爆:.*显露后续异动（水手持有南境通行牌）.*后续线索/);
   assert.doesNotMatch(causalDueAll, /露出物理裂痕/);
-  assert.match(causalDueAll, /同轮多处涉及「导演状态」变更时合并处理/);
+  assert.match(causalDueAll, /同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch/);
   assert.doesNotMatch(causalDueAll, /拿满核心奖励|属 `OTHER SPECIFIC REQUIREMENTS`|改写替换|另含多地脉络|全额发齐/);
 
   // 7) 防抢跑短窗口信号与 generating()
@@ -5167,24 +5166,24 @@ test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束'
   assert.match(initUpdateOut, /本轮先写出本区 `余波` 词条，再从其中 `\[黄\]\/\[红\]` 词条展开任务，避免任务摘要与词条内容同义复述/);
   assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 1 条剧情任务 \+ 1~2 条本地主线 \+ 2~3 条支线任务/);
 
-  // 2) _allowAftershockSlot === true 时：附加骨架处与稀缺伏笔槽双向封堵 【悬疑反转】 与 ｜余震引信： 混用
-  assert.match(initUpdateOut, /如果对某条 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头且禁止选用 `【悬疑反转】`/);
-  assert.match(initUpdateOut, /稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头（可单用，或搭配 `【多方竞速】`\/`【灾变探索】`\/`【护送破局】`），禁止与 `【悬疑反转】` 同用/);
-  assert.match(initUpdateOut, /第一阶段不设 ①表里落差 与隐瞒反转/);
-  assert.match(initUpdateOut, /未以 `【假象余震】` 开头的任务（含选用 `【悬疑反转】` 的任务、全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`/);
+  // 2) _allowAftershockSlot === true（冷却归零、无活跃引信、无在板余震）时：双向封堵非兼容骨架与鉴伪/善后/保护词条，且支持 5 个正面宿主
+  assert.match(initUpdateOut, /如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条/);
+  assert.match(initUpdateOut, /稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 `【多方竞速】`\/`【灾变探索】`\/`【护送破局】`\/`【收容干预】`\/`【防线共建】` 五种正面宿主骨架/);
+  assert.match(initUpdateOut, /仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信）/);
+  assert.match(initUpdateOut, /未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`/);
 
   // plot 子条目严格静默，不注入变量写板模板、先词条指令与稀缺伏笔槽
   const initPlotOut = renderEjs(initHitStat, { source: plotSrc });
   assert.equal((initPlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
   assert.doesNotMatch(initPlotOut, /稀缺伏笔槽|余震引信|首次初始化任务情报板/);
 
-  // 3) _allowAftershockSlot === false 时：附加骨架提示与稀缺伏笔槽均 0 注入
+  // 3) _allowAftershockSlot === false（处于余震冷却中）时：附加骨架提示与稀缺伏笔槽均 0 注入
   const initMissOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-2日-12:00' },
-    事件: {},
+    事件: { 任务情报板: { 区域键: '铁炉堡', 区域: '铁炉堡', 导演状态: { 余震冷却: 2 }, 列表: [] } },
   }, { source: updateSrc });
   assertCleanOutput(initMissOut, 'aftershock-slot-off');
-  assert.doesNotMatch(initMissOut, /稀缺伏笔槽|如果对某条 `本地主线` 启用下方「稀缺伏笔槽」|余震引信/);
+  assert.doesNotMatch(initMissOut, /稀缺伏笔槽|如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」|余震引信/);
 
   // 4) relocate 与 rescan 在本区无词条时同样先写词条再生成任务；已有词条的 refill 不注入先写词条提示
   const relocateNewOut = renderEjs({
@@ -5600,7 +5599,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.match(diaryUpd, /已建主篇，不重复新建：《守门人风波》\(6月-11日·后续\)、《秘银争锋》\(复兴纪元488年-6月-10日·已记主篇\)/);
   assert.match(diaryUpd, /按事件节点触发与防重，不按自然日设限/);
   assert.match(diaryUpd, /常规移动、普通战斗、一般询问及普通采集交付支线不写日记/);
-  assert.match(diaryUpd, /失败或折损时在第一人称视角内写明卡在哪个环节、为什么失手或被谁阻断/);
+  assert.match(diaryUpd, /普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手/);
   assert.match(diaryUpd, /失败或折损时必填复盘短句，点明本次问题所在/);
   assert.doesNotMatch(diaryUpd, /请勿重复新建|揭破|推进至|隐藏隐情|尚未建过|赶路|打听|跑腿|因何|讲明/);
   assert.match(returnUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
@@ -6689,8 +6688,14 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   assert.match(plotAdv, /正在等待委托方审核回信或领赏交割，跳过本条演进与失败提示/);
   assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过该条演进与失败处理/);
   assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过本条提示/);
-  const initGen = renderEjs({ 世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-20日' }, 事件: {} });
-  assert.match(initGen, /通常 3~10 天/);
+  const initRaceSamples = Array.from({ length: 20 }, (_, d) => renderEjs({
+    世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-6月-${d + 1}日` },
+    事件: {},
+  }));
+  const raceHitOut = initRaceSamples.find((s) => /【多方竞速】/.test(s));
+  assert.ok(raceHitOut, '轮盘采样内应可抽中【多方竞速】');
+  assert.match(raceHitOut, /通常 3~10 天/);
+  const initGen = initRaceSamples[0];
   for (const sample of [plotAdv, updAdv, plotRaceAdv, initGen]) {
     assert.doesNotMatch(sample, /若正文|剩超|假宽裕|放宽至|尚未过时限|长期无人过问|确认确实|借故/);
   }
@@ -6776,4 +6781,142 @@ test('预约重扫取消：普通核心退还 FP、null 核心恢复免费次数
   assert.match(panelJs, /cancelQuestRescan/);
   assert.match(panelJs, /取消预约重扫/);
   assert.match(panelCss, /\.qh-btn--seal\.is-pending/);
+});
+
+test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档去声望与普通/圆满结案防偷种余震', () => {
+  const wbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = wbJson.entries['0'].content;
+  const updateSrc = wbJson.entries['1'].content;
+
+  // 1) 25 词精确白名单清洗：剥除新骨架与微词条，但完整保留玩家正常带方括号的任务名（如 [残卷] 灰港密信）
+  assert.equal(stripQuestBackendTags('【阵营调停】[派系制衡] 灰港停战协议'), '灰港停战协议');
+  assert.equal(stripQuestBackendTags('【假象余震】【收容干预】[规则禁忌] 古塔封印核查'), '古塔封印核查');
+  assert.equal(stripQuestBackendTags('[残卷] 灰港密信'), '[残卷] 灰港密信');
+  assert.notEqual(stripTaskTitle('[残卷] 密信'), stripTaskTitle('[密匙] 密信'), '非白名单方括号前缀不得被通配剥除导致撞名');
+  assert.equal(stripTaskTitle('【错案翻查】[活捉问讯] 旧港旧案（团队）'), '旧港旧案');
+
+  // 2) rewardDisplay 经济降档与估值括号防污染：C 级剧情不升档、中坚降 1 档、括号内 (估值: 400Z) 不漏显且不误判货币
+  assert.equal(cleanRewardDisplayText('优良秘银短匕（估值: 400Z） ×1'), '优良秘银短匕 ×1');
+  assert.equal(classifyRewardSlot('优良秘银短匕（估值: 400Z） ×1').tier, 'uncommon');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'uncommon', 'C 级剧情第 1 栏不升档');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'epic', 'B 级剧情第 1 栏可+1档');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级中坚降 1 档为稀有');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
+
+  // 3) 预计算轮盘作用域隔离：剧情推荐绝不含本地专属骨架、本地推荐绝不含剧情专属骨架，且 30 组采样绝不抽空、无互斥组合
+  const storyOnlyRe = /【(?:拼图寻踪|错案翻查)】/;
+  const localOnlyRe = /【(?:多方竞速|骗局反制|契约追索|防线共建)】/;
+  for (let d = 1; d <= 15; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
+      事件: {},
+    }, { source: updateSrc });
+    const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
+    const [storyPart = '', localPart = ''] = line.split('｜本轮本地主线推荐：');
+    assert.ok(storyPart.includes('本轮剧情推荐：') && localPart.length > 0);
+    assert.doesNotMatch(storyPart, localOnlyRe, '剧情推荐池不得出现本地主线专属骨架');
+    assert.doesNotMatch(localPart, storyOnlyRe, '本地主线推荐池不得出现剧情专属骨架');
+    assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法/);
+    assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
+    assert.match(out, /D 级（含全部支线与本地主线）全栏最高普通，禁止放入任何成品武器、防具、饰品与图纸/);
+    assert.match(out, /D~B 级任务一律禁止发放技能书/);
+  }
+
+  // 4) 推进期内联微词条归属与 _stripPlotTruth 剥离微词条防剧透；plot 侧 0 加粗
+  const activeStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-5日' },
+    任务列表: {
+      '旧案重审': { 状态: '进行中', 进展: '[7月-5日] 已拿到旧卷宗' },
+      '海堤协防': { 状态: '进行中', 进展: '[7月-5日] 开始分配石料' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        列表: [
+          {
+            id: 'q_s1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '旧案重审',
+            真相: '【错案翻查】[活捉问讯][真伪查证] 当年证词被伪造',
+            预期收益: ['史诗核心 ×1', '优良材料 ×2', '优良线索 ×1', '帝冕币 ×5万', '伤药 ×2', '商会引荐信 ×1'],
+          },
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '海堤协防',
+            真相: '【假象余震】【防线共建】[限损代价] 石料短缺｜余震引信：南段基石内有空蚀',
+            预期收益: ['优良工具 ×1', '普通材料 ×2', '帝冕币 ×2500'],
+          },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['帝冕币 ×300', '干粮 ×2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '抄账', 预期收益: ['帝冕币 ×350', '灯油 ×2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡码', 预期收益: ['帝冕币 ×400', '药水 ×1'] },
+        ],
+      },
+    },
+  };
+  const plotActive = renderEjs(activeStat, { source: plotSrc });
+  const updActive = renderEjs(activeStat, { source: updateSrc });
+  assert.equal((plotActive.match(/\*\*[^*]+\*\*/g) || []).length, 0);
+  assert.match(plotActive, /【错案翻查】/);
+  assert.match(plotActive, /【防线共建】/);
+  const s1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_s1｜')) || '';
+  const l1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
+  assert.doesNotMatch(s1PlotLine, /幕后真相：[^｜]*(?:\[活捉问讯\]|\[真伪查证\])/, '幕后真相中应剥离微词条标签改由行末内联位注入');
+  assert.match(s1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[真伪查证\].*\[活捉问讯\]/);
+  assert.match(l1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[限损代价\]/);
+  assert.doesNotMatch(l1PlotLine, /假象余震|余震引信|空蚀/, '一阶段假象余震仍须对 plot 侧严格盲演');
+  const l1UpdLine = updActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
+  assert.match(l1UpdLine, /｜结案核对（触发时按普通完成划除第 1 栏）：\[限损代价\]/);
+
+  // 5) 一阶段假象余震若以「普通完成 / 第 1 栏失效」结案：前端绝不偷种余震引信，且回执判为 折损结案 而非 已失败
+  const partialAftershockStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-6日' },
+    任务列表: { '海堤协防': { 状态: '普通完成', 进展: '[7月-6日] 勉强挡住潮汐但南段民房超损' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        已失效: { q_l1: [1] },
+        列表: [
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '海堤协防',
+            真相: '【假象余震】【防线共建】[限损代价] 石料短缺｜余震引信：南段基石内有空蚀',
+            预期收益: ['优良工具 ×1', '普通材料 ×2', '帝冕币 ×2500'],
+          },
+        ],
+      },
+    },
+  };
+  const partialSwept = sweepClosedQuests(partialAftershockStat, { chatCount: 10 }).stat;
+  assert.equal(partialSwept['事件']['任务情报板']['导演状态'], undefined, '普通完成的一阶段假象余震严禁留种余震引信');
+  const partialReceipt = partialSwept['事件']['任务情报板']['待阅回执']?.[0];
+  assert.ok(partialReceipt, '应留存待阅回执');
+  assert.equal(partialReceipt['终局'], '折损结案', '仅第 1 栏失效仍有其余栏位时不得误判为已失败');
+
+  // 6) 已过期引信不阻塞新余震槽位（_isLeadActive 过滤过期项）
+  const expiredLeadInitOut = renderEjs({
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-8日' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        导演状态: {
+          余震冷却: 0,
+          待引爆: [{ 标题: '过期旧案', 类型: '假象余震', 引信: '旧痕', 触发后消息数: '2', 过期消息数: '5' }],
+        },
+        列表: [],
+      },
+    },
+  }, {
+    chat: Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'm' })),
+    lastUserMessageId: 9,
+    source: updateSrc,
+  });
+  assert.match(expiredLeadInitOut, /稀缺伏笔槽/, '已过期引信不应阻塞冷却归零后的稀缺伏笔槽');
 });

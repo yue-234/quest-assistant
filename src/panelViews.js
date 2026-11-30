@@ -95,7 +95,7 @@ function diaryOutcomeMeta(rawOutcome) {
   const text = String(rawOutcome || '').trim();
   if (!text) return null;
   if (/失败|错失|破产|覆灭|崩塌/.test(text)) return { cls: 'is-failed', text };
-  if (/折损|止损|勉强|代价/.test(text)) return { cls: 'is-degraded', text };
+  if (/折损|止损|勉强|代价|普通|有憾/.test(text)) return { cls: 'is-degraded', text };
   if (/放弃|撤离|中断/.test(text)) return { cls: 'is-abandoned', text };
   return { cls: 'is-done', text };
 }

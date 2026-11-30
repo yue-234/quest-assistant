@@ -995,8 +995,9 @@ export function hasClosedQuestLeftovers(stat, current = {}) {
 const FUSE_TRIM_EDGE_RE = /^[\s"'“”‘’【】\[\]()（）:：\-—·,，;；]+|[\s"'“”‘’【】\[\]()（）:：\-—·,，;；。！？!?]+$/g;
 
 const FAILED_OR_CANCELED_RE = /(?:已失败|失败|已取消|取消|放弃)/;
+const PARTIAL_DONE_STATUS_RE = /(?:普通完成|有憾|折损)/;
 
-function extractDirectorLead(entry, id, stat, board, currentCount, current = {}, failedOrCanceled = false) {
+function extractDirectorLead(entry, id, stat, board, currentCount, current = {}, failedOrCanceled = false, blockAftershock = false) {
   const r = obj(entry);
   const rawTitle = text(r['标题']).trim();
   const title = stripQuestBackendTags(rawTitle) || rawTitle;
@@ -1006,7 +1007,7 @@ function extractDirectorLead(entry, id, stat, board, currentCount, current = {},
 
   let leadType = '';
   let afterMarker = '';
-  if (!failedOrCanceled) {
+  if (!failedOrCanceled && !blockAftershock) {
     for (const src of sources) {
       const m = src.match(/余震引信\s*[：:]\s*([\s\S]*)/);
       if (m) {
@@ -1088,8 +1089,8 @@ function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, cur
   let touched = false;
   const staged = [];
 
-  for (const { entry, id, failedOrCanceled } of removedEntries) {
-    const lead = extractDirectorLead(entry, id, stat, board, currentCount, current, failedOrCanceled);
+  for (const { entry, id, failedOrCanceled, blockAftershock } of removedEntries) {
+    const lead = extractDirectorLead(entry, id, stat, board, currentCount, current, failedOrCanceled, blockAftershock);
     const cat = normalizeQuestCategory(obj(entry)['类别']);
     const isAs = isAftershockQuestEntry(entry, lead);
     if ((cat === '剧情任务' || cat === '本地主线') && !isAs && cooldown > 0) {
@@ -1099,13 +1100,14 @@ function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, cur
     if (lead) staged.push(lead);
   }
 
+  const aftershockCd = (DATA.questBoard && Number(DATA.questBoard.aftershockCooldown)) || 4;
   for (const lead of staged) {
     const dup = queue.some((q) => text(q['标题']).trim() === lead['标题']);
     const aftershockCount = queue.filter((q) => q['类型'] === '假象余震').length;
     if (!dup && queue.length < 2 && (lead['类型'] !== '假象余震' || aftershockCount < 1)) {
       queue.push(lead);
-      if (lead['类型'] === '假象余震' && cooldown < 3) {
-        cooldown = 3;
+      if (lead['类型'] === '假象余震' && cooldown < aftershockCd) {
+        cooldown = aftershockCd;
       }
       touched = true;
     }
@@ -1284,6 +1286,7 @@ function buildReceiptRecord({
   const reason = failEvidenceReason || extractLastProgressClause(r['简介']);
 
   const statusText = text(formal?.status || prevFormal?.status || '').trim();
+  const isPartialStatus = PARTIAL_DONE_STATUS_RE.test(statusText);
   const explicitDone = /(?:已完成|完成)/.test(statusText) && !FAILED_OR_CANCELED_RE.test(statusText);
   const slotFlags = rawRewards.map((rw, rwIdx) => {
     const slot = rwIdx + 1;
@@ -1293,19 +1296,25 @@ function buildReceiptRecord({
     const explicitLost = LOST_MARK_RE.test(rw) || lostInfo.slots.has(slot) || lostInfo.texts.has(compact);
     return { slot, cleanText, claimed, explicitLost };
   });
+  if (isPartialStatus && slotFlags.length > 0 && !slotFlags.some((f) => !f.claimed && f.explicitLost) && !slotFlags[0].claimed) {
+    slotFlags[0].explicitLost = true;
+  }
   const hasExplicitClaimed = slotFlags.some((f) => f.claimed);
   const hasExplicitLost = slotFlags.some((f) => !f.claimed && f.explicitLost);
+  const remainingSlotsCount = slotFlags.filter((f) => !f.claimed && !f.explicitLost).length;
 
   let outcomeLabel = '已完成';
   if (ABANDONED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已放弃';
   } else if (FAILED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已失败';
+  } else if (isPartialStatus) {
+    outcomeLabel = '折损结案';
   } else if (explicitDone) {
     outcomeLabel = hasExplicitLost ? '折损结案' : '已完成';
   } else if (raceStage && raceStage['待失败结案'] === true) {
     outcomeLabel = '已失败';
-  } else if (!hasExplicitClaimed && hasExplicitLost) {
+  } else if (!hasExplicitClaimed && hasExplicitLost && remainingSlotsCount === 0) {
     outcomeLabel = '已失败';
   } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(failEvidenceReason)) {
     outcomeLabel = '已失败';
@@ -1774,11 +1783,50 @@ export function sweepClosedQuests(stat, current = {}) {
     : findImmediatePrevStat(stat, { chat: current.chat || current.messages, historyStats });
   const prevBoard = prevStat ? boardNode(prevStat) : null;
   const prevFormalList = prevStat ? formalEntriesOf(prevStat) : [];
+  const lostMap = obj(board['已失效']);
+  const prevLostMap = prevBoard ? obj(prevBoard['已失效']) : {};
+  const prevClaimedMap = prevBoard ? obj(prevBoard['已兑现']) : {};
   const isEntryFailedOrCanceled = (entry) => {
     const title = safeStr(obj(entry)['标题']).trim();
     if (!title) return false;
     const formal = matchFormalTask(formalList, title);
     return !!(formal && FAILED_OR_CANCELED_RE.test(formal.status));
+  };
+  const isEntryAftershockBlocked = (entry, id, rawKey = '') => {
+    const r = obj(entry);
+    const title = safeStr(r['标题']).trim();
+    const cleanT = stripQuestBackendTags(title);
+    const formal = matchFormalTask(formalList, title);
+    const prevFormal = matchFormalTask(prevFormalList, title);
+    const statusText = safeStr(formal?.status || prevFormal?.status || '').trim();
+    if (PARTIAL_DONE_STATUS_RE.test(statusText)) return true;
+    const extraKeys = [safeStr(r['id']).trim(), safeStr(r['编号']).trim(), cleanT];
+    const lostInfo = parseLostSet([
+      ...mergeRewardMapEntries(prevLostMap, id, title, rawKey, extraKeys),
+      ...mergeRewardMapEntries(lostMap, id, title, rawKey, extraKeys),
+    ]);
+    const claimedInfo = parseClaimedSet([
+      ...mergeRewardMapEntries(prevClaimedMap, id, title, rawKey, extraKeys),
+      ...mergeRewardMapEntries(claimedMap, id, title, rawKey, extraKeys),
+    ]);
+    const rawRewards = normalizeQuestRewards(r['预期收益']);
+    let hasClaimedAny = false;
+    let firstSlotClaimed = false;
+    for (let i = 0; i < rawRewards.length; i += 1) {
+      const slot = i + 1;
+      const rw = rawRewards[i];
+      const compact = (cleanRewardText(rw) || rw).replace(/\s+/g, '');
+      const claimed = CLAIMED_MARK_RE.test(rw) || claimedInfo.slots.has(slot) || claimedInfo.texts.has(compact);
+      const lost = !claimed && (LOST_MARK_RE.test(rw) || lostInfo.slots.has(slot) || lostInfo.texts.has(compact));
+      if (lost) return true;
+      if (claimed) {
+        hasClaimedAny = true;
+        if (slot === 1) firstSlotClaimed = true;
+      }
+    }
+    if (lostInfo.slots.size > 0 || lostInfo.texts.size > 0) return true;
+    if (hasClaimedAny && rawRewards.length > 0 && !firstSlotClaimed) return true;
+    return false;
   };
 
   if (Array.isArray(board['列表'])) {
@@ -1810,6 +1858,7 @@ export function sweepClosedQuests(stat, current = {}) {
           formal: matchFormalTask(formalList, title),
           prevFormal: matchFormalTask(prevFormalList, title),
           failedOrCanceled: isEntryFailedOrCanceled(entry),
+          blockAftershock: isEntryAftershockBlocked(entry, id, ''),
         });
       }
       return !closed;
@@ -1847,6 +1896,7 @@ export function sweepClosedQuests(stat, current = {}) {
           formal: matchFormalTask(formalList, title),
           prevFormal: matchFormalTask(prevFormalList, title),
           failedOrCanceled: isEntryFailedOrCanceled(v),
+          blockAftershock: isEntryAftershockBlocked(v, itemId, k),
         });
         delete board['列表'][k];
       }

@@ -568,10 +568,12 @@ export function normalizeQuestFocus(raw) {
   return { text: clean, mode, messageCount };
 }
 
-/** 剥离任务文本或标题中误入的后台骨架与余震标签，避免向玩家 UI 泄露。 */
+export const QUEST_BACKEND_TAG_RE = /[【\[]\s*(?:假象余震(?:二段)?|悬疑反转|多方竞速|灾变探索|护送破局|阵营调停|骗局反制|契约追索|拼图寻踪|收容干预|防线共建|错案翻查|精密保护|真伪查证|隐蔽潜入|派系制衡|规则禁忌|活捉问讯|限损代价|善后稳控|舆论声誉|资源调度|契约漏洞|择时取舍)\s*[】\]]\s*/g;
+
+/** 剥离任务文本或标题中误入的后台骨架、微词条与余震标签，避免向玩家 UI 泄露。 */
 export function stripQuestBackendTags(raw) {
   return text(raw)
-    .replace(/【\s*(?:假象余震(?:二段)?|悬疑反转|多方竞速|灾变探索|护送破局)\s*】\s*/g, '')
+    .replace(QUEST_BACKEND_TAG_RE, '')
     .trim();
 }
 
@@ -836,9 +838,9 @@ export function isOnceFocusExpired(board, current = {}) {
 export const CLOSED_TASK_RE = /(?:已完成|完成|已失败|失败|已结束|已取消|放弃)/;
 
 export function stripTaskTitle(s) {
-  return text(s)
-    .replace(/^\s*(?:[\[【][^\]】]*[\]】]\s*)+/, '')
-    .replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【][^\]】]*[\]】]))+\s*$/g, '')
+  return stripQuestBackendTags(s)
+    .replace(/^\s*(?:[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]级)\s*[\]】]\s*)+/i, '')
+    .replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]级)\s*[\]】]))+\s*$/ig, '')
     .replace(/[\s·•・:：—\-－,，、。!！?？「」『』《》“”‘’"']+/g, '')
     .trim()
     .toLowerCase();

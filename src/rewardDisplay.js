@@ -41,12 +41,12 @@ export function writeRewardDisplayMode(writeStorage, mode) {
   return normalized;
 }
 
-/** 清洗模型偶尔带入的后台分层备注（如「（核心层+1档）」），保持明文自然。 */
+/** 清洗模型偶尔带入的后台分层备注或估值注记（如「（核心层+1档）」「（估值: 400Z）」），保持明文自然。 */
 export function cleanRewardDisplayText(raw) {
   const text = String(raw ?? '').trim();
   if (!text) return '';
   return text
-    .replace(/[（(]\s*(?:核心层|中坚层|基础层|原等级|同等级|品质\s*\+\s*1\s*档?|仅核心层\s*\+\s*1\s*档?)[^）)]*[）)]/g, '')
+    .replace(/[（(]\s*(?:核心层|中坚层|基础层|原等级|同等级|品质\s*\+\s*1\s*档?|仅核心层\s*\+\s*1\s*档?|(?:估值|估价|作价|价值|市价|总价|预算|折合|约值|参考价)\s*[:：]?\s*[^）)]*)[^）)]*[）)]/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim() || text;
 }
@@ -76,19 +76,18 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
     return { tier: 'common', label: '普通' };
   }
   if (band === 'core') {
-    // 仅剧情任务核心层允许 +1 档（S 级顶到神话），本地主线核心按任务原等级封顶
-    const allowShift = cat === '剧情任务';
+    // 仅 B 级及以上剧情任务核心层允许 +1 档（S 级顶到神话），C 级及以下与本地主线按任务原等级封顶
+    const allowShift = cat === '剧情任务' && (r === 'S' || r === 'A' || r === 'B');
     if (r === 'S') return allowShift ? { tier: 'mythic', label: '神话' } : { tier: 'legendary', label: '传说' };
     if (r === 'A') return allowShift ? { tier: 'legendary', label: '传说' } : { tier: 'epic', label: '史诗' };
     if (r === 'B') return allowShift ? { tier: 'epic', label: '史诗' } : { tier: 'rare', label: '稀有' };
     if (r === 'C') return allowShift ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
     return allowShift ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
   }
-  // mid
-  if (r === 'S') return { tier: 'legendary', label: '传说' };
-  if (r === 'A') return { tier: 'epic', label: '史诗' };
-  if (r === 'B') return { tier: 'rare', label: '稀有' };
-  if (r === 'C') return { tier: 'uncommon', label: '优良' };
+  // mid：中坚栏比任务自身低 1 档，防止开局或全栏通胀
+  if (r === 'S') return { tier: 'epic', label: '史诗' };
+  if (r === 'A') return { tier: 'rare', label: '稀有' };
+  if (r === 'B') return { tier: 'uncommon', label: '优良' };
   return { tier: 'common', label: '普通' };
 }
 
@@ -120,8 +119,8 @@ export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = ''
   if (/精良/.test(bare)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
   if (/优良|优秀/.test(bare)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
 
-  // 3) 非装备类别（货币 / 凭证 / 声望）与常规普通词汇
-  if (/金币|银币|铜币|帝冕币|票据|赏金|货币|资金|\d+\s*[Zz](?:\b|[^a-zA-Z])/.test(text)) {
+  // 3) 非装备类别（货币 / 凭证 / 声望）与常规普通词汇（金额匹配基于去括号后文本 bare，防止括号备注误触发货币识别）
+  if (/金币|银币|铜币|帝冕币|票据|赏金|货币|资金/.test(text) || /\d+\s*[Zz](?:\b|[^a-zA-Z])/.test(bare)) {
     return { tier: 'currency', label: '货币', fullLabel: '货币赏金' };
   }
   if (/通行|徽记|徽章|凭证|许可|推荐信|委任状|契约/.test(text)) {
