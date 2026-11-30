@@ -775,49 +775,147 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
   }
 
   if (rewardItems.length > 0) {
-    if (useMystery) {
-      const mysteryColsCls = rewardItems.length <= 2
-        ? ' is-cols-2'
-        : (rewardItems.length >= 7 ? ' is-cols-5' : '');
-      const mysteryGrid = el('div', `qh-quest-reward-grid is-mystery${mysteryColsCls}`);
-      const revealedList = [];
-      rewardItems.forEach((rw) => {
-        const isClaimed = !!rw.claimed;
-        const isLost = !isClaimed && !!rw.lost;
-        const info = classifyRewardSlot(rw.text, {
-          slot: rw.slot,
-          category: item.category,
-          rank: item.rank,
-          totalSlots: rewardItems.length,
-        });
-        const cleanTxt = cleanRewardDisplayText(rw.text);
-        const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
-        const slotIdx = String(rw.slot).padStart(2, '0');
-        const tip = isClaimed
-          ? `已兑现（${info.fullLabel}）：${cleanTxt}`
-          : (isLost ? `已错失 · ${info.fullLabel}` : `未知收益 · ${info.fullLabel}（兑现后揭晓）`);
-
-        mysteryGrid.append(
-          el(
-            'div',
-            `qh-mystery-slot is-tier-${info.tier}${stateCls}`,
-            [
-              el('span', 'qh-mystery-idx', slotIdx),
-              isClaimed
-                ? el('span', 'qh-mystery-corner is-claimed', '✓')
-                : (isLost ? el('span', 'qh-mystery-corner is-lost', '✕') : null),
-              el('span', 'qh-mystery-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
-              el('span', 'qh-mystery-tier', isLost ? `${info.label}·错失` : info.label),
-            ],
-            { title: tip, 'aria-label': tip, 'data-tier': info.tier },
-          ),
-        );
-
-        if (isClaimed) {
-          revealedList.push({ slotIdx, info, text: cleanTxt });
-        }
+    const isStoryPyramid = item.category === '剧情任务' && rewardItems.length === 6 && !item.fromFormalOnly;
+    const renderMysterySlot = (rw, revealedList) => {
+      const isClaimed = !!rw.claimed;
+      const isLost = !isClaimed && !!rw.lost;
+      const info = classifyRewardSlot(rw.text, {
+        slot: rw.slot,
+        category: item.category,
+        rank: item.rank,
+        totalSlots: rewardItems.length,
       });
-      rewardBox.append(mysteryGrid);
+      const cleanTxt = cleanRewardDisplayText(rw.text);
+      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
+      const slotIdx = String(rw.slot).padStart(2, '0');
+      const tip = isClaimed
+        ? `已兑现（${info.fullLabel}）：${cleanTxt}`
+        : (isLost ? `已错失 · ${info.fullLabel}` : `未知收益 · ${info.fullLabel}（兑现后揭晓）`);
+      if (isClaimed) {
+        revealedList.push({ slotIdx, info, text: cleanTxt });
+      }
+      return el(
+        'div',
+        `qh-mystery-slot is-tier-${info.tier}${stateCls}`,
+        [
+          el('span', 'qh-mystery-idx', slotIdx),
+          isClaimed
+            ? el('span', 'qh-mystery-corner is-claimed', '✓')
+            : (isLost ? el('span', 'qh-mystery-corner is-lost', '✕') : null),
+          el('span', 'qh-mystery-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
+          el('span', 'qh-mystery-tier', isLost ? `${info.label}·错失` : info.label),
+        ],
+        { title: tip, 'aria-label': tip, 'data-tier': info.tier },
+      );
+    };
+    const renderPerfectMysteryBanner = (rw, revealedList) => {
+      const isClaimed = !!rw.claimed;
+      const isLost = !isClaimed && !!rw.lost;
+      const info = classifyRewardSlot(rw.text, {
+        slot: rw.slot,
+        category: item.category,
+        rank: item.rank,
+        totalSlots: rewardItems.length,
+      });
+      const cleanTxt = cleanRewardDisplayText(rw.text);
+      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
+      const slotIdx = String(rw.slot).padStart(2, '0');
+      const desc = isClaimed
+        ? `已圆满解锁：${cleanTxt}`
+        : (isLost
+          ? '本轮按普通完成或折损结算，圆满奖励已失效'
+          : '达成明面与过程要求圆满结案解锁，普通完成该栏失效');
+      const stateText = isClaimed ? '✓ 已兑现' : (isLost ? '✕ 已错失' : '待解锁');
+      const tip = isClaimed
+        ? `圆满奖励已兑现（${info.fullLabel}）：${cleanTxt}`
+        : (isLost
+          ? `圆满奖励已错失 · ${info.fullLabel}`
+          : `圆满奖励 · ${info.fullLabel}（圆满结案解锁，普通完成该栏失效）`);
+      if (isClaimed) {
+        revealedList.push({ slotIdx, info, text: cleanTxt });
+      }
+      return el(
+        'div',
+        `qh-mystery-slot qh-reward-perfect-banner is-tier-${info.tier}${stateCls}`,
+        [
+          el('div', 'qh-perfect-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
+          el('div', 'qh-perfect-body', [
+            el('div', 'qh-perfect-head', [
+              el('span', 'qh-perfect-badge', '★ 圆满奖励'),
+              el('span', 'qh-perfect-tier', isLost ? `${info.fullLabel} · 错失` : info.fullLabel),
+            ]),
+            el('div', 'qh-perfect-desc', desc),
+          ]),
+          el('span', `qh-perfect-state${stateCls}`, stateText),
+        ],
+        { title: tip, 'aria-label': tip, 'data-tier': info.tier, 'data-slot': '1' },
+      );
+    };
+    const renderPlainChip = (rw, isPerfectBanner = false) => {
+      const isClaimed = !!rw.claimed;
+      const isLost = !isClaimed && !!rw.lost;
+      const cleanTxt = cleanRewardDisplayText(rw.text);
+      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : '');
+      const statusStamp = isClaimed
+        ? el('span', 'qh-reward-stamp is-claimed', '✓')
+        : (isLost ? el('span', 'qh-reward-stamp is-lost', '✕') : el('span', 'qh-reward-stamp is-open', '□'));
+      const children = isPerfectBanner
+        ? [
+          statusStamp,
+          el('div', 'qh-perfect-plain-body', [
+            el('div', 'qh-perfect-plain-top', [
+              el('span', 'qh-perfect-badge', '★ 圆满奖励'),
+              el('span', 'qh-quest-reward-text', cleanTxt),
+            ]),
+            el('div', 'qh-perfect-plain-sub', '达成过程要求圆满结案解锁 · 普通完成该栏失效'),
+          ]),
+        ]
+        : [
+          statusStamp,
+          el('span', 'qh-quest-reward-idx', String(rw.slot).padStart(2, '0')),
+          el('span', 'qh-quest-reward-text', cleanTxt),
+        ];
+      const baseCls = isPerfectBanner ? 'qh-quest-reward-chip qh-reward-perfect-chip' : 'qh-quest-reward-chip';
+      if (canEditThisQuest) {
+        const nextTitle = isClaimed
+          ? '点击切换为已失效 ✕'
+          : (isLost ? '点击恢复为待获得 □' : '点击标记为已兑现 ✓');
+        return el(
+          'button',
+          `${baseCls} is-editable${stateCls}`,
+          children,
+          { type: 'button', title: nextTitle },
+          {
+            click: () => run(
+              '已更新收益状态',
+              (s) => cycleQuestRewardState(s, item.id, rw.slot, item.title),
+              { redraw: false },
+            ),
+          },
+        );
+      }
+      return el('div', `${baseCls}${stateCls}`, children);
+    };
+
+    if (useMystery) {
+      const revealedList = [];
+      if (isStoryPyramid) {
+        const pyramid = el('div', 'qh-reward-pyramid is-mystery', [
+          renderPerfectMysteryBanner(rewardItems[0], revealedList),
+          el('div', 'qh-quest-reward-grid is-mystery is-cols-2', rewardItems.slice(1, 3).map((rw) => renderMysterySlot(rw, revealedList))),
+          el('div', 'qh-quest-reward-grid is-mystery', rewardItems.slice(3, 6).map((rw) => renderMysterySlot(rw, revealedList))),
+        ]);
+        rewardBox.append(pyramid);
+      } else {
+        const mysteryColsCls = rewardItems.length <= 2
+          ? ' is-cols-2'
+          : (rewardItems.length >= 7 ? ' is-cols-5' : '');
+        const mysteryGrid = el('div', `qh-quest-reward-grid is-mystery${mysteryColsCls}`);
+        rewardItems.forEach((rw) => {
+          mysteryGrid.append(renderMysterySlot(rw, revealedList));
+        });
+        rewardBox.append(mysteryGrid);
+      }
 
       if (revealedList.length > 0) {
         const revBox = el('div', 'qh-mystery-revealed', [
@@ -835,43 +933,17 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
         ]);
         rewardBox.append(revBox);
       }
+    } else if (isStoryPyramid) {
+      const pyramid = el('div', 'qh-reward-pyramid is-plain', [
+        renderPlainChip(rewardItems[0], true),
+        el('div', 'qh-quest-reward-grid is-plain-mid', rewardItems.slice(1, 3).map((rw) => renderPlainChip(rw, false))),
+        el('div', 'qh-quest-reward-grid is-plain-base', rewardItems.slice(3, 6).map((rw) => renderPlainChip(rw, false))),
+      ]);
+      rewardBox.append(pyramid);
     } else {
       const chips = el('div', 'qh-quest-reward-grid');
       rewardItems.forEach((rw) => {
-        const isClaimed = !!rw.claimed;
-        const isLost = !isClaimed && !!rw.lost;
-        const cleanTxt = cleanRewardDisplayText(rw.text);
-        const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : '');
-        const statusStamp = isClaimed
-          ? el('span', 'qh-reward-stamp is-claimed', '✓')
-          : (isLost ? el('span', 'qh-reward-stamp is-lost', '✕') : el('span', 'qh-reward-stamp is-open', '□'));
-        const children = [
-          statusStamp,
-          el('span', 'qh-quest-reward-idx', String(rw.slot).padStart(2, '0')),
-          el('span', 'qh-quest-reward-text', cleanTxt),
-        ];
-        if (canEditThisQuest) {
-          const nextTitle = isClaimed
-            ? '点击切换为已失效 ✕'
-            : (isLost ? '点击恢复为待获得 □' : '点击标记为已兑现 ✓');
-          chips.append(
-            el(
-              'button',
-              'qh-quest-reward-chip is-editable' + stateCls,
-              children,
-              { type: 'button', title: nextTitle },
-              {
-                click: () => run(
-                  '已更新收益状态',
-                  (s) => cycleQuestRewardState(s, item.id, rw.slot, item.title),
-                  { redraw: false },
-                ),
-              },
-            ),
-          );
-        } else {
-          chips.append(el('div', 'qh-quest-reward-chip' + stateCls, children));
-        }
+        chips.append(renderPlainChip(rw, false));
       });
       rewardBox.append(chips);
     }

@@ -228,7 +228,7 @@ test('EJS init 模式：首次初始化任务情报板 + 通用事件链承接�
   assert.match(out, /生成规格/);
   assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
   assert.match(out, /收益 6 栏/);
-  assert.match(out, /串联多个城市或区域/);
+  assert.match(out, /跨城或跨大区多方博弈事件/);
   assert.match(out, /禁止用 `→` 串联多站路线/);
   assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
 });
@@ -1453,13 +1453,13 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并紧跟 1~2 个微词条标签 `\[4字词条\]`/);
+  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐紧跟微词条标签（剧情任务附 2 个 `\[4字词条\]`，本地主线附 0~1 个 `\[4字词条\]`/);
   assert.match(out, /本轮剧情推荐：/);
-  assert.match(out, /本轮本地主线推荐：/);
-  assert.match(out, /采用三段式波折/);
+  assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
+  assert.match(out, /禁止预设固定线性步骤或唯一解法/);
   assert.match(out, /从悬疑反转、灾变探索、护送破局、阵营调停、收容干预、拼图寻踪、错案翻查七种骨架中轮换/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
-  assert.match(out, /按所选骨架与微词条设置明确过程门槛与取舍/);
+  assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
   assert.match(out, /可在对应区域同步写入 1 条 `\[黄\]` 隐患词条/);
@@ -1489,14 +1489,14 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-maintain');
   assert.doesNotMatch(out, /生成规格/);
-  assert.match(out, /已接取的剧情任务按跨城\/跨大区三段式长线推进/);
+  assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
   assert.match(out, /NPC 不首轮揭示 `真相`/);
-  assert.match(out, /中段（累计已结算 2~4 栏 \/ 本地主线 1 栏份额）触发旧线索重新解释或第三方争夺筹码/);
-  assert.match(out, /终局前（累计已结算 5 栏 \/ 本地主线 2 栏份额）触发不可逆代价取舍/);
-  assert.match(out, /以替代战利品置换约定尾款，守住剩余有效收益底线/);
-  assert.match(out, /终局不临时引入缺乏铺垫的反派或万能解法/);
+  assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
+  assert.match(out, /动态刷新该条 `时限` 与 `地点`/);
+  assert.match(out, /终局按达成度结算第 1 栏核心奖励并承担不可逆后果/);
+  assert.match(out, /不临时引入缺乏铺垫的反派或万能解法/);
   assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
   assert.match(out, /限时项拖过关键节点关闭最优窗口转入补救/);
   assert.doesNotMatch(out, /选择题|决策卡|quest_choice/);
@@ -1834,7 +1834,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
-  assert.match(initOut, /写法上与普通支线保持一致，不泄露幕后真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露/);
+  assert.match(initOut, /写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
@@ -3446,8 +3446,8 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.match(updateOut, /没有剧情任务时补 1 条剧情任务/);
   assert.match(updateOut, /为当前区域写入 3 条差异化色阶的初始常驻词条/);
   assert.match(updateOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
-  assert.match(updateOut, /不在单次遭遇内完结/);
-  assert.match(updateOut, /不在击败敌方或处理表象后草率完结/);
+  assert.match(updateOut, /禁止预设固定线性步骤或唯一解法/);
+  assert.match(updateOut, /不把多条主线合并为一战收尾/);
 
   // maintain 模式下正文未直呼锁定任务标题时，update 轮仍保留 ★已锁定 项与兑现Patch，且不重复输出词条正文
   const maintainLockedStat = {
@@ -3485,7 +3485,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const initUpdateOut = renderEjs({ 世界: { 地点: '雾晶港', 时间: '复兴纪元488年-5月-26日' }, 事件: {} }, { source: updateSrc });
   assert.match(initUpdateOut, /"余波": \{ "雾晶港": /);
   assert.match(initUpdateOut, /不再单独 `insert \/事件\/任务情报板\/余波`/);
-  assert.match(initUpdateOut, /不在单次遭遇内完结/);
+  assert.match(initUpdateOut, /禁止预设固定线性步骤或唯一解法/);
 
   // 续写（continue/append/appendFinal）与重Roll（swipe）在 nc+1 与 nc+2 下均不得触发重扫
   const extraChat11Ai = extraChat12.slice(0, 11);
@@ -4922,7 +4922,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1 });
-  assert.match(allAllOut, /初段 0~1 栏或主线 0 栏/);
+  assert.match(allAllOut, /按 `预期收益` 累计已结算份额控制节奏/);
   assert.equal((allAllOut.match(/实际发放某栏收益时/g) || []).length, 1);
   assert.doesNotMatch(allAllOut, /明牌|抢跑|断链变数|正派立场|完全正直自洽|软倾斜|抓走|多方竞价|危机倒计时/);
 });
@@ -6686,8 +6686,8 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   const updAdv = renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' }), { source: wbJson.entries['1'].content });
   const plotRaceAdv = renderEjs(makeRaceStat({ day: '6月-22日', deadline: '复兴纪元488年6月28日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
   assert.match(plotAdv, /正在等待委托方审核回信或领赏交割，跳过本条演进与失败提示/);
-  assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过该条演进与失败处理/);
-  assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过本条提示/);
+  assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进、正在跨城前往目标地，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过该条演进与失败处理/);
+  assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过本条提示/);
   const initRaceSamples = Array.from({ length: 20 }, (_, d) => renderEjs({
     世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-6月-${d + 1}日` },
     事件: {},
@@ -6812,11 +6812,18 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
       事件: {},
     }, { source: updateSrc });
     const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
-    const [storyPart = '', localPart = ''] = line.split('｜本轮本地主线推荐：');
+    const [storyPart = '', localPart = ''] = line.split('｜本轮本地主线推荐（一半单微词条、一半纯骨架）：');
     assert.ok(storyPart.includes('本轮剧情推荐：') && localPart.length > 0);
     assert.doesNotMatch(storyPart, localOnlyRe, '剧情推荐池不得出现本地主线专属骨架');
     assert.doesNotMatch(localPart, storyOnlyRe, '本地主线推荐池不得出现剧情专属骨架');
-    assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法/);
+    const localClean = localPart.split('（如果推荐组合')[0];
+    const localCombos = localClean.split(/；(?=【)/);
+    assert.equal(localCombos.length, 2, '本地主线应提供 2 组推荐');
+    const pureCount = localCombos.filter((c) => c.includes('纯骨架，不附加微词条')).length;
+    const microCount = localCombos.filter((c) => c.includes('＋[')).length;
+    assert.equal(pureCount, 1, '本地主线推荐应恰好 1 组纯骨架（0 微词条）');
+    assert.equal(microCount, 1, '本地主线推荐应恰好 1 组带 1 个微词条');
+    assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
     assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
     assert.match(out, /D 级（含全部支线与本地主线）全栏最高普通，禁止放入任何成品武器、防具、饰品与图纸/);
     assert.match(out, /D~B 级任务一律禁止发放技能书/);
@@ -6919,4 +6926,90 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
     source: updateSrc,
   });
   assert.match(expiredLeadInitOut, /稀缺伏笔槽/, '已过期引信不应阻塞冷却归零后的稀缺伏笔槽');
+});
+
+test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情专属 1+2+3 圆满奖励金字塔 UI', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+
+  // 1) 闲置状态零膨胀：不注入门槛前置告知，不注入剧情动态刷新子句
+  const idleStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-10日' },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-7月-10日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '潮汐旧案', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '码头税约', 预期收益: ['1', '2', '3'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['1', '2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修灯', 预期收益: ['1', '2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const idlePlot = renderEjs(idleStat, { source: plotSrc });
+  const idleUpd = renderEjs(idleStat, { source: updateSrc });
+  assert.doesNotMatch(idlePlot, /门槛前置告知:/);
+  assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
+  assert.ok(idleUpd.length < 2200, `闲置 update 长度应保持 <2200，当前 ${idleUpd.length}`);
+
+  // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
+  const activeStoryStat = {
+    世界: { 地点: '灰港', 时间: '复兴纪元488年-7月-20日' },
+    任务列表: {
+      '潮汐旧案': { 状态: '进行中', 进展: '[7月-10日] 在雾晶港查到第一份伪造水单。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-7月-10日',
+        列表: [
+          {
+            id: 'q1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '潮汐旧案',
+            时限: '复兴纪元488年-7月-18日',
+            真相: '【悬疑反转】[真伪查证][善后稳控] 港务官、商会与走私团互持筹码。',
+            预期收益: ['史诗核心 ×1', '优良证物 ×1', '优良调阅函 ×1', '银币 ×80', '伤药 ×2', '引荐信 ×1'],
+          },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '码头税约', 预期收益: ['1', '2', '3'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['1', '2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修灯', 预期收益: ['1', '2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const activePlot = renderEjs(activeStoryStat, { source: plotSrc });
+  const activeUpd = renderEjs(activeStoryStat, { source: updateSrc });
+  const activeAll = renderEjs(activeStoryStat);
+  assert.match(activePlot, /门槛前置告知:/);
+  assert.match(activePlot, /不得设为未提前告知的隐性条件/);
+  assert.match(activePlot, /正在跨城赶路前往新目标地/);
+  assert.match(activePlot, /跨城多方动态博弈/);
+  assert.match(activePlot, /动态刷新/);
+  assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
+  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段时，可用 `replace` 同步刷新该条的 `时限` 与单个当前 `地点`/);
+  assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
+  assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+  assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+
+  // 3) 前端源码契约：仅 6 栏剧情任务渲染 1+2+3 金字塔与「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
+  const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  assert.match(panelJsSrc, /const isStoryPyramid = item\.category === '剧情任务' && rewardItems\.length === 6 && !item\.fromFormalOnly;/);
+  assert.match(panelJsSrc, /qh-reward-perfect-banner/);
+  assert.match(panelJsSrc, /★ 圆满奖励/);
+  assert.match(panelJsSrc, /qh-reward-pyramid is-mystery/);
+  assert.match(panelJsSrc, /qh-reward-pyramid is-plain/);
+  assert.match(panelCssSrc, /\.qh-mystery-slot\.qh-reward-perfect-banner/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-mystery-slot\.qh-reward-perfect-banner/);
+  assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-mid/);
+  assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-base/);
 });
