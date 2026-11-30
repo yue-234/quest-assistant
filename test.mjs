@@ -47,6 +47,7 @@ import {
   hasExpiredDirectorLeads,
   sweepExpiredDirectorLeads,
   requestQuestRescan,
+  cancelQuestRescan,
   questRescanDone,
   clearQuestRescan,
   needsQuestAcceptedRecord,
@@ -6693,4 +6694,86 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   for (const sample of [plotAdv, updAdv, plotRaceAdv, initGen]) {
     assert.doesNotMatch(sample, /若正文|剩超|假宽裕|放宽至|尚未过时限|长期无人过问|确认确实|借故/);
   }
+});
+
+test('预约重扫取消：普通核心退还 FP、null 核心恢复免费次数与原上次重扫日、兼容老存档且过期不可退', () => {
+  // 1) 普通核心：扣 100 FP 预约 -> 取消原路退回 100 FP 且允许重新预约
+  const baseStat = {
+    命运点数: 250,
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-6月-10日-10:00' },
+    事件: { 任务情报板: { 区域键: '白石镇', 区域: '白石镇', 列表: [] } },
+  };
+  const reqNormal = requestQuestRescan(baseStat, 10, 12);
+  assert.ok(!reqNormal.error);
+  assert.strictEqual(reqNormal.stat['命运点数'], 150);
+  assert.strictEqual(reqNormal.stat['事件']['任务情报板']['待重扫']['花费FP'], 100);
+  assert.equal(questBoardState(reqNormal.stat, { floor: 10, chatCount: 12 }).rescanPending, true);
+
+  // 哪怕取消时误传 nullCore: true，仍按待重扫记录的 花费FP 退还 FP
+  const cancelNormal = cancelQuestRescan(reqNormal.stat, 10, 12, { nullCore: true });
+  assert.ok(!cancelNormal.error);
+  assert.strictEqual(cancelNormal.stat['命运点数'], 250);
+  assert.equal(cancelNormal.stat['事件']['任务情报板']['待重扫'], undefined);
+  assert.equal(questBoardState(cancelNormal.stat, { floor: 10, chatCount: 12 }).rescanPending, false);
+  assert.match(cancelNormal.done, /退还 100 FP/);
+
+  // 取消后已无待重扫，再次取消报错且不重复加 FP
+  const dupCancel = cancelQuestRescan(cancelNormal.stat, 10, 12);
+  assert.ok(dupCancel.error);
+
+  // 2) 过期/已随 AI 回复消费的待重扫禁止取消与退费
+  const aiTailChat = [{ is_user: true, is_system: false, mes: 'hi' }, { is_user: false, is_system: false, mes: 'ok' }];
+  const expiredCancel = cancelQuestRescan(reqNormal.stat, 11, 13, { chat: aiTailChat });
+  assert.ok(expiredCancel.error, '已随下一轮 AI 回复生效的重扫不得再退费');
+
+  // 3) null 核心首次免费预约 -> 取消清除当日 上次重扫日，恢复今日免费资格
+  const reqFree = requestQuestRescan(baseStat, 10, 12, { nullCore: true });
+  assert.ok(!reqFree.error);
+  assert.strictEqual(reqFree.stat['命运点数'], 250);
+  assert.equal(reqFree.stat['事件']['任务情报板']['上次重扫日'], '复兴纪元488年-6月-10日');
+  assert.equal(questBoardState(reqFree.stat, { floor: 10, chatCount: 12, nullCore: true }).rescanCooldownToday, true);
+  const cancelFree = cancelQuestRescan(reqFree.stat, 10, 12, { nullCore: true });
+  assert.ok(!cancelFree.error);
+  assert.strictEqual(cancelFree.stat['命运点数'], 250);
+  assert.equal(cancelFree.stat['事件']['任务情报板']['上次重扫日'], undefined);
+  assert.equal(questBoardState(cancelFree.stat, { floor: 10, chatCount: 12, nullCore: true }).rescanCooldownToday, false);
+  assert.match(cancelFree.done, /今日免费次数已恢复/);
+
+  // 4) null 核心昨日曾重扫 -> 今日预约后取消应还原昨日 上次重扫日
+  const prevDayStat = {
+    命运点数: 250,
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-6月-10日-10:00' },
+    事件: { 任务情报板: { 区域键: '白石镇', 区域: '白石镇', 上次重扫日: '复兴纪元488年-6月-9日', 列表: [] } },
+  };
+  const reqFree2 = requestQuestRescan(prevDayStat, 10, 12, { nullCore: true });
+  assert.equal(reqFree2.stat['事件']['任务情报板']['上次重扫日'], '复兴纪元488年-6月-10日');
+  const cancelFree2 = cancelQuestRescan(reqFree2.stat, 10, 12, { nullCore: true });
+  assert.equal(cancelFree2.stat['事件']['任务情报板']['上次重扫日'], '复兴纪元488年-6月-9日');
+
+  // 5) 兼容升级前旧版 待重扫（不含 花费FP / 免费重扫 元数据）
+  const legacyNormalStat = {
+    命运点数: 150,
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-6月-10日-10:00' },
+    事件: { 任务情报板: { 区域键: '白石镇', 区域: '白石镇', 待重扫: { 楼层: '10', 消息数: '12' }, 列表: [] } },
+  };
+  const cancelLegacyNormal = cancelQuestRescan(legacyNormalStat, 10, 12, { nullCore: false });
+  assert.ok(!cancelLegacyNormal.error);
+  assert.strictEqual(cancelLegacyNormal.stat['命运点数'], 250);
+
+  const legacyFreeStat = {
+    命运点数: 250,
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-6月-10日-10:00' },
+    事件: { 任务情报板: { 区域键: '白石镇', 区域: '白石镇', 上次重扫日: '复兴纪元488年-6月-10日', 待重扫: { 楼层: '10', 消息数: '12' }, 列表: [] } },
+  };
+  const cancelLegacyFree = cancelQuestRescan(legacyFreeStat, 10, 12, { nullCore: true });
+  assert.ok(!cancelLegacyFree.error);
+  assert.strictEqual(cancelLegacyFree.stat['命运点数'], 250);
+  assert.equal(cancelLegacyFree.stat['事件']['任务情报板']['上次重扫日'], undefined);
+
+  // 6) panel.js 与 panel.css 已接入取消按钮与 pending 样式
+  const panelJs = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  assert.match(panelJs, /cancelQuestRescan/);
+  assert.match(panelJs, /取消预约重扫/);
+  assert.match(panelCss, /\.qh-btn--seal\.is-pending/);
 });

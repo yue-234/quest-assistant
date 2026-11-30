@@ -610,6 +610,7 @@ export function requestQuestRescan(
     return { error: '本回合已经预约过地区重扫了，等下一回合刷新' };
   }
   const curDay = nullCore ? worldDay(stat) : '';
+  const prevLastRescanDay = typeof boardNow['上次重扫日'] === 'string' ? boardNow['上次重扫日'] : '';
   if (nullCore) {
     const lastDay = normalizeDay(boardNow['上次重扫日']);
     if (curDay && lastDay && curDay === lastDay) {
@@ -632,6 +633,9 @@ export function requestQuestRescan(
   board['待重扫'] = {
     楼层: floor === undefined || floor === null ? '' : String(floor),
     消息数: effCountStr,
+    ...(nullCore
+      ? { 免费重扫: true, 原上次重扫日: prevLastRescanDay }
+      : { 花费FP: DATA.questBoard.rescanFp }),
   };
   applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode, {
     floor,
@@ -645,6 +649,49 @@ export function requestQuestRescan(
       ? '已启动今日免费地区情报重扫，下一回合刷新本地情报'
       : `已扣除 ${DATA.questBoard.rescanFp} FP 启动地区情报重扫，下一回合刷新本地情报`,
   };
+}
+
+/** 取消尚未随下一轮回复生效的地区情报重扫预约，并原路退还 FP 或恢复今日免费次数。 */
+export function cancelQuestRescan(
+  stat,
+  floor,
+  chatCount,
+  { nullCore = false, chat, lastIsAssistant } = {},
+) {
+  const effectiveCount = effectiveChatCount(chat, chatCount);
+  const boardNow = boardNode(stat);
+  const pending = obj(boardNow['待重扫']);
+  if (
+    !Object.keys(pending).length
+    || !rescanFresh(pending, { floor, chatCount: effectiveCount, chat, lastIsAssistant })
+  ) {
+    return { error: '当前没有可取消的预约重扫' };
+  }
+
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  delete board['待重扫'];
+
+  const isFree = pending['免费重扫'] === true
+    || (pending['花费FP'] === undefined && nullCore === true);
+  if (isFree) {
+    if (Object.prototype.hasOwnProperty.call(pending, '原上次重扫日')) {
+      const prevDay = typeof pending['原上次重扫日'] === 'string' ? pending['原上次重扫日'].trim() : '';
+      if (prevDay) board['上次重扫日'] = prevDay;
+      else delete board['上次重扫日'];
+    } else {
+      const curDay = worldDay(stat);
+      if (curDay && normalizeDay(board['上次重扫日']) === curDay) {
+        delete board['上次重扫日'];
+      }
+    }
+    return { stat: next, done: '已取消地区情报重扫预约，今日免费次数已恢复' };
+  }
+
+  const rawCost = Number(pending['花费FP']);
+  const refund = Number.isFinite(rawCost) && rawCost > 0 ? rawCost : DATA.questBoard.rescanFp;
+  next['命运点数'] = fpOf(stat) + refund;
+  return { stat: next, done: `已取消地区情报重扫预约，已退还 ${refund} FP` };
 }
 
 /** 重扫请求是否已随主模型回复落地消费，可由界面或后台维护安全清理。 */

@@ -10,6 +10,7 @@ import {
   ignoreQuest,
   setQuestFocus,
   requestQuestRescan,
+  cancelQuestRescan,
   hasPendingMaintenance,
   markReceiptsRead,
   dismissReceipt,
@@ -399,6 +400,18 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
     );
   };
 
+  const triggerCancelRescan = (isNullCore) => {
+    ui.confirmDeleteTrait = '';
+    return run(
+      '已取消预约重扫',
+      (s) => cancelQuestRescan(s, lastFloor(), chatCount(), {
+        nullCore: isNullCore,
+        chat: chatArray(),
+      }),
+      { redraw: true },
+    );
+  };
+
   const regionCard = el('section', 'qh-region-header');
   const regionTop = el('div', 'qh-region-top');
   const regionInfo = el('div', 'qh-region-info', [
@@ -455,7 +468,20 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
   );
 
   if (qb.rescanPending) {
-    actBox.append(el('button', 'qh-btn qh-btn--seal', '已预约重扫', { type: 'button', disabled: true }));
+    actBox.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal is-pending',
+        '取消预约重扫',
+        {
+          type: 'button',
+          title: qb.nullCore
+            ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
+            : `点击取消本次地区情报重扫预约（退还 ${qb.rescanFp} FP）`,
+        },
+        { click: () => triggerCancelRescan(qb.nullCore) },
+      ),
+    );
   } else if (qb.nullCore) {
     if (qb.rescanCooldownToday) {
       actBox.append(el('button', 'qh-btn qh-btn--seal', '今日已重扫', { type: 'button', disabled: true }));
@@ -956,7 +982,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
   const notices = [];
   if (qb.rescanPending) {
     notices.push(
-      renderNoteCallout('地区情报重扫已预约：下一回合只重扫未锁定的本地主线与支线，剧情任务、已接取与已锁定委托原样保留。'),
+      renderNoteCallout('地区情报重扫已预约：下一回合只重扫未锁定的本地主线与支线，剧情任务、已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。'),
     );
   } else if (qb.regionChanged) {
     notices.push(

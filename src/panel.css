@@ -670,6 +670,16 @@ body {
   background: linear-gradient(155deg, #c94436 0%, #9f291d 100%);
 }
 
+.qh-btn--seal.is-pending {
+  background: linear-gradient(155deg, #6d4732 0%, #4f3122 100%);
+  border-color: rgba(236, 208, 139, 0.72);
+  color: #fff3da;
+}
+
+.qh-btn--seal.is-pending:hover:not(:disabled) {
+  background: linear-gradient(155deg, #87553a 0%, #633b27 100%);
+}
+
 /* 青金主按钮 */
 .qh-btn--teal {
   background: linear-gradient(165deg, #247c85 0%, var(--qh-teal) 60%, var(--qh-teal-deep) 100%);
@@ -3304,6 +3314,16 @@ html[data-qh-theme="dark"] {
 
 .qh[data-theme="dark"] .qh-btn--seal:hover:not(:disabled) {
   background: linear-gradient(155deg, #bd3f32 0%, #91291f 100%);
+}
+
+.qh[data-theme="dark"] .qh-btn--seal.is-pending {
+  background: linear-gradient(155deg, #5c3d2c 0%, #422a1e 100%);
+  border-color: rgba(231, 201, 138, 0.62);
+  color: #f9ebd0;
+}
+
+.qh[data-theme="dark"] .qh-btn--seal.is-pending:hover:not(:disabled) {
+  background: linear-gradient(155deg, #734c36 0%, #543525 100%);
 }
 
 .qh[data-theme="dark"] .qh-btn--paper {
