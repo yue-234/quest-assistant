@@ -1296,7 +1296,14 @@ function buildReceiptRecord({
     const explicitLost = LOST_MARK_RE.test(rw) || lostInfo.slots.has(slot) || lostInfo.texts.has(compact);
     return { slot, cleanText, claimed, explicitLost };
   });
-  if (isPartialStatus && slotFlags.length > 0 && !slotFlags.some((f) => !f.claimed && f.explicitLost) && !slotFlags[0].claimed) {
+  if (
+    isPartialStatus
+    && !fromFormalOnly
+    && category !== '支线任务'
+    && slotFlags.length > 0
+    && !slotFlags.some((f) => !f.claimed && f.explicitLost)
+    && !slotFlags[0].claimed
+  ) {
     slotFlags[0].explicitLost = true;
   }
   const hasExplicitClaimed = slotFlags.some((f) => f.claimed);
@@ -1790,7 +1797,9 @@ export function sweepClosedQuests(stat, current = {}) {
     const title = safeStr(obj(entry)['标题']).trim();
     if (!title) return false;
     const formal = matchFormalTask(formalList, title);
-    return !!(formal && FAILED_OR_CANCELED_RE.test(formal.status));
+    const prevFormal = matchFormalTask(prevFormalList, title);
+    const statusText = safeStr(formal?.status || prevFormal?.status || '').trim();
+    return !!(statusText && FAILED_OR_CANCELED_RE.test(statusText));
   };
   const isEntryAftershockBlocked = (entry, id, rawKey = '') => {
     const r = obj(entry);
@@ -1799,8 +1808,9 @@ export function sweepClosedQuests(stat, current = {}) {
     const formal = matchFormalTask(formalList, title);
     const prevFormal = matchFormalTask(prevFormalList, title);
     const statusText = safeStr(formal?.status || prevFormal?.status || '').trim();
-    if (PARTIAL_DONE_STATUS_RE.test(statusText)) return true;
+    if (PARTIAL_DONE_STATUS_RE.test(statusText) || FAILED_OR_CANCELED_RE.test(statusText)) return true;
     const extraKeys = [safeStr(r['id']).trim(), safeStr(r['编号']).trim(), cleanT];
+    const curLostInfo = parseLostSet(mergeRewardMapEntries(lostMap, id, title, rawKey, extraKeys));
     const lostInfo = parseLostSet([
       ...mergeRewardMapEntries(prevLostMap, id, title, rawKey, extraKeys),
       ...mergeRewardMapEntries(lostMap, id, title, rawKey, extraKeys),
@@ -1810,6 +1820,9 @@ export function sweepClosedQuests(stat, current = {}) {
       ...mergeRewardMapEntries(claimedMap, id, title, rawKey, extraKeys),
     ]);
     const rawRewards = normalizeQuestRewards(r['预期收益']);
+    if (rawRewards.length === 0) {
+      return curLostInfo.slots.size > 0 || curLostInfo.texts.size > 0;
+    }
     let hasClaimedAny = false;
     let firstSlotClaimed = false;
     for (let i = 0; i < rawRewards.length; i += 1) {
@@ -1824,8 +1837,7 @@ export function sweepClosedQuests(stat, current = {}) {
         if (slot === 1) firstSlotClaimed = true;
       }
     }
-    if (lostInfo.slots.size > 0 || lostInfo.texts.size > 0) return true;
-    if (hasClaimedAny && rawRewards.length > 0 && !firstSlotClaimed) return true;
+    if (hasClaimedAny && !firstSlotClaimed) return true;
     return false;
   };
 
@@ -1903,20 +1915,32 @@ export function sweepClosedQuests(stat, current = {}) {
     }
   }
 
-  // 途径 A：在清除 已兑现/已失效/竞速暂存 键之前先为被清扫的完结条目拍照留存待阅回执
+  // 途径 A：在清除 已兑现/已失效/竞速暂存 键之前先为被清扫的完结条目拍照留存待阅回执，并对齐导演状态留种判据
   if (removedEntries.length) {
     const receiptRecords = removedEntries
-      .map((item) => buildReceiptRecord({
-        id: item.id,
-        rawKey: item.rawKey,
-        hasExplicitId: item.hasExplicitId,
-        entry: item.entry,
-        stat,
-        board,
-        prevBoard,
-        formal: item.formal,
-        prevFormal: item.prevFormal,
-      }))
+      .map((item) => {
+        const rec = buildReceiptRecord({
+          id: item.id,
+          rawKey: item.rawKey,
+          hasExplicitId: item.hasExplicitId,
+          entry: item.entry,
+          stat,
+          board,
+          prevBoard,
+          formal: item.formal,
+          prevFormal: item.prevFormal,
+        });
+        if (rec) {
+          const outcome = safeStr(rec['终局']).trim();
+          if (outcome === '已失败' || outcome === '已放弃') {
+            item.failedOrCanceled = true;
+            item.blockAftershock = true;
+          } else if (outcome && outcome !== '已完成') {
+            item.blockAftershock = true;
+          }
+        }
+        return rec;
+      })
       .filter(Boolean);
     appendReceipts(board, receiptRecords, { chat: current.chat || current.messages, chatCount: current.chatCount });
   }

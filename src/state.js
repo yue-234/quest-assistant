@@ -734,8 +734,8 @@ function normalizeReceiptOutcome(raw) {
   if (low === 'failed' || /(?:失败|已失败)/.test(s)) {
     return { outcome: 'failed', outcomeLabel: '已失败' };
   }
-  if (low === 'degraded' || /(?:折损|止损)/.test(s)) {
-    return { outcome: 'degraded', outcomeLabel: '折损结案' };
+  if (low === 'degraded' || /(?:折损|止损|普通完成|普通结案|有憾)/.test(s)) {
+    return { outcome: 'degraded', outcomeLabel: /普通完成|普通结案/.test(s) ? '普通完成' : '折损结案' };
   }
   return { outcome: 'done', outcomeLabel: '已完成' };
 }
@@ -839,8 +839,10 @@ export const CLOSED_TASK_RE = /(?:已完成|完成|已失败|失败|已结束|�
 
 export function stripTaskTitle(s) {
   return stripQuestBackendTags(s)
-    .replace(/^\s*(?:[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]级)\s*[\]】]\s*)+/i, '')
-    .replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]级)\s*[\]】]))+\s*$/ig, '')
+    .replace(/^\s*(?:[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]\s*级)\s*[\]】]\s*)+/i, '')
+    .replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|[SABCD]\s*级)\s*[\]】]))+\s*$/ig, '')
+    .replace(/【/g, '[')
+    .replace(/】/g, ']')
     .replace(/[\s·•・:：—\-－,，、。!！?？「」『』《》“”‘’"']+/g, '')
     .trim()
     .toLowerCase();

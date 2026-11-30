@@ -23,8 +23,6 @@ import { readMotionEnabled, writeMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import {
   REWARD_DISPLAY_MODES,
-  classifyRewardSlot,
-  cleanRewardDisplayText,
   readRewardDisplayMode,
   writeRewardDisplayMode,
 } from './rewardDisplay.js';
@@ -46,6 +44,7 @@ import {
   renderReceiptsStrip,
   renderLoreView,
   renderDiaryView,
+  renderQuestRewardsBox,
 } from './panelViews.js';
 
 const QUEST_SEEN_KEY = 'quest_helper_seen_progress_v1';
@@ -727,229 +726,16 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
     );
   }
 
-  // 预期收益印章勾选区
-  const rewardItems = Array.isArray(item.rewardItems) && item.rewardItems.length > 0
-    ? item.rewardItems
-    : (item.rewards || []).map((rw, idx) => ({ slot: idx + 1, text: rw, claimed: false, lost: false }));
-  const totalSlots = rewardItems.length || item.expectedSlots;
-  const claimedCount = typeof item.claimedCount === 'number'
-    ? item.claimedCount
-    : rewardItems.filter((r) => r.claimed).length;
-  const lostCount = typeof item.lostCount === 'number'
-    ? item.lostCount
-    : rewardItems.filter((r) => !r.claimed && r.lost).length;
-  const rewardTitle = claimedCount > 0 && lostCount > 0
-    ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
-    : (lostCount > 0
-      ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
-      : (claimedCount > 0
-        ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
-        : `预期收益 · ${totalSlots} 栏`));
-  const canEditThisQuest = !!(ui.questEditRewards && item.accepted && !item.fromFormalOnly);
-  const useMystery = ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
-  const rewardNote = item.fromFormalOnly
-    ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
-    : (canEditThisQuest
-      ? (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
-        ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
-        : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
-      : (ui.questEditRewards
-        ? '接取后可在修改模式中切换收益状态'
-        : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')));
-
-  const rewardHeadRight = el('div', 'qh-rewards-head-right', [
-    canEditThisQuest
-      ? el('span', 'qh-sheet-badge is-edit', '修改模式')
-      : el('span', 'qh-quest-rewards-note', rewardNote),
-  ]);
-
-  const rewardBox = el('div', 'qh-quest-rewards' + (canEditThisQuest ? ' is-editing' : '') + (useMystery ? ' is-mystery-box' : ''));
-  rewardBox.append(
-    el('div', 'qh-quest-rewards-head', [
-      el('span', 'qh-quest-rewards-title', rewardTitle),
-      rewardHeadRight,
-    ]),
-  );
-  if (canEditThisQuest) {
-    rewardBox.append(el('div', 'qh-quest-rewards-subnote', rewardNote));
-  }
-
-  if (rewardItems.length > 0) {
-    const isStoryPyramid = item.category === '剧情任务' && rewardItems.length === 6 && !item.fromFormalOnly;
-    const renderMysterySlot = (rw, revealedList) => {
-      const isClaimed = !!rw.claimed;
-      const isLost = !isClaimed && !!rw.lost;
-      const info = classifyRewardSlot(rw.text, {
-        slot: rw.slot,
-        category: item.category,
-        rank: item.rank,
-        totalSlots: rewardItems.length,
-      });
-      const cleanTxt = cleanRewardDisplayText(rw.text);
-      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
-      const slotIdx = String(rw.slot).padStart(2, '0');
-      const tip = isClaimed
-        ? `已兑现（${info.fullLabel}）：${cleanTxt}`
-        : (isLost ? `已错失 · ${info.fullLabel}` : `未知收益 · ${info.fullLabel}（兑现后揭晓）`);
-      if (isClaimed) {
-        revealedList.push({ slotIdx, info, text: cleanTxt });
-      }
-      return el(
-        'div',
-        `qh-mystery-slot is-tier-${info.tier}${stateCls}`,
-        [
-          el('span', 'qh-mystery-idx', slotIdx),
-          isClaimed
-            ? el('span', 'qh-mystery-corner is-claimed', '✓')
-            : (isLost ? el('span', 'qh-mystery-corner is-lost', '✕') : null),
-          el('span', 'qh-mystery-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
-          el('span', 'qh-mystery-tier', isLost ? `${info.label}·错失` : info.label),
-        ],
-        { title: tip, 'aria-label': tip, 'data-tier': info.tier },
-      );
-    };
-    const renderPerfectMysteryBanner = (rw, revealedList) => {
-      const isClaimed = !!rw.claimed;
-      const isLost = !isClaimed && !!rw.lost;
-      const info = classifyRewardSlot(rw.text, {
-        slot: rw.slot,
-        category: item.category,
-        rank: item.rank,
-        totalSlots: rewardItems.length,
-      });
-      const cleanTxt = cleanRewardDisplayText(rw.text);
-      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
-      const slotIdx = String(rw.slot).padStart(2, '0');
-      const desc = isClaimed
-        ? `已圆满解锁：${cleanTxt}`
-        : (isLost
-          ? '本轮按普通完成或折损结算，圆满奖励已失效'
-          : '达成明面与过程要求圆满结案解锁，普通完成该栏失效');
-      const stateText = isClaimed ? '✓ 已兑现' : (isLost ? '✕ 已错失' : '待解锁');
-      const tip = isClaimed
-        ? `圆满奖励已兑现（${info.fullLabel}）：${cleanTxt}`
-        : (isLost
-          ? `圆满奖励已错失 · ${info.fullLabel}`
-          : `圆满奖励 · ${info.fullLabel}（圆满结案解锁，普通完成该栏失效）`);
-      if (isClaimed) {
-        revealedList.push({ slotIdx, info, text: cleanTxt });
-      }
-      return el(
-        'div',
-        `qh-mystery-slot qh-reward-perfect-banner is-tier-${info.tier}${stateCls}`,
-        [
-          el('div', 'qh-perfect-glyph', isClaimed ? '✓' : (isLost ? '✕' : '?'), { 'aria-hidden': 'true' }),
-          el('div', 'qh-perfect-body', [
-            el('div', 'qh-perfect-head', [
-              el('span', 'qh-perfect-badge', '★ 圆满奖励'),
-              el('span', 'qh-perfect-tier', isLost ? `${info.fullLabel} · 错失` : info.fullLabel),
-            ]),
-            el('div', 'qh-perfect-desc', desc),
-          ]),
-          el('span', `qh-perfect-state${stateCls}`, stateText),
-        ],
-        { title: tip, 'aria-label': tip, 'data-tier': info.tier, 'data-slot': '1' },
-      );
-    };
-    const renderPlainChip = (rw, isPerfectBanner = false) => {
-      const isClaimed = !!rw.claimed;
-      const isLost = !isClaimed && !!rw.lost;
-      const cleanTxt = cleanRewardDisplayText(rw.text);
-      const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : '');
-      const statusStamp = isClaimed
-        ? el('span', 'qh-reward-stamp is-claimed', '✓')
-        : (isLost ? el('span', 'qh-reward-stamp is-lost', '✕') : el('span', 'qh-reward-stamp is-open', '□'));
-      const children = isPerfectBanner
-        ? [
-          statusStamp,
-          el('div', 'qh-perfect-plain-body', [
-            el('div', 'qh-perfect-plain-top', [
-              el('span', 'qh-perfect-badge', '★ 圆满奖励'),
-              el('span', 'qh-quest-reward-text', cleanTxt),
-            ]),
-            el('div', 'qh-perfect-plain-sub', '达成过程要求圆满结案解锁 · 普通完成该栏失效'),
-          ]),
-        ]
-        : [
-          statusStamp,
-          el('span', 'qh-quest-reward-idx', String(rw.slot).padStart(2, '0')),
-          el('span', 'qh-quest-reward-text', cleanTxt),
-        ];
-      const baseCls = isPerfectBanner ? 'qh-quest-reward-chip qh-reward-perfect-chip' : 'qh-quest-reward-chip';
-      if (canEditThisQuest) {
-        const nextTitle = isClaimed
-          ? '点击切换为已失效 ✕'
-          : (isLost ? '点击恢复为待获得 □' : '点击标记为已兑现 ✓');
-        return el(
-          'button',
-          `${baseCls} is-editable${stateCls}`,
-          children,
-          { type: 'button', title: nextTitle },
-          {
-            click: () => run(
-              '已更新收益状态',
-              (s) => cycleQuestRewardState(s, item.id, rw.slot, item.title),
-              { redraw: false },
-            ),
-          },
-        );
-      }
-      return el('div', `${baseCls}${stateCls}`, children);
-    };
-
-    if (useMystery) {
-      const revealedList = [];
-      if (isStoryPyramid) {
-        const pyramid = el('div', 'qh-reward-pyramid is-mystery', [
-          renderPerfectMysteryBanner(rewardItems[0], revealedList),
-          el('div', 'qh-quest-reward-grid is-mystery is-cols-2', rewardItems.slice(1, 3).map((rw) => renderMysterySlot(rw, revealedList))),
-          el('div', 'qh-quest-reward-grid is-mystery', rewardItems.slice(3, 6).map((rw) => renderMysterySlot(rw, revealedList))),
-        ]);
-        rewardBox.append(pyramid);
-      } else {
-        const mysteryColsCls = rewardItems.length <= 2
-          ? ' is-cols-2'
-          : (rewardItems.length >= 7 ? ' is-cols-5' : '');
-        const mysteryGrid = el('div', `qh-quest-reward-grid is-mystery${mysteryColsCls}`);
-        rewardItems.forEach((rw) => {
-          mysteryGrid.append(renderMysterySlot(rw, revealedList));
-        });
-        rewardBox.append(mysteryGrid);
-      }
-
-      if (revealedList.length > 0) {
-        const revBox = el('div', 'qh-mystery-revealed', [
-          el('div', 'qh-mystery-revealed-head', `已揭晓战利品 · ${revealedList.length} 项`),
-          el(
-            'div',
-            'qh-mystery-revealed-list',
-            revealedList.map((entry) => el('div', `qh-mystery-revealed-item is-tier-${entry.info.tier}`, [
-              el('span', 'qh-mystery-revealed-mark', '✓'),
-              el('span', 'qh-mystery-revealed-idx', entry.slotIdx),
-              el('span', 'qh-mystery-revealed-tag', entry.info.label),
-              el('span', 'qh-mystery-revealed-text', entry.text),
-            ])),
-          ),
-        ]);
-        rewardBox.append(revBox);
-      }
-    } else if (isStoryPyramid) {
-      const pyramid = el('div', 'qh-reward-pyramid is-plain', [
-        renderPlainChip(rewardItems[0], true),
-        el('div', 'qh-quest-reward-grid is-plain-mid', rewardItems.slice(1, 3).map((rw) => renderPlainChip(rw, false))),
-        el('div', 'qh-quest-reward-grid is-plain-base', rewardItems.slice(3, 6).map((rw) => renderPlainChip(rw, false))),
-      ]);
-      rewardBox.append(pyramid);
-    } else {
-      const chips = el('div', 'qh-quest-reward-grid');
-      rewardItems.forEach((rw) => {
-        chips.append(renderPlainChip(rw, false));
-      });
-      rewardBox.append(chips);
-    }
-  } else {
-    rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));
-  }
+  // 预期收益印章勾选区（剧情 6 栏启用专属 1+2+3 圆满奖励金字塔）
+  const rewardBox = renderQuestRewardsBox(item, {
+    rewardDisplayMode: ui.rewardDisplayMode,
+    questEditRewards: ui.questEditRewards,
+    onCycleSlot: (questId, slotNo, questTitle) => run(
+      '已更新收益状态',
+      (s) => cycleQuestRewardState(s, questId, slotNo, questTitle),
+      { redraw: false },
+    ),
+  });
   dossier.append(rewardBox);
 
   // 底部操作栏

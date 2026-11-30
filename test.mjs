@@ -5404,8 +5404,8 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   assert.match(panelJs, /data-edit-mode/);
   assert.doesNotMatch(panelJs, /✎ 修改收益|✎ 修改/);
   assert.doesNotMatch(panelViewsJs, /✎ 修改模式/);
-  assert.match(panelJs, /qh-mystery-slot/);
-  assert.match(panelJs, /qh-mystery-revealed/);
+  assert.match(panelViewsJs, /qh-mystery-slot/);
+  assert.match(panelViewsJs, /qh-mystery-revealed/);
 
   // 方案 A：世界书接取协议防止 /任务列表 奖励与 <task_info> 提前泄出具体物件名
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
@@ -7002,14 +7002,318 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
 
   // 3) 前端源码契约：仅 6 栏剧情任务渲染 1+2+3 金字塔与「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
   const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  const panelViewsSrc = fs.readFileSync(path.join(__dirname, 'src/panelViews.js'), 'utf8');
   const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
-  assert.match(panelJsSrc, /const isStoryPyramid = item\.category === '剧情任务' && rewardItems\.length === 6 && !item\.fromFormalOnly;/);
-  assert.match(panelJsSrc, /qh-reward-perfect-banner/);
-  assert.match(panelJsSrc, /★ 圆满奖励/);
-  assert.match(panelJsSrc, /qh-reward-pyramid is-mystery/);
-  assert.match(panelJsSrc, /qh-reward-pyramid is-plain/);
+  assert.match(panelJsSrc, /renderQuestRewardsBox/);
+  assert.match(panelViewsSrc, /const isStoryPyramid = item\.category === '剧情任务' && rewardItems\.length === 6 && !item\.fromFormalOnly;/);
+  assert.match(panelViewsSrc, /qh-reward-perfect-banner/);
+  assert.match(panelViewsSrc, /★ 圆满奖励/);
+  assert.match(panelViewsSrc, /qh-reward-pyramid is-mystery/);
+  assert.match(panelViewsSrc, /qh-reward-pyramid is-plain/);
   assert.match(panelCssSrc, /\.qh-mystery-slot\.qh-reward-perfect-banner/);
   assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-mystery-slot\.qh-reward-perfect-banner/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-reward-perfect-banner\.is-lost \.qh-perfect-tier/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-perfect-state\.is-claimed/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-perfect-state\.is-lost/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-quest-reward-chip\.qh-reward-perfect-chip\.is-claimed/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-quest-reward-chip\.qh-reward-perfect-chip\.is-lost/);
   assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-mid/);
   assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-base/);
+});
+
+test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普通完成回执/日记、余震留种边界与清洗反例', async () => {
+  const { renderQuestRewardsBox, renderReceiptsStrip, renderDiaryView } = await import('./src/panelViews.js');
+  const { REWARD_DISPLAY_MODES, cleanRewardDisplayText, classifyRewardSlot } = await import('./src/rewardDisplay.js');
+  const { questBoardState, stripQuestBackendTags, stripTaskTitle } = await import('./src/state.js');
+  const { cycleQuestRewardState, sweepClosedQuests } = await import('./src/actions.js');
+
+  // 迷你真实 DOM stub（支持节点树、属性、事件派发与遍历查询）
+  const makeFakeDom = () => {
+    const createNode = (tag) => {
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        className: '',
+        attrs: {},
+        children: [],
+        listeners: {},
+        disabled: false,
+        value: '',
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k]; },
+        addEventListener(evt, fn) {
+          (this.listeners[evt] ||= []).push(fn);
+        },
+        click() {
+          for (const fn of (this.listeners.click || [])) fn({ target: this, currentTarget: this });
+        },
+        appendChild(child) {
+          if (child) this.children.push(child);
+          return child;
+        },
+        append(...nodes) {
+          for (const n of nodes) if (n) this.children.push(n);
+        },
+        get textContent() {
+          return this.children.map((c) => (typeof c === 'string' ? c : (c.nodeType === 3 ? c.data : c.textContent))).join('');
+        },
+      };
+      return node;
+    };
+    const walk = (root, pred, out = []) => {
+      if (!root || typeof root === 'string' || root.nodeType === 3) return out;
+      if (pred(root)) out.push(root);
+      for (const ch of (root.children || [])) walk(ch, pred, out);
+      return out;
+    };
+    const hasCls = (n, cls) => String(n.className || '').split(/\s+/).includes(cls);
+    const doc = {
+      createElement: createNode,
+      createTextNode: (s) => ({ nodeType: 3, data: String(s) }),
+    };
+    return { doc, walk, hasCls };
+  };
+
+  const prevDoc = globalThis.document;
+  const { doc, walk, hasCls } = makeFakeDom();
+  globalThis.document = doc;
+  try {
+    // 1) 6 栏剧情任务：盲盒模式 1+2+3 金字塔三态与 revealedList 顺序 01→06
+    const storyItem = {
+      id: 'q_s6',
+      category: '剧情任务',
+      rank: 'B',
+      title: '沉锚之匣',
+      accepted: true,
+      fromFormalOnly: false,
+      expectedSlots: 6,
+      rewardItems: [
+        { slot: 1, text: '史诗潮汐稳流戒 ×1', claimed: false, lost: false },
+        { slot: 2, text: '优良封链铜屑 ×2', claimed: true, lost: false },
+        { slot: 3, text: '优良行会许可 ×1', claimed: false, lost: true },
+        { slot: 4, text: '帝国银币 ×50000Z', claimed: true, lost: false },
+        { slot: 5, text: '普通航海补给包 ×1', claimed: false, lost: false },
+        { slot: 6, text: '普通行会引荐信 ×1', claimed: false, lost: false },
+      ],
+    };
+    const mystBox = renderQuestRewardsBox(storyItem, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
+    assert.equal(walk(mystBox, (n) => hasCls(n, 'qh-reward-pyramid') && hasCls(n, 'is-mystery')).length, 1);
+    const banners = walk(mystBox, (n) => hasCls(n, 'qh-reward-perfect-banner'));
+    assert.equal(banners.length, 1);
+    assert.match(banners[0].textContent, /★ 圆满奖励/);
+    assert.match(banners[0].textContent, /待解锁/);
+    const midGrids = walk(mystBox, (n) => hasCls(n, 'qh-quest-reward-grid') && hasCls(n, 'is-cols-2'));
+    assert.equal(midGrids.length, 1);
+    assert.equal(midGrids[0].children.length, 2, '金字塔第 2 层应为 2 列中坚');
+    const revItems = walk(mystBox, (n) => hasCls(n, 'qh-mystery-revealed-item'));
+    assert.equal(revItems.length, 2, '应揭晓 2 项已兑现战利品');
+    assert.match(revItems[0].textContent, /02/);
+    assert.match(revItems[1].textContent, /04/);
+
+    // 1b) 剧情第 1 栏已兑现与已错失态 DOM 文案
+    const storyClaimed = { ...storyItem, rewardItems: storyItem.rewardItems.map((r) => (r.slot === 1 ? { ...r, claimed: true } : r)) };
+    const claimedMyst = renderQuestRewardsBox(storyClaimed, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
+    const claimedBanner = walk(claimedMyst, (n) => hasCls(n, 'qh-reward-perfect-banner'))[0];
+    assert.ok(hasCls(claimedBanner, 'is-claimed'));
+    assert.match(claimedBanner.textContent, /✓ 已兑现/);
+    assert.match(walk(claimedMyst, (n) => hasCls(n, 'qh-mystery-revealed-item'))[0].textContent, /01/, '揭晓顺序应 01 在最前');
+
+    const storyLost = { ...storyItem, rewardItems: storyItem.rewardItems.map((r) => (r.slot === 1 ? { ...r, lost: true } : r)) };
+    const lostMyst = renderQuestRewardsBox(storyLost, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
+    const lostBanner = walk(lostMyst, (n) => hasCls(n, 'qh-reward-perfect-banner'))[0];
+    assert.ok(hasCls(lostBanner, 'is-lost'));
+    assert.match(lostBanner.textContent, /✕ 已错失/);
+
+    // 1c) 修改模式下顶部圆满奖励按钮点击三态循环（open -> claimed -> lost -> open）
+    let editStat = {
+      事件: {
+        任务情报板: {
+          区域键: '海风堡',
+          区域: '海风堡',
+          列表: [{
+            id: 'q_s6',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '沉锚之匣',
+            预期收益: storyItem.rewardItems.map((r) => r.text),
+          }],
+        },
+      },
+      任务列表: { 沉锚之匣: { 状态: '进行中' } },
+    };
+    const renderEditAndClickSlot1 = () => {
+      const curItem = questBoardState(editStat).items[0];
+      const box = renderQuestRewardsBox(curItem, {
+        rewardDisplayMode: REWARD_DISPLAY_MODES.PLAIN,
+        questEditRewards: true,
+        onCycleSlot: (qid, slotNo, title) => {
+          editStat = cycleQuestRewardState(editStat, qid, slotNo, title).stat;
+        },
+      });
+      const btn = walk(box, (n) => n.tagName === 'BUTTON' && hasCls(n, 'qh-reward-perfect-chip') && hasCls(n, 'is-editable'))[0];
+      assert.ok(btn, '修改模式下顶部圆满奖励栏应为可点击按钮');
+      btn.click();
+      return btn;
+    };
+    const b1 = renderEditAndClickSlot1();
+    assert.match(b1.textContent, /达成过程要求圆满结案解锁/);
+    assert.deepEqual(editStat['事件']['任务情报板']['已兑现']['q_s6'], [1]);
+    const b2 = renderEditAndClickSlot1();
+    assert.ok(hasCls(b2, 'is-claimed'));
+    assert.match(b2.textContent, /已圆满解锁兑现/);
+    assert.deepEqual(editStat['事件']['任务情报板']['已失效']['q_s6'], [1]);
+    const b3 = renderEditAndClickSlot1();
+    assert.ok(hasCls(b3, 'is-lost'));
+    assert.match(b3.textContent, /该栏已失效/);
+    assert.equal(Object.keys(editStat['事件']['任务情报板']['已失效'] || {}).length, 0);
+
+    // 1d) 隔离回归：10 栏/5 栏/空收益/fromFormalOnly 6 栏/本地主线 3 栏/支线 2 栏均不渲染金字塔
+    const nonPyramidCases = [
+      { ...storyItem, rewardItems: Array.from({ length: 10 }, (_, i) => ({ slot: i + 1, text: `老栏 ${i + 1}`, claimed: false, lost: false })) },
+      { ...storyItem, rewardItems: storyItem.rewardItems.slice(0, 5) },
+      { ...storyItem, rewardItems: [], rewards: [] },
+      { ...storyItem, fromFormalOnly: true },
+      { ...storyItem, category: '本地主线', rewardItems: storyItem.rewardItems.slice(0, 3) },
+      { ...storyItem, category: '支线任务', rewardItems: storyItem.rewardItems.slice(0, 2) },
+    ];
+    for (const c of nonPyramidCases) {
+      const box = renderQuestRewardsBox(c, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
+      assert.equal(walk(box, (n) => hasCls(n, 'qh-reward-pyramid')).length, 0, `${c.category}/${c.rewardItems.length}/formal=${c.fromFormalOnly} 不得渲染金字塔`);
+    }
+
+    // 2) 回执与日记「普通完成 / 有憾 / 普通放弃」渲染链路
+    const receiptState = questBoardState({
+      事件: {
+        任务情报板: {
+          区域键: '灰港',
+          待阅回执: [
+            { id: 'r1', 标题: '防潮堤抢修', 类别: '本地主线', 等级: 'C', 终局: '普通完成', 收益: [] },
+            { id: 'r2', 标题: '旧案查证', 类别: '剧情任务', 等级: 'B', 终局: '有憾结案', 收益: [] },
+          ],
+          任务日记: [
+            { 任务id: 'd1', 标题: '防潮堤抢修', 类别: '本地主线', 区域: '灰港', 日期: '488年-5月-20日', 结局: '普通完成', 正文: '损了两车料。' },
+            { 任务id: 'd2', 标题: '中途折返', 类别: '支线任务', 区域: '灰港', 日期: '488年-5月-21日', 结局: '普通放弃', 正文: '临时撤离。' },
+          ],
+        },
+      },
+    });
+    assert.equal(receiptState.receipts[0].outcome, 'degraded');
+    assert.equal(receiptState.receipts[0].outcomeLabel, '普通完成');
+    assert.equal(receiptState.receipts[1].outcome, 'degraded');
+    const stripEl = renderReceiptsStrip(receiptState.receipts);
+    assert.equal(walk(stripEl, (n) => hasCls(n, 'qh-receipt-card') && hasCls(n, 'is-degraded')).length, 2);
+    const diaryEl0 = renderDiaryView(receiptState, { selectedIndex: 0 });
+    assert.equal(walk(diaryEl0, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-degraded')).length, 1);
+    const diaryEl1 = renderDiaryView(receiptState, { selectedIndex: 1 });
+    assert.equal(walk(diaryEl1, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-abandoned')).length, 1, '「普通放弃」应优先判为 is-abandoned');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // 3) blockAftershock 与 buildReceiptRecord 全边界（彻底失败退板、撤销旧失效、未领第 1 栏、支线不误划）
+  const baseFailBoard = {
+    区域键: '灰港',
+    区域: '灰港',
+    曾接取: ['旧灯塔封印'],
+    列表: [{
+      id: 'af_fail',
+      类别: '本地主线',
+      等级: 'C',
+      标题: '旧灯塔封印',
+      真相: '【假象余震】【收容干预】｜余震引信：底座有暗裂',
+      预期收益: ['核心 ×1', '中坚 ×1', '银币 ×2000Z'],
+    }],
+  };
+  const failSwept = sweepClosedQuests(
+    { 事件: { 任务情报板: JSON.parse(JSON.stringify(baseFailBoard)) }, 任务列表: {} },
+    {
+      chatCount: 10,
+      prevStat: {
+        事件: { 任务情报板: JSON.parse(JSON.stringify(baseFailBoard)) },
+        任务列表: { 旧灯塔封印: { 状态: '已失败' } },
+      },
+    },
+  ).stat;
+  assert.equal(failSwept['事件']['任务情报板']['待阅回执'][0]['终局'], '已失败');
+  assert.equal(failSwept['事件']['任务情报板']['导演状态'], undefined, '彻底失败且移出任务列表的一阶段假象余震严禁留种');
+
+  // 3b) 撤销上一楼层误标的已失效后改为全额兑现 -> 允许圆满留种
+  const recoveredStat = sweepClosedQuests(
+    {
+      事件: {
+        任务情报板: {
+          ...JSON.parse(JSON.stringify(baseFailBoard)),
+          已兑现: { af_fail: [1, 2, 3] },
+        },
+      },
+      任务列表: { 旧灯塔封印: { 状态: '已完成' } },
+    },
+    {
+      chatCount: 12,
+      prevStat: {
+        事件: {
+          任务情报板: {
+            ...JSON.parse(JSON.stringify(baseFailBoard)),
+            已失效: { af_fail: [1] },
+          },
+        },
+        任务列表: { 旧灯塔封印: { 状态: '进行中' } },
+      },
+    },
+  ).stat;
+  assert.equal(recoveredStat['事件']['任务情报板']['导演状态']?.['余震冷却'], 4, '已撤销失效并全额兑现的一阶段余震应正常留种');
+
+  // 3c) 已兑现 [2, 3] 不含第 1 栏 -> 阻断一阶段余震留种
+  const missCoreSwept = sweepClosedQuests(
+    {
+      事件: {
+        任务情报板: {
+          ...JSON.parse(JSON.stringify(baseFailBoard)),
+          已兑现: { af_fail: [2, 3] },
+        },
+      },
+      任务列表: { 旧灯塔封印: { 状态: '已完成' } },
+    },
+    { chatCount: 12 },
+  ).stat;
+  assert.equal(missCoreSwept['事件']['任务情报板']['导演状态'], undefined, '缺少第 1 栏兑现的一阶段余震不得留种');
+
+  // 3d) 支线任务状态为「普通完成」时不误划第 1 栏失效
+  const sidePartialSwept = sweepClosedQuests(
+    {
+      事件: {
+        任务情报板: {
+          区域键: '灰港',
+          列表: [{ id: 'sd1', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['铜币 ×400Z', '干粮 ×2'] }],
+        },
+      },
+      任务列表: { 送盐: { 状态: '普通完成' } },
+    },
+    { chatCount: 12 },
+  ).stat;
+  assert.notEqual(sidePartialSwept['事件']['任务情报板']['待阅回执'][0]['收益结算'][0]['状态'], 'lost', '支线任务不应因普通完成被误划第 1 栏');
+
+  // 4) cleanRewardDisplayText 估值正则反例与前缀估值 + inferTierFromRankAndSlot 全档位
+  assert.equal(cleanRewardDisplayText('古董怀表（价值连城的王室旧物） ×1'), '古董怀表（价值连城的王室旧物） ×1');
+  assert.equal(cleanRewardDisplayText('商会账本（预算清单） ×1'), '商会账本（预算清单） ×1');
+  assert.equal(cleanRewardDisplayText('镇潮铜铃（优良饰品） ×1'), '镇潮铜铃（优良饰品） ×1');
+  assert.equal(cleanRewardDisplayText('秘银短匕（单件估值: 400Z） ×1'), '秘银短匕 ×1');
+  assert.equal(cleanRewardDisplayText('火油瓶（市场估价 120Z） ×2'), '火油瓶 ×2');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'D', totalSlots: 6 }).tier, 'common');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'common');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'D', totalSlots: 3 }).tier, 'common');
+  assert.equal(classifyRewardSlot('老核心 ×1', { slot: 1, category: '剧情任务', rank: 'A', totalSlots: 10 }).tier, 'legendary');
+
+  // 5) 25 词白名单全覆盖 + 全/半角混写 + 空格等级标签
+  const all25 = [
+    '假象余震', '假象余震二段',
+    '悬疑反转', '多方竞速', '灾变探索', '护送破局', '阵营调停', '骗局反制', '契约追索', '拼图寻踪', '收容干预', '防线共建', '错案翻查',
+    '精密保护', '真伪查证', '隐蔽潜入', '派系制衡', '规则禁忌', '活捉问讯', '限损代价', '善后稳控', '舆论声誉', '资源调度', '契约漏洞', '择时取舍',
+  ];
+  for (const tag of all25) {
+    assert.equal(stripQuestBackendTags(`【${tag}】示例标题`), '示例标题');
+    assert.equal(stripQuestBackendTags(`[${tag}] 示例标题`), '示例标题');
+  }
+  assert.equal(stripTaskTitle('[B 级] 沉锚之匣'), stripTaskTitle('沉锚之匣'));
+  assert.equal(stripTaskTitle('【残卷】密信'), stripTaskTitle('[残卷] 密信'));
 });

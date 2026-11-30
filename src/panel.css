@@ -2007,6 +2007,8 @@ body {
   font-size: 10.5px;
   line-height: 1.35;
   color: var(--qh-ink-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .qh-perfect-state {
@@ -2037,6 +2039,28 @@ body {
   padding: 8px 10px;
   border-color: rgba(176, 127, 36, 0.48);
   background: linear-gradient(120deg, rgba(235, 198, 108, 0.16) 0%, var(--qh-paper-hi) 60%);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-editable {
+  border-style: dashed;
+  border-color: rgba(47, 122, 87, 0.56);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-editable:hover {
+  border-style: solid;
+  background: linear-gradient(120deg, rgba(235, 198, 108, 0.22) 0%, #fffdf8 60%);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-claimed {
+  border-color: rgba(47, 122, 87, 0.46);
+  background: linear-gradient(120deg, rgba(47, 122, 87, 0.16) 0%, var(--qh-moss-soft) 65%);
+  color: #1f533a;
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-lost {
+  border-color: rgba(169, 50, 38, 0.42);
+  background: linear-gradient(120deg, rgba(169, 50, 38, 0.14) 0%, var(--qh-crimson-soft) 65%);
+  color: #8f261b;
 }
 
 .qh-perfect-plain-body {
@@ -3202,7 +3226,18 @@ body {
 }
 
 @media (max-width: 340px) {
-  .qh-quest-reward-grid.is-mystery {
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qh-reward-pyramid.is-mystery > .qh-quest-reward-grid.is-mystery:last-child > .qh-mystery-slot:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 980px) {
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-base {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -3245,6 +3280,14 @@ body {
 
 /* 矮横屏（高度 <= 540px 且宽屏横置）：压缩为单行 38px 顶栏，确保内容区 >= 85% */
 @media (max-height: 540px) and (orientation: landscape) and (min-width: 560px) {
+  .qh-perfect-state {
+    display: inline-flex;
+  }
+
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-mid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .qh-pad-rings {
     display: none;
   }
@@ -3864,11 +3907,13 @@ html[data-qh-theme="dark"] {
 }
 
 .qh[data-theme="dark"] .qh-quest-reward-chip.is-claimed {
+  background: var(--qh-moss-soft);
   border-color: rgba(99, 193, 146, 0.42);
   color: #82d7ac;
 }
 
 .qh[data-theme="dark"] .qh-quest-reward-chip.is-lost {
+  background: var(--qh-crimson-soft);
   border-color: rgba(227, 113, 98, 0.4);
   color: #f39589;
 }
@@ -3894,9 +3939,43 @@ html[data-qh-theme="dark"] {
   background: rgba(34, 29, 23, 0.72);
 }
 
+.qh[data-theme="dark"] .qh-perfect-state.is-claimed {
+  border-color: rgba(99, 193, 146, 0.48);
+  background: var(--qh-moss-soft);
+  color: #82d7ac;
+}
+
+.qh[data-theme="dark"] .qh-perfect-state.is-lost {
+  border-color: rgba(227, 113, 98, 0.46);
+  background: var(--qh-crimson-soft);
+  color: #f39589;
+}
+
 .qh[data-theme="dark"] .qh-quest-reward-chip.qh-reward-perfect-chip {
   border-color: rgba(224, 178, 88, 0.45);
   background: linear-gradient(120deg, rgba(224, 178, 88, 0.14) 0%, var(--qh-paper-hi) 60%);
+}
+
+.qh[data-theme="dark"] .qh-quest-reward-chip.qh-reward-perfect-chip.is-editable {
+  border-style: dashed;
+  border-color: rgba(99, 193, 146, 0.54);
+}
+
+.qh[data-theme="dark"] .qh-quest-reward-chip.qh-reward-perfect-chip.is-editable:hover {
+  border-style: solid;
+  background: linear-gradient(120deg, rgba(224, 178, 88, 0.18) 0%, #302a23 60%);
+}
+
+.qh[data-theme="dark"] .qh-quest-reward-chip.qh-reward-perfect-chip.is-claimed {
+  border-color: rgba(99, 193, 146, 0.48);
+  background: linear-gradient(120deg, rgba(99, 193, 146, 0.18) 0%, var(--qh-moss-soft) 65%);
+  color: #82d7ac;
+}
+
+.qh[data-theme="dark"] .qh-quest-reward-chip.qh-reward-perfect-chip.is-lost {
+  border-color: rgba(227, 113, 98, 0.46);
+  background: linear-gradient(120deg, rgba(227, 113, 98, 0.16) 0%, var(--qh-crimson-soft) 65%);
+  color: #f39589;
 }
 
 .qh[data-theme="dark"] .qh-quest-accepted-bar {
@@ -4181,7 +4260,8 @@ html[data-qh-theme="dark"] {
     rgba(24, 20, 18, 0.92);
 }
 
-.qh[data-theme="dark"] .qh-mystery-slot.is-lost .qh-mystery-tier {
+.qh[data-theme="dark"] .qh-mystery-slot.is-lost .qh-mystery-tier,
+.qh[data-theme="dark"] .qh-reward-perfect-banner.is-lost .qh-perfect-tier {
   color: #f39589;
 }
 
