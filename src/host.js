@@ -2,15 +2,9 @@
 // 在酒馆助手脚本或同源 iframe 内运行；拿不到助手函数时退回到父页面 SillyTavern。
 
 import { inspectWorldbookEntries } from './scriptRef.js';
+import { resolveHostWindow } from './frameLayout.js';
 
-const parentWindow = (() => {
-  if (typeof window === 'undefined') return globalThis;
-  try {
-    return window.parent && window.parent !== window ? window.parent : window;
-  } catch {
-    return window;
-  }
-})();
+const parentWindow = typeof window === 'undefined' ? globalThis : resolveHostWindow(window);
 
 function helper(name) {
   const own = globalThis[name];

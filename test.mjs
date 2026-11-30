@@ -96,6 +96,16 @@ import {
 import { mountFab } from './src/fab.js';
 import { mountWand } from './src/wand.js';
 import {
+  FRAME_ID,
+  FRAME_STYLE,
+  FRAME_STYLE_ID,
+  FRAME_HOST_CSS,
+  resolveHostWindow,
+  ensureFrameHostStyle,
+  setFrameVisible,
+  syncFrameBox,
+} from './src/frameLayout.js';
+import {
   DEFAULT_SCRIPT_REF,
   SCRIPT_REF_KEY,
   CDN_ORIGIN_KEY,
@@ -6359,4 +6369,117 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
     ],
   };
   assert.equal(isDirectProvinceChild({ key: 'windmill_only', name: '风车镇', raw: '风车镇' }, 'prov_root', '红丘省', rootProvGeo), true);
+});
+
+test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !important 防坍缩与 300×150 像素自愈', () => {
+  // 1) 多层嵌套同源 iframe 爬升至最顶层可访问窗口，遇到跨源 getter 抛错时安全停在当前最高层
+  const crossOriginParent = {};
+  Object.defineProperty(crossOriginParent, 'document', {
+    get() { throw new Error('SecurityError: cross-origin'); },
+  });
+  const topWin = { parent: crossOriginParent, document: { nodeType: 9 } };
+  const midWin = { parent: topWin, document: { nodeType: 9 } };
+  const leafWin = { parent: midWin, document: { nodeType: 9 } };
+  assert.equal(resolveHostWindow(leafWin), topWin);
+
+  // 2) FRAME_STYLE 与 FRAME_HOST_CSS 带 !important 全屏定位、视口尺寸与防变换重置
+  assert.match(FRAME_STYLE, /width:100vw!important;width:100dvw!important/);
+  assert.match(FRAME_STYLE, /height:100vh!important;height:100dvh!important/);
+  assert.match(FRAME_STYLE, /max-width:none!important;max-height:none!important/);
+  assert.match(FRAME_STYLE, /transform:none!important;zoom:1!important/);
+  assert.match(FRAME_HOST_CSS, /100dvw\s*!important/);
+  assert.match(FRAME_HOST_CSS, /100dvh\s*!important/);
+  assert.match(FRAME_HOST_CSS, /max-width:\s*none\s*!important/);
+
+  // 3) 模拟 TauriTavern 手机端外部 CSS 导致 iframe 坍缩成 300×150 且带位移时，syncFrameBox 强制像素自愈
+  const byId = new Map();
+  const makeStyle = () => {
+    const props = new Map();
+    return {
+      setProperty(k, v, prio = '') {
+        props.set(String(k).toLowerCase(), { value: String(v), prio: String(prio || '') });
+      },
+      getPropertyValue(k) { return props.get(String(k).toLowerCase())?.value || ''; },
+      getPropertyPriority(k) { return props.get(String(k).toLowerCase())?.prio || ''; },
+    };
+  };
+  const makeNode = (tag) => ({
+    tagName: tag,
+    id: '',
+    textContent: '',
+    isConnected: true,
+    style: makeStyle(),
+    append(...nodes) {
+      for (const n of nodes) {
+        n.isConnected = true;
+        if (n.id) byId.set(n.id, n);
+      }
+    },
+  });
+  const doc = {
+    head: makeNode('HEAD'),
+    documentElement: makeNode('HTML'),
+    body: makeNode('BODY'),
+    createElement: (tag) => makeNode(tag.toUpperCase()),
+    getElementById: (id) => byId.get(id) ?? null,
+  };
+  const styleEl = ensureFrameHostStyle(doc);
+  assert.ok(styleEl);
+  assert.equal(doc.getElementById(FRAME_STYLE_ID), styleEl);
+
+  let offsetX = 12;
+  let offsetY = 24;
+  const iframe = makeNode('IFRAME');
+  iframe.id = FRAME_ID;
+  iframe.getBoundingClientRect = () => {
+    const w = iframe.style.getPropertyValue('width');
+    const h = iframe.style.getPropertyValue('height');
+    return {
+      width: w.endsWith('px') ? parseFloat(w) : 300,
+      height: h.endsWith('px') ? parseFloat(h) : 150,
+      left: offsetX,
+      top: offsetY,
+    };
+  };
+  const win = {
+    innerWidth: 378,
+    innerHeight: 820,
+    CSS: { supports: () => true },
+    visualViewport: { width: 378, height: 820 },
+  };
+
+  setFrameVisible(iframe, true);
+  assert.equal(iframe.style.getPropertyValue('display'), 'block');
+  assert.equal(iframe.style.getPropertyPriority('display'), 'important');
+
+  syncFrameBox(win, doc, iframe);
+  assert.equal(iframe.style.getPropertyValue('width'), '378px');
+  assert.equal(iframe.style.getPropertyPriority('width'), 'important');
+  assert.equal(iframe.style.getPropertyValue('height'), '820px');
+  assert.equal(iframe.style.getPropertyPriority('height'), 'important');
+  assert.equal(iframe.style.getPropertyValue('left'), '-12px');
+  assert.equal(iframe.style.getPropertyValue('top'), '-24px');
+
+  // 旋转或键盘变动后重算像素
+  offsetX = 0;
+  offsetY = 0;
+  win.visualViewport = { width: 820, height: 378 };
+  syncFrameBox(win, doc, iframe);
+  assert.equal(iframe.style.getPropertyValue('width'), '820px');
+  assert.equal(iframe.style.getPropertyValue('height'), '378px');
+  assert.equal(iframe.style.getPropertyValue('left'), '0');
+  assert.equal(iframe.style.getPropertyValue('top'), '0');
+
+  setFrameVisible(iframe, false);
+  assert.equal(iframe.style.getPropertyValue('display'), 'none');
+  assert.equal(iframe.style.getPropertyPriority('display'), 'important');
+
+  // 4) runtime.js 与 host.js 接入校验
+  const runtimeJs = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
+  const hostJs = fs.readFileSync(path.join(__dirname, 'src/host.js'), 'utf8');
+  assert.match(hostJs, /resolveHostWindow/);
+  assert.match(runtimeJs, /ensureFrameHostStyle\(doc\)/);
+  assert.match(runtimeJs, /syncFrameBoxElement\(win,\s*doc,\s*frame\)/);
+  assert.match(runtimeJs, /\(doc\.documentElement\s*\|\|\s*doc\.body\)\.append\(el\)/);
+  assert.match(runtimeJs, /visualViewport\.addEventListener\('resize'/);
 });

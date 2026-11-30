@@ -30,21 +30,21 @@ import {
   readScriptRef,
   writeScriptRef,
 } from './scriptRef.js';
+import {
+  FRAME_ID,
+  FRAME_STYLE,
+  FRAME_STYLE_ID,
+  ensureFrameHostStyle,
+  resolveHostWindow,
+  setFrameVisible,
+  syncFrameBox as syncFrameBoxElement,
+} from './frameLayout.js';
 
 const QUEST_SEEN_KEY = 'quest_helper_seen_progress_v1';
 const DIARY_SEEN_KEY = 'quest_helper_seen_diary_v1';
-const FRAME_ID = 'quest-helper-studio';
-const FRAME_STYLE =
-  'position:fixed;inset:0;width:100%;height:100vh;height:100dvh;border:0;margin:0;padding:0;' +
-  'z-index:9988;background:transparent;color-scheme:normal;display:none';
 
 function hostWindow() {
-  try {
-    if (window.parent && window.parent !== window && window.parent.document) return window.parent;
-  } catch {
-    /* 跨源退回自身 */
-  }
-  return window;
+  return resolveHostWindow(window);
 }
 
 function panelDocument() {
@@ -138,9 +138,15 @@ export function start() {
     return chat && chat.length > 0 ? chat.length - 1 : null;
   };
 
+  const syncFrameBox = () => {
+    if (stopped || !panelOpened) return;
+    syncFrameBoxElement(win, doc, frame);
+  };
+
   const ensureFrame = () => {
     if (frame && frame.isConnected && ready) return frame;
     if (!doc.body) return null;
+    ensureFrameHostStyle(doc);
     doc.getElementById(FRAME_ID)?.remove();
     const el = doc.createElement('iframe');
     el.id = FRAME_ID;
@@ -154,6 +160,7 @@ export function start() {
         () => {
           clearTimeout(timer);
           try {
+            if (panelOpened) syncFrameBox();
             resolve(el.contentWindow.questHelperPanel || null);
           } catch (error) {
             reject(error);
@@ -164,7 +171,7 @@ export function start() {
     });
 
     el.srcdoc = panelDocument();
-    doc.body.append(el);
+    (doc.documentElement || doc.body).append(el);
     frame = el;
     ready = wait;
     return frame;
@@ -176,7 +183,7 @@ export function start() {
     openSeq += 1;
     if (!frame) return;
     panelOpened = false;
-    frame.style.display = 'none';
+    setFrameVisible(frame, false);
     entryControl?.setHidden(false);
     syncEntryUnread();
     try {
@@ -237,11 +244,15 @@ export function start() {
         return switchSelfRef(nextRef, { reopen: true });
       };
       panelOpened = true;
-      el.style.display = 'block';
+      setFrameVisible(el, true);
+      syncFrameBox();
+      if (typeof win.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(() => syncFrameBox());
+      }
       entryControl?.setHidden(true);
       try {
-        doc.defaultView.focus();
-        el.contentWindow.focus();
+        doc.defaultView?.focus();
+        el.contentWindow?.focus();
       } catch {
         /* 忽略 */
       }
@@ -373,6 +384,16 @@ export function start() {
 
   mountActiveEntry(entryMode);
   syncEntryUnread();
+
+  const onViewportResize = () => syncFrameBox();
+  if (typeof win.addEventListener === 'function') {
+    win.addEventListener('resize', onViewportResize);
+    stops.push(() => win.removeEventListener('resize', onViewportResize));
+  }
+  if (win.visualViewport && typeof win.visualViewport.addEventListener === 'function') {
+    win.visualViewport.addEventListener('resize', onViewportResize);
+    stops.push(() => win.visualViewport?.removeEventListener?.('resize', onViewportResize));
+  }
 
   if (typeof win.matchMedia === 'function') {
     const darkMedia = win.matchMedia('(prefers-color-scheme: dark)');
@@ -657,6 +678,7 @@ export function start() {
       frame.remove();
       frame = null;
     }
+    doc.getElementById(FRAME_STYLE_ID)?.remove();
     ready = null;
     api = null;
     if (win.QuestHelperApp === surface) {
