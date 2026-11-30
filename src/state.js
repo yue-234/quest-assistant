@@ -1027,7 +1027,7 @@ export function formalEntriesOf(stat) {
       return {
         key: text(k).trim(),
         status: text(f['状态']).trim(),
-        progress: text(f['进展']).trim(),
+        progress: text(f['进展'] || f['行动记录'] || f['最新进展'] || f['记录']).trim(),
         detail: text(f['详情'] || f['描述'] || f['说明'] || f['简介']).trim(),
         goal: text(f['目标'] || f['当前目标']).trim(),
         reward: f['奖励'] ?? f['报酬'] ?? f['预期收益'] ?? '',

@@ -1528,7 +1528,7 @@ test('EJS 长线波折结构（advance）与全模式去古风/语体回归', ()
   });
   assertCleanOutput(advOut, 'twist-advance');
   assert.match(advOut, /第 1 步筹码转移或原路失效；第 2 步冲突公开化、中间站恶化；第 3 步造成不可逆后果/);
-  assert.match(advOut, /继续搁置按失败结案并移出 `\/任务列表` 与任务情报板/);
+  assert.match(advOut, /继续搁置按失败结案并移出 `\/任务列表` 与任务情报板，未过时限不判失败/);
   assert.match(advOut, /静默同步至 `\/任务列表`（不双写任务情报板），需要时在正文中通过当地传闻或情报渠道自然带出一句/);
 
   for (const sample of [initOut, advOut]) {
@@ -2273,7 +2273,7 @@ test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与�
   const s4 = parseAdvLine(outS4, 'q1');
   assert.equal(s4.failClose, true);
   assert.match(s4.failDetail, /剩余全失效/);
-  assert.match(s4.failDetail, /直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
+  assert.match(s4.failDetail, /确认搁置且不在等待回信或交割阶段时直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
   assert.deepEqual(s4.newlyLost, [7, 9, 10]);
   assert.equal(s4.patch, null, '彻底失败不应再输出 失效Patch，避免留下孤儿 已失效 键');
   assert.doesNotMatch(s4.line, /｜失效Patch：/);
@@ -2282,7 +2282,7 @@ test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与�
   const outS4Empty = renderEjs(makeAdvanceStat({ lostMap: { q1: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }));
   const s4Empty = parseAdvLine(outS4Empty, 'q1');
   assert.equal(s4Empty.failClose, true);
-  assert.match(s4Empty.failDetail, /没有剩余可兑现栏位，直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
+  assert.match(s4Empty.failDetail, /没有剩余可兑现栏位，确认搁置且不在等待回信或交割阶段时直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
   assert.equal(s4Empty.patch, null);
 
   // P0 回归：10 栏先兑现 8~10（剩 1~7）完整经过 S1 → S2 → S3（剥离核心保留非核心）→ S4（无 失效Patch），绝不跳过 S3
@@ -2306,9 +2306,12 @@ test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与�
   assert.ok(cS3.patch, 'S3 仍应输出 失效Patch');
 
   const cS4 = parseAdvLine(renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS3.patch.value } })), 'q1');
-  assert.equal(cS4.failClose, true, '仅剩最后 1 栏非核心时进入 S4 彻底失败');
+  assert.equal(cS4.failClose, false, '已兑现过栏位时，即使仅剩最后 1 栏非核心也绝不触发彻底失败');
+  assert.equal(cS4.stageLabel, '尾声折损');
   assert.equal(cS4.newlyLost.length, 1);
-  assert.equal(cS4.patch, null, 'S4 彻底失败不应输出 失效Patch');
+  assert.ok(cS4.patch, '尾声折损仍应输出 失效Patch');
+  const outCS4Done = renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS4.patch.value } }));
+  assert.doesNotMatch(outCS4Done, /待演进:/, '已兑现过栏位且无剩余未兑现栏位时不再触发待演进或彻底失败');
 
   // 非 10 栏老存档（5 栏、2 栏、1 栏）安全降级：不报错、不越界、不一步清零、无僵尸态
   const outLegacy5 = renderEjs(makeAdvanceStat({
@@ -2365,10 +2368,8 @@ test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与�
     value: { q1: [1] },
   });
   const outNineStep2 = renderEjs(makeAdvanceStat({ claimedMap: claimedNine, lostMap: { q1: [1] } }));
-  assertCleanOutput(outNineStep2, 'adv-nine-claimed-s4');
-  const nineS2 = parseAdvLine(outNineStep2, 'q1');
-  assert.equal(nineS2.failClose, true, '尾声折损后再继续搁置应正常彻底失败结案');
-  assert.equal(nineS2.patch, null);
+  assertCleanOutput(outNineStep2, 'adv-nine-claimed-done');
+  assert.doesNotMatch(outNineStep2, /待演进:/, '已完成 9/10 且尾声折损后无剩余未兑现栏位，不应误判彻底失败');
 
   // 新版 6 栏剧情完整四阶段演进（1 核心 / 2~3 中坚 / 4~6 基础）：6 -> 4 -> 2 -> 1(剥离[1]) -> 0
   const storyRewards6 = ['传说圣剑 ×1', '史诗护甲 ×1', '秘银配方 ×1', '金币 ×300', '药水×2', '公会声望 +10'];
@@ -6511,4 +6512,185 @@ test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !
   assert.match(panelCss, /safe-area-inset-left/);
   assert.match(panelCss, /safe-area-inset-right/);
   assert.match(remoteLoader, /while\s*\(true\)/);
+});
+
+test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录与历史活跃日、未过时限与部分兑现禁彻底失败', () => {
+  const rewards6 = ['神迹晶核 ×1', '秘法护符 ×1', '调阅许可 ×1', '帝冕币 ×300万', '稳流护符 ×2', '协会声望 +20'];
+  const rewards3 = ['秘银徽记 ×1', '商路特许 ×1', '金币 ×400'];
+
+  // 1) 精准复现玩家反馈：6/19 接取、6/22 更新日、6/24 无日期前缀行动记录、8/1 时限，6/29 从艾瑟尼亚省返铁炉堡
+  const bugStat = {
+    世界: { 地点: '巨龙山脉-铁炉堡-星穹回廊', 时间: '复兴纪元488年-6月-29日-11:00' },
+    任务列表: {
+      '北境云海裂隙余波追索（个人）': {
+        状态: '进行中',
+        行动记录: '北上寒脊风标塔查清磁偏，在白雾石坪斩杀占巢雄狮王并稳固裂隙喷流，已返铁炉堡等待协会上报回信。',
+      },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟尼亚省',
+        区域: '艾瑟尼亚省',
+        更新日: '复兴纪元488年-6月-22日',
+        列表: [
+          {
+            id: 'plot_01',
+            类别: '剧情任务',
+            等级: 'A',
+            标题: '北境云海裂隙余波追索',
+            方式: '调查',
+            时限: '复兴纪元488年8月1日',
+            摘要: '核实碎冕冰脊东北高空异常高频波动。',
+            真相: '【灾变探索】引渡天轨松动引发裂隙余烬泄压。',
+            预期收益: rewards6,
+            更新日: '复兴纪元488年-6月-22日',
+          },
+          { id: 'q2', 类别: '本地主线', 等级: 'B', 标题: '铁砧商路风波', 方式: '周旋', 预期收益: rewards3 },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '核查风标塔', 方式: '委托', 预期收益: ['矿石 ×2', '金币 ×120'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '补给运送', 方式: '委托', 预期收益: ['药水 ×2', '金币 ×80'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '抄录观测表', 方式: '委托', 预期收益: ['纸卷 ×1', '金币 ×60'] },
+        ],
+      },
+    },
+  };
+  const bugChat = [
+    {
+      is_user: false,
+      variables: [{
+        stat_data: {
+          世界: { 地点: '艾瑟尼亚省', 时间: '复兴纪元488年-6月-19日-09:00' },
+          任务列表: { '北境云海裂隙余波追索（个人）': { 状态: '进行中', 行动记录: '在观星台接下委托。' } },
+          事件: { 任务情报板: { 区域: '艾瑟尼亚省', 列表: bugStat.事件.任务情报板.列表 } },
+        },
+      }],
+    },
+    {
+      is_user: false,
+      variables: [{
+        stat_data: {
+          世界: { 地点: '艾瑟尼亚省-白雾石坪', 时间: '复兴纪元488年-6月-24日-18:00' },
+          任务列表: { '北境云海裂隙余波追索（个人）': { 状态: '进行中', 行动记录: bugStat.任务列表['北境云海裂隙余波追索（个人）'].行动记录 } },
+          事件: { 任务情报板: { 区域: '艾瑟尼亚省', 列表: bugStat.事件.任务情报板.列表 } },
+        },
+      }],
+    },
+    {
+      is_user: false,
+      variables: [{
+        stat_data: {
+          世界: { 地点: '巨龙山脉-铁炉堡', 时间: '复兴纪元488年-6月-28日-20:00' },
+          任务列表: { '北境云海裂隙余波追索（个人）': { 状态: '进行中', 行动记录: bugStat.任务列表['北境云海裂隙余波追索（个人）'].行动记录 } },
+          事件: { 任务情报板: { 区域: '艾瑟尼亚省', 列表: bugStat.事件.任务情报板.列表 } },
+        },
+      }],
+    },
+  ];
+  const bugOutWithChat = renderEjs(bugStat, { chat: bugChat });
+  assertCleanOutput(bugOutWithChat, 'bug-repro-with-chat');
+  assert.doesNotMatch(bugOutWithChat, /待演进:/, '跨区回城且距离 6/24 仅 5 天、时限 8/1，绝不应触发待演进');
+  assert.doesNotMatch(bugOutWithChat, /本步演进：彻底失败|本步竞速揭晓：彻底失败/, '绝不应误触发彻底失败');
+  const bugOutNoChat = renderEjs(bugStat);
+  assertCleanOutput(bugOutNoChat, 'bug-repro-no-chat');
+  assert.doesNotMatch(bugOutNoChat, /待演进:/, '即使无历史 chat，距离 6/22 仅 7 天且时限剩 33 天(>14天窗口=10天)，也不应触发待演进');
+  // 前端 state.js 也应正确读取 行动记录
+  const qbUi = questBoardState(bugStat);
+  assert.match(qbUi.items[0].progress, /白雾石坪/);
+
+  // 2) 普通剧情时限联动窗口（daysLeft > 14 -> 10 天；daysLeft <= 14 -> 5 天）与未过时限禁 failClose
+  const makeStoryStat = ({ day, deadline, progressDay, lost = [], claimed = [] }) => ({
+    世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-${day}-10:00` },
+    任务列表: { '北境追索': { 状态: '进行中', 进展: `[${progressDay}] 暂作休整` } },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: `复兴纪元488年-${progressDay}`,
+        ...(lost.length ? { 已失效: { q1: lost } } : {}),
+        ...(claimed.length ? { 已兑现: { q1: claimed } } : {}),
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'A', 标题: '北境追索', 方式: '调查', ...(deadline ? { 时限: deadline } : {}), 预期收益: rewards6, 更新日: `复兴纪元488年-${progressDay}` },
+          { id: 'q2', 类别: '本地主线', 等级: 'B', 标题: '铁砧商路', 方式: '周旋', 预期收益: rewards3 },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '清理路障', 方式: '委托', 预期收益: ['矿石 ×1', '金币 ×90'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '送达书信', 方式: '委托', 预期收益: ['药水 ×1', '金币 ×60'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '采集冰苔', 方式: '委托', 预期收益: ['草药 ×2', '金币 ×50'] },
+        ],
+      },
+    },
+  });
+  // 剩 32 天(>14)：搁置 9 天不触发，搁置 10 天触发
+  assert.doesNotMatch(renderEjs(makeStoryStat({ day: '6月-29日', deadline: '复兴纪元488年8月1日', progressDay: '6月-20日' })), /待演进:/);
+  assert.match(renderEjs(makeStoryStat({ day: '6月-30日', deadline: '复兴纪元488年8月1日', progressDay: '6月-20日' })), /待演进:已搁置 10 天/);
+  // 剩 10 天(<=14)：搁置 5 天触发
+  assert.match(renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' })), /待演进:已搁置 5 天/);
+  // 未过时限（剩 20 天）即使已失 5 栏只剩最后 1 栏，也绝不 failClose，输出 止损警示 且无 失效Patch
+  const outBeforeDeadlineEdge = renderEjs(makeStoryStat({ day: '6月-30日', deadline: '复兴纪元488年7月20日', progressDay: '6月-20日', lost: [1, 2, 3, 4, 5] }));
+  assertCleanOutput(outBeforeDeadlineEdge, 'before-deadline-warning');
+  assert.match(outBeforeDeadlineEdge, /本步演进（止损警示）：局势已到止损边缘但未过时限，暂不新增失效栏位，不触发彻底失败/);
+  assert.doesNotMatch(outBeforeDeadlineEdge, /彻底失败（剩余全失效/);
+  const q1WarnLine = outBeforeDeadlineEdge.split('\n').find((l) => l.includes('[q1｜'));
+  assert.doesNotMatch(q1WarnLine || '', /｜失效Patch：/);
+  // 已过时限（8/2 > 8/1）且 claimedCount === 0 且仅剩最后 1 栏：正常触发 已过时限 + 彻底失败
+  const outAfterDeadline = renderEjs(makeStoryStat({ day: '8月-2日', deadline: '复兴纪元488年8月1日', progressDay: '7月-30日', lost: [1, 2, 3, 4, 5] }));
+  assertCleanOutput(outAfterDeadline, 'after-deadline-fail');
+  assert.match(outAfterDeadline, /待演进:已过时限/);
+  assert.match(outAfterDeadline, /本步演进：彻底失败（剩余全失效：\[6\]/);
+
+  // 3) 【多方竞速】全面取消跨区秒扣 + 时限联动（daysLeft > 10 放宽 +1 天）+ 已兑现禁 failClose
+  const makeRaceStat = ({ loc = '铁炉堡', boardLoc = '铁炉堡', day = '6月-22日', deadline = '', progressDay = '6月-20日', claimed = [], staged = null, cat = '本地主线' }) => ({
+    世界: { 地点: loc, 时间: `复兴纪元488年-${day}-10:00` },
+    任务列表: { '秘库争先': { 状态: '进行中', 进展: `[${progressDay}] 正在追查线索` } },
+    事件: {
+      任务情报板: {
+        区域键: boardLoc,
+        区域: boardLoc,
+        更新日: `复兴纪元488年-${progressDay}`,
+        ...(claimed.length ? { 已兑现: { r1: claimed } } : {}),
+        ...(staged ? { 竞速暂存: { r1: staged } } : {}),
+        列表: [
+          { id: 'r1', 类别: cat, 等级: 'B', 标题: '秘库争先', 方式: '探索', ...(deadline ? { 时限: deadline } : {}), 真相: '【多方竞速】三支探险队争抢先手。', 预期收益: cat === '剧情任务' ? rewards6 : rewards3, 更新日: `复兴纪元488年-${progressDay}` },
+          { id: 'q2', 类别: '剧情任务', 等级: 'A', 标题: '远方星裂', 方式: '调查', 预期收益: rewards6 },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '寻回货箱', 方式: '委托', 预期收益: ['矿石 ×1', '金币 ×90'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修补石阶', 方式: '委托', 预期收益: ['药水 ×1', '金币 ×60'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '送信北门', 方式: '委托', 预期收益: ['草药 ×1', '金币 ×50'] },
+        ],
+      },
+    },
+  });
+  // 跨区离开 1 天不触发 竞速跨区
+  const raceRelocateOut = renderEjs(makeRaceStat({ loc: '星光城', boardLoc: '铁炉堡', day: '6月-21日', progressDay: '6月-20日' }));
+  assertCleanOutput(raceRelocateOut, 'race-no-cross-region');
+  assert.doesNotMatch(raceRelocateOut, /待演进:竞速跨区/);
+  assert.doesNotMatch(raceRelocateOut, /待演进:/);
+  // 本地竞速剩 15 天(>10)：2 天不触发，3 天触发；剩 6 天(<=10)：2 天触发
+  assert.doesNotMatch(renderEjs(makeRaceStat({ day: '6月-22日', deadline: '复兴纪元488年7月7日', progressDay: '6月-20日' })), /待演进:/);
+  assert.match(renderEjs(makeRaceStat({ day: '6月-23日', deadline: '复兴纪元488年7月7日', progressDay: '6月-20日' })), /待演进:竞速搁置 3 天/);
+  assert.match(renderEjs(makeRaceStat({ day: '6月-22日', deadline: '复兴纪元488年6月28日', progressDay: '6月-20日' })), /待演进:竞速搁置 2 天/);
+  // 跨城老存档剧情竞速剩 15 天(>10)：3 天不触发，4 天触发
+  assert.doesNotMatch(renderEjs(makeRaceStat({ cat: '剧情任务', day: '6月-23日', deadline: '复兴纪元488年7月8日', progressDay: '6月-20日' })), /待演进:/);
+  assert.match(renderEjs(makeRaceStat({ cat: '剧情任务', day: '6月-24日', deadline: '复兴纪元488年7月8日', progressDay: '6月-20日' })), /待演进:竞速搁置 4 天/);
+  // 竞速已兑现过栏位时，即使暂存带 待失败结案 揭晓也绝不触发彻底失败
+  const raceClaimedFlush = renderEjs(makeRaceStat({
+    day: '6月-21日',
+    progressDay: '6月-20日',
+    claimed: [3],
+    staged: { 标题: '秘库争先', 最近演化日: '复兴纪元488年-6月-21日', 待失效: [1, 2], 待揭晓风声: '对手抢先一步', 待失败结案: true },
+  }));
+  assertCleanOutput(raceClaimedFlush, 'race-claimed-no-fail');
+  assert.match(raceClaimedFlush, /本步竞速揭晓（竞速揭晓）：转入公开失效/);
+  const r1FlushLine = raceClaimedFlush.split('\n').find((l) => l.includes('[r1｜'));
+  assert.doesNotMatch(r1FlushLine || '', /彻底失败/);
+
+  // 4) 双条目模型提示词均包含等回信/交割豁免（含 plot 侧竞速风声）与多方竞速短时限指引，且无古风/略写回潮
+  const wbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotAdv = renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
+  const updAdv = renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' }), { source: wbJson.entries['1'].content });
+  const plotRaceAdv = renderEjs(makeRaceStat({ day: '6月-22日', deadline: '复兴纪元488年6月28日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
+  assert.match(plotAdv, /正在等待委托方审核回信或领赏交割，跳过本条演进与失败提示/);
+  assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过该条演进与失败处理/);
+  assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过本条提示/);
+  const initGen = renderEjs({ 世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-20日' }, 事件: {} });
+  assert.match(initGen, /通常 3~10 天/);
+  for (const sample of [plotAdv, updAdv, plotRaceAdv, initGen]) {
+    assert.doesNotMatch(sample, /若正文|剩超|假宽裕|放宽至|尚未过时限|长期无人过问|确认确实|借故/);
+  }
 });
