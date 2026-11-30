@@ -804,7 +804,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
           'button',
           'qh-fold-jump-btn',
           '翻阅关联冒险日记 ↗',
-          { type: 'button', title: '跳转至冒险日记对应篇章' },
+          { type: 'button', title: '跳转到对应的冒险日记' },
           { click: () => jumpToDiary(diaryIdx) },
         ),
       ]),
@@ -1224,7 +1224,7 @@ function syncVersionControls() {
         wbCompatEl.textContent = '适配当前最新前端：暂未获取';
         wbCompatEl.classList.add('is-muted');
       } else if (wbCheck.mismatchDirection === 'script_outdated') {
-        wbCompatEl.textContent = `适配当前最新前端：需 ${wbCheck.worldbookVersion} 配套脚本（请更新或切换脚本）`;
+        wbCompatEl.textContent = `适配当前最新前端：需要 ${wbCheck.worldbookVersion} 配套脚本（请更新或切换脚本）`;
         wbCompatEl.classList.add('is-warn');
       } else {
         wbCompatEl.textContent = releaseSummary.latestWorldbookVersion

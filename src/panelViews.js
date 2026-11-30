@@ -318,11 +318,11 @@ export function renderLoreView(
       section.append(
         el('div', 'qh-parchment-empty', [
           el('div', 'qh-parchment-empty-seal', '风'),
-          el('div', 'qh-parchment-empty-title', '此地尚未留下风物记事'),
+          el('div', 'qh-parchment-empty-title', '当前区域还没有风物记录'),
           el(
             'p',
             'qh-parchment-empty-desc',
-            '随本区委托推进、庆典异动或局势演化，常驻城邦印象与限时事件便签会自动收录至此页。',
+            '随本区委托推进、庆典异动或局势演化，常驻城邦印象与限时事件便签会自动记录在这里。',
           ),
         ]),
       );
@@ -380,11 +380,11 @@ export function renderLoreView(
       section.append(
         el('div', 'qh-parchment-empty', [
           el('div', 'qh-parchment-empty-seal is-world', '闻'),
-          el('div', 'qh-parchment-empty-title', '大陆局势尚无重大剪报'),
+          el('div', 'qh-parchment-empty-title', '目前还没有世界级重大剪报'),
           el(
             'p',
             'qh-parchment-empty-desc',
-            '跨越区域的重大战役、势力更迭与深远余波，将以剪报快讯的形式贴存到右页备查。',
+            '跨越区域的重大战役、势力更迭与深远余波，会以剪报快讯的形式保存在右侧。',
           ),
         ]),
       );
@@ -437,11 +437,11 @@ export function renderDiaryView(
   if (total === 0) {
     const emptyLeft = el('div', 'qh-parchment-empty qh-diary-empty', [
       el('div', 'qh-parchment-empty-seal is-diary', '记'),
-      el('div', 'qh-parchment-empty-title', '冒险日记本尚为空白'),
+      el('div', 'qh-parchment-empty-title', '还没有冒险日记'),
       el(
         'p',
         'qh-parchment-empty-desc',
-        '当委托尘埃落定或遭遇重大转折时，系统将以你的第一人称视角落笔成篇，并自动归档于此，供随时翻阅重温。',
+        '当委托结案或出现重大转折时，系统会以你的第一人称视角自动记录并保存在这里，方便随时翻看。',
       ),
     ]);
     const emptyRight = el('div', 'qh-diary-preface', [
@@ -455,7 +455,7 @@ export function renderDiaryView(
       el(
         'p',
         'qh-diary-preface-p',
-        '• 若旧案在数十回合后掀出余震后续，续篇会自动追加到同一篇日记下方，前后呼应。',
+        '• 如果旧任务在后续回合触发了事件，续篇会自动追加到同一篇日记下面。',
       ),
       el(
         'p',
@@ -544,7 +544,7 @@ export function renderDiaryView(
         if (cleaned) bodyWrap.append(el('p', 'qh-diary-para', cleaned));
       });
     } else {
-      bodyWrap.append(el('p', 'qh-diary-para is-muted', '（此页尚未写下正文）'));
+      bodyWrap.append(el('p', 'qh-diary-para is-muted', '（这篇日记还没有正文）'));
     }
     page.append(bodyWrap);
 
