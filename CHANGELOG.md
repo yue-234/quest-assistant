@@ -6,7 +6,25 @@
 
 ## 2026-11-30
 
-### `v2.3.1`（`f445f06` ~ 本次发版）
+### `v2.3.2`（`12b2412` ~ 本次发版）
+
+> **兼容提示**：本版本为纯前端兼容加固补丁（未修改世界书条目），**无需重新导入世界书**，直接兼容 `v2.3.0` 世界书（若使用远程自动更新脚本且处于多层嵌套运行环境，建议一并重新复制更新 [⭐粘这个-远程自动更新脚本.js](⭐粘这个-远程自动更新脚本.js)）。
+
+#### 修复
+- **【祖先 `zoom` 叠乘、`visualViewport` 偏移与跨源 `win.parent` 安全加固】**（`12b2412`）【需更新脚本】【无需更新世界书】：
+  - 针对 `html` 带 CSS `zoom`（如 `1.25` / `0.8`）或移动端双指缩放/软键盘推起产生的 `visualViewport.offsetLeft/offsetTop`，在 [src/frameLayout.js](src/frameLayout.js) 新增 `readHostViewportBox()` 与有效缩放倍率反算，让 `syncFrameBox()` 自动除掉叠乘倍率并对齐真实可视区（经真实 Chrome Headless CDP 五场景实测通过），同时在 [src/runtime.js](src/runtime.js) 补全 `visualViewport` 与 `window` 的 `scroll` 同步监听及卸载清理。
+  - 新增 `readSafeProp()`，包裹 [src/runtime.js](src/runtime.js) 对 `win.parent.tavern_events`、`win.parent.eventOn`、`win.parent.eventRemoveListener` 与 `win.parent.SillyTavern` 的读取，避免外层跨源时抛出 `SecurityError`。
+  - 同步更新 [⭐粘这个-远程自动更新脚本.js](⭐粘这个-远程自动更新脚本.js) 的 `parentWindow()` 为沿同源 `parent` 链爬升至最顶层窗口，保证多层嵌套下加载壳与本体窗口一致。
+- **【移动端沉浸式安全区、独立变换重置与悬浮球视口偏移对齐】**（`12b2412`）【需更新脚本】【无需更新世界书】：
+  - 在 [src/panel.css](src/panel.css) 移动端全屏模式下为 `.qh-room` 增加顶部与左右 `env(safe-area-inset-*)` 内边距，防止 `viewport-fit=cover` 沉浸式下刘海/状态栏遮挡顶栏。
+  - 在 `FRAME_STYLE` 与 `FRAME_HOST_CSS` 补全 CSS 独立变换（`scale`/`translate`/`rotate: none`）与可见性/可交互（`visibility`/`opacity`/`clip-path`/`pointer-events`）`!important` 重置。
+  - 在 [src/host.js](src/host.js) 导出 `helper`、`stContext`、`readLastFloor`、`readGeoData` 供 [src/runtime.js](src/runtime.js) 与 [src/panel.js](src/panel.js) 共用；在 [src/fab.js](src/fab.js) 同步接入 `visualViewport` 偏移与 `scroll` 监听。
+
+#### 其他
+- **【`v2.3.2` 正式打包发布】**（本次发版）【需更新脚本】【无需更新世界书】：
+  - 保持 `WORLDBOOK_VERSION`（`v2.3.0`）与 [任务助手-世界书.ejs](任务助手-世界书.ejs) 不变，升级 `SCRIPT_VERSION` 至 `v2.3.2`，运行 `node build.mjs` 重新打包前端分发产物并同步更新 [README.md](README.md) 与 [使用说明.md](使用说明.md)。
+
+### `v2.3.1`（`f445f06` ~ `0ced16a`）
 
 > **兼容提示**：本版本为纯前端兼容修复补丁（未修改世界书条目），**无需重新导入世界书**，直接兼容 `v2.3.0` 世界书（仅更新前端脚本即可）。
 

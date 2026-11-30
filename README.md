@@ -29,7 +29,7 @@
 
 1. **安装前端脚本（三选一）**：
    - **方式 A · 远程自动更新版（推荐）**：复制 [`⭐粘这个-远程自动更新脚本.js`](./⭐粘这个-远程自动更新脚本.js) 的全部内容，在酒馆脚本助手（TavernHelper）中新建脚本粘贴并启用。默认跟随 `main` 最新构建（推送清缓存后自动同步，按 `testingcf` / `cdn` / `fastly` / `gcore` 四个 jsDelivr 节点自动回退），也可在设置页中随时切换并固定为老版本（如 `v1.4.13`）。
-   - **方式 B · 单行 `import` 直链版**：在酒馆脚本助手中写入下面一行（使用 `@main` 追新，或改成 `@v2.3.1` 等 Tag 固定版本；进入设置页可查看实时最新版本号并手动输入切换热重载）：
+   - **方式 B · 单行 `import` 直链版**：在酒馆脚本助手中写入下面一行（使用 `@main` 追新，或改成 `@v2.3.2` 等 Tag 固定版本；进入设置页可查看实时最新版本号并手动输入切换热重载）：
      ```js
      import 'https://testingcf.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js'
      ```
@@ -81,8 +81,8 @@ node build.mjs
 # 运行全部单元测试
 node --test test.mjs
 
-# 发布新版本 Tag（例如 v2.3.1）供玩家切换
-git tag v2.3.1 && git push origin v2.3.1
+# 发布新版本 Tag（例如 v2.3.2）供玩家切换
+git tag v2.3.2 && git push origin v2.3.2
 
 # 推送 main 后主动刷新 jsDelivr @main 缓存
 node tools/purge-cdn.mjs
