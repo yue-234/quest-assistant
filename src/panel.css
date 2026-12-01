@@ -1408,6 +1408,13 @@ body {
   color: var(--qh-teal-deep);
 }
 
+.qh-qbadge--chain {
+  background: rgba(124, 58, 178, 0.14);
+  color: #5b248a;
+  border: 1px solid rgba(124, 58, 178, 0.34);
+  font-weight: 700;
+}
+
 .qh-qbadge--progress {
   background: rgba(194, 120, 22, 0.2);
   color: #7d4506;
@@ -1474,9 +1481,17 @@ body {
 }
 
 .qh-meta-slip.is-channel-private {
-  background: rgba(122, 78, 128, 0.09);
-  border-color: rgba(122, 78, 128, 0.28);
-  color: #5e3864;
+  background: rgba(116, 98, 78, 0.11);
+  border-color: rgba(116, 98, 78, 0.3);
+  color: #5b4b3a;
+}
+
+.qh-quest-reward-empty.is-chain {
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px dashed rgba(124, 58, 178, 0.34);
+  background: rgba(124, 58, 178, 0.06);
+  color: #5b248a;
 }
 
 .qh-quest-title {
@@ -4431,6 +4446,12 @@ html[data-qh-theme="dark"] {
   background: rgba(87, 184, 191, 0.2);
 }
 
+.qh[data-theme="dark"] .qh-qbadge--chain {
+  background: rgba(178, 122, 248, 0.24);
+  color: #e7ceff;
+  border-color: rgba(204, 158, 255, 0.54);
+}
+
 .qh[data-theme="dark"] .qh-qbadge--progress {
   background: rgba(226, 164, 76, 0.2);
   color: #f3c87d;
@@ -4470,9 +4491,15 @@ html[data-qh-theme="dark"] {
 }
 
 .qh[data-theme="dark"] .qh-meta-slip.is-channel-private {
-  background: rgba(178, 132, 189, 0.15);
-  border-color: rgba(178, 132, 189, 0.36);
-  color: #d6b2e0;
+  background: rgba(176, 156, 132, 0.14);
+  border-color: rgba(176, 156, 132, 0.34);
+  color: #cfc0ad;
+}
+
+.qh[data-theme="dark"] .qh-quest-reward-empty.is-chain {
+  border-color: rgba(204, 158, 255, 0.44);
+  background: rgba(178, 122, 248, 0.14);
+  color: #e7ceff;
 }
 
 .qh[data-theme="dark"] .qh-quest-progress {

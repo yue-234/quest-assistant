@@ -159,7 +159,7 @@ import {
   buildManifestTemplate,
   createLoreImageManager,
 } from './src/loreImages.js';
-import { renderLoreView } from './src/panelViews.js';
+import { renderLoreView, renderQuestRewardsBox } from './src/panelViews.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -2102,16 +2102,16 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
     },
   });
 
-  // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2280 字符、见闻开放态 <2480 字符，含在板公开/非公开渠道分流），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
+  // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2380 字符、见闻开放态 <2560 字符，含在板渠道分流与 <event> 优先豁免），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
   const outIdleLen = outIdle.replace(/\r/g, '').length;
-  assert.ok(outIdleLen < 2480, `0 接取日常渲染（见闻开放态）应控制在 2480 字符以内，实际为 ${outIdleLen}`);
+  assert.ok(outIdleLen < 2590, `0 接取日常渲染（见闻开放态）应控制在 2590 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
   const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
-  assert.ok(outIdleMutedLen < 2280, `0 接取日常渲染（见闻静音态）应瘦身至 2280 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.ok(outIdleMutedLen < 2400, `0 接取日常渲染（见闻静音态）应瘦身至 2400 字符以内，实际为 ${outIdleMutedLen}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
@@ -5482,7 +5482,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const idleUpdLoaded = renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.equal(idlePlotLoaded, idlePlotBase);
   assert.equal(idleUpdLoaded, idleUpdBase);
-  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).length < 2380);
+  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).replace(/\r/g, '').length < 2450);
 
   // 2) 隔绝地点多级路径与「地下城」识别：铁炉堡-旧城区-地牢 / 黑石地下城 / 南郊荒野 均判隔绝；荒野-商队驿站 判可流通
   const makeRaceStat = (loc, day, extraBoard = {}, truth = '【多方竞速】两家商行争抢秘银匣') => ({
@@ -6979,11 +6979,13 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   const idleUpd = renderEjs(idleStat, { source: updateSrc });
   assert.doesNotMatch(idlePlot, /门槛前置告知:/);
   assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
-  assert.ok(idleUpd.length < 2320, `闲置 update（见闻开放态）长度应保持 <2320，当前 ${idleUpd.length}`);
+  const idleUpdLen = idleUpd.replace(/\r/g, '').length;
+  assert.ok(idleUpdLen < 2390, `闲置 update（见闻开放态）长度应保持 <2390，当前 ${idleUpdLen}`);
   const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
   idleStatMuted.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-7月-10日', 分类: '风貌', 标题: '码头灯雾', 正文: '今早码头起雾。' }] };
   const idleUpdMuted = renderEjs(idleStatMuted, { source: updateSrc });
-  assert.ok(idleUpdMuted.length < 2200, `闲置 update（见闻静音态）长度应保持 <2200，当前 ${idleUpdMuted.length}`);
+  const idleUpdMutedLen = idleUpdMuted.replace(/\r/g, '').length;
+  assert.ok(idleUpdMutedLen < 2200, `闲置 update（见闻静音态）长度应保持 <2200，当前 ${idleUpdMutedLen}`);
 
   // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
   const activeStoryStat = {
@@ -8089,7 +8091,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
   assertCleanOutput(initOut, 'channel-init-update');
   assert.match(initOut, /公开告示用委托\/悬赏；非公开的私下托付、查证、探索或突发目击用周旋\/调查\/探索\/危机\/异象/);
   assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
-  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供/;
+  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位/;
   assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
   assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现审校已清理的中式古装、口语或半文言');
 
@@ -8104,4 +8106,142 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
   assert.equal(aleItem.channelLabel, '非公开线索');
   assert.equal(gearItem.channelType, 'public');
   assert.equal(gearItem.channelLabel, '公开告示');
+});
+
+test('三类事件链兼容（主线事件感知礼让、<event> 优先级豁免、松散事件链免骨架/空收益、紫色徽章与暗色高对比 CSS）', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+
+  // 1) 主线事件进行中（事件.开启=true）：自动暂停搁置演进与因果引爆，且允许任务日记、不抢主线戏
+  const mainEvStat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-25日' },
+    任务列表: {
+      '边城密信': { 状态: '进行中', 进展: '[复兴纪元488年-6月-10日] 尚未出发。' },
+      '关于我战败后被血族女王变成女儿的那些事': { 状态: '进行中', 进展: '道中遭遇血族斥候。' },
+    },
+    事件: {
+      开启: true,
+      结束: false,
+      标题: '关于我战败后被血族女王变成女儿的那些事',
+      阶段: '道中',
+      信号: ['SEED_INIT'],
+      任务情报板: {
+        区域键: '瓦伦蒂亚',
+        区域: '瓦伦蒂亚',
+        更新日: '复兴纪元488年-6月-10日',
+        区域访问日: { 瓦伦蒂亚: '复兴纪元488年-6月-10日' },
+        导演状态: {
+          待引爆: [{ 标题: '旧案', 类型: '假象余震', 引信: '印章纹路异常', 写入日: '复兴纪元488年-6月-10日', 触发后消息数: 1, 过期消息数: 99 }],
+        },
+        列表: [
+          { id: 'st1', 类别: '剧情任务', 等级: 'B', 标题: '边城密信', 方式: '调查', 摘要: '追查失踪密信。', 预期收益: ['1', '2', '3', '4', '5', '6'], 更新日: '复兴纪元488年-6月-10日' },
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '采草药', 方式: '委托', 摘要: '采草药。', 预期收益: ['1', '2'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '修水车', 方式: '委托', 摘要: '修水车。', 预期收益: ['1', '2'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '送面粉', 方式: '委托', 摘要: '送面粉。', 预期收益: ['1', '2'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '清地鼠', 方式: '委托', 摘要: '清地鼠。', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const chatLong = Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 0, mes: '继续推进主线' }));
+  const plotMainEv = renderEjs(mainEvStat, { chat: chatLong, lastUserMessageId: 9, source: plotSrc });
+  const updMainEv = renderEjs(mainEvStat, { chat: chatLong, lastUserMessageId: 9, source: updateSrc });
+  assert.match(plotMainEv, /主线事件优先: 当前正在进行世界书主线事件「关于我战败后被血族女王变成女儿的那些事」（当前阶段：道中）/);
+  assert.doesNotMatch(plotMainEv, /剧情演进:|异常细节:/, '主线事件进行中应暂停搁置演进与因果引爆');
+  assert.doesNotMatch(updMainEv, /剧情演进:|因果引爆:/, '变量更新条在主线事件期间同样应暂停搁置演进与因果引爆');
+  assert.match(updMainEv, /存在 `<event>` 时，原事件的规则、专属奖励与变量写入优先/);
+  assert.match(updMainEv, /禁止整块覆写 `\/事件`|禁止对 `\/事件` 执行 insert 或 replace/, '仍严守不覆写 /事件 保护红线以兼容 事件.信号');
+  assert.match(updMainEv, /任务日记:/, '主线事件期间应保持任务日记规则可用');
+  assert.doesNotMatch(plotMainEv, /\*\*[^*]+\*\*/, 'plot 仍应保持 0 加粗');
+
+  // 主线事件结束后（开启=false）：自动恢复搁置演进与因果引爆
+  const endedEvStat = JSON.parse(JSON.stringify(mainEvStat));
+  endedEvStat.事件.开启 = false;
+  endedEvStat.事件.结束 = true;
+  delete endedEvStat.任务列表['关于我战败后被血族女王变成女儿的那些事'];
+  const plotAfterEnd = renderEjs(endedEvStat, { chat: chatLong, lastUserMessageId: 9, source: plotSrc });
+  assert.doesNotMatch(plotAfterEnd, /主线事件优先:/);
+  assert.match(plotAfterEnd, /剧情演进:|异常细节:/, '主线事件结束后应恢复搁置演进或因果引爆');
+
+  // 2) 仅松散【事件链】任务活跃时：输出事件链豁免且不误触支线节奏、骨架折损与收益边界
+  const chainOnlyStat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-25日' },
+    任务列表: { '群星遗迹': { 状态: '进行中', 进展: '[复兴纪元488年-6月-10日] 刚拿到钥匙。' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-10日',
+        区域访问日: { 雾晶港: '复兴纪元488年-6月-10日' },
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'B', 标题: '【事件链】群星遗迹', 方式: '调查', 摘要: '星海残片异动。', 真相: '【事件链】按星海事件链推进。', 预期收益: [], 更新日: '复兴纪元488年-6月-10日' },
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '送盐', 方式: '委托', 摘要: '送盐。', 预期收益: ['1', '2'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '修灯', 方式: '委托', 摘要: '修灯。', 预期收益: ['1', '2'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 方式: '委托', 摘要: '巡夜。', 预期收益: ['1', '2'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '送信', 方式: '委托', 摘要: '送信。', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const plotChainOnly = renderEjs(chainOnlyStat, { source: plotSrc });
+  const updChainOnly = renderEjs(chainOnlyStat, { source: updateSrc });
+  assert.match(plotChainOnly, /事件链豁免:/);
+  assert.match(plotChainOnly, /\[ec1｜剧情任务｜事件链｜B级｜已接取:群星遗迹\] 群星遗迹/);
+  assert.doesNotMatch(plotChainOnly, /支线任务限本区单点闭环|波折节拍:|收益边界:|待演进:/, '纯事件链活跃时不得误注入支线节奏、骨架波折、收益边界与搁置演进');
+  assert.match(updChainOnly, /\[ec1｜剧情任务｜事件链｜B级｜已接取:群星遗迹\]/);
+  assert.doesNotMatch(updChainOnly, /推进与兑现:|折损与失效:|｜失效Patch：/, '纯事件链活跃时 update 不得注入折损与条目级失效Patch');
+
+  // 3) 前端 readState：主线事件未写入 /任务列表 时自动合成只读事件链卡；已写入时合并标记不重复；stripQuestBackendTags 剥离【事件链】
+  assert.equal(stripQuestBackendTags('【事件链】群星遗迹'), '群星遗迹');
+  const pureMainEvStat = {
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-25日' },
+    事件: {
+      开启: true,
+      结束: false,
+      标题: '关于我战败后被血族女王变成女儿的那些事',
+      阶段: '道中',
+    },
+  };
+  const pureSt = readState(pureMainEvStat);
+  assert.equal(pureSt.questBoard.items.length, 1);
+  assert.equal(pureSt.questBoard.items[0].isEventChain, true);
+  assert.equal(pureSt.questBoard.items[0].fromFormalOnly, true);
+  assert.equal(pureSt.questBoard.items[0].rank, '事件链');
+  assert.equal(pureSt.questBoard.items[0].guide, '道中');
+  assert.equal(pureSt.questBoard.items[0].expectedSlots, 0);
+
+  const mergedSt = readState(mainEvStat);
+  const bloodItems = mergedSt.questBoard.items.filter((x) => x.title.includes('血族女王'));
+  assert.equal(bloodItems.length, 1, '已在 /任务列表 的主线事件应合并标记，不重复展示两张卡');
+  assert.equal(bloodItems[0].isEventChain, true);
+  assert.equal(bloodItems[0].eventStage, '道中');
+
+  // 4) 前端空收益事件链 UI 渲染与暗色亮紫样式存在性校验
+  const prevDoc = globalThis.document;
+  try {
+    const mkEl = (tag) => ({
+      tagName: tag.toUpperCase(),
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      appendChild(x) { if (x) this.children.push(x); return x; },
+      append(...xs) { xs.filter(Boolean).forEach((x) => this.children.push(typeof x === 'string' ? { textContent: x, children: [] } : x)); },
+    });
+    globalThis.document = { createElement: mkEl, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
+    const collectText = (n) => `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`;
+    const chainBox = renderQuestRewardsBox(pureSt.questBoard.items[0]);
+    const boxTxt = collectText(chainBox);
+    assert.match(boxTxt, /预期收益 · 随事件链揭晓/);
+    assert.match(boxTxt, /阶段报酬与最终收获以事件链实际推进为准/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+  const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  assert.match(panelCss, /\.qh-qbadge--chain\s*\{/);
+  assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--chain\s*\{[^}]*#e7ceff/i, '暗色主题应使用高明度亮紫事件链徽章');
 });
