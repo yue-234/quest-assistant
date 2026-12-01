@@ -320,6 +320,37 @@ function currentGeoData() {
   return null;
 }
 
+function currentEventHooks() {
+  const fromHost = host.readEventHooks?.();
+  if (fromHost && typeof fromHost === 'object' && !Array.isArray(fromHost)) return fromHost;
+  const parseRaw = (raw) => {
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+      } catch { return null; }
+    }
+    return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+  };
+  try {
+    for (const win of [host.parentWindow, window]) {
+      const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
+      if (typeof getVars === 'function') {
+        const vars = getVars({ type: 'chat' });
+        const parsed = parseRaw(vars?.qa_event_hooks);
+        if (parsed) return parsed;
+      }
+      const metaVars = win?.SillyTavern?.getContext?.()?.chatMetadata?.variables;
+      const metaParsed = parseRaw(metaVars?.qa_event_hooks);
+      if (metaParsed) return metaParsed;
+    }
+  } catch {
+    /* 静默兜底 */
+  }
+  return null;
+}
+
 function seenProgressKey() {
   const cid = host.readChatId();
   return cid ? `${QUEST_SEEN_KEY}:${cid}` : QUEST_SEEN_KEY;
@@ -810,7 +841,9 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
 
   // 最新进展条
   if (item.progress) {
-    const progMeta = item.accepted ? '同步自任务面板' : item.updatedDay;
+    const progMeta = item.isEventChain
+      ? '同步自事件链'
+      : (item.accepted ? '同步自任务面板' : item.updatedDay);
     dossier.append(
       el('div', 'qh-quest-progress', [
         el('div', 'qh-quest-progress-head', [
@@ -847,7 +880,11 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
   // 底部操作栏
   if (item.fromFormalOnly) {
     dossier.append(
-      el('div', 'qh-quest-accepted-bar', '✓ 来自原版任务列表，进度自动同步'),
+      el(
+        'div',
+        'qh-quest-accepted-bar',
+        item.isEventChain ? '✓ 来自独立事件链，进度与收获以原事件链为准' : '✓ 来自原版任务列表，进度自动同步',
+      ),
     );
   } else if (item.accepted) {
     dossier.append(
@@ -2242,6 +2279,7 @@ function render(options = {}) {
       floor: curFloor,
       chatCount: curCount,
       geoData: currentGeoData(),
+      eventHooks: currentEventHooks(),
       chat: chatSnapshot,
       nullCore: host.isNullCore(),
     });

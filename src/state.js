@@ -1649,7 +1649,12 @@ export function questBoardState(stat, current = {}) {
     });
     if (existing) {
       existing.isEventChain = true;
-      if (mainEventStage) existing.eventStage = mainEventStage;
+      existing.accepted = true;
+      existing.fromFormalOnly = true;
+      if (mainEventStage) {
+        existing.eventStage = mainEventStage;
+        if (!existing.progress) existing.progress = `当前阶段：${mainEventStage}`;
+      }
     } else {
       const evDiaryIdx = findDiaryIndex(diaryEntries, '', mainEventTitle);
       eventChainOnlyItems.push({
@@ -1687,6 +1692,124 @@ export function questBoardState(stat, current = {}) {
     }
   }
 
+  // 聚合通过 qa_event_hooks 注册的活跃事件链（支持信号事件、主线事件与世界事件按需接入）
+  const parseHooks = (raw) => {
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+      } catch { return null; }
+    }
+    return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+  };
+  const rawHooks = parseHooks(current?.eventHooks) || parseHooks(board['事件链配置']);
+  if (rawHooks) {
+    const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    const seenHookIds = new Set();
+    let hookCount = 0;
+    for (const [rawId, cfg] of Object.entries(rawHooks)) {
+      if (hookCount >= 8) break;
+      const hookId = safeStr(rawId).trim();
+      if (!hookId || unsafeKeys.has(hookId) || seenHookIds.has(hookId)) continue;
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const rawTitleClean = safeStr(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim();
+      const hookTitle = stripQuestBackendTags(rawTitleClean) || rawTitleClean;
+      if (!hookTitle) continue;
+      seenHookIds.add(hookId);
+      hookCount += 1;
+      const hookStage = safeStr(cfg.stage).replace(/[\r\n]+/g, ' ').trim().slice(0, 40).trim();
+      const hookSummary = safeStr(cfg.summary).trim();
+      const hookLoc = safeStr(cfg.location).trim();
+      const hookGuide = safeStr(cfg.guide).trim();
+      const hookDays = cfg.deadline && typeof cfg.deadline === 'object' && !Array.isArray(cfg.deadline) && cfg.deadline.enabled === true && Array.isArray(cfg.deadline.days)
+        ? Array.from(new Set(
+          cfg.deadline.days
+            .filter((d) => typeof d !== 'boolean')
+            .map((d) => Math.floor(Number(d)))
+            .filter((d) => Number.isFinite(d) && d > 0 && d <= 36500),
+        )).sort((a, b) => a - b).slice(0, 6)
+        : [];
+      const hookDeadline = hookDays.length ? `节点 ${hookDays.join('/')} 天` : '';
+      const hookRawRewards = normalizeQuestRewards(cfg.rewards);
+      const hookRewardItems = hookRawRewards.map((rawRw, rwIdx) => ({
+        slot: rwIdx + 1,
+        text: cleanRewardText(rawRw) || rawRw,
+        claimed: CLAIMED_MARK_RE.test(rawRw),
+        lost: !CLAIMED_MARK_RE.test(rawRw) && LOST_MARK_RE.test(rawRw),
+      }));
+      const normHookTitle = stripTaskTitle(hookTitle);
+      const existing = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].find((it) => {
+        const nt = stripTaskTitle(it.displayTitle || it.title);
+        return it.title === hookTitle
+          || it.displayTitle === hookTitle
+          || (normHookTitle && nt && nt === normHookTitle);
+      });
+      if (existing) {
+        const isSyntheticMain = existing.id.startsWith('event-chain:');
+        existing.isEventChain = true;
+        existing.accepted = true;
+        existing.fromFormalOnly = true;
+        if (hookStage) {
+          existing.eventStage = hookStage;
+          if (isSyntheticMain || !existing.progress) existing.progress = `当前阶段：${hookStage}`;
+        }
+        if (hookSummary && isSyntheticMain) existing.summary = hookSummary;
+        if (hookLoc && !existing.location) existing.location = hookLoc;
+        if (hookGuide && (isSyntheticMain || !existing.guide || existing.guide === '进行中')) {
+          existing.guide = hookGuide;
+          existing.guideLabel = '切入指引';
+        }
+        if (hookDeadline && !existing.deadline) existing.deadline = hookDeadline;
+        if (hookRewardItems.length && existing.rewardItems.length === 0) {
+          existing.rewardItems = hookRewardItems;
+          existing.rewards = hookRewardItems.map((x) => x.text);
+          existing.claimedCount = hookRewardItems.filter((x) => x.claimed).length;
+          existing.lostCount = hookRewardItems.filter((x) => x.lost).length;
+          existing.expectedSlots = hookRewardItems.length;
+        }
+      } else {
+        const rawCat = safeStr(cfg.category).trim();
+        const hookCat = rawCat ? normalizeQuestCategory(rawCat) : '剧情任务';
+        const hookRankRaw = safeStr(cfg.rank).trim().toUpperCase().match(/^[SABCD]$/);
+        const hookRank = hookRankRaw ? hookRankRaw[0] : '事件链';
+        const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle);
+        eventChainOnlyItems.push({
+          id: `event-hook:${hookId}`,
+          category: hookCat,
+          rank: hookRank,
+          title: hookTitle,
+          displayTitle: hookTitle,
+          way: '事件推进',
+          wayKind: 'clue',
+          channelType: 'private',
+          channelLabel: '非公开线索',
+          guideLabel: hookGuide ? '切入指引' : '当前阶段',
+          guide: hookGuide || hookStage || '进行中',
+          location: hookLoc,
+          deadline: hookDeadline,
+          summary: hookSummary || '当前正在进行的独立事件链，剧情推进、判定与收获以原事件链为准。',
+          progress: hookStage ? `当前阶段：${hookStage}` : '',
+          updatedDay: '',
+          accepted: true,
+          fromFormalOnly: true,
+          isEventChain: true,
+          eventStage: hookStage,
+          formalTaskName: '',
+          formalStatus: '进行中',
+          rewards: hookRewardItems.map((x) => x.text),
+          rewardItems: hookRewardItems,
+          claimedCount: hookRewardItems.filter((x) => x.claimed).length,
+          lostCount: hookRewardItems.filter((x) => x.lost).length,
+          expectedSlots: hookRewardItems.length,
+          intent: false,
+          staleRegion: false,
+          diaryIndex: hookDiaryIdx,
+        });
+      }
+    }
+  }
+
   const items = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].sort((a, b) => {
     if (a.isEventChain !== b.isEventChain) return a.isEventChain ? -1 : 1;
     const ca = QUEST_CATEGORY_ORDER[a.category] ?? 9;
@@ -1708,7 +1831,7 @@ export function questBoardState(stat, current = {}) {
     local: items.filter((x) => x.category === '本地主线').length,
     side: items.filter((x) => x.category === '支线任务').length,
     accepted: items.filter((x) => x.accepted).length,
-    editableAccepted: items.filter((x) => x.accepted && !x.fromFormalOnly).length,
+    editableAccepted: items.filter((x) => x.accepted && !x.fromFormalOnly && !x.isEventChain).length,
     intent: items.filter((x) => x.intent && !x.accepted).length,
     progressed: items.filter((x) => x.progress).length,
   };
