@@ -2052,7 +2052,7 @@ function renderSettingsView({ compact }) {
         { type: 'button' },
         {
           click: async () => {
-            const st = readState(host.readStat(), { chat: host.readChat(), geoData: host.readGeoData?.() || null });
+            const st = readState(currentStat(), { chat: chatArray(), geoData: currentGeoData() });
             const names = (st?.questBoard?.lore?.regions || []).map((r) => r.regionName);
             const tpl = imgApi.buildTemplate(names);
             const copied = await copyTextToClipboard(tpl);
