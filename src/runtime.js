@@ -188,6 +188,22 @@ export function start() {
   };
 
   let openSeq = 0;
+  let pendingSelfBoot = null;
+
+  const applyPendingSelfBoot = () => {
+    if (!pendingSelfBoot || stopped || win.__QuestHelperRemoteLoader) return false;
+    if (generating() || panelOpened) return false;
+    const nextBoot = pendingSelfBoot;
+    pendingSelfBoot = null;
+    try {
+      win.__QuestHelperSelfBoot = { ref: nextBoot.ref, origin: nextBoot.origin };
+      stop();
+      (0, eval)(nextBoot.code);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const hide = (closeOpts = {}) => {
     openSeq += 1;
@@ -214,6 +230,9 @@ export function start() {
       }
     }
     lastFocus = null;
+    if (pendingSelfBoot) {
+      setTimeout(() => { applyPendingSelfBoot(); }, 0);
+    }
   };
 
   const open = async () => {
@@ -312,7 +331,10 @@ export function start() {
       writeStorage: host.writeStorage,
     });
     if (stopped) return { ref: result.ref, origin: result.origin };
-    writeScriptRef(host.writeStorage, normalized === DEFAULT_SCRIPT_REF ? '' : normalized);
+    const storedRef = !win.__QuestHelperRemoteLoader
+      ? targetRef
+      : (normalized === DEFAULT_SCRIPT_REF ? '' : normalized);
+    writeScriptRef(host.writeStorage, storedRef);
     win.__QuestHelperSelfBoot = { ref: result.ref, origin: result.origin };
     win.__QuestHelperBootstrappedRef = result.ref;
     stop();
@@ -675,7 +697,10 @@ export function start() {
       }, 800);
     }
   };
-  listen(stEvents && stEvents.MESSAGE_RECEIVED ? stEvents.MESSAGE_RECEIVED : 'message_received', () => scheduleMaintenance(false));
+  listen(stEvents && stEvents.MESSAGE_RECEIVED ? stEvents.MESSAGE_RECEIVED : 'message_received', () => {
+    if (applyPendingSelfBoot()) return;
+    scheduleMaintenance(false);
+  });
   // 主模型输出 <UpdateVariable> 后 MVU 解析完成也会发出该事件，用于提前结束防抢跑缓冲
   listen(win.Mvu?.events?.VARIABLE_UPDATE_ENDED || 'mag_variable_update_ended', () => scheduleMaintenance(true));
   listen(stEvents && stEvents.MESSAGE_SWIPED ? stEvents.MESSAGE_SWIPED : 'message_swiped', onSwipeRefresh);
@@ -773,7 +798,8 @@ export function start() {
       .then((result) => {
         if (stopped || win.__QuestHelperRemoteLoader) return;
         if (generating() || panelOpened) {
-          toast(`已就绪固定版本 ${result.ref}，刷新或关闭面板再重进即可接管`);
+          pendingSelfBoot = result;
+          toast(`已就绪版本 ${result.ref}，关闭面板或本轮结束后将自动接管`, 'info');
           return;
         }
         win.__QuestHelperSelfBoot = { ref: result.ref, origin: result.origin };

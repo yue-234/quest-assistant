@@ -7961,4 +7961,14 @@ test('风物志双页 UI 真实 DOM 交互：无图隐身、有图灯箱与破�
   } finally {
     globalThis.document = prevDoc;
   }
+
+  // 4) dev 分支非语义化 Ref 兼容性校验 + 远程加载器临时超时不清空用户版本设置
+  const devCompat = checkWorldbookCompatibility(
+    { supported: true, found: true, enabled: true, version: 'v2.6.0-dev', title: '[mvu_plot]任务助手-剧情引导v2.6.0-dev' },
+    { loadedRef: 'dev', scriptVersion: 'v2.6.0-dev', worldbookVersion: 'v2.6.0-dev' },
+  );
+  assert.equal(devCompat.status, 'matched');
+  assert.equal(devCompat.mismatch, false);
+  const remoteSrc = fs.readFileSync(remoteLoaderPath, 'utf8');
+  assert.equal(remoteSrc.includes('HTTP\\s*404|不是有效'), true, '远程加载器应仅在 404/内容无效时清空自定义版本，超时保留用户配置');
 });

@@ -63,14 +63,14 @@ export function hasNewerScriptVersion(latestTag, meta = {}) {
   if (!latest) return false;
   const loadedRef = normalizeScriptRef(meta?.loadedRef);
   const scriptVersion = normalizeScriptRef(meta?.scriptVersion);
-  const current = (!loadedRef || loadedRef === 'main') ? scriptVersion : loadedRef;
+  const current = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptVersion : loadedRef;
   if (!current) return false;
   return compareSemverTags(latest, current) < 0;
 }
 
 /** 从文本（如世界书子标题 "任务助手v1.4.4"）中提取并归一化版本号（vX.Y.Z）。 */
 export function extractVersionFromText(text) {
-  const matches = [...String(text ?? '').matchAll(/(?:^|[^a-zA-Z0-9_.])v?(\d+\.\d+(?:\.\d+)?)(?=$|[^a-zA-Z0-9_.])/gi)];
+  const matches = [...String(text ?? '').matchAll(/(?:^|[^a-zA-Z0-9_.])v?(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z][a-zA-Z0-9.]*)?)(?=$|[^a-zA-Z0-9_.-])/gi)];
   if (!matches.length) return '';
   return `v${matches[matches.length - 1][1]}`;
 }
@@ -268,7 +268,7 @@ export function inspectWorldbookEntries(bookEntriesList = []) {
 /** 校验世界书版本与当前脚本运行版本是否匹配（决定设置按钮是否显示红点提醒）。 */
 export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
   const loadedRef = normalizeScriptRef(scriptMeta?.loadedRef);
-  const scriptRaw = (!loadedRef || loadedRef === 'main') ? scriptMeta?.scriptVersion : loadedRef;
+  const scriptRaw = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptMeta?.scriptVersion : loadedRef;
   const scriptVer = extractVersionFromText(scriptRaw) || normalizeScriptRef(scriptRaw);
 
   if (!wbInfo || wbInfo.supported === false) {
@@ -374,7 +374,7 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
     };
   }
   const usingCurrentScript = !loadedRef
-    || loadedRef === 'main'
+    || !parseSemverTag(loadedRef)
     || (scriptMeta?.scriptVersion && compareSemverTags(loadedRef, scriptMeta.scriptVersion) === 0);
   const derivedWbVer = resolveWorldbookVersionForScript(scriptVer);
   const expectedWbRaw = usingCurrentScript ? (scriptMeta?.worldbookVersion || derivedWbVer) : derivedWbVer;
@@ -540,7 +540,7 @@ export function summarizeWorldbookReleaseCompatibility(remoteTags = [], wbInfo =
   const latestWorldbookVersion = wbVersions[0] || '';
 
   const loadedRef = normalizeScriptRef(scriptMeta?.loadedRef);
-  const scriptRaw = (!loadedRef || loadedRef === 'main') ? scriptMeta?.scriptVersion : loadedRef;
+  const scriptRaw = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptMeta?.scriptVersion : loadedRef;
   const currentScriptVersion = extractVersionFromText(scriptRaw) || '';
   const currentWorldbookVersion = wbInfo?.version ? extractVersionFromText(wbInfo.version) : '';
 

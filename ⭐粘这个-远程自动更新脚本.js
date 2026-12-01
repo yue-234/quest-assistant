@@ -194,14 +194,22 @@
       return;
     } catch (firstErr) {
       if (customRef && customRef !== DEFAULT_REF) {
-        writeStorage(REF_STORAGE_KEY, '');
+        const errMsg = String(firstErr && firstErr.message ? firstErr.message : firstErr || '');
+        const isNotFound = /HTTP\s*404|不是有效/.test(errMsg);
+        if (isNotFound) {
+          writeStorage(REF_STORAGE_KEY, '');
+        }
         try {
           const fallback = await fetchByRef(DEFAULT_REF);
           remoteState.loadedRef = fallback.ref;
           remoteState.loadedOrigin = fallback.origin;
           loadedCode = fallback.code;
           (0, eval)(fallback.code);
-          notifyError(`自定义版本 ${customRef} 加载失败，已自动回退到默认版本 ${DEFAULT_REF}`);
+          notifyError(
+            isNotFound
+              ? `自定义版本 ${customRef} 无效，已自动回退到默认版本 ${DEFAULT_REF}`
+              : `自定义版本 ${customRef} 暂时网络超时，本次先使用 ${DEFAULT_REF}，已保留你的版本设置`,
+          );
           return;
         } catch (fallbackErr) {
           notifyError(
