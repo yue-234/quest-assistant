@@ -3,7 +3,7 @@
 这是「任务助手（Quest Assistant）」独立通用插件仓库，面向「命定之诗与黄昏之歌」，不绑定特定核心。
 
 - **核心入口**：
-  - 世界书条目：[任务助手-世界书.ejs](任务助手-世界书.ejs)（交付导入 JSON 按版本命名为 `命定任务助手世界书v*.json`，当前为 [命定任务助手世界书v2.5.0.json](命定任务助手世界书v2.5.0.json)）
+  - 世界书条目：[任务助手-世界书.ejs](任务助手-世界书.ejs)（交付导入 JSON 按版本命名为 `命定任务助手世界书v*.json`，当前为 [命定任务助手世界书v3.0.0.json](命定任务助手世界书v3.0.0.json)）
   - 前端源码：[src/](src/)（构建产物为 [⭐粘这个-任务助手脚本.js](⭐粘这个-任务助手脚本.js)、[⭐粘这个-任务助手脚本.txt](⭐粘这个-任务助手脚本.txt) 与 CDN 分发产物 [dist/quest-assistant.js](dist/quest-assistant.js)；远程加载壳为 [⭐粘这个-远程自动更新脚本.js](⭐粘这个-远程自动更新脚本.js)）
   - 构建、测试与 CDN 工具：[build.mjs](build.mjs)、[test.mjs](test.mjs)、[tools/purge-cdn.mjs](tools/purge-cdn.mjs)
   - 更新日志与文档：[CHANGELOG.md](CHANGELOG.md)、[README.md](README.md)、[使用说明.md](使用说明.md)
@@ -16,5 +16,5 @@
   - 仅在 lili 明确确认进入打包或发版阶段时，再按 [打包与发版注意事项](docs/release-guide.md) 统一升级版本号、运行 `node build.mjs` 生成产物、跑全量 `node --test test.mjs` 并打 Tag 推送。
   - **版本号约定**：**更新了世界书**时升次版本（MINOR，如 `v2.0.3` → `v2.1.0`，`SCRIPT_VERSION` / `WORLDBOOK_VERSION` / `.ejs @version` 同步更新）；**仅更新前端**（未改世界书）时升修订号（PATCH，如 `v2.0.3` → `v2.0.4`，`WORLDBOOK_VERSION` 保持不变）。
   - 日常开发不直接手工修补构建生成物，改动后通过单元测试确认逻辑正确。
-- **世界书交付命名约定**：`build.mjs` 会按当前 `WORLDBOOK_VERSION` 动态生成 `命定任务助手世界书v2.x.x.json`（通用 `命定任务助手世界书v*.json`），并在生成前自动清理旧版 `⭐导入这个-命定任务助手世界书.json` 及历史 `命定任务助手世界书v*.json`；每次发版同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与本文档。
+- **世界书交付命名约定**：`build.mjs` 会按当前 `WORLDBOOK_VERSION` 动态生成 `命定任务助手世界书v*.json`（如 `命定任务助手世界书v3.0.0.json`），并在生成前自动清理旧版 `⭐导入这个-命定任务助手世界书.json` 及历史 `命定任务助手世界书v*.json`；每次发版同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与本文档。
 - **日志与提交**：重要功能、规则调整或问题修复按 [更新日志模版](docs/changelog-template.md) 同步记录到 [CHANGELOG.md](CHANGELOG.md)；Git 提交信息默认使用中文，阶段性修改验证通过后默认提交并推送至 `main`（不自动打 Tag）。
