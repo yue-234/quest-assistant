@@ -148,6 +148,17 @@ import {
   readActiveWorldbookInfo,
 } from './src/host.js';
 import { buildWorldbookJson, worldbookFilename } from './build.mjs';
+import {
+  sanitizePackDir,
+  sanitizeFilenameSlug,
+  safeImageUrl,
+  resolvePackBaseUrl,
+  normalizeImageRef,
+  parseLoreManifest,
+  buildManifestTemplate,
+  createLoreImageManager,
+} from './src/loreImages.js';
+import { renderLoreView } from './src/panelViews.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -7638,4 +7649,316 @@ test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代
   assert.doesNotMatch(sameCityBackPlot, antiArchaicRe);
   assert.doesNotMatch(shortNegPlot, antiArchaicRe);
   assert.doesNotMatch(activeStoryPlot, antiArchaicRe);
+});
+
+test('标准本地图包协议（loreImages.js）：默认 0 请求、反代路径、安全白名单、BOM/越界防护、负缓存与文生图钩子', async () => {
+  // 1) 目录、文件名与 URL 安全白名单
+  assert.equal(sanitizePackDir('/user/images/quest-assistant'), 'user/images/quest-assistant/');
+  assert.equal(sanitizePackDir('user\\images\\quest-assistant\\'), 'user/images/quest-assistant/');
+  assert.equal(sanitizePackDir('../etc/passwd'), '');
+  assert.equal(sanitizePackDir('javascript:alert(1)'), '');
+  assert.equal(sanitizePackDir('data:image/png;base64,AAAA'), '');
+  assert.equal(sanitizeFilenameSlug('海风堡/码头:50%?'), '海风堡_码头_50');
+  assert.equal(sanitizeFilenameSlug('CON'), '');
+  assert.equal(safeImageUrl('javascript:alert(1)', 'https://st.local/'), null);
+  assert.equal(safeImageUrl('data:text/html,<svg onload=1>', 'https://st.local/'), null);
+  assert.equal(safeImageUrl('file:///c:/windows/win.ini', 'https://st.local/'), null);
+
+  // 反代子路径解析（兼容 iframe.srcdoc）
+  assert.equal(
+    resolvePackBaseUrl('user/images/quest-assistant/', 'https://example.com/st/index.html'),
+    'https://example.com/st/user/images/quest-assistant/',
+  );
+
+  // 2) 单条贴图引用校验（严禁 Base64 与非法协议）
+  assert.deepEqual(normalizeImageRef('data:image/webp;base64,UklGR'), { ok: false, reason: 'base64-forbidden' });
+  assert.deepEqual(normalizeImageRef('javascript:void(0)'), { ok: false, reason: 'unsupported-scheme' });
+  assert.deepEqual(normalizeImageRef('p:../secret.png'), { ok: false, reason: 'invalid-relative-path' });
+  assert.deepEqual(normalizeImageRef('p:海风堡/食宿.webp'), { ok: true, ref: 'p:海风堡/食宿.webp' });
+  assert.deepEqual(normalizeImageRef('https://cdn.example.com/a.webp'), { ok: true, ref: 'u:https://cdn.example.com/a.webp' });
+
+  // 3) parseLoreManifest：BOM 剥离、NFC 归一、别名、忽略未知分类、拦截 ../ 越界、附带 ?v=
+  const rawManifest = '\uFEFF' + JSON.stringify({
+    schemaVersion: 1,
+    name: '命定风物包',
+    version: '1.2.0',
+    images: {
+      风车镇: '风车镇.webp',
+      海风堡: {
+        cover: '海风堡/cover.webp',
+        食宿: '海风堡/食宿.jpg',
+        未知分类: '海风堡/x.png',
+        奇闻: '../../etc/passwd.png',
+      },
+    },
+    aliases: { 海风堡: ['海风堡城'] },
+  });
+  const parsed = parseLoreManifest(rawManifest, 'https://example.com/st/user/images/quest-assistant/manifest.json');
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.hadBom, true);
+  assert.equal(parsed.regionCount, 2);
+  assert.equal(parsed.imageCount, 3);
+  assert.match(parsed.entries.get('海风堡').食宿.src, /%E6%B5%B7%E9%A3%8E%E5%A0%A1\/%E9%A3%9F%E5%AE%BF\.jpg\?v=1\.2\.0$/);
+  assert.equal(parsed.entries.get('海风堡').奇闻, undefined, '../ 越界路径必须被拦截');
+  assert.equal(parsed.aliasToRegion.get('海风堡城'), '海风堡');
+
+  // 4) 运行时管理器：默认关闭 0 请求 + 清单加载 + 混合内容拦截 + 负缓存 + attach/detach 优先级
+  const store = new Map();
+  let fetchCalls = 0;
+  const mgr = createLoreImageManager({
+    getBaseHref: () => 'https://example.com/st/',
+    readStorage: (k) => store.get(k) ?? null,
+    writeStorage: (k, v) => store.set(k, v),
+    fetchFn: async (url) => {
+      fetchCalls += 1;
+      if (url.includes('missing-pack')) return { ok: false, status: 404, text: async () => '' };
+      return { ok: true, status: 200, text: async () => rawManifest };
+    },
+  });
+
+  // 默认关闭：0 次网络请求、无图返回 null
+  const disabledStatus = await mgr.loadManifest();
+  assert.equal(disabledStatus.state, 'disabled');
+  assert.equal(fetchCalls, 0);
+  assert.equal(mgr.resolveCover('风车镇'), null);
+
+  // 开启本地目录并加载 manifest
+  mgr.setConfig({ dir: 'user/images/quest-assistant/', fallbackNaming: false, ext: 'webp' });
+  const okStatus = await mgr.loadManifest({ force: true });
+  assert.equal(okStatus.state, 'ok');
+  assert.match(mgr.resolveCover('海风堡城').src, /cover\.webp\?v=1\.2\.0$/);
+  assert.match(mgr.resolveNoteImage({ region: '海风堡', date: '488年-6月-12日', title: '烤鱼', category: '食宿' }).src, /%E9%A3%9F%E5%AE%BF\.jpg/);
+
+  // 单条自定义贴图优先级最高，且支持 detach
+  const att = mgr.attach({ region: '海风堡', date: '488年-6月-12日', title: '烤鱼', ref: 'u:https://img.example.com/custom.webp' });
+  assert.equal(att.ok, true);
+  assert.equal(mgr.resolve({ region: '海风堡', date: '488年-6月-12日', title: '烤鱼', category: '食宿' }), 'https://img.example.com/custom.webp');
+  assert.equal(mgr.attach({ region: '海风堡', date: '488年-6月-12日', title: '烤鱼', ref: 'data:image/png;base64,123' }).ok, false);
+  assert.equal(mgr.detach({ region: '海风堡', date: '488年-6月-12日', title: '烤鱼' }).ok, true);
+
+  // 混合内容拦截（HTTPS 页面不允许 http:// 外链）
+  mgr.setConfig({ dir: 'http://insecure.example.com/pack/', fallbackNaming: false, ext: 'webp' });
+  const mixedStatus = await mgr.loadManifest({ force: true });
+  assert.equal(mixedStatus.kind, 'mixed-content');
+
+  // 免清单模式 + 会话负缓存
+  mgr.setConfig({ dir: 'user/images/missing-pack/', fallbackNaming: true, ext: 'png' });
+  const missStatus = await mgr.loadManifest({ force: true });
+  assert.equal(missStatus.kind, '404');
+  const fbCover = mgr.resolveCover('风车镇');
+  assert.match(fbCover.src, /%E9%A3%8E%E8%BD%A6%E9%95%87\.png$/);
+  mgr.markFailed(fbCover.src);
+  assert.equal(mgr.resolveCover('风车镇'), null, '加载失败入负缓存后同会话不得重打');
+
+  // 模板生成器产出合法标准 JSON
+  const tplObj = JSON.parse(buildManifestTemplate(['风车镇', '海风堡'], 'webp'));
+  assert.equal(tplObj.schemaVersion, 1);
+  assert.equal(typeof tplObj.images['风车镇'].cover, 'string');
+  assert.equal(tplObj.images['海风堡'], '海风堡.webp');
+
+  // 5) 审计回归：同源绝对 baseUrl 越界回退、HTTPS->HTTP 降级拦截、带 ?v= 的 p: 贴图负缓存、CSS/输入隔离校验
+  const bypassManifest = JSON.stringify({
+    schemaVersion: 1,
+    version: '2.0.0',
+    baseUrl: 'https://example.com/',
+    images: { 风车镇: '风车镇.webp' },
+  });
+  const parsedBypass = parseLoreManifest(bypassManifest, 'https://example.com/st/user/images/quest-assistant/manifest.json');
+  assert.equal(parsedBypass.baseUrl, 'https://example.com/st/user/images/quest-assistant/', '同源越界 baseUrl 必须回退清单目录');
+
+  const downgradeManifest = JSON.stringify({
+    schemaVersion: 1,
+    baseUrl: 'http://cdn.other.com/pack/',
+    images: { 风车镇: '风车镇.webp' },
+  });
+  const parsedDown = parseLoreManifest(downgradeManifest, 'https://example.com/st/user/images/quest-assistant/manifest.json');
+  assert.equal(parsedDown.baseUrl, 'https://example.com/st/user/images/quest-assistant/', 'HTTPS 清单不得降级至 HTTP baseUrl');
+
+  // 带 ?v= 的 p: 贴图加载失败入负缓存后必须立即生效
+  mgr.setConfig({ dir: 'user/images/quest-assistant/', fallbackNaming: false, ext: 'webp' }, { autoLoad: false, silent: true });
+  await mgr.loadManifest({ force: true });
+  mgr.attach({ region: '海风堡', date: '488年-6月-12日', title: '测试贴图', ref: 'p:海风堡/custom.webp' });
+  const pResolved = mgr.resolve({ region: '海风堡', date: '488年-6月-12日', title: '测试贴图' });
+  assert.match(pResolved, /custom\.webp\?v=1\.2\.0$/);
+  mgr.markFailed(pResolved);
+  assert.equal(mgr.resolve({ region: '海风堡', date: '488年-6月-12日', title: '测试贴图' }), null, '带 ?v= 的 p: 贴图写入负缓存后不得重复请求');
+
+  // 源码级防回归：无未定义 --qh-paper-bright，且图包输入框与版本输入框类名彻底隔离
+  const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.doesNotMatch(panelCssSrc, /--qh-paper-bright/, '不得引用未定义 CSS 变量 --qh-paper-bright');
+  assert.doesNotMatch(panelJsSrc, /qh-setting-ver-input\s+qh-lore-pack-input/, '图包目录输入框不得复用 qh-setting-ver-input');
+});
+
+test('风物志双页 UI 真实 DOM 交互：无图隐身、有图灯箱与破图自隐、折叠旧卷按需建图、足迹切城与修改模式', () => {
+  const prevDoc = globalThis.document;
+  // 极简 DOM 桩（复刻 createElement / classList / append / remove / click / error）
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const cls = new Set();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      parentNode: null,
+      textContent: '',
+      value: '',
+      hidden: false,
+      src: '',
+      alt: '',
+      loading: '',
+      decoding: '',
+      referrerPolicy: '',
+      dataset: {},
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+        toggle: (x, f) => (f === undefined ? (cls.has(x) ? cls.delete(x) : cls.add(x)) : (f ? cls.add(x) : cls.delete(x))),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k.startsWith('data-')) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          node.dataset[camel] = String(v);
+        }
+      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); if (k === 'src') node.src = ''; },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch(ev, payload = {}) {
+        for (const fn of listeners.get(ev) || []) fn({ currentTarget: node, target: node, stopPropagation() {}, ...payload });
+      },
+      appendChild(it) {
+        node.append(it);
+        return it;
+      },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') {
+            node.textContent += String(it);
+          } else {
+            it.parentNode = node;
+            node.children.push(it);
+          }
+        }
+      },
+      remove() {
+        if (!node.parentNode) return;
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+        node.parentNode = null;
+      },
+    };
+    return node;
+  };
+  const walk = (rootNode, pred, out = []) => {
+    if (!rootNode || typeof rootNode !== 'object') return out;
+    if (pred(rootNode)) out.push(rootNode);
+    for (const c of rootNode.children || []) walk(c, pred, out);
+    return out;
+  };
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createTextNode: (s) => ({ tagName: '#TEXT', textContent: String(s), children: [], dataset: {}, classList: { contains: () => false } }),
+  };
+
+  try {
+    const stat = {
+      世界: { 地点: '海风堡-码头', 时间: '复兴纪元488年-6月-12日' },
+      事件: {
+        任务情报板: {
+          区域键: '海风堡',
+          区域: '海风堡',
+          区域访问日: { 海风堡: '复兴纪元488年-6月-12日', 风车镇: '复兴纪元488年-6月-1日' },
+          余波: { 海风堡: ['[绿]【港口畅通】商船络绎不绝。'], 风车镇: ['[黄]【风轮检修】磨坊暂歇一日。'] },
+          见闻: {
+            海风堡: [
+              { 日期: '复兴纪元488年-6月-10日', 分类: '食宿', 标题: '铁板烤青鳞鱼', 正文: '滋滋冒油。' },
+              { 日期: '复兴纪元408年-5月-1日', 分类: '风貌', 标题: '旧港石堤', 正文: '八十年前的石堤。' },
+              { 日期: '复兴纪元588年-7月-1日', 分类: '奇闻', 标题: '未来浮灯', 正文: '百年后的浮灯。' },
+            ],
+            风车镇: [
+              { 日期: '复兴纪元488年-6月-1日', 分类: '民风', 标题: '麦穗花环', 正文: '门楣挂着金黄麦穗。' },
+            ],
+          },
+        },
+      },
+    };
+    const qb = readState(stat).questBoard;
+
+    // 1) 无图状态：零 <img>，且折叠旧卷默认不展开
+    const noImgTree = renderLoreView(qb, { regionDisplay: '海风堡' });
+    assert.equal(walk(noImgTree, (n) => n.tagName === 'IMG').length, 0, '无图包时必须 100% 隐身（0 个 img）');
+    assert.equal(walk(noImgTree, (n) => n.classList.contains('qh-travel-card')).length, 1, '折叠态仅渲染当代 1 条，不提前渲染旧卷卡片');
+    assert.equal(walk(noImgTree, (n) => n.classList.contains('qh-footprint-station')).length, 2, '足迹时间轴应包含海风堡与风车镇 2 站');
+
+    // 点击旧卷展开按钮 & 点击足迹站牌切城
+    let archToggled = null;
+    let selectedReg = null;
+    const interactiveTree = renderLoreView(qb, {
+      regionDisplay: '海风堡',
+      onToggleArchive: (v) => { archToggled = v; },
+      onSelectRegion: (r) => { selectedReg = r; },
+    });
+    const archBtn = walk(interactiveTree, (n) => n.classList.contains('qh-lore-archive-toggle'))[0];
+    archBtn.dispatch('click');
+    assert.equal(archToggled, true);
+    const windStation = walk(interactiveTree, (n) => n.dataset.loreRegion === '风车镇')[0];
+    windStation.dispatch('click');
+    assert.equal(selectedReg, '风车镇');
+
+    // 2) 展开旧卷 + 模拟图包：验证懒加载属性、灯箱点击与破图静默自隐入负缓存
+    const failed = [];
+    let lightboxPayload = null;
+    const mockImageApi = {
+      resolveCover: () => ({ src: 'https://st.local/cover.webp', thumb: 'https://st.local/cover.webp' }),
+      resolveNoteImage: ({ category }) => (category === '食宿' ? { src: 'https://st.local/food.webp', thumb: 'https://st.local/food.webp' } : null),
+      markFailed: (u) => failed.push(u),
+      getCustomRef: () => '',
+    };
+    const imgTree = renderLoreView(qb, {
+      regionDisplay: '海风堡',
+      archiveOpen: true,
+      imageApi: mockImageApi,
+      onOpenLightbox: (p) => { lightboxPayload = p; },
+    });
+    assert.equal(walk(imgTree, (n) => n.classList.contains('qh-travel-card')).length, 3, '展开旧卷后应显示当代 1 条 + 旧卷 2 条');
+    assert.equal(walk(imgTree, (n) => n.classList.contains('qh-era-stamp')).length, 2, '过去与未来旧卷均应带时代印戳');
+    const imgs = walk(imgTree, (n) => n.tagName === 'IMG');
+    assert.equal(imgs.length, 2);
+    assert.equal(imgs[0].loading, 'lazy');
+    assert.equal(imgs[0].decoding, 'async');
+    assert.equal(imgs[0].referrerPolicy, 'no-referrer');
+
+    // 点击见闻小图触发灯箱
+    const photoBtn = walk(imgTree, (n) => n.classList.contains('qh-travel-photo-btn'))[0];
+    photoBtn.dispatch('click');
+    assert.equal(lightboxPayload.src, 'https://st.local/food.webp');
+
+    // 封面破图 error 自动移除节点并写入负缓存
+    const coverImg = walk(imgTree, (n) => n.classList.contains('qh-lore-cover-img'))[0];
+    coverImg.dispatch('error');
+    assert.deepEqual(failed, ['https://st.local/cover.webp']);
+    assert.equal(walk(imgTree, (n) => n.classList.contains('qh-lore-cover')).length, 0, '封面破图后整块横幅必须自隐');
+
+    // 3) 切到旧城「风车镇」显示回看提示与返回当前按钮
+    const oldCityTree = renderLoreView(qb, {
+      regionDisplay: '海风堡',
+      selectedRegionKey: '风车镇',
+      onSelectRegion: (r) => { selectedReg = r; },
+    });
+    const backBtn = walk(oldCityTree, (n) => n.classList.contains('qh-lore-back-btn'))[0];
+    assert.ok(backBtn, '回看旧城时应显示返回当前所在城按钮');
+    backBtn.dispatch('click');
+    assert.equal(selectedReg, '');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

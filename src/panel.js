@@ -7,6 +7,7 @@ import {
   toggleQuestIntent,
   cycleQuestRewardState,
   deleteAftermathEntry,
+  deleteLoreNote,
   ignoreQuest,
   setQuestFocus,
   requestQuestRescan,
@@ -26,6 +27,10 @@ import {
   readRewardDisplayMode,
   writeRewardDisplayMode,
 } from './rewardDisplay.js';
+import {
+  LORE_IMAGE_EXTS,
+  createLoreImageManager,
+} from './loreImages.js';
 import {
   BASELINE_SCRIPT_TAG,
   DEFAULT_SCRIPT_REF,
@@ -65,8 +70,15 @@ const ui = {
   mobileExpandedQuestKey: '',
   selectedDiaryIndex: -1,
   mobileDiaryIndexOpen: false,
+  selectedLoreRegion: '',
+  loreArchiveOpen: false,
   questEditRewards: false,
   confirmDeleteTrait: '',
+  confirmDeleteLore: '',
+  editingLoreImageKey: '',
+  lorePackDraftDir: null,
+  lorePackDiagText: '',
+  lorePackDiagKind: 'muted',
   entryMode: ENTRY_MODES.FAB,
   motionEnabled: true,
   themePref: THEME_PREFS.LIGHT,
@@ -110,6 +122,90 @@ function clearReceiptRetry() {
 }
 let focusComposing = false;
 let verComposing = false;
+let loreDirComposing = false;
+let fallbackLoreImages = null;
+let lightboxOpen = false;
+
+function getImageManager() {
+  if (app && app.loreImages) return app.loreImages;
+  if (!fallbackLoreImages) {
+    fallbackLoreImages = createLoreImageManager({
+      getBaseHref: () => {
+        try {
+          return (window.parent && window.parent.location && window.parent.location.href) || window.location.href || '';
+        } catch {
+          return (typeof window !== 'undefined' && window.location && window.location.href) || '';
+        }
+      },
+      fetchFn: typeof fetch === 'function' ? fetch.bind(globalThis) : null,
+      readStorage: host.readStorage,
+      writeStorage: host.writeStorage,
+      onChange: () => {
+        if (root && root.classList.contains('qh-open') && !root.classList.contains('qh-closing')) render();
+      },
+    });
+  }
+  return fallbackLoreImages;
+}
+
+function openLightbox({ src, title = '', subtitle = '', body = '' } = {}) {
+  if (!root || !src) return;
+  const box = root.querySelector('.qh-lightbox');
+  if (!box) return;
+  const img = box.querySelector('.qh-lightbox-img');
+  const titleEl = box.querySelector('.qh-lightbox-title');
+  const subEl = box.querySelector('.qh-lightbox-sub');
+  const bodyEl = box.querySelector('.qh-lightbox-body');
+  if (img) img.src = src;
+  if (titleEl) titleEl.textContent = title || '';
+  if (subEl) {
+    subEl.textContent = subtitle || '';
+    subEl.hidden = !subtitle;
+  }
+  if (bodyEl) {
+    bodyEl.textContent = body || '';
+    bodyEl.hidden = !body;
+  }
+  box.hidden = false;
+  box.classList.add('is-open');
+  lightboxOpen = true;
+}
+
+function closeLightbox() {
+  if (!root) return;
+  const box = root.querySelector('.qh-lightbox');
+  if (box) {
+    box.classList.remove('is-open');
+    box.hidden = true;
+    const img = box.querySelector('.qh-lightbox-img');
+    if (img) img.removeAttribute('src');
+  }
+  lightboxOpen = false;
+}
+
+async function copyTextToClipboard(text) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* 降级 execCommand */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return !!ok;
+  } catch {
+    return false;
+  }
+}
 let pendingDeferredRefresh = false;
 let openTimer = null;
 let openCleanup = null;
@@ -331,6 +427,9 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   }
   ui.activeTab = valid;
   ui.confirmDeleteTrait = '';
+  ui.confirmDeleteLore = '';
+  ui.editingLoreImageKey = '';
+  loreDirComposing = false;
   if (valid !== 'board' && ui.focusExpanded) {
     ui.focusExpanded = false;
     ui.focusDraftText = null;
@@ -1460,7 +1559,11 @@ function switchEditMode(enabled) {
   const next = !!enabled;
   const changed = next !== ui.questEditRewards;
   ui.questEditRewards = next;
-  if (!next) ui.confirmDeleteTrait = '';
+  if (!next) {
+    ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.editingLoreImageKey = '';
+  }
   render();
   if (changed) {
     toast(
@@ -1791,12 +1894,182 @@ function renderSettingsView({ compact }) {
     ),
   ]);
 
+  const imgApi = getImageManager();
+  const packCfg = imgApi.getConfig();
+  const dirVal = ui.lorePackDraftDir !== null ? ui.lorePackDraftDir : packCfg.dir;
+  const preview = imgApi.getResolvedPreview(dirVal);
+  const packStatus = imgApi.getStatus();
+  const diagText = ui.lorePackDiagText || packStatus.message || (packCfg.dir ? '已启用图包目录，打开风物志时自动按需读取 manifest.json' : '默认留空关闭（0 次请求、0 条 404），无图时风物志完全隐藏相框');
+  const diagKind = ui.lorePackDiagText
+    ? ui.lorePackDiagKind
+    : (packStatus.state === 'ok' ? 'ok' : (packStatus.state === 'error' ? 'err' : (packStatus.state === 'missing' ? 'warn' : 'muted')));
+
+  const dirInput = el(
+    'input',
+    'qh-lore-pack-input',
+    null,
+    {
+      type: 'text',
+      value: dirVal,
+      placeholder: '留空关闭；例：user/images/quest-assistant/',
+      autocomplete: 'off',
+      spellcheck: 'false',
+    },
+    {
+      compositionstart: () => { loreDirComposing = true; },
+      compositionend: (e) => {
+        loreDirComposing = false;
+        ui.lorePackDraftDir = e.target.value;
+        if (pendingDeferredRefresh) {
+          pendingDeferredRefresh = false;
+          render();
+        }
+      },
+      input: (e) => {
+        ui.lorePackDraftDir = e.target.value;
+      },
+    },
+  );
+
+  const mapPackDiagKind = (state) => {
+    if (state === 'ok') return 'ok';
+    if (state === 'missing') return 'warn';
+    if (state === 'disabled' || state === 'idle') return 'muted';
+    return 'err';
+  };
+
+  const savePackDir = async (forceReload = false) => {
+    const reqEpoch = chatEpoch;
+    const raw = dirInput.value.trim();
+    const next = imgApi.setConfig(
+      { ...imgApi.getConfig(), dir: raw },
+      { autoLoad: false, silent: true },
+    );
+    ui.lorePackDraftDir = next.dir;
+    if (!next.dir) {
+      ui.lorePackDiagText = raw ? '目录格式无效，已保持关闭（请勿以 / 开头或使用非法协议）' : '已关闭风物图包（0 请求）';
+      ui.lorePackDiagKind = raw ? 'err' : 'muted';
+      render();
+      return;
+    }
+    ui.lorePackDiagText = '正在读取 manifest.json…';
+    ui.lorePackDiagKind = 'muted';
+    render();
+    const res = await imgApi.loadManifest({ force: forceReload });
+    if (reqEpoch !== chatEpoch || !root || !root.classList.contains('qh-open')) return;
+    ui.lorePackDiagText = res.message || '';
+    ui.lorePackDiagKind = mapPackDiagKind(res.state);
+    render();
+  };
+
+  const imgPackGroup = el('section', 'qh-setting-group', [
+    el('div', 'qh-sheet-kicker', 'LORE IMAGE PACK · 风物志本地图包（可选，0 Token）'),
+    el('h2', 'qh-sheet-title', '城邦风物图包'),
+    el('div', 'qh-setting-ver-row', [
+      dirInput,
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal',
+        '保存目录',
+        { type: 'button' },
+        { click: () => void savePackDir(false) },
+      ),
+    ]),
+    preview.manifestUrl
+      ? el('div', 'qh-pack-preview', [
+        el('div', 'qh-pack-preview-line', `清单地址：${preview.manifestUrl}`),
+        preview.diskHint ? el('div', 'qh-pack-preview-line', `酒馆磁盘目录：${preview.diskHint}`) : null,
+      ])
+      : null,
+    el('div', 'qh-pack-options-row', [
+      el('label', 'qh-pack-check', [
+        el(
+          'input',
+          'qh-pack-checkbox',
+          null,
+          { type: 'checkbox', checked: packCfg.fallbackNaming },
+          {
+            change: (e) => {
+              imgApi.setConfig({ ...imgApi.getConfig(), fallbackNaming: !!e.target.checked });
+              ui.lorePackDiagText = e.target.checked
+                ? '已开启免清单命名兜底（如 风车镇.webp / 海风堡-食宿.webp，缺失项自动负缓存不刷屏）'
+                : '已切回仅清单模式（0 个 404）';
+              ui.lorePackDiagKind = 'muted';
+              render();
+            },
+          },
+        ),
+        el('span', null, '开启免清单标准命名兜底'),
+      ]),
+      el('div', 'qh-pack-ext-pills', LORE_IMAGE_EXTS.map((ext) => el(
+        'button',
+        'qh-pack-ext-btn' + (packCfg.ext === ext ? ' is-active' : ''),
+        `.${ext}`,
+        { type: 'button', 'aria-pressed': packCfg.ext === ext ? 'true' : 'false' },
+        {
+          click: () => {
+            imgApi.setConfig({ ...imgApi.getConfig(), ext });
+            render();
+          },
+        },
+      ))),
+    ]),
+    el('div', 'qh-pack-actions-row', [
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost',
+        '测试图包',
+        { type: 'button' },
+        { click: () => void savePackDir(true) },
+      ),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost',
+        '重新加载',
+        { type: 'button', disabled: !packCfg.dir },
+        {
+          click: async () => {
+            const reqEpoch = chatEpoch;
+            if (!imgApi.getConfig().dir) {
+              ui.lorePackDiagText = '请先填写并保存图包目录';
+              ui.lorePackDiagKind = 'muted';
+              render();
+              return;
+            }
+            const res = await imgApi.reload();
+            if (reqEpoch !== chatEpoch || !root || !root.classList.contains('qh-open')) return;
+            ui.lorePackDiagText = res.message || '';
+            ui.lorePackDiagKind = mapPackDiagKind(res.state);
+            toast(res.message || '已重新加载图包', res.state === 'ok' ? 'ok' : (res.state === 'missing' ? 'warn' : 'err'));
+            render();
+          },
+        },
+      ),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost',
+        '复制 manifest 模板',
+        { type: 'button' },
+        {
+          click: async () => {
+            const st = readState(host.readStat(), { chat: host.readChat(), geoData: host.readGeoData?.() || null });
+            const names = (st?.questBoard?.lore?.regions || []).map((r) => r.regionName);
+            const tpl = imgApi.buildTemplate(names);
+            const copied = await copyTextToClipboard(tpl);
+            toast(copied ? '已复制当前世界 manifest.json 模板到剪贴板' : '复制失败，请手动检查剪贴板权限', copied ? 'ok' : 'err');
+          },
+        },
+      ),
+    ]),
+    el('div', `qh-setting-hint qh-pack-diag is-${diagKind}`, diagText),
+  ]);
+
   if (compact) {
-    return el('div', 'qh-mobile-scroll qh-pocket-settings', [entryGroup, editGroup, verGroup]);
+    return el('div', 'qh-mobile-scroll qh-pocket-settings', [entryGroup, imgPackGroup, editGroup, verGroup]);
   }
 
   return el('div', 'qh-spread qh-spread--settings', [
-    el('section', 'qh-page-sheet qh-page-left', [entryGroup]),
+    el('section', 'qh-page-sheet qh-page-left', [el('div', 'qh-setting-stack', [entryGroup, imgPackGroup])]),
     el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
     el('section', 'qh-page-sheet qh-page-right', [
       el('div', 'qh-setting-stack', [verGroup, editGroup]),
@@ -1814,7 +2087,8 @@ function syncTabBar(stateNow) {
   const receipts = Array.isArray(qb.receipts) ? qb.receipts : [];
   const localCount = Array.isArray(qb.aftermath?.localEntries) ? qb.aftermath.localEntries.length : 0;
   const worldCount = Array.isArray(qb.aftermath?.worldEntries) ? qb.aftermath.worldEntries.length : 0;
-  const loreCount = localCount + worldCount;
+  const travelCount = Array.isArray(qb.lore?.current?.contemporary) ? qb.lore.current.contemporary.length : 0;
+  const loreCount = localCount + worldCount + travelCount;
   const diaryCount = typeof qb.diaryCount === 'number'
     ? qb.diaryCount
     : (Array.isArray(qb.diaryEntries) ? qb.diaryEntries.length : 0);
@@ -1854,11 +2128,12 @@ function render(options = {}) {
   const activeEl = doc?.activeElement;
   const activeIsFocusInput = !!(activeEl && activeEl.classList?.contains('qh-focus-input'));
   const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input'));
+  const activeIsLoreDirInput = !!(activeEl && activeEl.classList?.contains('qh-lore-pack-input'));
 
   if (
     !options.force &&
     root.classList.contains('qh-open') &&
-    ((focusComposing && activeIsFocusInput) || (verComposing && activeIsVerInput))
+    ((focusComposing && activeIsFocusInput) || (verComposing && activeIsVerInput) || (loreDirComposing && activeIsLoreDirInput))
   ) {
     pendingDeferredRefresh = true;
     return;
@@ -1918,12 +2193,13 @@ function render(options = {}) {
 
   let selStart = null;
   let selEnd = null;
-  if ((activeIsFocusInput || activeIsVerInput) && !options.skipInputRestore) {
+  if ((activeIsFocusInput || activeIsVerInput || activeIsLoreDirInput) && !options.skipInputRestore) {
     try {
       selStart = activeEl.selectionStart;
       selEnd = activeEl.selectionEnd;
       if (activeIsFocusInput) ui.focusDraftText = activeEl.value;
       if (activeIsVerInput) ui.verDraftText = activeEl.value;
+      if (activeIsLoreDirInput) ui.lorePackDraftDir = activeEl.value;
     } catch {
       /* 忽略 */
     }
@@ -1975,13 +2251,35 @@ function render(options = {}) {
     const regionDisplay = qb.regionName || qb.boardRegionName || '未识别区域';
 
     if (ui.activeTab === 'lore') {
+      const imgApi = getImageManager();
+      if (imgApi.getConfig().dir && imgApi.getStatus().state === 'idle') {
+        void imgApi.ensureLoaded();
+      }
       view = renderLoreView(qb, {
         regionDisplay,
+        selectedRegionKey: ui.selectedLoreRegion,
+        archiveOpen: ui.loreArchiveOpen,
         editMode: ui.questEditRewards,
         confirmDeleteTrait: ui.confirmDeleteTrait,
+        confirmDeleteLore: ui.confirmDeleteLore,
+        editingLoreImageKey: ui.editingLoreImageKey,
         compact,
+        imageApi: imgApi,
+        onSelectRegion: (regionKey) => {
+          ui.selectedLoreRegion = regionKey || '';
+          ui.loreArchiveOpen = false;
+          ui.confirmDeleteTrait = '';
+          ui.confirmDeleteLore = '';
+          ui.editingLoreImageKey = '';
+          render({ resetScroll: true });
+        },
+        onToggleArchive: (open) => {
+          ui.loreArchiveOpen = !!open;
+          render();
+        },
         onToggleConfirm: (uid) => {
           ui.confirmDeleteTrait = uid;
+          ui.confirmDeleteLore = '';
           render();
         },
         onDeleteTrait: (entry) => run(
@@ -1994,6 +2292,47 @@ function render(options = {}) {
             },
           },
         ),
+        onToggleConfirmLore: (uid) => {
+          ui.confirmDeleteLore = uid;
+          ui.confirmDeleteTrait = '';
+          render();
+        },
+        onDeleteLoreNote: (note) => run(
+          '已删除该条见闻',
+          (s) => deleteLoreNote(s, note.rawKey, note.index),
+          {
+            redraw: true,
+            after: () => {
+              ui.confirmDeleteLore = '';
+            },
+          },
+        ),
+        onToggleEditLoreImage: (key) => {
+          ui.editingLoreImageKey = key || '';
+          render();
+        },
+        onSaveLoreImage: (note, rawRef) => {
+          const res = imgApi.attach({
+            region: note.regionName,
+            date: note.date,
+            title: note.title,
+            ref: rawRef,
+          });
+          if (!res.ok) {
+            const msgMap = {
+              'base64-forbidden': '禁止粘贴 Base64/data: 图片，请填入图包相对路径或 https:// 链接',
+              'unsupported-scheme': '仅支持图包相对路径或 http(s) 图片链接',
+              'too-long': '图片链接过长（上限 512 字符）',
+              'invalid-relative-path': '相对路径格式无效，请勿包含 .. 或非法字符',
+            };
+            toast(msgMap[res.reason] || '图片链接格式无效', 'err');
+            return;
+          }
+          ui.editingLoreImageKey = '';
+          toast(res.ref ? '已保存见闻贴图（零 Token，不占上下文）' : '已清除该条见闻贴图', 'ok');
+          render();
+        },
+        onOpenLightbox: (payload) => openLightbox(payload),
       });
     } else if (ui.activeTab === 'diary') {
       view = renderDiaryView(qb, {
@@ -2050,6 +2389,14 @@ function render(options = {}) {
       host.safeFocus(nextVer);
       if (typeof selStart === 'number' && typeof selEnd === 'number') {
         try { nextVer.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
+      }
+    }
+  } else if (activeIsLoreDirInput && !options.skipInputRestore) {
+    const nextDir = root.querySelector('.qh-lore-pack-input');
+    if (nextDir && typeof nextDir.focus === 'function') {
+      host.safeFocus(nextDir);
+      if (typeof selStart === 'number' && typeof selEnd === 'number') {
+        try { nextDir.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
       }
     }
   }
@@ -2241,7 +2588,32 @@ function buildShell() {
   room.append(bookFrame);
 
   const toastNode = el('div', 'qh-toast');
-  shell.append(backdrop, room, toastNode);
+  const lightbox = el(
+    'div',
+    'qh-lightbox',
+    [
+      el('div', 'qh-lightbox-card', [
+        el(
+          'button',
+          'qh-lightbox-close',
+          '✕',
+          { type: 'button', 'aria-label': '关闭大图预览' },
+          { click: () => closeLightbox() },
+        ),
+        el('div', 'qh-lightbox-media', [
+          el('img', 'qh-lightbox-img', null, { alt: '', decoding: 'async', referrerpolicy: 'no-referrer' }),
+        ]),
+        el('div', 'qh-lightbox-caption', [
+          el('div', 'qh-lightbox-title', ''),
+          el('div', 'qh-lightbox-sub', ''),
+          el('p', 'qh-lightbox-body', ''),
+        ]),
+      ], null, { click: (e) => e.stopPropagation() }),
+    ],
+    { hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': '图片预览' },
+    { click: () => closeLightbox() },
+  );
+  shell.append(backdrop, room, lightbox, toastNode);
   return shell;
 }
 
@@ -2297,6 +2669,11 @@ app = {
     clearReceiptRetry();
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.editingLoreImageKey = '';
+    ui.lorePackDraftDir = null;
+    ui.lorePackDiagText = '';
+    closeLightbox();
     ui.entryMode = readEntryMode(host.readStorage);
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
@@ -2338,16 +2715,24 @@ app = {
   close(closeOpts = {}) {
     if (!root || !root.classList.contains('qh-open') || root.classList.contains('qh-closing')) return;
     ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.editingLoreImageKey = '';
+    closeLightbox();
     const finish = () => {
       cancelClose();
       ui.questEditRewards = false;
       ui.confirmDeleteTrait = '';
+      ui.confirmDeleteLore = '';
+      ui.editingLoreImageKey = '';
+      ui.lorePackDraftDir = null;
+      ui.lorePackDiagText = '';
       ui.focusExpanded = false;
       ui.focusDraftText = null;
       ui.focusDraftMode = null;
       ui.verDraftText = null;
       focusComposing = false;
       verComposing = false;
+      loreDirComposing = false;
       pendingDeferredRefresh = false;
       clearReceiptRetry();
       root.classList.remove('qh-open');
@@ -2395,6 +2780,12 @@ app = {
     if (toastEl) toastEl.className = 'qh-toast';
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.editingLoreImageKey = '';
+    ui.lorePackDraftDir = null;
+    ui.lorePackDiagText = '';
+    loreDirComposing = false;
+    closeLightbox();
     ui.focusExpanded = false;
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
@@ -2415,8 +2806,16 @@ app = {
     ui.mobileExpandedQuestKey = '';
     ui.selectedDiaryIndex = -1;
     ui.mobileDiaryIndexOpen = false;
+    ui.selectedLoreRegion = '';
+    ui.loreArchiveOpen = false;
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.editingLoreImageKey = '';
+    ui.lorePackDraftDir = null;
+    ui.lorePackDiagText = '';
+    loreDirComposing = false;
+    closeLightbox();
     ui.focusExpanded = false;
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
@@ -2471,6 +2870,10 @@ export function mount(options = {}) {
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && root && root.classList.contains('qh-open')) {
+        if (lightboxOpen) {
+          closeLightbox();
+          return;
+        }
         if (ui.focusExpanded) {
           resetTransientFocusUi({ focusToggle: true });
           return;
@@ -2484,8 +2887,10 @@ export function mount(options = {}) {
           }
           return;
         }
-        if (ui.confirmDeleteTrait) {
+        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.editingLoreImageKey) {
           ui.confirmDeleteTrait = '';
+          ui.confirmDeleteLore = '';
+          ui.editingLoreImageKey = '';
           render();
           return;
         }

@@ -282,19 +282,247 @@ function renderAftermathEntry(entry, kind, { editMode, confirmDeleteTrait, onTog
   return item;
 }
 
-/** 渲染「风物志」双页（PC：左页本区风物 / 右页世界余波剪报；Mobile：纵向叠排）。 */
+const LORE_CAT_CLASS = {
+  风貌: 'is-cat-fengmao',
+  食宿: 'is-cat-shisu',
+  民风: 'is-cat-minfeng',
+  奇闻: 'is-cat-qiwen',
+  人情: 'is-cat-renqing',
+};
+
+function loreEraStampText(note) {
+  if (note.layer === 'past') {
+    return note.crossEra ? '旧纪元 · 历史' : `${Math.max(1, note.yearsAbs || 15)} 年前 · 历史`;
+  }
+  if (note.layer === 'future') {
+    return `${Math.max(1, note.yearsAbs || 15)} 年后 · 未来`;
+  }
+  if (note.layer === 'undated') return '未注年份';
+  return '';
+}
+
+function createSafeImg(url, alt, className, onFail) {
+  const img = document.createElement('img');
+  img.className = className;
+  img.alt = alt || '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => {
+    onFail?.();
+  });
+  img.src = url;
+  return img;
+}
+
+/** 渲染单条旅途见闻手账卡（支持 5 类墨印、时代戳、无图 100% 隐身缩略图、修改模式删除与贴图）。 */
+function renderTravelNoteCard(
+  note,
+  {
+    editMode = false,
+    confirmDeleteLore = '',
+    editingLoreImageKey = '',
+    imageApi = null,
+    onToggleConfirmLore,
+    onDeleteLoreNote,
+    onToggleEditLoreImage,
+    onSaveLoreImage,
+    onOpenLightbox,
+  } = {},
+) {
+  const noteUid = `lore:${note.rawKey}:${note.index}:${note.date}:${note.title}`;
+  const imgKey = `${note.regionName}|${note.date}|${note.title}`;
+  const confirming = !!(editMode && confirmDeleteLore === noteUid);
+  const editingImg = !!(editMode && editingLoreImageKey === imgKey);
+  const catCls = LORE_CAT_CLASS[note.category] || 'is-cat-fengmao';
+  const eraCls = note.layer === 'past'
+    ? ' is-era-past'
+    : (note.layer === 'future' ? ' is-era-future' : (note.layer === 'undated' ? ' is-era-undated' : ''));
+  const eraStamp = loreEraStampText(note);
+  const resolvedImg = imageApi?.resolveNoteImage?.({
+    region: note.regionName,
+    date: note.date,
+    title: note.title,
+    category: note.category,
+  }) || null;
+
+  const card = el('article', `qh-travel-card${eraCls}${confirming ? ' is-confirming' : ''}`);
+  const head = el('div', 'qh-travel-head');
+  const metaLeft = el('div', 'qh-travel-seals', [
+    el('span', `qh-cat-seal ${catCls}`, note.category || '风貌'),
+    eraStamp ? el('span', `qh-era-stamp${eraCls}`, eraStamp) : null,
+  ]);
+  const metaRight = el('div', 'qh-travel-head-right');
+  if (note.date) {
+    metaRight.append(el('span', 'qh-travel-date', note.date));
+  }
+  if (editMode) {
+    const acts = el('div', 'qh-trait-actions');
+    if (confirming) {
+      acts.append(
+        el(
+          'button',
+          'qh-trait-btn is-confirm',
+          '确认删除',
+          { type: 'button' },
+          { click: () => onDeleteLoreNote?.(note) },
+        ),
+        el(
+          'button',
+          'qh-trait-btn is-cancel',
+          '取消',
+          { type: 'button' },
+          { click: () => onToggleConfirmLore?.('') },
+        ),
+      );
+    } else {
+      const existingRef = imageApi?.getCustomRef?.({
+        region: note.regionName,
+        date: note.date,
+        title: note.title,
+      }) || '';
+      acts.append(
+        el(
+          'button',
+          'qh-trait-btn',
+          existingRef ? '改图' : '贴图',
+          { type: 'button' },
+          { click: () => onToggleEditLoreImage?.(editingImg ? '' : imgKey) },
+        ),
+        el(
+          'button',
+          'qh-trait-btn is-delete',
+          '删除',
+          { type: 'button' },
+          { click: () => onToggleConfirmLore?.(noteUid) },
+        ),
+      );
+    }
+    metaRight.append(acts);
+  }
+  head.append(metaLeft, metaRight);
+  card.append(head);
+
+  if (note.title) {
+    card.append(el('h3', 'qh-travel-title', note.title));
+  }
+
+  const bodyRow = el('div', 'qh-travel-body-row' + (resolvedImg ? ' has-photo' : ''));
+  if (note.body) {
+    bodyRow.append(el('p', 'qh-travel-body', note.body));
+  }
+  if (resolvedImg && resolvedImg.src) {
+    const photoBtn = el(
+      'button',
+      'qh-travel-photo-btn',
+      null,
+      { type: 'button', title: '点击查看大图' },
+      {
+        click: () => onOpenLightbox?.({
+          src: resolvedImg.src,
+          title: note.title || note.regionName,
+          subtitle: [note.regionName, note.category, note.date].filter(Boolean).join(' · '),
+          body: note.body || '',
+        }),
+      },
+    );
+    const imgEl = createSafeImg(
+      resolvedImg.thumb || resolvedImg.src,
+      note.title || note.regionName,
+      'qh-travel-photo-img',
+      () => {
+        imageApi?.markFailed?.(resolvedImg.src);
+        photoBtn.remove();
+        bodyRow.classList.remove('has-photo');
+      },
+    );
+    photoBtn.append(imgEl);
+    bodyRow.append(photoBtn);
+  }
+  card.append(bodyRow);
+
+  if (editingImg) {
+    const currentRef = imageApi?.getCustomRef?.({
+      region: note.regionName,
+      date: note.date,
+      title: note.title,
+    }) || '';
+    const input = el('input', 'qh-lore-img-input', null, {
+      type: 'text',
+      value: currentRef,
+      placeholder: '填图包相对路径（如 风车镇-食宿.webp）或 https:// 链接，留空清除',
+    });
+    const editor = el('div', 'qh-lore-img-editor', [
+      input,
+      el('div', 'qh-lore-img-editor-acts', [
+        el(
+          'button',
+          'qh-trait-btn is-confirm',
+          '保存贴图',
+          { type: 'button' },
+          { click: () => onSaveLoreImage?.(note, input.value) },
+        ),
+        el(
+          'button',
+          'qh-trait-btn is-cancel',
+          '取消',
+          { type: 'button' },
+          { click: () => onToggleEditLoreImage?.('') },
+        ),
+      ]),
+    ]);
+    card.append(editor);
+  }
+
+  return card;
+}
+
+/** 渲染「风物志」双页（PC：左页城邦现状+当代见闻+异时旧卷 / 右页世界剪报+旅途足迹时间轴；Mobile：纵向叠排）。 */
 export function renderLoreView(
   qb,
   {
     regionDisplay = '未识别区域',
+    selectedRegionKey = '',
+    archiveOpen = false,
     editMode = false,
     confirmDeleteTrait = '',
+    confirmDeleteLore = '',
+    editingLoreImageKey = '',
     compact = false,
+    imageApi = null,
+    onSelectRegion,
+    onToggleArchive,
     onToggleConfirm,
     onDeleteTrait,
+    onToggleConfirmLore,
+    onDeleteLoreNote,
+    onToggleEditLoreImage,
+    onSaveLoreImage,
+    onOpenLightbox,
   } = {},
 ) {
-  const localEntries = Array.isArray(qb?.aftermath?.localEntries) ? qb.aftermath.localEntries : [];
+  const loreState = qb?.lore || null;
+  const allRegions = Array.isArray(loreState?.regions) ? loreState.regions : [];
+  const currentGroup = loreState?.current || {
+    regionKey: regionDisplay,
+    regionName: regionDisplay,
+    isCurrent: true,
+    lastVisitDay: '',
+    notes: [],
+    contemporary: [],
+    archived: [],
+    aftermathEntries: Array.isArray(qb?.aftermath?.localEntries) ? qb.aftermath.localEntries : [],
+    aftermathCount: Array.isArray(qb?.aftermath?.localEntries) ? qb.aftermath.localEntries.length : 0,
+  };
+  const activeRegion = (selectedRegionKey && allRegions.find((r) => r.regionKey === selectedRegionKey)) || currentGroup;
+  const activeName = activeRegion.regionName || regionDisplay;
+  const viewingOther = !activeRegion.isCurrent && !!currentGroup.regionName;
+
+  const localEntries = activeRegion.isCurrent
+    ? (Array.isArray(qb?.aftermath?.localEntries) ? qb.aftermath.localEntries : [])
+    : (Array.isArray(activeRegion.aftermathEntries) ? activeRegion.aftermathEntries : []);
+  const contemporaryNotes = Array.isArray(activeRegion.contemporary) ? activeRegion.contemporary : [];
+  const archivedNotes = Array.isArray(activeRegion.archived) ? activeRegion.archived : [];
   const worldEntries = Array.isArray(qb?.aftermath?.worldEntries) ? qb.aftermath.worldEntries : [];
 
   const buildLocalSection = () => {
@@ -302,33 +530,83 @@ export function renderLoreView(
     const temp = localEntries.filter((e) => e.isTemp);
     const section = el('div', 'qh-lore-section');
 
+    if (viewingOther) {
+      section.append(
+        el('div', 'qh-lore-revisit-bar', [
+          el('span', 'qh-lore-revisit-text', `正在回看旧地「${activeName}」档案`),
+          el(
+            'button',
+            'qh-lore-back-btn',
+            `↩ 返回当前所在（${currentGroup.regionName}）`,
+            { type: 'button' },
+            { click: () => onSelectRegion?.('') },
+          ),
+        ]),
+      );
+    }
+
+    const totalBadgeCount = localEntries.length + contemporaryNotes.length + archivedNotes.length;
     const head = el('div', 'qh-sheet-head', [
       el('div', 'qh-sheet-head-main', [
-        el('div', 'qh-sheet-kicker', 'LOCAL CHRONICLE · 本区风物'),
-        el('h2', 'qh-sheet-title', `${regionDisplay} · 城邦见闻`),
+        el('div', 'qh-sheet-kicker', viewingOther ? 'ARCHIVE CHRONICLE · 旧地风物' : 'LOCAL CHRONICLE · 本区风物'),
+        el('h2', 'qh-sheet-title', `${activeName} · 城邦见闻`),
       ]),
       el('div', 'qh-sheet-head-right', [
-        el('span', 'qh-sheet-badge', `${localEntries.length} 条`),
+        el('span', 'qh-sheet-badge', `${totalBadgeCount} 条`),
         editMode ? el('span', 'qh-sheet-badge is-edit', '修改模式') : null,
       ]),
     ]);
     section.append(head);
 
-    if (localEntries.length === 0) {
-      section.append(
-        el('div', 'qh-parchment-empty', [
-          el('div', 'qh-parchment-empty-seal', '风'),
-          el('div', 'qh-parchment-empty-title', '当前区域还没有风物记录'),
-          el(
-            'p',
-            'qh-parchment-empty-desc',
-            '随本区委托推进、庆典异动或局势演化，常驻城邦印象与限时事件便签会自动记录在这里。',
-          ),
-        ]),
+    // 城邦封面明信片横幅（无图 100% 隐身；加载失败立刻整块移除）
+    const coverHit = imageApi?.resolveCover?.(activeName) || null;
+    if (coverHit && coverHit.src) {
+      const coverWrap = el(
+        'button',
+        'qh-lore-cover',
+        null,
+        { type: 'button', title: `点击查看「${activeName}」大图` },
+        {
+          click: () => onOpenLightbox?.({
+            src: coverHit.src,
+            title: activeName,
+            subtitle: activeRegion.lastVisitDay ? `最近到访 · ${activeRegion.lastVisitDay}` : '城邦风貌',
+            body: '',
+          }),
+        },
       );
-      return section;
+      const coverImg = createSafeImg(coverHit.thumb || coverHit.src, activeName, 'qh-lore-cover-img', () => {
+        imageApi?.markFailed?.(coverHit.src);
+        coverWrap.remove();
+      });
+      coverWrap.append(coverImg, el('span', 'qh-lore-cover-caption', activeName));
+      section.append(coverWrap);
     }
 
+    // 1) 当代旅途见闻（第一人称随笔）
+    if (contemporaryNotes.length > 0) {
+      const maxContemp = loreState?.maxContemporary || 4;
+      section.append(el('div', 'qh-subhead', `旅途见闻（${contemporaryNotes.length}/${maxContemp}）`));
+      const noteList = el('div', 'qh-travel-list');
+      contemporaryNotes.forEach((note) => {
+        noteList.append(
+          renderTravelNoteCard(note, {
+            editMode,
+            confirmDeleteLore,
+            editingLoreImageKey,
+            imageApi,
+            onToggleConfirmLore,
+            onDeleteLoreNote,
+            onToggleEditLoreImage,
+            onSaveLoreImage,
+            onOpenLightbox,
+          }),
+        );
+      });
+      section.append(noteList);
+    }
+
+    // 2) 限时与常驻地区现状词条
     if (temp.length > 0) {
       section.append(el('div', 'qh-subhead', `限时活动与近期异动（${temp.length}）`));
       const tempList = el('div', 'qh-lore-list');
@@ -346,7 +624,7 @@ export function renderLoreView(
     }
 
     if (perm.length > 0) {
-      section.append(el('div', 'qh-subhead', `地区常驻词条与余波（${perm.length}）`));
+      section.append(el('div', 'qh-subhead', `地区现状与余波（${perm.length}）`));
       const permList = el('div', 'qh-lore-list');
       perm.forEach((entry) => {
         permList.append(
@@ -361,11 +639,64 @@ export function renderLoreView(
       section.append(permList);
     }
 
+    // 3) 底部可折叠跨时代旧卷（折叠时不创建任何 <img> DOM）
+    if (archivedNotes.length > 0) {
+      const archiveWrap = el('div', 'qh-lore-archive-box');
+      archiveWrap.append(
+        el(
+          'button',
+          'qh-lore-archive-toggle' + (archiveOpen ? ' is-open' : ''),
+          [
+            el('span', 'qh-lore-archive-label', `跨时代旧卷（${archivedNotes.length} 条）`),
+            el('span', 'qh-lore-archive-arrow', archiveOpen ? '收起 ▴' : '展开 ▾'),
+          ],
+          { type: 'button', 'aria-expanded': archiveOpen ? 'true' : 'false' },
+          { click: () => onToggleArchive?.(!archiveOpen) },
+        ),
+      );
+      if (archiveOpen) {
+        const archList = el('div', 'qh-travel-list qh-travel-list--archived');
+        archivedNotes.forEach((note) => {
+          archList.append(
+            renderTravelNoteCard(note, {
+              editMode,
+              confirmDeleteLore,
+              editingLoreImageKey,
+              imageApi,
+              onToggleConfirmLore,
+              onDeleteLoreNote,
+              onToggleEditLoreImage,
+              onSaveLoreImage,
+              onOpenLightbox,
+            }),
+          );
+        });
+        archiveWrap.append(archList);
+      }
+      section.append(archiveWrap);
+    }
+
+    if (localEntries.length === 0 && contemporaryNotes.length === 0 && archivedNotes.length === 0) {
+      section.append(
+        el('div', 'qh-parchment-empty', [
+          el('div', 'qh-parchment-empty-seal', '风'),
+          el('div', 'qh-parchment-empty-title', '当前区域还没有风物与见闻记录'),
+          el(
+            'p',
+            'qh-parchment-empty-desc',
+            '随旅途停留体验与局势演化，城邦第一人称见闻、常驻现状与限时活动都会陆续记在这里。',
+          ),
+        ]),
+      );
+    }
+
     return section;
   };
 
-  const buildWorldSection = () => {
+  const buildWorldAndFootprintSection = () => {
     const section = el('div', 'qh-lore-section');
+
+    // 上半区：全大陆重大余波（世界剪报）
     section.append(
       el('div', 'qh-sheet-head', [
         el('div', 'qh-sheet-head-main', [
@@ -378,45 +709,97 @@ export function renderLoreView(
 
     if (worldEntries.length === 0) {
       section.append(
-        el('div', 'qh-parchment-empty', [
-          el('div', 'qh-parchment-empty-seal is-world', '闻'),
-          el('div', 'qh-parchment-empty-title', '目前还没有世界级重大剪报'),
-          el(
-            'p',
-            'qh-parchment-empty-desc',
-            '跨越区域的重大战役、势力更迭与深远余波，会以剪报快讯的形式保存在右侧。',
-          ),
-        ]),
+        el(
+          'div',
+          'qh-world-empty-bar',
+          '暂无全大陆级重大剪报，跨区战役与势力更迭后会在此留档。',
+        ),
       );
-      return section;
+    } else {
+      const list = el('div', 'qh-clipping-list');
+      worldEntries.forEach((entry) => {
+        list.append(
+          renderAftermathEntry(entry, 'world', {
+            editMode,
+            confirmDeleteTrait,
+            onToggleConfirm,
+            onDeleteTrait,
+          }),
+        );
+      });
+      section.append(list);
     }
 
-    const list = el('div', 'qh-clipping-list');
-    worldEntries.forEach((entry) => {
-      list.append(
-        renderAftermathEntry(entry, 'world', {
-          editMode,
-          confirmDeleteTrait,
-          onToggleConfirm,
-          onDeleteTrait,
-        }),
+    // 下半区：旅途足迹纵向手账站牌时间轴
+    const footHead = el('div', 'qh-sheet-head qh-sheet-head--footprint', [
+      el('div', 'qh-sheet-head-main', [
+        el('div', 'qh-sheet-kicker', 'TRAVEL FOOTPRINTS · 旅途足迹'),
+        el('h2', 'qh-sheet-title', '城邦行记站牌'),
+      ]),
+      el('span', 'qh-sheet-badge', `${allRegions.length} 城`),
+    ]);
+    section.append(footHead);
+
+    if (allRegions.length === 0) {
+      section.append(
+        el(
+          'div',
+          'qh-world-empty-bar',
+          '踏足不同城镇后，足迹站牌会按时间顺序串连，方便随时点击翻阅旧地见闻。',
+        ),
       );
-    });
-    section.append(list);
+    } else {
+      const timeline = el('div', 'qh-footprint-timeline');
+      allRegions.forEach((reg) => {
+        const isSelected = reg.regionKey === activeRegion.regionKey;
+        const statsBits = [];
+        if (reg.notes.length > 0) statsBits.push(`见闻 ${reg.notes.length}`);
+        if (reg.aftermathCount > 0) statsBits.push(`现状 ${reg.aftermathCount}`);
+        if (!statsBits.length) statsBits.push('已到访');
+        const station = el(
+          'button',
+          'qh-footprint-station' + (reg.isCurrent ? ' is-current' : '') + (isSelected ? ' is-selected' : ''),
+          [
+            el('span', 'qh-footprint-dot', null, { 'aria-hidden': 'true' }),
+            el('div', 'qh-footprint-card', [
+              el('div', 'qh-footprint-top', [
+                el('span', 'qh-footprint-name', reg.regionName),
+                reg.isCurrent ? el('span', 'qh-footprint-here', '当前驻地') : null,
+              ]),
+              el('div', 'qh-footprint-meta', [
+                reg.lastVisitDay ? el('span', 'qh-footprint-day', reg.lastVisitDay) : null,
+                el('span', 'qh-footprint-counts', statsBits.join(' · ')),
+              ]),
+            ]),
+          ],
+          {
+            type: 'button',
+            'data-lore-region': reg.regionKey,
+            'aria-pressed': isSelected ? 'true' : 'false',
+          },
+          {
+            click: () => onSelectRegion?.(reg.isCurrent ? '' : reg.regionKey),
+          },
+        );
+        timeline.append(station);
+      });
+      section.append(timeline);
+    }
+
     return section;
   };
 
   if (compact) {
     return el('div', 'qh-mobile-scroll qh-pocket-lore', [
       buildLocalSection(),
-      buildWorldSection(),
+      buildWorldAndFootprintSection(),
     ]);
   }
 
   return el('div', 'qh-spread qh-spread--lore', [
     el('section', 'qh-page-sheet qh-page-left', [buildLocalSection()]),
     el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
-    el('section', 'qh-page-sheet qh-page-right', [buildWorldSection()]),
+    el('section', 'qh-page-sheet qh-page-right', [buildWorldAndFootprintSection()]),
   ]);
 }
 

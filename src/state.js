@@ -770,6 +770,7 @@ export function parseLoreState(board, currentDay, currentRegion, aftermathRoot =
       notes: [],
       contemporary: [],
       archived: [],
+      aftermathEntries: [],
       aftermathCount: 0,
     };
     byRegion.set(group.regionKey, group);
@@ -832,13 +833,34 @@ export function parseLoreState(board, currentDay, currentRegion, aftermathRoot =
     }
   }
 
+  const maxAftermath = DATA.questBoard.maxAftermathPerScope || 3;
+  const maxTempAftermath = DATA.questBoard.maxTempAftermathPerScope || 2;
   for (const [k, v] of Object.entries(aftermathRoot || {})) {
     const kk = safeStr(k).trim();
     if (!kk || kk === '世界') continue;
     const group = ensureGroup(kk);
     if (!group) continue;
     const list = Array.isArray(v) ? v : (typeof v === 'string' ? [v] : []);
-    group.aftermathCount += list.filter((s) => typeof s === 'string' && !parseAftermathEntry(s, currentDay).expired).length;
+    list.forEach((s, idx) => {
+      if (typeof s !== 'string') return;
+      const parsed = parseAftermathEntry(s, currentDay);
+      if (parsed.text && !parsed.expired) {
+        group.aftermathEntries.push({ key: k, index: idx, ...parsed });
+      }
+    });
+  }
+  for (const group of byRegion.values()) {
+    if (group.aftermathEntries.length) {
+      const permIdx = [];
+      const tempIdx = [];
+      group.aftermathEntries.forEach((e, i) => {
+        if (e.isTemp) tempIdx.push(i);
+        else permIdx.push(i);
+      });
+      const keep = new Set([...permIdx.slice(-maxAftermath), ...tempIdx.slice(-maxTempAftermath)]);
+      group.aftermathEntries = group.aftermathEntries.filter((_, i) => keep.has(i));
+    }
+    group.aftermathCount = group.aftermathEntries.length;
   }
 
   const regions = Array.from(byRegion.values()).sort((a, b) => {
@@ -866,6 +888,7 @@ export function parseLoreState(board, currentDay, currentRegion, aftermathRoot =
       notes: [],
       contemporary: [],
       archived: [],
+      aftermathEntries: [],
       aftermathCount: 0,
     },
     regions,
