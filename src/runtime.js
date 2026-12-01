@@ -586,6 +586,7 @@ export function start() {
       chatCount: curCount,
       chat: chatSnapshot,
       geoData: readHostGeoData(),
+      eventHooks: readHostEventHooks(),
     })) {
       refreshOpenPanel();
       return;
@@ -604,6 +605,7 @@ export function start() {
             chatCount: liveCount,
             chat: liveChat,
             geoData: readHostGeoData(),
+            eventHooks: readHostEventHooks(),
           });
         },
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },

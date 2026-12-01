@@ -27,7 +27,10 @@
 ```ejs
 <%_
 if (typeof setvar === 'function' && typeof getvar === 'function') {
-  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
   setvar('qa_event_hooks', {
     ...prev,
     'my_event_id': {
@@ -49,8 +52,8 @@ _%>
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `active` | `boolean` | 是 | `false` | 必须严格为 `true` 才生效；事件结束时设为 `false` 即可撤下 |
-| `title` | `string` | 是 | `''` | 面板展示标题与提示词引用名（不含后台标签） |
-| `stage` | `string` | 否 | `''` | 当前阶段名称（显示在面板进展与引导区，也参与随机骨架的确定性种子） |
+| `title` | `string` | 是 | `''` | 面板展示标题与提示词引用名（不含后台标签，超出 60 字自动截断） |
+| `stage` | `string` | 否 | `''` | 当前阶段名称（显示在面板进展与引导区，也参与随机骨架的确定性种子，超出 40 字自动截断） |
 | `summary` | `string` | 否 | 默认说明 | 面板展示摘要。**请只写当前阶段可见表象，不要写入后续剧透或幕后真相** |
 | `category` | `string` | 否 | `'剧情任务'` | 面板归类：`剧情任务` / `本地主线` / `支线任务` |
 | `rank` | `string` | 否 | `'事件链'` | 可填 `D`/`C`/`B`/`A`/`S`，不填时面板仅显示紫色「事件链」徽章 |
@@ -73,7 +76,16 @@ _%>
 ```ejs
 <%_
 if (typeof setvar === 'function' && typeof getvar === 'function') {
-  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  // 以下三行仅为示例占位，请替换为你的事件链实际信号判断
+  let sd = getvar('stat_data', { defaults: {} }) || {};
+  if (typeof sd === 'string') { try { sd = JSON.parse(sd); } catch { sd = {}; } }
+  const signals = Array.isArray(sd?.事件?.信号) ? sd.事件.信号 : [];
+  const SIG_STARTED = '斯芬克斯已触发', SIG_DONE = '斯芬克斯已完成';
+
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
   setvar('qa_event_hooks', {
     ...prev,
     'sphinx_side': {
@@ -94,7 +106,10 @@ _%>
 ```ejs
 <%_
 if (typeof setvar === 'function' && typeof getvar === 'function') {
-  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
   setvar('qa_event_hooks', {
     ...prev,
     'guild_fraud_arc': {
@@ -115,8 +130,12 @@ _%>
 ```ejs
 <%_
 if (typeof setvar === 'function' && typeof getvar === 'function') {
-  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
-  const sd = getvar('stat_data') || {};
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
+  let sd = getvar('stat_data', { defaults: {} }) || {};
+  if (typeof sd === 'string') { try { sd = JSON.parse(sd); } catch { sd = {}; } }
   const startDay = sd?.事件?.锈钟?.开始日 || sd?.世界?.时间 || '';
   setvar('qa_event_hooks', {
     ...prev,
@@ -146,7 +165,14 @@ _%>
 ```ejs
 <%_
 if (typeof setvar === 'function' && typeof getvar === 'function') {
-  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  // 以下两行仅为示例占位，请替换为你的事件链阶段条件
+  const isEventClosed = false;
+  const isClimax = true;
+
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
   setvar('qa_event_hooks', {
     ...prev,
     'frost_finale': {

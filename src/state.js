@@ -1651,6 +1651,8 @@ export function questBoardState(stat, current = {}) {
       existing.isEventChain = true;
       existing.accepted = true;
       existing.fromFormalOnly = true;
+      existing.staleRegion = false;
+      existing.intent = false;
       if (mainEventStage) {
         existing.eventStage = mainEventStage;
         if (!existing.progress) existing.progress = `当前阶段：${mainEventStage}`;
@@ -1750,6 +1752,8 @@ export function questBoardState(stat, current = {}) {
         existing.isEventChain = true;
         existing.accepted = true;
         existing.fromFormalOnly = true;
+        existing.staleRegion = false;
+        existing.intent = false;
         if (hookStage) {
           existing.eventStage = hookStage;
           if (isSyntheticMain || !existing.progress) existing.progress = `当前阶段：${hookStage}`;

@@ -1143,9 +1143,38 @@ function isValidDirectorLead(lead) {
   return !!text(lead['引信'] || lead['内容'] || lead['矛盾'] || lead['异常']).trim();
 }
 
-function isMainEventYielding(stat) {
+function parseHookMap(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+}
+
+/** 原版主线事件进行中或任意活跃 qa_event_hooks 声明 yieldMainBoard 时暂缓导演引信过期销毁（短事件期保护，超长事件结束后按原绝对窗口自然淡出）。 */
+function isMainEventYielding(stat, current = {}) {
   const ev = obj(obj(stat)['事件']);
-  return ev['开启'] === true && ev['结束'] !== true;
+  if (ev['开启'] === true && ev['结束'] !== true) return true;
+  const hooks = parseHookMap(current?.eventHooks) || parseHookMap(boardNode(stat)['事件链配置']);
+  if (!hooks) return false;
+  const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  let count = 0;
+  for (const [rawId, cfg] of Object.entries(hooks)) {
+    if (count >= 8) break;
+    const hookId = text(rawId).trim();
+    if (!hookId || unsafeKeys.has(hookId)) continue;
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+    const title = text(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim();
+    if (!title) continue;
+    count += 1;
+    if (cfg.yieldMainBoard === true) return true;
+  }
+  return false;
 }
 
 /** 导演状态队列里是否存在已超过过期消息数窗口或空壳/畸形待清理的节点。 */
@@ -1161,7 +1190,7 @@ export function hasExpiredDirectorLeads(stat, current = {}) {
   if (hasPendingKey && queue.length === 0) return true;
   if (queue.some((lead) => !isValidDirectorLead(lead))) return true;
   if (queue.length === 0 && cooldown <= 0) return true;
-  if (isMainEventYielding(stat)) return false;
+  if (isMainEventYielding(stat, current)) return false;
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
   if (curCount === null) return false;
@@ -1182,7 +1211,7 @@ export function sweepExpiredDirectorLeads(stat, current = {}) {
   }
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
-  const pauseExpiry = isMainEventYielding(stat);
+  const pauseExpiry = isMainEventYielding(stat, current);
   const queue = Array.isArray(director['待引爆']) ? director['待引爆'] : [];
   const kept = queue.filter((lead) => isValidDirectorLead(lead) && (pauseExpiry || curCount === null || !isDirectorLeadExpired(lead, curCount)));
   const cooldown = Math.max(0, Math.floor(Number(director['余震冷却']) || 0));
@@ -2209,7 +2238,7 @@ export function refineProvinceRegion(stat, { geoData = null } = {}) {
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -2221,7 +2250,7 @@ export function hasPendingMaintenance(
   if (hasLoreMaintenance(stat, { chat, historyStats })) return true;
   if (hasExpiredAftermath(stat)) return true;
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
-  if (hasExpiredDirectorLeads(stat, { chatCount, chat })) return true;
+  if (hasExpiredDirectorLeads(stat, { chatCount, chat, eventHooks })) return true;
   if (hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant })) return true;
   return false;
 }
@@ -2229,7 +2258,7 @@ export function hasPendingMaintenance(
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -2285,8 +2314,8 @@ export function maintainQuestBoard(
     cur = clearExpiredOnceFocus(cur, focusOpts).stat;
     changed = true;
   }
-  if (hasExpiredDirectorLeads(cur, { chatCount, chat })) {
-    cur = sweepExpiredDirectorLeads(cur, { chatCount, chat }).stat;
+  if (hasExpiredDirectorLeads(cur, { chatCount, chat, eventHooks })) {
+    cur = sweepExpiredDirectorLeads(cur, { chatCount, chat, eventHooks }).stat;
     changed = true;
   }
   if (hasExpiredReceipts(cur, { chat, chatCount, lastIsAssistant })) {
