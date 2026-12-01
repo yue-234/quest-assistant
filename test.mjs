@@ -374,7 +374,7 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留剧情/已接取/
   assert.match(out, /进行中主线/);
   assert.doesNotMatch(out, /旧委托/);
   assert.match(out, /保持原 `id`\/等级\/内容\/更新日不变，不重编、不新增 `进展`/);
-  assert.match(out, /未列出的旧未接取未锁定本地任务不保留，整表 `replace` 写入 `列表`/);
+  assert.match(out, /未列出的旧未接取未锁定本地任务不保留，整个列表用 `replace` 写入 `列表`/);
   assert.match(out, /未接取时不写 `进展` 字段/);
   assert.doesNotMatch(out, /进展（接取后演进填写）/);
   assert.match(out, /OTHER SPECIFIC REQUIREMENTS/);
@@ -1271,13 +1271,13 @@ test('精确历法 31 日跨月差值、首次建板空日期与空壳板 rescan
   );
   assertCleanOutput(outShellRescan, 'shell-rescan-visit-day');
   assert.match(outShellRescan, /"op": "insert", "path": "\/事件\/任务情报板\/区域访问日", "value": \{ "白石镇": "复兴纪元488年-4月-2日" \}/);
-  assert.match(outShellRescan, /整表 `insert` 写入 `列表`/);
+  assert.match(outShellRescan, /整个列表用 `insert` 写入 `列表`/);
   const shellUpdateOut = renderEjs(shellRescanStat, {
     chat: Array.from({ length: 5 }, () => ({ mes: '' })),
     source: ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update'),
   });
   assert.match(shellUpdateOut, /列表形态：未建立/);
-  assert.match(shellUpdateOut, /整表 `insert` 写入 `列表`/);
+  assert.match(shellUpdateOut, /整个列表用 `insert` 写入 `列表`/);
 });
 
 test('parseAftermathEntry 与 deleteAftermathEntry：三色前缀与短标签兼容解析、精准删除与空节点清理', () => {
@@ -1847,7 +1847,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜数小时~7 天｜全栏原等级｜收益 2 栏）/);
-  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心仅 B 级及以上圆满结案可\+1 档，最高神话，全单成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心仅 B 级及以上圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
@@ -4610,7 +4610,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(multiLeadUpdateOut, /只要同轮包含一阶段 `假象余震` 圆满留种，`余震冷却` 统一设为 `4`/);
   assert.match(multiLeadUpdateOut, /非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）/);
   assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信/);
-  assert.doesNotMatch(multiLeadUpdateOut, /没有变动时跳过写板/);
+  assert.doesNotMatch(multiLeadUpdateOut, /没有变动（含本轮刚跨城）时跳过写入任务情报板/);
   assert.match(multiLeadUpdateOut, /因果引爆: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
   assert.match(multiLeadUpdateOut, /类别按影响范围定为 `本地主线`（3 栏）或 `剧情任务`（跨区用，6 栏）/);
   assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）/);
@@ -6709,9 +6709,9 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   const plotAdv = renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
   const updAdv = renderEjs(makeStoryStat({ day: '6月-25日', deadline: '复兴纪元488年7月5日', progressDay: '6月-20日' }), { source: wbJson.entries['1'].content });
   const plotRaceAdv = renderEjs(makeRaceStat({ day: '6月-22日', deadline: '复兴纪元488年6月28日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
-  assert.match(plotAdv, /正在等待委托方审核回信或领赏交割，跳过本条演进与失败提示/);
-  assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进、正在跨城前往目标地，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过该条演进与失败处理/);
-  assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领赏交割，跳过本条提示/);
+  assert.match(plotAdv, /正在等待委托方审核回信或领取报酬交割，跳过本条演进与失败提示/);
+  assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进、正在跨城前往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过该条演进与失败处理/);
+  assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条提示/);
   const initRaceSamples = Array.from({ length: 20 }, (_, d) => renderEjs({
     世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-6月-${d + 1}日` },
     事件: {},
@@ -7988,7 +7988,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
     '带显式公告板载体时，弱线索词不应误伤正常公开护送委托',
   );
   assert.deepEqual(
-    classifyQuestChannel('官府悬赏', '公告板悬赏，目击者称矿道外围岩甲野猪伤人', '驱赶或猎杀矿道口岩甲野猪。'),
+    classifyQuestChannel('市政悬赏', '公告板悬赏，目击者称矿道外围岩甲野猪伤人', '驱赶或猎杀矿道口岩甲野猪。'),
     { channelType: 'public', channelLabel: '公开告示' },
   );
   assert.deepEqual(
@@ -8074,7 +8074,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
   const updateSrc = dual.entries['1'].content;
   const plotOut = renderEjs(channelStat, { source: plotSrc });
   assert.doesNotMatch(plotOut, /undefined|NaN|\/事件\/任务情报板/);
-  assert.match(plotOut, /仅「公开」项可出现在公会、官府或集市公告板，「非公开」项禁止公开张贴并按引导自然引出/);
+  assert.match(plotOut, /仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出/);
   assert.match(plotOut, /\[支线\|D\|公开\|风车镇南门外\|时限3天内\] 南坡麦田驱鼠杂务/);
   assert.match(plotOut, /\[主线\|D\|非公开\|风车镇东侧橡木桶酒馆\|时限6天内\] 暗账里的假麦酒坊/);
   assert.match(plotOut, /\[主线\|C\|公开\|巴伦磨坊\|时限5天内\] 风磨工坊的铜齿轮竞标/);
@@ -8089,9 +8089,9 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
   assertCleanOutput(initOut, 'channel-init-update');
   assert.match(initOut, /公开告示用委托\/悬赏；非公开的私下托付、查证、探索或突发目击用周旋\/调查\/探索\/危机\/异象/);
   assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
-  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可/;
-  assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现渠道审校已清理的口语或半文言');
-  assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现渠道审校已清理的口语或半文言');
+  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供/;
+  assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
+  assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现审校已清理的中式古装、口语或半文言');
 
   // 4) readState 返回的任务对象携带同源 channelType / channelLabel
   const st = readState(channelStat);
