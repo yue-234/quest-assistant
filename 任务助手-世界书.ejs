@@ -8,7 +8,7 @@ const _emitUpdate = _wbRole !== 'plot';
 // 项目地址：https://github.com/yue-234/quest-assistant
 // 下面 @data 一段与 src/data.js 的 DATA 保持同一份口径。
 // @data-begin
-const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":2,"storyRaceAdvanceDays":3,"aftershockCooldown":4,"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":1,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14}};
+const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":2,"storyRaceAdvanceDays":3,"aftershockCooldown":4,"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":1,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14,"maxLorePerRegion":4,"maxLoreTotalPerRegion":12,"loreEraYears":15}};
 // @data-end
 
 const _int = (v) => { const m = String(v ?? '').replace(/[,，]/g, '').match(/-?\d+/); return m ? Number(m[0]) : 0; };
@@ -260,6 +260,17 @@ const _rawDiaryArr = _hasDiaryArr ? _qb['任务日记'] : [];
 const _maxAftermath = (_data.questBoard && Number(_data.questBoard.maxAftermathPerScope)) || 3;
 const _maxTempAftermath = (_data.questBoard && Number(_data.questBoard.maxTempAftermathPerScope)) || 2;
 const _regionRevisitDays = (_data.questBoard && Number(_data.questBoard.regionRevisitDays)) || 14;
+const _maxLorePerRegion = (_data.questBoard && Number(_data.questBoard.maxLorePerRegion)) || 4;
+const _loreEraYears = (_data.questBoard && Number(_data.questBoard.loreEraYears)) || 15;
+const _loreEraDays = _loreEraYears * 365;
+const _hasLoreRoot = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '见闻') &&
+  _qb['见闻'] &&
+  typeof _qb['见闻'] === 'object' &&
+  !Array.isArray(_qb['见闻'])
+);
+const _loreRoot = _hasLoreRoot ? _qb['见闻'] : {};
 const _hasVisitMap = !!(
   _hasQb &&
   Object.prototype.hasOwnProperty.call(_qb, '区域访问日') &&
@@ -1094,6 +1105,107 @@ const _awayDays = _curDayOrd !== null && _lastVisitOrd !== null
   ? Math.max(0, _curDayOrd - _lastVisitOrd)
   : null;
 const _visitRegionKey = _lastVisitKey || _region.name || _region.key || '当前区域';
+const _parseEraYmd = (raw) => {
+  const s = _txt(raw).trim();
+  if (
+    !s
+    || /(?:^|[^a-zA-Z0-9_])[vV]\d+\.\d+(?:\.\d+)?/.test(s)
+    || /(?:^|[^\d])-\s*\d+\s*年/.test(s)
+    || /^\s*-\d+[-/.]/.test(s)
+  ) return null;
+  const norm = _normalizeDay(s);
+  if (!norm) return null;
+  let eraRaw = '';
+  let y = 0;
+  let mo = 0;
+  let d = 0;
+  const ymd = norm.match(/^(.*?)(\d+)年-(\d{1,2})月-(\d{1,2})日$/);
+  if (ymd) {
+    eraRaw = ymd[1] || '';
+    y = Number(ymd[2]);
+    mo = Number(ymd[3]);
+    d = Number(ymd[4]);
+  } else {
+    const iso = norm.match(/^(.*?)(\d{1,6})-(\d{1,2})-(\d{1,2})$/);
+    if (!iso) return null;
+    eraRaw = iso[1] || '';
+    y = Number(iso[2]);
+    mo = Number(iso[3]);
+    d = Number(iso[4]);
+  }
+  if (/(?:^|[^\d])-\s*$/.test(eraRaw)) return null;
+  if (!_validMD(mo, d)) return null;
+  return { era: eraRaw.replace(/[\s\-·•・]+/g, ''), y, mo, d, ord: _ymdOrd(y, mo, d) };
+};
+const _curEraYmd = _parseEraYmd(_day);
+const _classifyLoreNote = (rawDate) => {
+  const noteYmd = _parseEraYmd(rawDate);
+  if (!noteYmd || !_curEraYmd) {
+    return { layer: 'undated', deltaDays: null, yearsAbs: 0, crossEra: false, isSameDay: false, shortFuture: false };
+  }
+  if (noteYmd.era && _curEraYmd.era && noteYmd.era !== _curEraYmd.era) {
+    return { layer: 'past', deltaDays: null, yearsAbs: 0, crossEra: true, isSameDay: false, shortFuture: false };
+  }
+  const deltaDays = _curEraYmd.ord - noteYmd.ord;
+  const absDays = Math.abs(deltaDays);
+  const yearsAbs = absDays >= 365 ? Math.max(1, Math.round(absDays / 365)) : 0;
+  if (absDays < _loreEraDays) {
+    return { layer: 'contemporary', deltaDays, yearsAbs, crossEra: false, isSameDay: deltaDays === 0, shortFuture: deltaDays < 0 };
+  }
+  return { layer: deltaDays > 0 ? 'past' : 'future', deltaDays, yearsAbs, crossEra: false, isSameDay: false, shortFuture: false };
+};
+const _loreItemsFromRaw = (raw) => {
+  const isRec = (it) => !!(it && typeof it === 'object' && !Array.isArray(it) && (_txt(it['标题'] || it.title).trim() || _txt(it['正文'] || it['内容'] || it.body).trim()));
+  if (Array.isArray(raw)) return raw.filter(isRec);
+  if (!raw || typeof raw !== 'object') return [];
+  if (isRec(raw)) return [raw];
+  const ks = Object.keys(raw);
+  const ordered = ks.length > 1 && ks.every((k) => /^\d+$/.test(k)) ? ks.slice().sort((a, b) => Number(a) - Number(b)) : ks;
+  return ordered.map((k) => raw[k]).filter(isRec);
+};
+const _firstSentenceClip = (text) => {
+  const s = _txt(text).replace(/[\r\n]+/g, ' ').trim();
+  if (!s) return '';
+  const m = s.match(/^[^。！？!?]+[。！？!?]/);
+  const sent = m ? m[0].trim() : s;
+  const chars = Array.from(sent);
+  if (chars.length <= 22) return sent;
+  return `${chars.slice(0, 22).join('')}…`;
+};
+let _localLoreKey = '';
+let _localLoreKeyIsArr = false;
+const _localLoreEntries = [];
+if (_region.key || _region.name) {
+  for (const [k, v] of Object.entries(_loreRoot)) {
+    const kk = _txt(k).trim();
+    if (!kk || kk === '世界') continue;
+    if (_sameRegion(_region, kk, kk)) {
+      if (!_localLoreKey) {
+        _localLoreKey = kk;
+        _localLoreKeyIsArr = Array.isArray(v);
+      }
+      for (const item of _loreItemsFromRaw(v)) {
+        const r = _obj(item);
+        const rawD = _txt(r['日期'] || r['记录日'] || r.date).trim();
+        const title = _txt(r['标题'] || r.title).trim();
+        const body = _txt(r['正文'] || r['内容'] || r.body).trim();
+        if (!title && !body) continue;
+        _localLoreEntries.push({
+          date: _normalizeDay(rawD) || rawD,
+          category: _txt(r['分类'] || r.category).trim() || '风貌',
+          title,
+          body,
+          cls: _classifyLoreNote(rawD),
+        });
+      }
+    }
+  }
+}
+const _loreRegionKey = _localLoreKey || _region.name || _region.key || '';
+const _localLoreContemporary = _localLoreEntries.filter((x) => x.cls.layer === 'contemporary');
+const _localLoreWroteToday = _localLoreEntries.some((x) => x.cls.isSameDay);
+const _lastVisitEraYmd = _parseEraYmd(_lastVisitDay);
+const _boardUpdatedEraYmd = _parseEraYmd(_qb['更新日']);
 const _lastDayOrdInText = (s) => {
   const str = _txt(s);
   if (!str) return null;
@@ -1634,7 +1746,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」';
+const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」';
 const _qbMode = _qbRescanDue
   ? 'rescan'
   : (_qbOpenCount === 0 && _qbItems.length === 0
@@ -1898,10 +2010,10 @@ const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk)
 const _qbHasActiveMicro = _qbHasStoryOrLocalActive
   && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0);
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前向 <user> 呈现对应约定、迹象、破绽或现场状况后再判定结案';
-const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾；初段先发后排基础或中坚报酬并埋下可回收细节，NPC 不首轮揭示 `真相`，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
+const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露；初段先发后排基础或中坚报酬并埋下可回收细节，NPC 不首轮揭示 `真相`，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
 const _twistBeatPositive = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法';
 const _twistBeatLine = _activeSkeletons.length > 0
-  ? `剧情任务围绕跨城多方动态博弈自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾）；按 \`预期收益\` 累计已结算份额控制节奏，禁止对外透出后台骨架或微词条标签；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；终局按达成度结算第 1 栏核心奖励，不临时引入缺乏铺垫的反派或万能解法`
+  ? `剧情任务围绕跨城多方动态博弈自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏，禁止对外透出后台骨架或微词条标签；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；终局按达成度结算第 1 栏核心奖励，不临时引入缺乏铺垫的反派或万能解法`
   : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatDefault);
 const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery)
   || _hasLegacyNonAftershock
@@ -2184,6 +2296,77 @@ const _trackedRaceTitles = _emitPlot && !_isIsolatedLoc
 const _raceWindowLine = _trackedRaceTitles.length
   ? `当前跟踪或点名的${_trackedRaceTitles.join('、')}已有他方争夺先机；交接或起步时通过委托人转述或告示内容给出大致宽限期（例如一两日内动身或持续推进还算稳妥，长期搁置会逐步错失先机并折损报酬，甚至作废），不写出具体天数上限或失效栏号`
   : '';
+const _qbShowLoreRule = _emitUpdate
+  && _hasQb
+  && !_qbNeedGen
+  && !_isIsolatedLoc
+  && !!_loreRegionKey
+  && !!_curEraYmd
+  && _localLoreContemporary.length < _maxLorePerRegion
+  && !_localLoreWroteToday;
+const _lorePatchHint = (() => {
+  if (!_qbShowLoreRule) return '';
+  if (!_hasLoreRoot) {
+    return `\`insert /事件/任务情报板/见闻\` 写入 \`{ ${JSON.stringify(_loreRegionKey)}: [{...}] }\``;
+  }
+  if (!_localLoreKey || !_localLoreKeyIsArr) {
+    return `\`${_localLoreKey ? 'replace' : 'insert'} /事件/任务情报板/见闻/${_escPtr(_loreRegionKey)}\` 写入 \`[{...}]\``;
+  }
+  return `\`insert /事件/任务情报板/见闻/${_escPtr(_loreRegionKey)}/-\` 写入 \`{...}\``;
+})();
+const _loreDupTitles = _localLoreContemporary.map((x) => x.title).filter(Boolean);
+const _loreFlashEntries = (() => {
+  if (!_emitPlot || !_localLoreEntries.length || !_curEraYmd) return [];
+  const flashPool = _localLoreEntries.filter((x) => x.cls.layer !== 'undated');
+  if (!flashPool.length) return [];
+  const isCrossEraOrGap = (refYmd) => {
+    if (!refYmd) return false;
+    if (refYmd.era && _curEraYmd.era && refYmd.era !== _curEraYmd.era) return true;
+    return Math.abs(_curEraYmd.ord - refYmd.ord) >= _loreEraDays;
+  };
+  const isCrossRegionRevisit = _qbMode === 'relocate' && (
+    !_lastVisitEraYmd
+    || (_lastVisitEraYmd.era && _curEraYmd.era && _lastVisitEraYmd.era !== _curEraYmd.era)
+    || _lastVisitEraYmd.ord !== _curEraYmd.ord
+  );
+  const sameRegionRefYmd = _boardUpdatedEraYmd || _lastVisitEraYmd;
+  const isSameRegionEraJump = !_qbRegionChanged && isCrossEraOrGap(sameRegionRefYmd);
+  if (!isCrossRegionRevisit && !isSameRegionEraJump) return [];
+  const contemp = flashPool.filter((x) => x.cls.layer === 'contemporary');
+  const crossEraList = flashPool.filter((x) => x.cls.layer === 'past' || x.cls.layer === 'future');
+  const primary = isSameRegionEraJump
+    ? (crossEraList.length ? crossEraList : contemp)
+    : (contemp.length ? contemp : crossEraList);
+  const secondary = primary === contemp ? crossEraList : contemp;
+  const picked = primary.slice(-2);
+  if (picked.length < 2 && secondary.length) {
+    const need = 2 - picked.length;
+    picked.unshift(...secondary.slice(-need));
+  }
+  return picked.map((it) => {
+    const c = it.cls;
+    let label = '';
+    if (c.layer === 'contemporary') {
+      if (c.shortFuture) {
+        const span = c.yearsAbs >= 1 ? `${c.yearsAbs}年` : `${Math.max(1, Math.abs(c.deltaDays || 0))}天`;
+        label = `近期见闻（日期晚于当前约${span}，仅作参考）`;
+      } else {
+        const span = c.yearsAbs >= 1 ? `${c.yearsAbs}年` : `${Math.max(1, c.deltaDays || 0)}天`;
+        label = `此前见闻（距今约${span}，不是当前现状）`;
+      }
+    } else if (c.layer === 'past') {
+      const span = c.crossEra ? '已跨纪元' : `距今已过${c.yearsAbs}年`;
+      label = `历史见闻（${span}，当年人物与店铺大多已变迁，禁止当作现在依然存在，仅作对照）`;
+    } else {
+      label = `未来见闻（来自当前时间${c.yearsAbs}年之后，当前尚未发生，仅作 <user> 个人回忆，禁止当作当地人已知往事）`;
+    }
+    return {
+      label,
+      title: it.title || it.category,
+      clip: _firstSentenceClip(it.body) || it.title,
+    };
+  });
+})();
 const _dueLeadDiaryIdx = _dueLead ? _findDiaryIdx('', _dueLead.title) : -1;
 const _removePatchHint = (it) => {
   if (!_hasQb || !_qb['列表']) return '';
@@ -2262,6 +2445,12 @@ _%>
 <% }) _%>
 <% } _%>
 <% if (_qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog('  ') %><% } _%>
+<% if (_loreFlashEntries.length) { _%>
+  本地见闻（仅本轮参考）:
+<% _loreFlashEntries.forEach((lf) => { _%>
+    - [<%- lf.label %>] 《<%- lf.title %>》：<%- lf.clip %>
+<% }) _%>
+<% } _%>
 <% if (_localAftermathShown.length || _worldAftermathShown.length) { _%>
   当前词条（持续生效的客观现状）:
 <% if (_localAftermathShown.length) { _%>
@@ -2311,6 +2500,9 @@ _%>
     .map((x) => `《${x.title || x.questId}》${x.lastNode ? `(${x.lastNode})` : ''}`);
 _%>
 <%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，以 <user> 第一人称与当前角色性格、口吻静默写入 `/事件/任务情报板/任务日记`：(1) `剧情任务` 或 `本地主线` 结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且满足以下至少一项：揭露隐情、改写区域余波词条或导致关键同伴关系重大变化。常规移动、普通战斗、一般询问及普通采集交付支线不写日记。主篇只建 1 次，同一事件节点禁止重复追记；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）。<%- _hasDiaryArr ? '新建主篇用 `insert` 追加到 `/事件/任务情报板/任务日记/-`' : '首次新建用 `insert` 创建 `/事件/任务情报板/任务日记` 数组；同轮首次写入多篇时合并放入同一个 `insert /事件/任务情报板/任务日记` 数组，不重复 `insert` 同一路径' %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（圆满完结写 `完成`，未达微词条门槛或折损写 `普通完成` 或 `折损完成`，失败写 `失败`）/`心情`/`正文`（80~160 字个人经历、心境、私下印象与察觉的异样；普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手）/`角注`（选填短句；普通完成、失败或折损时必填复盘短句，点明本次问题所在）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇<%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
+<% } _%>
+<% if (_qbShowLoreRule) { _%>
+<%- _ind %>    旅途见闻: 仅在本轮有真实风土体验且未写日记时，静默用 <%- _lorePatchHint %>（`日期`: `<%- _day %>`、`分类`: `风貌`/`食宿`/`民风`/`奇闻`/`人情`、`标题`、`正文` 60~110 字，以 <user> 第一人称，首句写鲜明感官细节，取材实景，不编造新地名或虚构历史，不复述任务或词条）<%- _loreDupTitles.length ? `｜已记录，不重复写：${_loreDupTitles.join('、')}` : '' %>
 <% } _%>
 <% if (_qbNeedGen) { _%>
 <%- _ind %>  生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级；下列条数为参考配额，剧情追加不受上限限制）:
@@ -2419,6 +2611,12 @@ _%>
 <% if (_emitPlot && !_qbNeedGen && _qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog(`${_ind}  `) %><% } _%>
 <% if (_qbNeedGen && _qbIgnored.length) { _%>
 <%- _ind %>  已忽略（不重复生成同类任务）: <%- _qbIgnored.join('、') %>
+<% } _%>
+<% if (_loreFlashEntries.length) { _%>
+<%- _ind %>  本地见闻（仅本轮参考）:
+<% _loreFlashEntries.forEach((lf) => { _%>
+<%- _ind %>    - [<%- lf.label %>] 《<%- lf.title %>》：<%- lf.clip %>
+<% }) _%>
 <% } _%>
 <% if (_localAftermathShown.length || _worldAftermathShown.length) { _%>
 <%- _ind %>  当前词条（持续生效的客观现状<% if (!_emitPlot) { %>；原文见上文剧情引导<% } %>）:

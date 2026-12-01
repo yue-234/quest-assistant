@@ -34,5 +34,11 @@ export const DATA = {
     maxTempAftermathPerScope: 2,
     /** 返回已有词条的旧区域时，离开满该世界日数才允许演进 1 条词条（有明确剧情变故时除外）。 */
     regionRevisitDays: 14,
+    /** 每个区域最多保留的当代旅途见闻条数（|delta| < loreEraYears 年）。 */
+    maxLorePerRegion: 4,
+    /** 每个区域连同跨时代旧卷在内的旅途见闻总硬顶条数。 */
+    maxLoreTotalPerRegion: 12,
+    /** 判定旅途见闻跨越时代（尘封旧志 / 异时余响）的年数阈值。 */
+    loreEraYears: 15,
   },
 };

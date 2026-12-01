@@ -66,6 +66,111 @@ export function worldDay(stat) {
 }
 
 const MONTH_DAYS_STD = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTH_PREFIX_STD = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+
+export const LORE_CATEGORIES = ['风貌', '食宿', '民风', '奇闻', '人情'];
+
+/** 归一化旅途见闻分类（5 选 1，缺省回退「风貌」）。 */
+export function normalizeLoreCategory(raw) {
+  const s = safeStr(raw).trim();
+  return LORE_CATEGORIES.includes(s) ? s : '风貌';
+}
+
+/** 严格解析带可选纪元前缀的完整年月日（缺年份、负数年份、版本号或非法月日一律返回 null）。 */
+export function parseEraYmd(raw) {
+  const s = safeStr(raw).trim();
+  if (
+    !s
+    || /(?:^|[^a-zA-Z0-9_])[vV]\d+\.\d+(?:\.\d+)?/.test(s)
+    || /(?:^|[^\d])-\s*\d+\s*年/.test(s)
+    || /^\s*-\d+[-/.]/.test(s)
+  ) return null;
+  const norm = normalizeDay(s);
+  if (!norm) return null;
+  let eraRaw = '';
+  let y = 0;
+  let mo = 0;
+  let d = 0;
+  const ymd = norm.match(/^(.*?)(\d+)年-(\d{1,2})月-(\d{1,2})日$/);
+  if (ymd) {
+    eraRaw = ymd[1] || '';
+    y = Number(ymd[2]);
+    mo = Number(ymd[3]);
+    d = Number(ymd[4]);
+  } else {
+    const iso = norm.match(/^(.*?)(\d{1,6})-(\d{1,2})-(\d{1,2})$/);
+    if (!iso) return null;
+    eraRaw = iso[1] || '';
+    y = Number(iso[2]);
+    mo = Number(iso[3]);
+    d = Number(iso[4]);
+  }
+  if (/(?:^|[^\d])-\s*$/.test(eraRaw)) return null;
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+  const era = eraRaw.replace(/[\s\-·•・]+/g, '');
+  const ord = y * 365 + MONTH_PREFIX_STD[mo - 1] + d;
+  return { era, y, mo, d, ord };
+}
+
+/** 旅途见闻双向跨时代分层纯函数：严格划分 contemporary / past / future / undated。 */
+export function classifyLoreNote(noteOrDate, curDateRaw, eraYears = DATA.questBoard.loreEraYears || 15) {
+  const rawDate = (noteOrDate && typeof noteOrDate === 'object')
+    ? (noteOrDate.date ?? noteOrDate['日期'] ?? noteOrDate['记录日'] ?? '')
+    : noteOrDate;
+  const noteYmd = parseEraYmd(rawDate);
+  const curYmd = parseEraYmd(curDateRaw);
+  const thresholdDays = Math.max(1, Number(eraYears) || 15) * 365;
+  if (!noteYmd || !curYmd) {
+    return {
+      layer: 'undated',
+      deltaDays: null,
+      yearsAbs: 0,
+      sameEra: false,
+      crossEra: false,
+      isSameDay: false,
+      shortFuture: false,
+      noteYmd,
+    };
+  }
+  if (noteYmd.era && curYmd.era && noteYmd.era !== curYmd.era) {
+    return {
+      layer: 'past',
+      deltaDays: null,
+      yearsAbs: 0,
+      sameEra: false,
+      crossEra: true,
+      isSameDay: false,
+      shortFuture: false,
+      noteYmd,
+    };
+  }
+  const deltaDays = curYmd.ord - noteYmd.ord;
+  const absDays = Math.abs(deltaDays);
+  const yearsAbs = absDays >= 365 ? Math.max(1, Math.round(absDays / 365)) : 0;
+  const isSameDay = deltaDays === 0;
+  if (absDays < thresholdDays) {
+    return {
+      layer: 'contemporary',
+      deltaDays,
+      yearsAbs,
+      sameEra: true,
+      crossEra: false,
+      isSameDay,
+      shortFuture: deltaDays < 0,
+      noteYmd,
+    };
+  }
+  return {
+    layer: deltaDays > 0 ? 'past' : 'future',
+    deltaDays,
+    yearsAbs,
+    sameEra: true,
+    crossEra: false,
+    isSameDay: false,
+    shortFuture: false,
+    noteYmd,
+  };
+}
 
 /** 将标准世界日字符串按自然历法推移指定天数（无法解析时原样回退）。 */
 export function addWorldDays(rawDay, deltaDays = 1) {
@@ -603,6 +708,171 @@ export function normalizeRawDiaryItems(rawDiary) {
     }
   }
   return out;
+}
+
+function isLoreItemRecord(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  return !!(
+    safeStr(item['标题'] ?? item.title).trim()
+    || safeStr(item['正文'] ?? item['内容'] ?? item.body).trim()
+  );
+}
+
+/** 将数组、单条对象或对象映射形态（如 { "-": {...} } / { "0": {...} }）的原始旅途见闻统一提取为条目数组。 */
+export function normalizeRawLoreItems(rawLore) {
+  if (Array.isArray(rawLore)) {
+    return rawLore.filter((item) => isLoreItemRecord(item));
+  }
+  if (!rawLore || typeof rawLore !== 'object') return [];
+  if (isLoreItemRecord(rawLore)) return [rawLore];
+  const keys = Object.keys(rawLore);
+  const allNumeric = keys.length > 1 && keys.every((k) => /^\d+$/.test(k));
+  const orderedKeys = allNumeric ? keys.slice().sort((a, b) => Number(a) - Number(b)) : keys;
+  const out = [];
+  for (const key of orderedKeys) {
+    const val = rawLore[key];
+    if (isLoreItemRecord(val)) out.push(val);
+  }
+  return out;
+}
+
+/** 解析全大陆旅途见闻与足迹时间轴，支持按当前游戏日动态派生当代/尘封/异时/无期分层。 */
+export function parseLoreState(board, currentDay, currentRegion, aftermathRoot = {}, geoData = null) {
+  const loreRoot = obj(board['见闻']);
+  const visitMap = obj(board['区域访问日']);
+  const eraYears = DATA.questBoard.loreEraYears || 15;
+  const byRegion = new Map();
+
+  const ensureGroup = (rawKey) => {
+    const label = safeStr(rawKey).trim();
+    if (!label || label === '世界') return null;
+    const parsed = resolveRegionText(label, geoData);
+    const displayName = parsed.name || label;
+    for (const group of byRegion.values()) {
+      if (sameRegion(parsed, group.regionKey, group.regionName, geoData)) {
+        return group;
+      }
+      if (sameRegion({ key: group.regionKey, name: group.regionName, raw: group.regionName }, label, label, geoData)) {
+        return group;
+      }
+    }
+    const isCurrent = !!(
+      (currentRegion.key || currentRegion.name)
+      && sameRegion(currentRegion, label, label, geoData)
+    );
+    const group = {
+      regionKey: isCurrent ? (currentRegion.name || currentRegion.key || displayName) : displayName,
+      regionName: isCurrent ? (currentRegion.name || displayName) : displayName,
+      rawKeys: [],
+      isCurrent,
+      lastVisitDay: '',
+      lastVisitOrd: null,
+      notes: [],
+      contemporary: [],
+      archived: [],
+      aftermathCount: 0,
+    };
+    byRegion.set(group.regionKey, group);
+    return group;
+  };
+
+  if (currentRegion.name || currentRegion.key) {
+    ensureGroup(currentRegion.name || currentRegion.key);
+  }
+
+  for (const [k, rawVal] of Object.entries(loreRoot)) {
+    const group = ensureGroup(k);
+    if (!group) continue;
+    if (!group.rawKeys.includes(k)) group.rawKeys.push(k);
+    const rawList = Array.isArray(rawVal) ? rawVal : normalizeRawLoreItems(rawVal);
+    for (let idx = 0; idx < rawList.length; idx += 1) {
+      const item = rawList[idx];
+      if (!isLoreItemRecord(item)) continue;
+      const r = obj(item);
+      const rawDate = safeStr(r['日期'] ?? r['记录日'] ?? r.date).trim();
+      const date = normalizeDay(rawDate) || rawDate;
+      const category = normalizeLoreCategory(r['分类'] ?? r.category);
+      const title = safeStr(r['标题'] ?? r.title).trim();
+      const body = safeStr(r['正文'] ?? r['内容'] ?? r.body).trim();
+      const cls = classifyLoreNote({ date }, currentDay, eraYears);
+      const entry = {
+        rawKey: k,
+        index: idx,
+        regionKey: group.regionKey,
+        regionName: group.regionName,
+        date,
+        category,
+        title,
+        body,
+        layer: cls.layer,
+        deltaDays: cls.deltaDays,
+        yearsAbs: cls.yearsAbs,
+        crossEra: cls.crossEra,
+        shortFuture: cls.shortFuture,
+        isSameDay: cls.isSameDay,
+      };
+      group.notes.push(entry);
+      if (cls.layer === 'contemporary') group.contemporary.push(entry);
+      else group.archived.push(entry);
+      if (cls.noteYmd && (group.lastVisitOrd === null || cls.noteYmd.ord > group.lastVisitOrd)) {
+        group.lastVisitOrd = cls.noteYmd.ord;
+        if (!group.lastVisitDay) group.lastVisitDay = date;
+      }
+    }
+  }
+
+  for (const [k, v] of Object.entries(visitMap)) {
+    const group = ensureGroup(k);
+    if (!group) continue;
+    const d = normalizeDay(v);
+    const ymd = parseEraYmd(d);
+    if (d && (!group.lastVisitDay || (ymd && (group.lastVisitOrd === null || ymd.ord >= group.lastVisitOrd)))) {
+      group.lastVisitDay = d;
+      if (ymd) group.lastVisitOrd = ymd.ord;
+    }
+  }
+
+  for (const [k, v] of Object.entries(aftermathRoot || {})) {
+    const kk = safeStr(k).trim();
+    if (!kk || kk === '世界') continue;
+    const group = ensureGroup(kk);
+    if (!group) continue;
+    const list = Array.isArray(v) ? v : (typeof v === 'string' ? [v] : []);
+    group.aftermathCount += list.filter((s) => typeof s === 'string' && !parseAftermathEntry(s, currentDay).expired).length;
+  }
+
+  const regions = Array.from(byRegion.values()).sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    if (a.lastVisitOrd !== null && b.lastVisitOrd !== null && a.lastVisitOrd !== b.lastVisitOrd) {
+      return b.lastVisitOrd - a.lastVisitOrd;
+    }
+    if (a.lastVisitOrd !== null) return -1;
+    if (b.lastVisitOrd !== null) return 1;
+    return b.notes.length - a.notes.length;
+  });
+
+  const currentGroup = regions.find((g) => g.isCurrent) || null;
+  const totalNotes = regions.reduce((sum, g) => sum + g.notes.length, 0);
+
+  return {
+    currentRegionKey: currentGroup ? currentGroup.regionKey : (currentRegion.name || currentRegion.key || ''),
+    current: currentGroup || {
+      regionKey: currentRegion.name || currentRegion.key || '',
+      regionName: currentRegion.name || currentRegion.key || '',
+      rawKeys: [],
+      isCurrent: true,
+      lastVisitDay: currentDay || '',
+      lastVisitOrd: null,
+      notes: [],
+      contemporary: [],
+      archived: [],
+      aftermathCount: 0,
+    },
+    regions,
+    totalNotes,
+    maxContemporary: DATA.questBoard.maxLorePerRegion || 4,
+    maxTotal: DATA.questBoard.maxLoreTotalPerRegion || 12,
+  };
 }
 
 function parseDiaryEntries(rawDiary) {
@@ -1143,6 +1413,8 @@ export function questBoardState(stat, current = {}) {
     worldEntries,
   };
 
+  const lore = parseLoreState(board, currentDay, region, aftermathRoot, current.geoData || null);
+
   const diaryEntries = parseDiaryEntries(board['任务日记']);
   const diaryCount = diaryEntries.length;
   const diarySignature = diaryEntries
@@ -1356,6 +1628,7 @@ export function questBoardState(stat, current = {}) {
     intents,
     ignored,
     aftermath,
+    lore,
     diaryEntries,
     diaryCount,
     diarySignature,

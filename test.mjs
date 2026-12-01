@@ -27,6 +27,9 @@ import {
   parseClaimedSet,
   parseLostSet,
   normalizeDay,
+  parseEraYmd,
+  classifyLoreNote,
+  normalizeRawLoreItems,
   resolveRegionText,
   sameRegion,
   isDirectProvinceChild,
@@ -39,6 +42,9 @@ import {
   toggleQuestRewardClaimed,
   cycleQuestRewardState,
   deleteAftermathEntry,
+  hasLoreMaintenance,
+  maintainLoreNotes,
+  deleteLoreNote,
   hasExpiredAftermath,
   sweepExpiredAftermath,
   setQuestFocus,
@@ -2084,10 +2090,14 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
     },
   });
 
-  // 1) 0 接取、无提及闲聊：大幅瘦身（<2200 字符），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
+  // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2200 字符、见闻开放态 <2380 字符），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
-  assert.ok(outIdle.length < 2200, `0 接取日常渲染应瘦身至 2200 字符以内，实际为 ${outIdle.length}`);
+  assert.ok(outIdle.length < 2380, `0 接取日常渲染（见闻开放态）应控制在 2380 字符以内，实际为 ${outIdle.length}`);
+  const mutedIdleStat = baseStat({});
+  mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
+  const outIdleMuted = renderEjs(mutedIdleStat);
+  assert.ok(outIdleMuted.length < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMuted.length}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
@@ -5458,7 +5468,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const idleUpdLoaded = renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.equal(idlePlotLoaded, idlePlotBase);
   assert.equal(idleUpdLoaded, idleUpdBase);
-  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).length < 2200);
+  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).length < 2380);
 
   // 2) 隔绝地点多级路径与「地下城」识别：铁炉堡-旧城区-地牢 / 黑石地下城 / 南郊荒野 均判隔绝；荒野-商队驿站 判可流通
   const makeRaceStat = (loc, day, extraBoard = {}, truth = '【多方竞速】两家商行争抢秘银匣') => ({
@@ -6955,7 +6965,11 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   const idleUpd = renderEjs(idleStat, { source: updateSrc });
   assert.doesNotMatch(idlePlot, /门槛前置告知:/);
   assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
-  assert.ok(idleUpd.length < 2200, `闲置 update 长度应保持 <2200，当前 ${idleUpd.length}`);
+  assert.ok(idleUpd.length < 2320, `闲置 update（见闻开放态）长度应保持 <2320，当前 ${idleUpd.length}`);
+  const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
+  idleStatMuted.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-7月-10日', 分类: '风貌', 标题: '码头灯雾', 正文: '今早码头起雾。' }] };
+  const idleUpdMuted = renderEjs(idleStatMuted, { source: updateSrc });
+  assert.ok(idleUpdMuted.length < 2200, `闲置 update（见闻静音态）长度应保持 <2200，当前 ${idleUpdMuted.length}`);
 
   // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
   const activeStoryStat = {
@@ -7316,4 +7330,312 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
   }
   assert.equal(stripTaskTitle('[B 级] 沉锚之匣'), stripTaskTitle('沉锚之匣'));
   assert.equal(stripTaskTitle('【残卷】密信'), stripTaskTitle('[残卷] 密信'));
+});
+
+test('旅途见闻 classifyLoreNote 双向跨时代真值表与前端自愈维护（数组化/日记优先指纹去重/12条裁剪豁免末2条）', () => {
+  const cur = '复兴纪元488年-6月-12日';
+
+  // 1) classifyLoreNote 全分支真值表
+  const sameDay = classifyLoreNote({ 日期: '复兴纪元488年-6月-12日' }, cur);
+  assert.equal(sameDay.layer, 'contemporary');
+  assert.equal(sameDay.isSameDay, true);
+  assert.equal(sameDay.shortFuture, false);
+
+  // 同纪元省略纪元前缀兼容
+  const omitEra = classifyLoreNote({ 日期: '488年-6月-10日' }, cur);
+  assert.equal(omitEra.layer, 'contemporary');
+  assert.equal(omitEra.deltaDays, 2);
+  assert.equal(omitEra.isSameDay, false);
+
+  // 短期负值（swipe 回退 -3 天）：仍归当代，标记 shortFuture=true
+  const shortNeg = classifyLoreNote({ 日期: '复兴纪元488年-6月-15日' }, cur);
+  assert.equal(shortNeg.layer, 'contemporary');
+  assert.equal(shortNeg.shortFuture, true);
+  assert.equal(shortNeg.deltaDays, -3);
+
+  // 恰好 +15 年整边界 -> 尘封旧志（不占当代位）
+  const past15 = classifyLoreNote({ 日期: '复兴纪元473年-6月-12日' }, cur);
+  assert.equal(past15.layer, 'past');
+  assert.equal(past15.yearsAbs, 15);
+  assert.equal(past15.crossEra, false);
+
+  // 恰好 -15 年整边界 -> 异时余响（未来记忆，不占当代位）
+  const future15 = classifyLoreNote({ 日期: '复兴纪元503年-6月-12日' }, cur);
+  assert.equal(future15.layer, 'future');
+  assert.equal(future15.yearsAbs, 15);
+
+  // 跨纪元改元 -> 归 past (crossEra=true)，绝不占新纪元当代 4 位
+  const crossEra = classifyLoreNote({ 日期: '旧王历488年-6月-11日' }, cur);
+  assert.equal(crossEra.layer, 'past');
+  assert.equal(crossEra.crossEra, true);
+  assert.equal(crossEra.isSameDay, false);
+
+  // 缺年份 / 负数年份 / 版本号 / 损坏日期 -> 无期层 undated，绝不占当代位
+  assert.equal(classifyLoreNote({ 日期: '6月-12日' }, cur).layer, 'undated');
+  assert.equal(classifyLoreNote({ 日期: '-50年-6月-12日' }, cur).layer, 'undated');
+  assert.equal(classifyLoreNote({ 日期: 'v2.5.0' }, cur).layer, 'undated');
+  assert.equal(classifyLoreNote({ 日期: '' }, cur).layer, 'undated');
+  assert.equal(parseEraYmd('复兴纪元488年-13月-1日'), null);
+
+  // 2) 容器异常形态数组化自愈（{ "-": {...} } / 单条对象）
+  const malformedStat = {
+    世界: { 地点: '海风堡', 时间: cur },
+    事件: {
+      任务情报板: {
+        区域键: '海风堡',
+        区域: '海风堡',
+        列表: [],
+        见闻: {
+          海风堡: { '-': { 日期: cur, 分类: '风貌', 标题: '低梁酒馆', 正文: '海风咸涩。' } },
+          风车镇: { 日期: '复兴纪元488年-6月-1日', 分类: '食宿', 标题: '风车面包', 正文: '刚烤好的黑麦面包很香。' },
+        },
+      },
+    },
+  };
+  assert.equal(hasLoreMaintenance(malformedStat), true);
+  const fixedMal = maintainQuestBoard(malformedStat).stat;
+  assert.equal(Array.isArray(fixedMal.事件.任务情报板.见闻.海风堡), true);
+  assert.equal(Array.isArray(fixedMal.事件.任务情报板.见闻.风车镇), true);
+  assert.equal(fixedMal.事件.任务情报板.见闻.海风堡[0].标题, '低梁酒馆');
+
+  // 3) 同轮日记优先指纹去重：仅当 prevStat 确认本轮同时新增日记与同日见闻时剔除，不误删旧见闻
+  const prevTurnStat = {
+    世界: { 地点: '海风堡', 时间: cur },
+    事件: {
+      任务情报板: {
+        区域键: '海风堡',
+        列表: [],
+        任务日记: [{ id: 'd1', 标题: '旧案', 日期: '复兴纪元488年-6月-10日', 正文: '旧日记' }],
+        见闻: {
+          海风堡: [{ 日期: '复兴纪元488年-6月-10日', 分类: '风貌', 标题: '旧见闻', 正文: '不能误删。' }],
+        },
+      },
+    },
+  };
+  const bothAddedStat = JSON.parse(JSON.stringify(prevTurnStat));
+  bothAddedStat.事件.任务情报板.任务日记.push({ id: 'd2', 标题: '今日新案', 日期: cur, 正文: '刚结案。' });
+  bothAddedStat.事件.任务情报板.见闻.海风堡.push({ 日期: cur, 分类: '人情', 标题: '同轮抢戏见闻', 正文: '应被自愈剔除。' });
+  assert.equal(hasLoreMaintenance(bothAddedStat, { prevStat: prevTurnStat }), true);
+  const deduped = maintainLoreNotes(bothAddedStat, { prevStat: prevTurnStat }).stat;
+  assert.equal(deduped.事件.任务情报板.见闻.海风堡.length, 1);
+  assert.equal(deduped.事件.任务情报板.见闻.海风堡[0].标题, '旧见闻');
+
+  // 无 prevStat 时宁留不误删
+  assert.equal(hasLoreMaintenance(bothAddedStat), false);
+
+  // 4) 单城 12 条硬顶裁剪：488 -> 568 -> 488 -> 400 往返，先删无期再删最早非当代，强制豁免数组末 2 条
+  const loopNotes = [
+    { 日期: '复兴纪元488年-1月-1日', 分类: '风貌', 标题: '最早488旧条', 正文: '第0条' },
+    { 日期: '缺年份乱码', 分类: '奇闻', 标题: '无期损坏条', 正文: '第1条，应最先被淘汰' },
+    ...Array.from({ length: 10 }, (_, idx) => ({
+      日期: `复兴纪元568年-2月-${idx + 1}日`,
+      分类: '民风',
+      标题: `未来568记忆${idx + 1}`,
+      正文: `未来条${idx + 1}`,
+    })),
+    { 日期: '复兴纪元400年-3月-1日', 分类: '食宿', 标题: '刚穿回400年新写1', 正文: '倒数第2条，当代且在末2条豁免区' },
+    { 日期: '复兴纪元568年-9月-9日', 分类: '人情', 标题: '末条未来记忆', 正文: '最后1条，即使非当代也在末2条豁免区' },
+  ];
+  const capStat = {
+    世界: { 地点: '海风堡', 时间: '复兴纪元400年-3月-2日' },
+    事件: { 任务情报板: { 区域键: '海风堡', 列表: [], 见闻: { 海风堡: loopNotes } } },
+  };
+  assert.equal(loopNotes.length, 14);
+  const capped = maintainLoreNotes(capStat).stat;
+  const keptTitles = capped.事件.任务情报板.见闻.海风堡.map((x) => x.标题);
+  assert.equal(keptTitles.length, 12);
+  assert.equal(keptTitles.includes('无期损坏条'), false, '无期损坏项应最先被淘汰');
+  assert.equal(keptTitles.includes('最早488旧条'), false, '次优先淘汰下标最早的非当代项');
+  assert.equal(keptTitles.includes('刚穿回400年新写1'), true, '穿回400年刚写的条目绝不能因日期小被误删');
+  assert.equal(keptTitles.includes('末条未来记忆'), true, '数组末 2 条应受强制豁免');
+
+  // 5) deleteLoreNote 精准删除与空节点清理 + readState.questBoard.lore 派生
+  const delOne = deleteLoreNote(fixedMal, '风车镇', 0).stat;
+  assert.equal(delOne.事件.任务情报板.见闻.风车镇, undefined);
+  assert.equal(delOne.事件.任务情报板.见闻.海风堡.length, 1);
+  const delAll = deleteLoreNote(delOne, '海风堡', 0).stat;
+  assert.equal(delAll.事件.任务情报板.见闻, undefined);
+
+  const stView = readState(capped);
+  assert.equal(stView.questBoard.lore.current.regionName, '海风堡');
+  assert.equal(stView.questBoard.lore.current.contemporary.length, 1);
+  assert.equal(stView.questBoard.lore.current.archived.length, 11);
+});
+
+test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代双向闪现与多方博弈 NPC 首轮守口', () => {
+  const plotSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'plot';").replace('// @role all', '// @role plot');
+  const updateSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
+  const baseList = [
+    { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '潮汐旧案', 方式: '调查', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+    { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '码头税约', 方式: '委托', 预期收益: ['1', '2', '3'] },
+    { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 方式: '委托', 预期收益: ['1', '2'] },
+    { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修灯', 方式: '委托', 预期收益: ['1', '2'] },
+  ];
+  const makeStat = (overrides = {}) => ({
+    世界: { 地点: '海风堡-低梁酒馆', 时间: '复兴纪元488年-6月-12日-18:00', ...(overrides.世界 || {}) },
+    任务列表: overrides.任务列表 || {},
+    事件: {
+      任务情报板: {
+        区域键: '海风堡',
+        区域: '海风堡',
+        更新日: '复兴纪元488年-6月-12日',
+        列表: baseList,
+        ...(overrides.board || {}),
+      },
+    },
+  });
+
+  // 1) 正常停留轮开放写入：含精确 Patch、标准日期与 5 分类
+  const openUpd = renderEjs(makeStat(), { source: updateSrc });
+  assert.match(openUpd, /旅途见闻:/);
+  assert.match(openUpd, /insert \/事件\/任务情报板\/见闻/);
+  assert.match(openUpd, /复兴纪元488年-6月-12日/);
+  assert.match(openUpd, /风貌`\/`食宿`\/`民风`\/`奇闻`\/`人情/);
+
+  // 已有 2 条当代见闻 -> 切到追加 Patch 且带单行防重标题，绝不泄露正文
+  const withTwo = makeStat({
+    board: {
+      见闻: {
+        海风堡: [
+          { 日期: '复兴纪元488年-6月-5日', 分类: '风貌', 标题: '带盐味的低梁酒馆', 正文: '私密旧正文XYZ111绝不回喂。' },
+          { 日期: '复兴纪元488年-6月-8日', 分类: '食宿', 标题: '铁板烤青鳞鱼', 正文: '私密旧正文XYZ222绝不回喂。' },
+        ],
+      },
+    },
+  });
+  const twoUpd = renderEjs(withTwo, { source: updateSrc });
+  assert.match(twoUpd, /insert \/事件\/任务情报板\/见闻\/海风堡\/-/);
+  assert.match(twoUpd, /已记录，不重复写：带盐味的低梁酒馆、铁板烤青鳞鱼/);
+  assert.doesNotMatch(twoUpd, /XYZ111|XYZ222/);
+  // 同区域常规停留时 plot 侧不触发重返闪现
+  const twoPlotStay = renderEjs(withTwo, { source: plotSrc });
+  assert.doesNotMatch(twoPlotStay, /本地见闻（仅本轮参考）/);
+
+  // 2) 4 条件硬静音门控：建板轮(relocate/init)、隔绝区、当代满 4 条、当日已写、当前日期无法解析 -> 全部 +0 字符静音
+  const relocUpd = renderEjs(makeStat({ 世界: { 地点: '风车镇' } }), { source: updateSrc });
+  assert.doesNotMatch(relocUpd, /旅途见闻:/, '建板轮 relocate 必须错峰静音');
+  assert.match(relocUpd, /「任务日记」「见闻」/, '换区保留清单必须包含见闻');
+
+  const isoUpd = renderEjs(makeStat({ 世界: { 地点: '海风堡-地下暗牢' } }), { source: updateSrc });
+  assert.doesNotMatch(isoUpd, /旅途见闻:/, '隔绝非聚落环境必须静音');
+
+  const badDayUpd = renderEjs(makeStat({ 世界: { 时间: '未知时辰' } }), { source: updateSrc });
+  assert.doesNotMatch(badDayUpd, /旅途见闻:/, '当前日期无法解析出完整年月日时必须静音');
+
+  const sameDayUpd = renderEjs(makeStat({
+    board: { 见闻: { 海风堡: [{ 日期: '复兴纪元488年-6月-12日', 分类: '风貌', 标题: '今日已记', 正文: '今天记过了。' }] } },
+  }), { source: updateSrc });
+  assert.doesNotMatch(sameDayUpd, /旅途见闻:/, '同日已写 1 条必须静音');
+
+  const full4Upd = renderEjs(makeStat({
+    board: {
+      见闻: {
+        海风堡: [
+          { 日期: '复兴纪元488年-6月-1日', 分类: '风貌', 标题: '条1', 正文: '一。' },
+          { 日期: '复兴纪元488年-6月-2日', 分类: '食宿', 标题: '条2', 正文: '二。' },
+          { 日期: '复兴纪元488年-6月-3日', 分类: '民风', 标题: '条3', 正文: '三。' },
+          { 日期: '复兴纪元488年-6月-4日', 分类: '奇闻', 标题: '条4', 正文: '四。' },
+        ],
+      },
+    },
+  }), { source: updateSrc });
+  assert.doesNotMatch(full4Upd, /旅途见闻:/, '当代见闻满 4 条必须静音');
+
+  // 时光倒流回 100 年前（488 -> 388）：4 条 488 见闻自动退位为异时记忆，388 年当代重新开放写入！
+  const timeTravelBackUpd = renderEjs(makeStat({
+    世界: { 地点: '海风堡-低梁酒馆', 时间: '复兴纪元388年-6月-12日-10:00' },
+    board: {
+      更新日: '复兴纪元388年-6月-11日',
+      见闻: {
+        海风堡: [
+          { 日期: '复兴纪元488年-6月-1日', 分类: '风貌', 标题: '条1', 正文: '一。' },
+          { 日期: '复兴纪元488年-6月-2日', 分类: '食宿', 标题: '条2', 正文: '二。' },
+          { 日期: '复兴纪元488年-6月-3日', 分类: '民风', 标题: '条3', 正文: '三。' },
+          { 日期: '复兴纪元488年-6月-4日', 分类: '奇闻', 标题: '条4', 正文: '四。' },
+        ],
+      },
+    },
+  }), { source: updateSrc });
+  assert.match(timeTravelBackUpd, /旅途见闻:/, '穿越回百年前后，未来见闻不占当代 4 位，应允许写入新见闻');
+
+  // 3) 跨城非同日重返闪现：当代旧日 / 短期负值近期 / 百年尘封旧志 / 百年未来异时记忆 + 首句截断
+  const revisitPastPlot = renderEjs(makeStat({
+    世界: { 地点: '海风堡-码头', 时间: '复兴纪元568年-6月-12日-10:00' },
+    board: {
+      区域键: '风车镇',
+      区域: '风车镇',
+      更新日: '复兴纪元568年-6月-10日',
+      区域访问日: { 海风堡: '复兴纪元488年-6月-10日' },
+      见闻: {
+        海风堡: [
+          { 日期: '复兴纪元488年-6月-5日', 分类: '食宿', 标题: '铁板烤青鳞鱼', 正文: '掌柜推荐的铁板烤青鳞鱼端上来还在滋滋冒油。第二句长正文绝不能出现在闪现里ABC999。' },
+        ],
+      },
+    },
+  }), { source: plotSrc });
+  assert.match(revisitPastPlot, /本地见闻（仅本轮参考）:/);
+  assert.match(revisitPastPlot, /历史见闻（距今已过80年.*禁止当作现在依然存在/);
+  assert.match(revisitPastPlot, /《铁板烤青鳞鱼》：掌柜推荐的铁板烤青鳞鱼端上来还在滋滋冒油。/);
+  assert.doesNotMatch(revisitPastPlot, /ABC999/);
+
+  // 跨城同日折返不闪现
+  const revisitSameDayPlot = renderEjs(makeStat({
+    世界: { 地点: '海风堡-码头', 时间: '复兴纪元488年-6月-12日-20:00' },
+    board: {
+      区域键: '风车镇',
+      区域: '风车镇',
+      更新日: '复兴纪元488年-6月-12日',
+      区域访问日: { 海风堡: '复兴纪元488年-6月-12日' },
+      见闻: { 海风堡: [{ 日期: '复兴纪元488年-6月-5日', 分类: '食宿', 标题: '铁板烤青鳞鱼', 正文: '滋滋冒油。' }] },
+    },
+  }), { source: plotSrc });
+  assert.doesNotMatch(revisitSameDayPlot, /本地见闻（仅本轮参考）/, '跨城同日折返不重复闪现');
+
+  // 同城原地时光倒流 100 年（区域键没变，但更新日 488 -> 当前 388）：必须触发同城跨时代闪现 + 未来见闻标签
+  const sameCityBackPlot = renderEjs(makeStat({
+    世界: { 地点: '海风堡-老街', 时间: '复兴纪元388年-6月-12日-09:00' },
+    board: {
+      区域键: '海风堡',
+      区域: '海风堡',
+      更新日: '复兴纪元488年-6月-10日',
+      见闻: {
+        海风堡: [
+          { 日期: '复兴纪元488年-6月-5日', 分类: '食宿', 标题: '百年老店烤鱼', 正文: '这是一段完全没有句末标点且刻意超过二十二个字的测试文本用来检验码点安全截断' },
+        ],
+      },
+    },
+  }), { source: plotSrc });
+  assert.match(sameCityBackPlot, /未来见闻（来自当前时间100年之后.*禁止当作当地人已知往事/);
+  assert.match(sameCityBackPlot, /《百年老店烤鱼》：这是一段完全没有句末标点且刻意超过二十二个字…/);
+
+  // 短期负值（swipe -3 天）跨城重返：使用中性「近期见闻」，绝不标「尚未发生」
+  const shortNegPlot = renderEjs(makeStat({
+    世界: { 地点: '海风堡-码头', 时间: '复兴纪元488年-6月-12日-10:00' },
+    board: {
+      区域键: '风车镇',
+      区域: '风车镇',
+      区域访问日: { 海风堡: '复兴纪元488年-6月-10日' },
+      见闻: { 海风堡: [{ 日期: '复兴纪元488年-6月-15日', 分类: '风貌', 标题: '码头钟声', 正文: '钟声低沉。' }] },
+    },
+  }), { source: plotSrc });
+  assert.match(shortNegPlot, /近期见闻（日期晚于当前约3天，仅作参考）/);
+  assert.doesNotMatch(shortNegPlot, /尚未发生/);
+
+  // 4) M5 多方博弈 NPC 首轮守口规则在活跃剧情/主线时生效 + 本轮新增文案去古风反回潮检查
+  const activeStoryPlot = renderEjs(makeStat({
+    任务列表: { 潮汐旧案: { 状态: '进行中', 进展: '[6月-10日] 刚介入。' } },
+    board: {
+      列表: [
+        { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '潮汐旧案', 方式: '调查', 真相: '【阵营调停】[派系制衡] 两家商会暗争港口税权。', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+      ],
+    },
+  }), { source: plotSrc });
+  assert.match(activeStoryPlot, /各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露/);
+  const antiArchaicRe = /旧游|尘封旧志|店肆|勿重|新名假史|现景|全盘托出|无体验不写/;
+  assert.doesNotMatch(openUpd, antiArchaicRe);
+  assert.doesNotMatch(twoUpd, antiArchaicRe);
+  assert.doesNotMatch(revisitPastPlot, antiArchaicRe);
+  assert.doesNotMatch(sameCityBackPlot, antiArchaicRe);
+  assert.doesNotMatch(shortNegPlot, antiArchaicRe);
+  assert.doesNotMatch(activeStoryPlot, antiArchaicRe);
 });

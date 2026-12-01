@@ -10,7 +10,8 @@ import {
   mergeRewardMapEntries, normalizeQuestRewards,
   CLAIMED_MARK_RE, LOST_MARK_RE,
   stripTaskTitle, matchFormalTask, extractHistoryStats, wasInHistoryFormalTasks,
-  isAftermathEntryExpired, normalizeRawDiaryItems, isDirectProvinceChild, formalEntriesOf,
+  isAftermathEntryExpired, normalizeRawDiaryItems, normalizeRawLoreItems, classifyLoreNote,
+  isDirectProvinceChild, formalEntriesOf,
 } from './state.js';
 
 export { CORE_NAME, SPEAKER };
@@ -1994,6 +1995,163 @@ export function sweepClosedQuests(stat, current = {}) {
   return { stat: next, done: '已清理已完结的任务情报' };
 }
 
+/** 统计任务日记主篇 + 续篇总节点数，用于检测本轮是否同步写入了新日记。 */
+function countDiaryNodes(stat) {
+  const board = boardNode(stat);
+  const items = normalizeRawDiaryItems(board['任务日记']);
+  let total = items.length;
+  for (const item of items) {
+    const seq = item['续篇'] ?? item['后续'] ?? item.sequels;
+    if (Array.isArray(seq)) total += seq.length;
+    else if (seq && typeof seq === 'object') total += 1;
+    else if (typeof seq === 'string' && seq.trim()) total += 1;
+  }
+  return total;
+}
+
+/** 内部统一计算旅途见闻自愈结果：异常容器数组化、同轮日记优先去重（按写前长度与当日指纹）、单城 12 条硬顶裁剪（豁免末 2 条）。 */
+function computeLoreMaintenance(stat, { prevStat = null } = {}) {
+  const board = boardNode(stat);
+  if (!Object.prototype.hasOwnProperty.call(board, '见闻')) {
+    return { changed: false, nextRoot: null };
+  }
+  const rawRoot = board['见闻'];
+  if (!rawRoot || typeof rawRoot !== 'object' || Array.isArray(rawRoot)) {
+    return { changed: true, nextRoot: null };
+  }
+
+  const curDay = worldDay(stat);
+  const eraYears = DATA.questBoard.loreEraYears || 15;
+  const maxTotal = DATA.questBoard.maxLoreTotalPerRegion || 12;
+  const diaryGrewThisTurn = !!(prevStat && countDiaryNodes(stat) > countDiaryNodes(prevStat));
+  const prevBoard = prevStat ? boardNode(prevStat) : {};
+  const prevLoreRoot = (prevBoard['见闻'] && typeof prevBoard['见闻'] === 'object' && !Array.isArray(prevBoard['见闻']))
+    ? prevBoard['见闻']
+    : {};
+
+  let changed = false;
+  const nextRoot = {};
+
+  for (const [k, rawVal] of Object.entries(rawRoot)) {
+    const key = safeStr(k).trim();
+    if (!key) {
+      changed = true;
+      continue;
+    }
+    const wasArray = Array.isArray(rawVal);
+    const items = normalizeRawLoreItems(rawVal).map((item) => JSON.parse(JSON.stringify(item)));
+    if (!wasArray || items.length !== rawVal.length || key !== k) {
+      changed = true;
+    }
+
+    // 1) 同轮日记优先去重：仅当确认本轮日记新增且该城见闻相对 prevStat 变长时，按指纹剔除 index >= prevLen 且同日新增条
+    if (diaryGrewThisTurn && curDay) {
+      const prevLen = normalizeRawLoreItems(prevLoreRoot[k] ?? prevLoreRoot[key]).length;
+      if (items.length > prevLen) {
+        const filtered = [];
+        for (let i = 0; i < items.length; i += 1) {
+          const isNewSameDay = i >= prevLen && classifyLoreNote(items[i], curDay, eraYears).isSameDay;
+          if (isNewSameDay) {
+            changed = true;
+            continue;
+          }
+          filtered.push(items[i]);
+        }
+        items.length = 0;
+        items.push(...filtered);
+      }
+    }
+
+    // 2) 单城总硬顶裁剪（默认 12 条）：强制豁免数组末尾最近 2 条；先删无期/损坏项，再按写入顺序删最早非当代项
+    if (items.length > maxTotal) {
+      while (items.length > maxTotal) {
+        const limitIdx = Math.max(0, items.length - 2);
+        let dropIdx = -1;
+        for (let i = 0; i < limitIdx; i += 1) {
+          if (classifyLoreNote(items[i], curDay, eraYears).layer === 'undated') {
+            dropIdx = i;
+            break;
+          }
+        }
+        if (dropIdx < 0) {
+          for (let i = 0; i < limitIdx; i += 1) {
+            if (classifyLoreNote(items[i], curDay, eraYears).layer !== 'contemporary') {
+              dropIdx = i;
+              break;
+            }
+          }
+        }
+        if (dropIdx < 0) break;
+        items.splice(dropIdx, 1);
+        changed = true;
+      }
+    }
+
+    if (items.length > 0) {
+      if (Object.prototype.hasOwnProperty.call(nextRoot, key)) {
+        nextRoot[key].push(...items);
+        changed = true;
+      } else {
+        setOwnProp(nextRoot, key, items);
+      }
+    } else {
+      changed = true;
+    }
+  }
+
+  const hasAny = Object.keys(nextRoot).length > 0;
+  return { changed, nextRoot: hasAny ? nextRoot : null };
+}
+
+/** 检测 `/事件/任务情报板/见闻` 是否需要容器数组化、日记优先去重或单城硬顶裁剪。 */
+export function hasLoreMaintenance(stat, { prevStat = null, chat, historyStats } = {}) {
+  const resolvedPrev = prevStat || findImmediatePrevStat(stat, { chat, historyStats });
+  return computeLoreMaintenance(stat, { prevStat: resolvedPrev }).changed;
+}
+
+/** 静默维护 `/事件/任务情报板/见闻`（数组化自愈、同轮日记优先指纹去重与单城 12 条硬顶裁剪）。 */
+export function maintainLoreNotes(stat, { prevStat = null, chat, historyStats } = {}) {
+  const resolvedPrev = prevStat || findImmediatePrevStat(stat, { chat, historyStats });
+  const { changed, nextRoot } = computeLoreMaintenance(stat, { prevStat: resolvedPrev });
+  if (!changed) return { skip: true };
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  if (nextRoot) board['见闻'] = nextRoot;
+  else delete board['见闻'];
+  return { stat: next, done: '已维护旅途见闻数据结构' };
+}
+
+/** 删除 `/事件/任务情报板/见闻/<rawKey>` 中的指定条目，数组删空时移除空键，见闻对象删空时移除字段。 */
+export function deleteLoreNote(stat, rawKey, index) {
+  const key = safeStr(rawKey);
+  if (!key) return { error: '未指定见闻所属区域' };
+  const boardNow = boardNode(stat);
+  const rootNow = boardNow['见闻'];
+  if (!rootNow || typeof rootNow !== 'object' || Array.isArray(rootNow)) {
+    return { error: '当前没有可删除的旅途见闻' };
+  }
+  const actualKey = Object.prototype.hasOwnProperty.call(rootNow, key)
+    ? key
+    : Object.keys(rootNow).find((k) => k.trim() === key.trim());
+  if (!actualKey) return { error: '未找到对应的区域见闻' };
+  const rawArr = Array.isArray(rootNow[actualKey]) ? rootNow[actualKey] : normalizeRawLoreItems(rootNow[actualKey]);
+  const idx = Number(index);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= rawArr.length) {
+    return { error: '未找到要删除的见闻条目' };
+  }
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  const nextRoot = board['见闻'];
+  const nextArr = Array.isArray(nextRoot[actualKey])
+    ? nextRoot[actualKey].slice()
+    : normalizeRawLoreItems(nextRoot[actualKey]).map((item) => JSON.parse(JSON.stringify(item)));
+  nextArr.splice(idx, 1);
+  if (nextArr.length > 0) setOwnProp(nextRoot, actualKey, nextArr);
+  else delete nextRoot[actualKey];
+  if (Object.keys(nextRoot).length === 0) delete board['见闻'];
+  return { stat: next, done: '已删除该条旅途见闻' };
+}
+
 /** 检测「任务日记」是否因首次写入 `任务日记/-` 等原因落成了非数组对象容器且含有效条目。 */
 export function hasMalformedDiaryContainer(stat) {
   const board = boardNode(stat);
@@ -2050,6 +2208,7 @@ export function hasPendingMaintenance(
   if (board['列表'] && needsQuestAcceptedRecord(stat)) return true;
   if (needsProvinceRegionRefine(stat, { geoData })) return true;
   if (hasMalformedDiaryContainer(stat)) return true;
+  if (hasLoreMaintenance(stat, { chat, historyStats })) return true;
   if (hasExpiredAftermath(stat)) return true;
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
   if (hasExpiredDirectorLeads(stat, { chatCount, chat })) return true;
@@ -2097,6 +2256,13 @@ export function maintainQuestBoard(
     const normRes = normalizeDiaryContainer(cur);
     if (normRes && normRes.stat) {
       cur = normRes.stat;
+      changed = true;
+    }
+  }
+  if (hasLoreMaintenance(cur, { prevStat: resolvedPrevStat, chat, historyStats })) {
+    const loreRes = maintainLoreNotes(cur, { prevStat: resolvedPrevStat, chat, historyStats });
+    if (loreRes && loreRes.stat) {
+      cur = loreRes.stat;
       changed = true;
     }
   }
