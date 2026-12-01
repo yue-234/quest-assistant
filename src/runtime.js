@@ -146,6 +146,8 @@ export function start() {
 
   const readHostGeoData = () => host.readGeoData?.() ?? null;
 
+  const readHostEventHooks = () => host.readEventHooks?.() ?? null;
+
   const readHostFloor = () => host.readLastFloor?.() ?? null;
 
   const syncFrameBox = () => {
@@ -396,6 +398,7 @@ export function start() {
         floor: readHostFloor(),
         chatCount: chat ? chat.length : null,
         geoData: readHostGeoData(),
+        eventHooks: readHostEventHooks(),
         chat,
         nullCore: host.isNullCore(),
       });
@@ -560,7 +563,10 @@ export function start() {
     syncEntryUnread(stat);
 
     const board = stat['事件'] && stat['事件'][BOARD_KEY];
-    if (!board || typeof board !== 'object') return;
+    if (!board || typeof board !== 'object') {
+      refreshOpenPanel();
+      return;
+    }
 
     const chatSnapshot = readHostChat();
     const curFloor = readHostFloor();

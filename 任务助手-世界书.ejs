@@ -436,7 +436,7 @@ const _skeletonDefs = [
     beatDesc: '【错案翻查】初段公开官方原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销官方裁决；随取证与跨地周旋争取裁决方重审，公开推翻原判并承担后续反扑或余波',
   },
 ];
-const _skeletonMap = Object.fromEntries(_skeletonDefs.map((s) => [s.tag, s]));
+const _skeletonMap = Object.assign(Object.create(null), Object.fromEntries(_skeletonDefs.map((s) => [s.tag, s])));
 const _microDefs = [
   {
     tag: '精密保护',
@@ -1761,7 +1761,158 @@ const _qbBaseKeys = ['区域键', '区域', '更新日', '列表'];
 const _qbExistKeys = _hasQb ? _qbBaseKeys.filter((k) => Object.prototype.hasOwnProperty.call(_qb, k)) : [];
 const _qbMissKeys = _hasQb ? _qbBaseKeys.filter((k) => !Object.prototype.hasOwnProperty.call(_qb, k)) : _qbBaseKeys;
 const _qbOpenCount = _qbItems.filter((it) => !it.accepted).length;
-const _storyDue = _mainEventActive ? [] : _qbItems.filter((it) => !!it.advanceReason && !it.isEventChain);
+const _unsafeHookKeys = new Set(['__proto__', 'constructor', 'prototype']);
+const _parseHooksObj = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+    } catch { return null; }
+  }
+  return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+};
+const _rawEventHooks = (() => {
+  try {
+    if (typeof getvar === 'function') {
+      const v = _parseHooksObj(getvar('qa_event_hooks', { noCache: true, scope: 'local' }));
+      if (v) return v;
+    }
+  } catch { /* 忽略宿主差异 */ }
+  try {
+    if (typeof getLocalVar === 'function') {
+      const v = _parseHooksObj(getLocalVar('qa_event_hooks'));
+      if (v) return v;
+    }
+  } catch { /* 忽略 */ }
+  if (_hasQb) {
+    const v = _parseHooksObj(_qb['事件链配置']);
+    if (v) return v;
+  }
+  return {};
+})();
+const _microMap = Object.assign(Object.create(null), Object.fromEntries(_microDefs.map((m) => [m.tag, m])));
+const _activeEventHooks = (() => {
+  const out = [];
+  const seenIds = new Set();
+  for (const [rawId, rawCfg] of Object.entries(_rawEventHooks)) {
+    if (out.length >= 8) break;
+    const id = _txt(rawId).trim();
+    if (!id || _unsafeHookKeys.has(id) || seenIds.has(id)) continue;
+    if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+    if (rawCfg.active !== true) continue;
+    const rawTitleClean = _txt(rawCfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim();
+    const title = _stripBackendTags(rawTitleClean) || rawTitleClean;
+    if (!title) continue;
+    seenIds.add(id);
+    const stage = _txt(rawCfg.stage).replace(/[\r\n]+/g, ' ').trim().slice(0, 40).trim();
+    const rng = _makeRng(`hook|${id}|${stage || title}`);
+    let skeleton = null;
+    const rawSk = _txt(rawCfg.skeleton).trim();
+    if (rawSk) {
+      if (rawSk.toLowerCase() === 'random') {
+        skeleton = _pickFrom(_skeletonDefs, 1, rng)[0] || null;
+      } else {
+        const cleanSk = rawSk.replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        skeleton = _skeletonMap[cleanSk] || null;
+      }
+    }
+    let micros = [];
+    const rawMicros = rawCfg.micros;
+    if (typeof rawMicros === 'string') {
+      const rm = rawMicros.trim().toLowerCase().match(/^random(?::([12]))?$/);
+      if (rm) {
+        const cnt = rm[1] ? Number(rm[1]) : 1;
+        const legal = _microDefs.filter((m) => !skeleton || !skeleton.incompatMicros.includes(m.tag));
+        const first = _pickFrom(legal, 1, rng)[0];
+        if (first) {
+          micros.push(first);
+          if (cnt >= 2) {
+            const legal2 = legal.filter((m) => m.tag !== first.tag && !first.mutex.includes(m.tag) && !m.mutex.includes(first.tag));
+            const second = _pickFrom(legal2, 1, rng)[0];
+            if (second) micros.push(second);
+          }
+        }
+      }
+    } else if (Array.isArray(rawMicros)) {
+      const seen = new Set();
+      for (const item of rawMicros) {
+        if (micros.length >= 2) break;
+        const cleanM = _txt(item).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        const def = _microMap[cleanM];
+        if (!def || seen.has(def.tag)) continue;
+        if (skeleton && skeleton.incompatMicros.includes(def.tag)) continue;
+        if (micros.some((prev) => prev.mutex.includes(def.tag) || def.mutex.includes(prev.tag))) continue;
+        seen.add(def.tag);
+        micros.push(def);
+      }
+    }
+    let deadline = null;
+    if (rawCfg.deadline && typeof rawCfg.deadline === 'object' && !Array.isArray(rawCfg.deadline) && rawCfg.deadline.enabled === true) {
+      const rawDays = Array.isArray(rawCfg.deadline.days) ? rawCfg.deadline.days : [];
+      const days = Array.from(new Set(
+        rawDays
+          .filter((d) => typeof d !== 'boolean')
+          .map((d) => Math.floor(Number(d)))
+          .filter((d) => Number.isFinite(d) && d > 0 && d <= 36500)
+      )).sort((a, b) => a - b).slice(0, 6);
+      if (days.length > 0) {
+        const startDay = _normalizeDay(rawCfg.deadline.startDay);
+        const lastActiveDay = _normalizeDay(rawCfg.deadline.lastActiveDay);
+        const startOrd = _dayOrdinal(startDay);
+        const activeOrd = _dayOrdinal(lastActiveDay);
+        const refOrd = (startOrd !== null && activeOrd !== null)
+          ? Math.max(startOrd, activeOrd)
+          : (activeOrd !== null ? activeOrd : startOrd);
+        const curOrd = _dayOrdinal(_day);
+        const elapsed = (refOrd !== null && curOrd !== null && curOrd >= refOrd) ? (curOrd - refOrd) : null;
+        let dueStep = 0;
+        let dueDay = 0;
+        if (elapsed !== null) {
+          for (let i = 0; i < days.length; i += 1) {
+            if (elapsed >= days[i]) {
+              dueStep = i + 1;
+              dueDay = days[i];
+            }
+          }
+        }
+        const stageNotes = Array.isArray(rawCfg.deadline.stageNotes)
+          ? rawCfg.deadline.stageNotes.map((s) => _txt(s).replace(/[\r\n]+/g, ' ').trim().slice(0, 80))
+          : [];
+        deadline = {
+          days,
+          elapsed,
+          dueStep,
+          dueDay,
+          totalSteps: days.length,
+          allowFail: rawCfg.deadline.allowFail === true,
+          note: dueStep > 0 ? (stageNotes[dueStep - 1] || '') : '',
+        };
+      }
+    }
+    const diaryRaw = _txt(rawCfg.diary).trim().toLowerCase();
+    const diary = (diaryRaw === 'force' || diaryRaw === 'off') ? diaryRaw : 'auto';
+    const afRaw = _txt(rawCfg.aftermath).trim().toLowerCase();
+    const aftermath = (afRaw === 'region' || afRaw === 'world' || afRaw === 'off') ? afRaw : 'auto';
+    out.push({
+      id,
+      title,
+      stage,
+      skeleton,
+      micros,
+      deadline,
+      diary,
+      aftermath,
+      yieldMainBoard: rawCfg.yieldMainBoard === true,
+    });
+  }
+  return out;
+})();
+const _hookYieldActive = _activeEventHooks.some((h) => h.yieldMainBoard);
+const _eventYieldActive = _mainEventActive || _hookYieldActive;
+const _hookForceDiary = _activeEventHooks.filter((h) => h.diary === 'force');
+const _hookOffDiary = _activeEventHooks.filter((h) => h.diary === 'off');
+const _storyDue = _eventYieldActive ? [] : _qbItems.filter((it) => !!it.advanceReason && !it.isEventChain);
 const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
@@ -1863,7 +2014,7 @@ const _qbNeedInitAftermathRule = (_qbMode === 'init' || _qbMode === 'relocate' |
 const _qbNeedRevisitAftermathRule = _qbMode === 'relocate' && _localAftermathShown.length > 0;
 const _qbHasLocked = _qbItems.some((it) => it.intent);
 const _dueLead = (() => {
-  if (_mainEventActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || !_rawLeads.length) return null;
+  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || !_rawLeads.length) return null;
   for (let i = 0; i < _rawLeads.length; i += 1) {
     const ld = _obj(_rawLeads[i]);
     const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();
@@ -2062,8 +2213,10 @@ if (_qbHasStoryOrLocalActive) {
   }
 }
 const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk));
-const _qbHasActiveMicro = _qbHasStoryOrLocalActive
-  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0);
+const _qbHasHookMicro = _activeEventHooks.some((h) => h.micros && h.micros.length > 0);
+const _qbHasActiveMicro = (_qbHasStoryOrLocalActive
+  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0))
+  || _qbHasHookMicro;
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前向 <user> 呈现对应约定、迹象、破绽或现场状况后再判定结案';
 const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露；初段先发后排基础或中坚报酬并埋下可回收细节，NPC 不首轮揭示 `真相`，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
 const _twistBeatPositive = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法';
@@ -2330,7 +2483,18 @@ const _diaryContinueHint = (it) => {
   const nodeHint = it.diaryMeta.lastNode ? `最近已记：${it.diaryMeta.lastNode}；` : '';
   return `｜日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
 };
-const _qbShowDiaryRule = _emitUpdate && (_qbHasTracked || _qbHasFormalOnlyActive || _mainEventActive || _qbItems.some((it) => it.mentioned));
+const _mainEventDiaryOff = _mainEventActive && !!_mainEventTitle && _hookOffDiary.some((h) => {
+  if (h.title === _mainEventTitle) return true;
+  const nt = _stripTaskTitle(h.title);
+  return !!(_mainEventNormTitle && nt && nt === _mainEventNormTitle);
+});
+const _qbShowDiaryRule = _emitUpdate && (
+  _qbHasTracked
+  || _qbHasFormalOnlyActive
+  || (_mainEventActive && !_mainEventDiaryOff)
+  || _hookForceDiary.length > 0
+  || _qbItems.some((it) => it.mentioned)
+);
 const _advTargetLabel = _hasNonRaceDue && _hasRaceDue
   ? '标注 `待演进` 的任务'
   : (_hasRaceDue ? '标注 `待演进` 的竞速任务' : '标注 `待演进` 的剧情任务');
@@ -2351,6 +2515,9 @@ const _trackedRaceTitles = _emitPlot && !_isIsolatedLoc
 const _raceWindowLine = _trackedRaceTitles.length
   ? `当前跟踪或点名的${_trackedRaceTitles.join('、')}已有他方争夺先机；交接或起步时通过委托人转述或告示内容给出大致宽限期（例如一两日内动身或持续推进还算稳妥，长期搁置会逐步错失先机并折损报酬，甚至作废），不写出具体天数上限或失效栏号`
   : '';
+const _loreAllCategories = ['风貌', '食宿', '民风', '奇闻', '人情'];
+const _loreUsedCatSet = new Set(_localLoreContemporary.map((x) => (_loreAllCategories.includes(x.category) ? x.category : '风貌')));
+const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.has(c));
 const _qbShowLoreRule = _emitUpdate
   && _hasQb
   && !_qbNeedGen
@@ -2358,6 +2525,8 @@ const _qbShowLoreRule = _emitUpdate
   && !!_loreRegionKey
   && !!_curEraYmd
   && _localLoreContemporary.length < _maxLorePerRegion
+  && _loreAvailCategories.length > 0
+  && _hookForceDiary.length === 0
   && !_localLoreWroteToday;
 const _lorePatchHint = (() => {
   if (!_qbShowLoreRule) return '';
@@ -2512,6 +2681,37 @@ _%>
 <% if (_dueLead) { _%>
     异常细节: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」在无关日常细节、战利品<% if (!_dueLead.sameRegion) { %>、来信、跨区传闻<% } %>或环境变化中<%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；本轮在正文中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 追查，不动已发奖励
 <% } _%>
+<% if (_qbHasHookMicro && !_qbHasStoryOrLocalActive) { _%>
+    门槛前置告知: <%- _microFairPlayRule %>
+<% } _%>
+<% if (_activeEventHooks.length) {
+  const _hookPlotLines = [];
+  _activeEventHooks.forEach((hk) => {
+    const _parts = [];
+    if (hk.skeleton) _parts.push(`节奏骨架：${hk.skeleton.beatDesc}`);
+    if (hk.micros.length) _parts.push(`微词条：${hk.micros.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`);
+    if (hk.deadline) {
+      if (hk.deadline.dueStep > 0) {
+        const _stepNote = hk.deadline.note ? `（${hk.deadline.note}）` : '';
+        const _failBit = hk.deadline.dueStep >= hk.deadline.totalSteps
+          ? (hk.deadline.allowFail ? '已到最终节点，确认搁置可按失败结案' : '已到最终节点，仅推进局势恶化、不判失败')
+          : '按当前节点推进局势变化、不判失败';
+        _parts.push(`时限演进（已过 ${hk.deadline.elapsed} 天，到第 ${hk.deadline.dueStep}/${hk.deadline.totalSteps} 节点·${hk.deadline.dueDay} 天）：${_failBit}${_stepNote}`);
+      } else {
+        _parts.push(`时限节点：${hk.deadline.days.join('/')} 天（未到下一节点，不催促恶化）`);
+      }
+    }
+    if (hk.yieldMainBoard) _parts.push('本阶段暂缓常规板上任务搁置演进与因果引爆，不主动引入无关板上任务');
+    if (_parts.length) {
+      _hookPlotLines.push(`「${hk.title}」${hk.stage ? `（${hk.stage}）` : ''}：${_parts.join('｜')}`);
+    }
+  });
+  if (_hookPlotLines.length) { _%>
+    事件链定制接入:
+<% _hookPlotLines.forEach((line) => { _%>
+      - <%- line %>
+<% }) _%>
+<% } } _%>
 <% if (_qbPlotItems.length) { _%>
   已跟踪任务:
 <% _qbPlotItems.forEach((it) => {
@@ -2582,10 +2782,10 @@ _%>
     .reverse()
     .map((x) => `《${x.title || x.questId}》${x.lastNode ? `(${x.lastNode})` : ''}`);
 _%>
-<%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，以 <user> 第一人称与当前角色性格、口吻静默写入 `/事件/任务情报板/任务日记`：(1) `剧情任务`、`本地主线` 或重大世界事件、主线事件链结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且满足以下至少一项：揭露隐情、改写区域余波词条或导致关键同伴关系重大变化。常规移动、普通战斗、一般询问及普通采集交付支线不写日记。主篇只建 1 次，同一事件节点禁止重复追记；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）。<%- _hasDiaryArr ? '新建主篇用 `insert` 追加到 `/事件/任务情报板/任务日记/-`' : '首次新建用 `insert` 创建 `/事件/任务情报板/任务日记` 数组；同轮首次写入多篇时合并放入同一个 `insert /事件/任务情报板/任务日记` 数组，不重复 `insert` 同一路径' %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（圆满完结写 `完成`，未达微词条门槛或折损写 `普通完成` 或 `折损完成`，失败写 `失败`）/`心情`/`正文`（80~160 字个人经历、心境、私下印象与察觉的异样；普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手）/`角注`（选填短句；普通完成、失败或折损时必填复盘短句，点明本次问题所在）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇<%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
+<%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，以 <user> 第一人称与当前角色性格、口吻静默写入 `/事件/任务情报板/任务日记`：(1) `剧情任务`、`本地主线` 或重大世界事件、主线事件链结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且满足以下至少一项：揭露隐情、改写区域余波词条或导致关键同伴关系重大变化<% if (_hookForceDiary.length) { %>；(3) 事件链「<%- _hookForceDiary.map((h) => h.title).join('」「') %>」本阶段指定写入 1 篇任务日记<% } %>。常规移动、普通战斗、一般询问及普通采集交付支线不写日记<% if (_hookOffDiary.length) { %>；事件链「<%- _hookOffDiary.map((h) => h.title).join('」「') %>」本阶段指定不写日记<% } %>。主篇只建 1 次，同一事件节点禁止重复追记；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）。<%- !_hasQb ? '首次初始化整板时，将首批日记并入下方 `insert /事件/任务情报板` 的 `任务日记` 数组，不再单独 `insert /事件/任务情报板/任务日记`' : (_hasDiaryArr ? '新建主篇用 `insert` 追加到 `/事件/任务情报板/任务日记/-`' : '首次新建用 `insert` 创建 `/事件/任务情报板/任务日记` 数组；同轮首次写入多篇时合并放入同一个 `insert /事件/任务情报板/任务日记` 数组，不重复 `insert` 同一路径') %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（圆满完结写 `完成`，未达微词条门槛或折损写 `普通完成` 或 `折损完成`，失败写 `失败`）/`心情`/`正文`（80~160 字个人经历、心境、私下印象与察觉的异样；普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手）/`角注`（选填短句；普通完成、失败或折损时必填复盘短句，点明本次问题所在）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇<%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
 <% } _%>
 <% if (_qbShowLoreRule) { _%>
-<%- _ind %>    旅途见闻: 仅在本轮有真实风土体验且未写日记时，静默用 <%- _lorePatchHint %>（`日期`: `<%- _day %>`、`分类`: `风貌`/`食宿`/`民风`/`奇闻`/`人情`、`标题`、`正文` 60~110 字，以 <user> 第一人称，首句写鲜明感官细节，取材实景，不编造新地名或虚构历史，不复述任务或词条）<%- _loreDupTitles.length ? `｜已记录，不重复写：${_loreDupTitles.join('、')}` : '' %>
+<%- _ind %>    旅途见闻: 仅在本轮有真实风土体验且未写日记时，静默用 <%- _lorePatchHint %>（`日期`: `<%- _day %>`、`分类`: `<%- _loreAvailCategories.join('`/`') %>`<%- _loreUsedCatSet.size ? '（同区不重复分类）' : '' %>、`标题`、`正文` 60~110 字，以 <user> 第一人称，首句写鲜明感官细节，取材实景，不编造新地名或虚构历史，不复述任务或词条）<%- _loreDupTitles.length ? `｜已记录，不重复写：${_loreDupTitles.join('、')}` : '' %>
 <% } _%>
 <% if (_qbNeedGen) { _%>
 <%- _ind %>  生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级；下列条数为参考配额，剧情追加不受上限限制）:
@@ -2599,7 +2799,7 @@ _%>
 <%- _ind %>    稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 `【多方竞速】`/`【灾变探索】`/`【护送破局】`/`【收容干预】`/`【防线共建】` 五种正面宿主骨架（<% if (_aftershockHostCombo) { %>本轮优先宿主参考：<%- _fmtRecCombo(_aftershockHostCombo) %><% } %>），禁止搭配其余骨架及 `[精密保护]`/`[真伪查证]`/`[善后稳控]`；第一阶段表里自洽、动机正常，仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信），并在 `真相` 末尾附 `｜余震引信：<不超过25字、对应一阶段正文客观物证的物理矛盾>`（暂不设计第二阶段内容）。未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`
 <% } _%>
 <%- _ind %>    支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜数小时~7 天｜全栏原等级｜收益 2 栏）: 最高 3 层级精英水准的单点闭环委托或短途探索，不涉及 4 层登神及以上对手与高位势力博弈，直接推进不设反转
-<%- _ind %>    事件承接: 自带 `<event>` 的事件按原指令推进，不改写为板上任务条目（世界事件可见影响写入词条，当地可衍生相关民生委托）；上下文中已激活、非 `<event>` 驱动且未进入 `/任务列表` 的世界书事件链（含原版与创意工坊自制事件链），本轮生成时至多承接 1 条转化为不泄露幕后真相的公开或非公开情报，后台 `真相` 开头标注 `【事件链】`，禁止提前编造未解锁阶段的剧情与奖励（`预期收益` 可留空数组或只写明面约定报酬，不强行补足栏位）；未在上下文中激活的事件链不得凭空捏造，没有可用线索时优先从本区与世界现有 `[黄]/[红]` 词条矛盾中衍生委托或线索<% if (_qbNeedInitAftermathRule) { %>（本轮先写出本区 `余波` 词条，再从其中 `[黄]/[红]` 词条展开任务，避免任务摘要与词条内容同义复述）<% } %>，再按局势原创
+<%- _ind %>    事件承接: 自带 `<event>` 的事件按原指令推进，不改写为板上任务条目（世界事件可见影响写入词条，当地可衍生相关民生委托）；上下文中已激活、非 `<event>` 驱动且未进入 `/任务列表` 的世界书事件链（含原版与创意工坊自制事件链），本轮生成时至多承接 1 条转化为公开或非公开情报（禁止照抄原设定，不得把后续阶段、幕后人物或反转真相写入公开 `标题`/`摘要`/`引导`，只提炼当前阶段 <user> 现场可见表象重写），后台 `真相` 开头标注 `【事件链】`，禁止提前编造未解锁阶段的剧情与奖励（`预期收益` 可留空数组或只写明面约定报酬，不强行补足栏位）；未在上下文中激活的事件链不得凭空捏造，没有可用线索时优先从本区与世界现有 `[黄]/[红]` 词条矛盾中衍生委托或线索<% if (_qbNeedInitAftermathRule) { %>（本轮先写出本区 `余波` 词条，再从其中 `[黄]/[红]` 词条展开任务，避免任务摘要与词条内容同义复述）<% } %>，再按局势原创
 <% if (_qbFocus) { _%>
 <%- _ind %>    关注方向（<%- _qbFocus %>）: 按「已激活事件链 > 本区与世界现有 [黄]/[红] 词条矛盾 > 关注方向 > 常规原创」的优先级适度侧重；支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托；本地主线至多 1 条借该方向作为切入视角，并服从当地核心矛盾；剧情任务保持跨城大格局，至多借该方向引出线索；不点名绑定核心角色、不新增营收或名册数值字段，按原等级与层级生成<% if (_consumeEmptyOnceFocusInGen) { %>；本轮单次关注方向已消费，写入任务情报板时同步执行 `{ "op": "remove", "path": "/事件/任务情报板/关注方向" }`<% } %>
 <% } _%>
@@ -2672,7 +2872,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留剧情任务、已接取与 `★已锁定` 项，按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %><% if (!_qbHasStoryItem) { %>（没有剧情任务时补 1 条剧情任务）<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定本地任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1 条剧情任务 + 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务（没有剧情任务时补 1 条）<% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的剧情任务、本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %>同区域常规停留：<% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条，其余仅移除过期或已完结项<% if (!_dueLead) { %>；没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else { %>；本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留剧情任务、已接取与 `★已锁定` 项，按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %><% if (!_qbHasStoryItem) { %>（没有剧情任务时补 1 条剧情任务）<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定本地任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1 条剧情任务 + 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务（没有剧情任务时补 1 条）<% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的剧情任务、本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %>同区域常规停留：<% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %>，其余仅移除过期或已完结项<% if (!_dueLead) { %>；以上均无变动（含本轮刚跨城）时跳过写入任务情报板<% } else { %>；本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`
@@ -2680,6 +2880,43 @@ _%>
 _%>
 <%- _ind %>    因果引爆: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 追查，<% } %>按「剧情追加」直接追加 1 条 B~A 级高阶追查或补救任务（类别按影响范围定为 `本地主线`（3 栏）或 `剧情任务`（跨区用，6 栏）｜<%- _dueLead.kind %><% if (_dueLead.kind === '假象余震') { %>，新条目的 `真相` 开头标注 `【假象余震二段】`<% } %><% if (_dueLeadDiaryIdx >= 0) { %>，新标题保留与「<%- _dueLead.title %>」的关联词以便结案续写原日记<% } %>），一阶段已兑现奖励保留不倒扣，<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
 <% } _%>
+<% if (_activeEventHooks.length) {
+  const _hookUpdLines = [];
+  _activeEventHooks.forEach((hk) => {
+    const _upParts = [];
+    if (_emitPlot && hk.skeleton) _upParts.push(`节奏骨架：${hk.skeleton.beatDesc}`);
+    if (hk.micros.length) {
+      _upParts.push(_emitPlot
+        ? `微词条：${hk.micros.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`
+        : `微词条核对：${hk.micros.map((m) => `[${m.tag}]（${m.updDesc}）`).join('、')}`);
+    }
+    if (hk.deadline && hk.deadline.dueStep > 0) {
+      const _stepNote = (_emitPlot && hk.deadline.note) ? `（${hk.deadline.note}）` : '';
+      const _failTxt = hk.deadline.dueStep >= hk.deadline.totalSteps
+        ? (hk.deadline.allowFail ? '已到最终节点，确认搁置可按失败结案' : '已到最终节点，仅记录局势恶化、不判失败')
+        : '记录当前阶段局势变化、不判失败';
+      _upParts.push(`时限已到第 ${hk.deadline.dueStep}/${hk.deadline.totalSteps} 节点（${hk.deadline.dueDay} 天）：${_failTxt}${_stepNote}`);
+    } else if (_emitPlot && hk.deadline) {
+      _upParts.push(`时限节点：${hk.deadline.days.join('/')} 天（未到下一节点，不催促恶化）`);
+    }
+    if (hk.aftermath === 'region') _upParts.push('本轮按已发生现象更新当前区域词条');
+    else if (hk.aftermath === 'world') _upParts.push('本轮按已发生现象更新世界词条');
+    else if (hk.aftermath === 'off') _upParts.push('本事件链本阶段不触发区域与世界词条改写');
+    if (hk.diary === 'force') _upParts.push('本轮写入 1 篇任务日记');
+    if (_emitPlot && hk.yieldMainBoard) _upParts.push('本阶段暂缓常规板上任务搁置演进与因果引爆，不主动引入无关板上任务');
+    if (_upParts.length) {
+      _hookUpdLines.push(`「${hk.title}」${hk.stage ? `（${hk.stage}）` : ''}：${_upParts.join('；')}`);
+    }
+  });
+  if (_hookUpdLines.length) { _%>
+<%- _ind %>  事件链定制接入:
+<% if (_emitPlot && _qbHasHookMicro && !_qbHasStoryOrLocalActive) { _%>
+<%- _ind %>    门槛前置告知: <%- _microFairPlayRule %>
+<% } _%>
+<% _hookUpdLines.forEach((line) => { _%>
+<%- _ind %>    - <%- line %>
+<% }) _%>
+<% } } _%>
 <% if (_qbShownItems.length) { _%>
 <%- _ind %>  板上任务:
 <% _qbShownItems.forEach((it) => {

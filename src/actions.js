@@ -1143,6 +1143,11 @@ function isValidDirectorLead(lead) {
   return !!text(lead['引信'] || lead['内容'] || lead['矛盾'] || lead['异常']).trim();
 }
 
+function isMainEventYielding(stat) {
+  const ev = obj(obj(stat)['事件']);
+  return ev['开启'] === true && ev['结束'] !== true;
+}
+
 /** 导演状态队列里是否存在已超过过期消息数窗口或空壳/畸形待清理的节点。 */
 export function hasExpiredDirectorLeads(stat, current = {}) {
   const board = boardNode(stat);
@@ -1156,6 +1161,7 @@ export function hasExpiredDirectorLeads(stat, current = {}) {
   if (hasPendingKey && queue.length === 0) return true;
   if (queue.some((lead) => !isValidDirectorLead(lead))) return true;
   if (queue.length === 0 && cooldown <= 0) return true;
+  if (isMainEventYielding(stat)) return false;
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
   if (curCount === null) return false;
@@ -1176,8 +1182,9 @@ export function sweepExpiredDirectorLeads(stat, current = {}) {
   }
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
+  const pauseExpiry = isMainEventYielding(stat);
   const queue = Array.isArray(director['待引爆']) ? director['待引爆'] : [];
-  const kept = queue.filter((lead) => isValidDirectorLead(lead) && (curCount === null || !isDirectorLeadExpired(lead, curCount)));
+  const kept = queue.filter((lead) => isValidDirectorLead(lead) && (pauseExpiry || curCount === null || !isDirectorLeadExpired(lead, curCount)));
   const cooldown = Math.max(0, Math.floor(Number(director['余震冷却']) || 0));
 
   if (kept.length > 0) {
@@ -1255,9 +1262,11 @@ function buildReceiptRecord({
   if (!cleanTitle) return null;
   const itemId = text(id).trim() || cleanTitle;
   const category = normalizeQuestCategory(r['类别']);
+  const isEventChainEntry = /[【\[]\s*事件链\s*[】\]]/.test(`${safeStr(r['真相'])} ${rawTitle}`)
+    || safeStr(r['来源']).trim() === '事件链';
   const rawRank = safeStr(r['等级']).trim();
   const rankMatch = rawRank.toUpperCase().match(/[SABCD]/);
-  const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' ? '原版' : 'C');
+  const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' || rawRank === '事件链' ? rawRank : 'C');
 
   const curClaimed = obj(board['已兑现']);
   const curLost = obj(board['已失效']);
@@ -1300,6 +1309,7 @@ function buildReceiptRecord({
   if (
     isPartialStatus
     && !fromFormalOnly
+    && !isEventChainEntry
     && category !== '支线任务'
     && slotFlags.length > 0
     && !slotFlags.some((f) => !f.claimed && f.explicitLost)

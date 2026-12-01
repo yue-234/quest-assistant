@@ -1063,7 +1063,7 @@ export function renderQuestRewardsBox(
           : (claimedCount > 0
             ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
             : `预期收益 · ${totalSlots} 栏`))));
-  const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly);
+  const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly && !item.isEventChain);
   const useMystery = rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
   const rewardNote = item.isEventChain
     ? (rewardItems.length > 0 ? '事件链明面报酬 · 其余以实际推进为准' : '以事件链实际推进为准')

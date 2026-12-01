@@ -355,4 +355,38 @@ export function readGeoData() {
   return null;
 }
 
+function parseEventHooksValue(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+}
+
+export function readEventHooks() {
+  try {
+    const getVars = helper('getVariables');
+    if (typeof getVars === 'function') {
+      const vars = getVars({ type: 'chat' });
+      const parsed = parseEventHooksValue(vars?.qa_event_hooks);
+      if (parsed) return parsed;
+    }
+  } catch {
+    /* 退回 chatMetadata */
+  }
+  try {
+    const metaVars = stContext()?.chatMetadata?.variables;
+    const parsed = parseEventHooksValue(metaVars?.qa_event_hooks);
+    if (parsed) return parsed;
+  } catch {
+    /* 无事件链扩展变量时静默返回 null */
+  }
+  return null;
+}
+
 export { parentWindow };

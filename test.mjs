@@ -201,11 +201,12 @@ const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 const remoteLoaderPath = path.join(__dirname, '⭐粘这个-远程自动更新脚本.js');
 
-function renderEjs(statData, { chat = [], lastUserMessageId = 0, geoData = {}, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
+function renderEjs(statData, { chat = [], lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
   const ctx = {
     getvar: (k) => {
       if (k === 'stat_data') return statData;
       if (k === '系统核心') return systemCore;
+      if (k === 'qa_event_hooks') return eventHooks;
       return undefined;
     },
     getLocalVar: (k) => (k === 'runtime_geo_compact_data' ? geoData : {}),
@@ -8244,4 +8245,150 @@ test('三类事件链兼容（主线事件感知礼让、<event> 优先级豁免
   const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
   assert.match(panelCss, /\.qh-qbadge--chain\s*\{/);
   assert.match(panelCss, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--chain\s*\{[^}]*#e7ceff/i, '暗色主题应使用高明度亮紫事件链徽章');
+});
+
+test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_event_hooks 模块化按需接入', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+
+  // 1) 旅途见闻同区同代不重复分类：写过食宿+风貌后仅开放剩余 3 类；穿越回百年前重新开放全 5 类
+  const loreCatStat = {
+    主角: { 等级: 4 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        区域访问日: { 风车镇: '复兴纪元488年-6月-20日' },
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '送盐', 方式: '委托', 摘要: '送盐。', 预期收益: ['1', '2'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '修灯', 方式: '委托', 摘要: '修灯。', 预期收益: ['1', '2'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 方式: '委托', 摘要: '巡夜。', 预期收益: ['1', '2'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '送信', 方式: '委托', 摘要: '送信。', 预期收益: ['1', '2'] },
+        ],
+        见闻: {
+          风车镇: [
+            { 日期: '复兴纪元488年-6月-10日', 分类: '食宿', 标题: '橡木桶麦酒', 正文: '炭火炉边的焦麦香气。' },
+            { 日期: '复兴纪元488年-6月-12日', 分类: '风貌', 标题: '北坡风车阵', 正文: '十二座木风车齐转。' },
+          ],
+        },
+      },
+    },
+  };
+  const updSameEra = renderEjs(loreCatStat, { source: updateSrc });
+  assert.match(updSameEra, /`分类`: `民风`\/`奇闻`\/`人情`（同区不重复分类）/);
+  assert.doesNotMatch(updSameEra, /`分类`: [^`]*食宿|风貌/);
+
+  const timeTravelStat = JSON.parse(JSON.stringify(loreCatStat));
+  timeTravelStat.世界.时间 = '复兴纪元388年-6月-20日';
+  const updPastEra = renderEjs(timeTravelStat, { source: updateSrc });
+  assert.match(updPastEra, /`分类`: `风貌`\/`食宿`\/`民风`\/`奇闻`\/`人情`/, '跨时代回到百年前应重新开放食宿等分类');
+
+  // 2) 事件链防照抄原文与剧透红线
+  const initOut = renderEjs({ 主角: { 等级: 4 }, 世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' }, 事件: {} }, { source: updateSrc });
+  assert.match(initOut, /禁止照抄原设定，不得把后续阶段、幕后人物或反转真相写入公开 `标题`\/`摘要`\/`引导`/);
+
+  // 3) qa_event_hooks 未激活、为空或仅面板展示型 Hook（模板 1）时严格 +0 字节（无空标题泄漏）
+  const basePlotIdle = renderEjs(loreCatStat, { source: plotSrc });
+  const baseUpdIdle = renderEjs(loreCatStat, { source: updateSrc });
+  const emptyHookPlot = renderEjs(loreCatStat, { source: plotSrc, eventHooks: { dead: { active: false, title: '旧线', skeleton: '悬疑反转' } } });
+  assert.equal(emptyHookPlot, basePlotIdle, '无 active Hook 时不得注入额外内容');
+  const displayOnlyHooks = {
+    sphinx: { active: true, title: '斯芬克斯的谜题', stage: '第二问', summary: '石碑上的守望者抛出谜题。' },
+  };
+  assert.equal(renderEjs(loreCatStat, { source: plotSrc, eventHooks: displayOnlyHooks }), basePlotIdle, '仅面板展示型 Hook 不得向 plot 泄露空标题');
+  assert.equal(renderEjs(loreCatStat, { source: updateSrc, eventHooks: displayOnlyHooks }), baseUpdIdle, '仅面板展示型 Hook 不得向 update 泄露空标题');
+
+  // 4) qa_event_hooks 按需模块化 + 原型链注入免疫 + boolean days 过滤 + all 模式完整渲染 + 强制日记时自动静音旅途见闻
+  const hooks = {
+    arc_a: {
+      active: true,
+      title: '暗账迷局',
+      stage: '货栈核查',
+      skeleton: '骗局反制',
+      micros: ['真伪查证', '规则禁忌', 'valueOf'], // 规则禁忌互斥、valueOf 为原型属性，均应安全忽略
+    },
+    arc_b: {
+      active: true,
+      title: '锈钟回响',
+      stage: '异响蔓延',
+      deadline: {
+        enabled: true,
+        days: [27, true, 1, 8, -3, 8, 999999], // 乱序、布尔、重复、负数、超上限均应清洗为 [1, 8, 27]
+        startDay: '复兴纪元488年-6月-11日', // 当前 6月-20日 -> 已过 9 天 -> 第 2 节点 (8天)
+        allowFail: false,
+        stageNotes: ['第1步低温', '第2步广场封锁', '第3步封印裂隙'],
+      },
+      diary: 'force',
+      aftermath: 'world',
+      yieldMainBoard: true,
+    },
+    proto_probe: {
+      active: true,
+      title: '原型测试\n防注入',
+      skeleton: 'toString',
+      micros: ['constructor'],
+    },
+    __proto__: { active: true, title: '原型污染攻击' },
+  };
+  const plotWithHooks = renderEjs(loreCatStat, { source: plotSrc, eventHooks: hooks });
+  const updWithHooks = renderEjs(loreCatStat, { source: updateSrc, eventHooks: hooks });
+  const allWithHooks = renderEjs(loreCatStat, { eventHooks: hooks });
+
+  assert.match(plotWithHooks, /事件链定制接入:/);
+  assert.match(plotWithHooks, /门槛前置告知:/, 'Hook 启用微词条时应注入门槛前置告知');
+  assert.match(plotWithHooks, /「暗账迷局」（货栈核查）：节奏骨架：【骗局反制】/);
+  assert.match(plotWithHooks, /\[真伪查证\]/);
+  assert.doesNotMatch(plotWithHooks, /\[规则禁忌\]/, '与骨架互斥的微词条应自动过滤');
+  assert.match(plotWithHooks, /「锈钟回响」（异响蔓延）：时限演进（已过 9 天，到第 2\/3 节点·8 天）：按当前节点推进局势变化、不判失败（第2步广场封锁）/);
+  assert.doesNotMatch(plotWithHooks, /原型污染攻击/);
+  assert.doesNotMatch(plotWithHooks, /\*\*[^*]+\*\*/, '带事件链 Hook 时 plot 仍须保持 0 加粗');
+
+  assert.match(updWithHooks, /事件链定制接入:/);
+  assert.match(updWithHooks, /事件链「锈钟回响」本阶段指定写入 1 篇任务日记/);
+  assert.doesNotMatch(updWithHooks, /旅途见闻:/, 'Hook 强制写日记轮应自动静音旅途见闻防冲突');
+  assert.match(updWithHooks, /本轮按已发生现象更新世界词条/);
+  assert.match(updWithHooks, /时限已到第 2\/3 节点（8 天）：记录当前阶段局势变化、不判失败/);
+
+  // all 单条目模式同样完整输出骨架 beatDesc、微词条 plotDesc、stageNotes 与 yieldMainBoard
+  assert.match(allWithHooks, /节奏骨架：【骗局反制】/);
+  assert.match(allWithHooks, /第2步广场封锁/);
+  assert.match(allWithHooks, /本阶段暂缓常规板上任务搁置演进与因果引爆/);
+
+  // 5) 随机骨架与随机微词条确定性（同 ID + 同阶段重生成不漂移）
+  const randHooks = { r1: { active: true, title: '随机试炼', stage: '初段', skeleton: 'random', micros: 'random:2' } };
+  const randOut1 = renderEjs(loreCatStat, { source: plotSrc, eventHooks: randHooks });
+  const randOut2 = renderEjs(loreCatStat, { source: plotSrc, eventHooks: randHooks });
+  assert.equal(randOut1, randOut2, '同阶段 random 骨架与微词条应确定性稳定');
+  assert.match(randOut1, /节奏骨架：【[^】]+】/);
+  assert.match(randOut1, /微词条：\[[^\]]+\][^；]+；\[[^\]]+\]/);
+
+  // 6) 前端 readState 聚合 qa_event_hooks 信号事件为亮紫只读事件链卡，且无 eventHooks 时零崩溃 + 主线期暂缓销毁导演引信
+  const stNoHooks = readState(loreCatStat);
+  assert.equal(stNoHooks.questBoard.items.length, 4, '未传 eventHooks 时 readState 必须正常工作');
+  const stWithHooks = readState(loreCatStat, { eventHooks: hooks });
+  const clockCard = stWithHooks.questBoard.items.find((x) => x.title === '锈钟回响');
+  assert.ok(clockCard, '信号事件通过 qa_event_hooks 应能渲染出事件链卡');
+  assert.equal(clockCard.isEventChain, true);
+  assert.equal(clockCard.fromFormalOnly, true);
+  assert.equal(clockCard.deadline, '节点 1/8/27 天');
+  assert.equal(clockCard.expectedSlots, 0);
+  assert.equal(stWithHooks.questBoard.items.some((x) => x.title === '原型污染攻击'), false);
+
+  // 主线事件进行期间，hasExpiredDirectorLeads 应暂缓判定过期以免长主线销毁原有引信
+  const mainEvDirectorStat = {
+    事件: {
+      开启: true,
+      结束: false,
+      标题: '血姬主线',
+      任务情报板: {
+        导演状态: {
+          待引爆: [{ 标题: '旧案', 类型: '假象余震', 引信: '裂痕', 过期消息数: 5 }],
+        },
+      },
+    },
+  };
+  assert.equal(hasExpiredDirectorLeads(mainEvDirectorStat, { chatCount: 30 }), false, '主线事件进行中应暂缓过期销毁导演引信');
 });

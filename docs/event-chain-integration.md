@@ -1,0 +1,181 @@
+# 事件链作者接入指南（`qa_event_hooks`）
+
+本文档面向《命定之诗与黄昏之歌》原版及创意工坊事件链作者，说明事件链与「任务助手（冒险手记）」的默认兼容行为，以及如何通过可选的 `qa_event_hooks` 接口按需接入冒险手记的局部模块（面板展示、节奏骨架、微词条、自定义阶梯时限、日记与词条写入控制）。
+
+---
+
+## 一、免接入时的默认兼容行为
+
+即使事件链作者不做任何适配，任务助手也已内置对原版三类事件链的零冲突保护：
+
+| 事件链类型 | 原版存储方式 | 任务助手默认行为 |
+| --- | --- | --- |
+| **主线事件**（如《血姬》《群山回响》） | `stat_data.事件.开启 / 标题 / 阶段 / 结束` | 自动感知 `开启 === true`，暂停手记常规搁置演进与因果引爆，不干扰主线推进；前端自动只读展示亮紫色「事件链」卡与当前阶段 |
+| **信号事件**（如《斯芬克斯》《神选者》《瓷化密室》） | `stat_data.事件.信号`（只追加数组） | 严守禁止整块覆写 `/事件` 红线，完全兼容 `command-policy` 父级保护；`<event>` 指令与奖励优先于手记规则 |
+| **世界事件**（如《冰之歌》） | `stat_data.事件.<事件名>.*` | 不改写为板上任务条目；按已发生的可见现象更新 `世界` 或对应区域词条，各地常规公告板自然衍生受波及的民生委托 |
+
+此外，任务助手对所有 `<event>` 都声明最高优先级：手记自身的层级匹配、骨架反转、微词条门槛、奖励降档、渠道限制与搁置演进都不会拦截或覆盖 `<event>`。
+
+---
+
+## 二、按需接入协议（`qa_event_hooks`）
+
+如果作者希望让某段事件链**选择性借用**任务助手的部分能力（例如：让信号事件在面板显示亮紫色「事件链」卡；仅借用骨架与微词条而关闭时限；或启用自定义的 `1 / 8 / 27` 天演进节点；或指定某一段强制写入或禁止写入任务日记），可在事件链 EJS 中通过酒馆局部聊天变量 `qa_event_hooks` 登记配置。
+
+### 零依赖安全写法
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'my_event_id': {
+      active: true,
+      title: '事件链显示标题',
+      // 下方模块字段都为可选，按需填写
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+- **玩家未安装任务助手时**：`qa_event_hooks` 仅作为普通局部聊天变量存放，不产生报错或副作用。
+- **未激活或未注册任何 Hook 时**：任务助手不向提示词注入任何额外内容（+0 Token）。
+- **事件结束或撤下时**：把该键的 `active` 设为 `false`，即可立即撤下前端卡片与规则注入。
+
+### 字段完整说明
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `active` | `boolean` | 是 | `false` | 必须严格为 `true` 才生效；事件结束时设为 `false` 即可撤下 |
+| `title` | `string` | 是 | `''` | 面板展示标题与提示词引用名（不含后台标签） |
+| `stage` | `string` | 否 | `''` | 当前阶段名称（显示在面板进展与引导区，也参与随机骨架的确定性种子） |
+| `summary` | `string` | 否 | 默认说明 | 面板展示摘要。**请只写当前阶段可见表象，不要写入后续剧透或幕后真相** |
+| `category` | `string` | 否 | `'剧情任务'` | 面板归类：`剧情任务` / `本地主线` / `支线任务` |
+| `rank` | `string` | 否 | `'事件链'` | 可填 `D`/`C`/`B`/`A`/`S`，不填时面板仅显示紫色「事件链」徽章 |
+| `location` | `string` | 否 | `''` | 当前地点标签 |
+| `guide` | `string` | 否 | `stage` | 面板切入指引或当前目标提示 |
+| `rewards` | `string[]` | 否 | `[]` | 当前已明示的公开报酬；留空时面板自动显示「预期收益 · 随事件链揭晓」 |
+| `skeleton` | `string` | 否 | `''` | 借用节奏骨架：填 4 字骨架名（见第四节），或填 `'random'` 按事件 ID 与阶段确定性随机抽取 1 种（重生成/swipe 不漂移） |
+| `micros` | `string[] \| string` | 否 | `[]` | 借用微词条：填 1~2 个兼容 4 字微词条数组（如 `['真伪查证']`），或填 `'random:1'` / `'random:2'` 自动避开与所选骨架冲突的互斥项 |
+| `deadline` | `object` | 否 | 不启用 | 自定义阶梯时限演进（省略或 `enabled: false` 时不启用时限）：<br>• `enabled`: `true`<br>• `days`: 升序正整数数组（最多 6 级，如 `[1, 8, 27]`）<br>• `startDay`: 起始游戏日（如 `'复兴纪元488年-5月-1日'`）<br>• `lastActiveDay`: 可选，最近推进日（取 `max(startDay, lastActiveDay)` 起算）<br>• `allowFail`: `boolean`，默认 `false`（超过最终节点后是否允许判失败，默认保护原剧本不判失败）<br>• `stageNotes`: `string[]`，可选，对应每个节点触发时的自定义局势恶化说明（每条 ≤80 字） |
+| `diary` | `string` | 否 | `'auto'` | 控制任务日记写入：`'auto'`（按默认节点规则） / `'force'`（本阶段写入 1 篇 `<user>` 第一人称任务日记） / `'off'`（本阶段不写任务日记） |
+| `aftermath` | `string` | 否 | `'auto'` | 控制余波词条更新：`'auto'` / `'region'`（更新当前区域词条） / `'world'`（更新 `世界` 词条） / `'off'`（本事件链本阶段不触发词条改写） |
+| `yieldMainBoard` | `boolean` | 否 | `false` | 设为 `true` 时，本阶段暂缓任务助手常规任务的搁置演进与因果引爆，避免干扰主线推进 |
+
+---
+
+## 三、常见场景接入模板
+
+### 模板 1：信号事件仅接入亮紫「事件链」面板展示（不借用任何手记规则）
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'sphinx_side': {
+      active: !signals.includes(SIG_DONE) && signals.includes(SIG_STARTED),
+      title: '斯芬克斯的谜题',
+      stage: '第二问 · 沙漠古碑',
+      location: '流沙遗迹外围',
+      summary: '石碑上的守望者向旅人抛出了三道古老谜题。',
+      rewards: [], // 留空时前端自动显示「预期收益 · 随事件链揭晓」
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+### 模板 2：只借用「骨架 + 微词条」，完全关闭时限（支持指定或随机）
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'guild_fraud_arc': {
+      active: true,
+      title: '暗账迷局',
+      stage: '第二章 · 货栈核查',
+      skeleton: '骗局反制',       // 也可写 'random' 让手记按阶段确定性随机抽取
+      micros: ['真伪查证'],       // 也可写 'random:1' 或 'random:2'
+      // 不写 deadline 时不启用时限推进
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+### 模板 3：只借用自定义阶梯时限（如 1 天 / 8 天 / 27 天），不启用骨架且不判失败
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  const sd = getvar('stat_data') || {};
+  const startDay = sd?.事件?.锈钟?.开始日 || sd?.世界?.时间 || '';
+  setvar('qa_event_hooks', {
+    ...prev,
+    'clocktower_curse': {
+      active: true,
+      title: '锈钟回响',
+      stage: '异响蔓延',
+      deadline: {
+        enabled: true,
+        days: [1, 8, 27],
+        startDay,
+        allowFail: false,
+        stageNotes: [
+          '第1天：钟楼周边开始出现异常低温与钟摆错拍。',
+          '第8天：半数街区入夜失眠，市政开始封锁广场。',
+          '第27天：钟楼封印出现明显裂隙，周边居民被迫撤离。',
+        ],
+      },
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+### 模板 4：精确指定本段写入任务日记与世界词条，并在结束时撤下
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const prev = getvar('qa_event_hooks', { noCache: true, scope: 'local' }) || {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'frost_finale': {
+      active: !isEventClosed,
+      title: '长垣终战',
+      stage: isClimax ? '终幕决战' : '前线集结',
+      diary: isClimax ? 'force' : 'off',         // 仅终幕强制写入任务日记，前期不写
+      aftermath: isClimax ? 'world' : 'region',  // 前期记区域词条，终幕更新世界词条
+      yieldMainBoard: true,
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+---
+
+## 四、可用骨架、微词条与注意事项
+
+### 1. 支持的 11 种骨架（`skeleton`）
+- 通用/跨区：`悬疑反转`、`灾变探索`、`护送破局`、`阵营调停`、`收容干预`
+- 剧情专属参考：`拼图寻踪`、`错案翻查`
+- 单城局部参考：`多方竞速`、`骗局反制`、`契约追索`、`防线共建`
+
+### 2. 支持的 12 种微词条（`micros`）
+- `精密保护`、`真伪查证`、`隐蔽潜入`、`派系制衡`、`规则禁忌`、`活捉问讯`、`限损代价`、`善后稳控`、`舆论声誉`、`资源调度`、`契约漏洞`、`择时取舍`
+- 如果同时传入骨架与微词条，手记会自动过滤与该骨架冲突的互斥项，避免给模型下发自相矛盾的指令。
+
+### 3. 重要注意事项
+1. **防剧透原则**：写入 `qa_event_hooks` 的 `title`、`stage`、`summary`、`guide` 会直接展示在玩家面板中，请只写当前阶段合理可见的表象，不要放入后续阶段设定或幕后真相。
+2. **禁止覆写 `/事件`**：事件链与任务助手共享 `/事件` 命名空间，只应对各自子路径（如 `/事件/信号/-`、`/事件/<事件名>/...`）写入，不要整块覆写 `/事件`。
+3. **上限与清理**：单次最多生效 8 条活跃 Hook；事件链完结或失效后，请把对应项的 `active` 设为 `false`，以免残留旧卡片或继续注入规则。
