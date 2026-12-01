@@ -694,7 +694,8 @@ export function normalizeQuestFocus(raw) {
   return { text: clean, mode, messageCount };
 }
 
-export const QUEST_BACKEND_TAG_RE = /[【\[]\s*(?:假象余震(?:二段)?|悬疑反转|多方竞速|灾变探索|护送破局|阵营调停|骗局反制|契约追索|拼图寻踪|收容干预|防线共建|错案翻查|精密保护|真伪查证|隐蔽潜入|派系制衡|规则禁忌|活捉问讯|限损代价|善后稳控|舆论声誉|资源调度|契约漏洞|择时取舍)\s*[】\]]\s*/g;
+export const QUEST_BACKEND_TAG_RE = /[【\[]\s*(?:假象余震(?:二段)?|事件链|悬疑反转|多方竞速|灾变探索|护送破局|阵营调停|骗局反制|契约追索|拼图寻踪|收容干预|防线共建|错案翻查|精密保护|真伪查证|隐蔽潜入|派系制衡|规则禁忌|活捉问讯|限损代价|善后稳控|舆论声誉|资源调度|契约漏洞|择时取舍)\s*[】\]]\s*/g;
+const EVENT_CHAIN_TAG_RE = /[【\[]\s*事件链\s*[】\]]/;
 
 /** 剥离任务文本或标题中误入的后台骨架、微词条与余震标签，避免向玩家 UI 泄露。 */
 export function stripQuestBackendTags(raw) {
@@ -1500,6 +1501,9 @@ export function questBoardState(stat, current = {}) {
       const itemUpdatedDay = normalizeDay(r['更新日']);
       const rawRewards = normalizeQuestRewards(r['预期收益']);
       const cleanTitle = stripQuestBackendTags(title);
+      const isEventChain = EVENT_CHAIN_TAG_RE.test(safeStr(r['真相']))
+        || EVENT_CHAIN_TAG_RE.test(title)
+        || safeStr(r['来源']).trim() === '事件链';
       const rewardExtraKeys = [rawIdField, rawNumField, cleanTitle];
       const claimedInfo = parseClaimedSet(mergeRewardMapEntries(claimedMap, id, title, rawKey, rewardExtraKeys));
       const lostInfo = parseLostSet(mergeRewardMapEntries(lostMap, id, title, rawKey, rewardExtraKeys));
@@ -1559,13 +1563,15 @@ export function questBoardState(stat, current = {}) {
         updatedDay: itemUpdatedDay,
         accepted,
         fromFormalOnly: false,
+        isEventChain,
+        eventStage: '',
         formalTaskName: formal ? formal.key : '',
         formalStatus: formal ? (formal.status || '进行中') : '',
         rewards,
         rewardItems,
         claimedCount,
         lostCount,
-        expectedSlots: rewardItems.length || cfg.rewardSlots,
+        expectedSlots: isEventChain ? rewardItems.length : (rewardItems.length || cfg.rewardSlots),
         intent,
         staleRegion,
         diaryIndex,
@@ -1612,20 +1618,77 @@ export function questBoardState(stat, current = {}) {
         updatedDay: '',
         accepted: true,
         fromFormalOnly: true,
+        isEventChain: false,
+        eventStage: '',
         formalTaskName: f.key,
         formalStatus: f.status || '进行中',
         rewards,
         rewardItems,
         claimedCount,
         lostCount,
-        expectedSlots: rewardItems.length || cfg.rewardSlots,
+        expectedSlots: rewardItems.length,
         intent: false,
         staleRegion: false,
         diaryIndex,
       };
     });
 
-  const items = [...boardItems, ...formalOnlyItems].sort((a, b) => {
+  // 聚合进行中的世界书主线事件链（读取 stat_data.事件.开启/标题/阶段，纯只读不写入原版节点）
+  const evRoot = obj(stat['事件']);
+  const mainEventActive = evRoot['开启'] === true && evRoot['结束'] !== true;
+  const mainEventTitle = mainEventActive ? safeStr(evRoot['标题']).trim() : '';
+  const mainEventStage = mainEventActive ? safeStr(evRoot['阶段']).trim() : '';
+  const eventChainOnlyItems = [];
+  if (mainEventActive && mainEventTitle) {
+    const normEvTitle = stripTaskTitle(mainEventTitle);
+    const existing = [...boardItems, ...formalOnlyItems].find((it) => {
+      const nt = stripTaskTitle(it.displayTitle || it.title);
+      return it.title === mainEventTitle
+        || it.displayTitle === mainEventTitle
+        || (normEvTitle && nt && nt === normEvTitle);
+    });
+    if (existing) {
+      existing.isEventChain = true;
+      if (mainEventStage) existing.eventStage = mainEventStage;
+    } else {
+      const evDiaryIdx = findDiaryIndex(diaryEntries, '', mainEventTitle);
+      eventChainOnlyItems.push({
+        id: `event-chain:${mainEventTitle}`,
+        category: '剧情任务',
+        rank: '事件链',
+        title: mainEventTitle,
+        displayTitle: stripQuestBackendTags(mainEventTitle) || mainEventTitle,
+        way: '事件推进',
+        wayKind: 'clue',
+        channelType: 'private',
+        channelLabel: '非公开线索',
+        guideLabel: '当前阶段',
+        guide: mainEventStage || '进行中',
+        location: '',
+        deadline: '',
+        summary: '当前正在进行的主线事件链，剧情推进、判定与收获以原事件链为准。',
+        progress: mainEventStage ? `当前阶段：${mainEventStage}` : '',
+        updatedDay: '',
+        accepted: true,
+        fromFormalOnly: true,
+        isEventChain: true,
+        eventStage: mainEventStage,
+        formalTaskName: '',
+        formalStatus: '进行中',
+        rewards: [],
+        rewardItems: [],
+        claimedCount: 0,
+        lostCount: 0,
+        expectedSlots: 0,
+        intent: false,
+        staleRegion: false,
+        diaryIndex: evDiaryIdx,
+      });
+    }
+  }
+
+  const items = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].sort((a, b) => {
+    if (a.isEventChain !== b.isEventChain) return a.isEventChain ? -1 : 1;
     const ca = QUEST_CATEGORY_ORDER[a.category] ?? 9;
     const cb = QUEST_CATEGORY_ORDER[b.category] ?? 9;
     if (ca !== cb) return ca - cb;

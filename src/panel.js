@@ -774,10 +774,13 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
   // 顶部徽章与地点/时限纸条
   const badges = el('div', 'qh-quest-badges', [
     el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
-    el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank} 级`),
+    item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
+    item.rank && item.rank !== '事件链'
+      ? el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank} 级`)
+      : null,
     el('span', 'qh-qbadge qh-qbadge--way', item.way || '委托接取'),
   ]);
-  if (item.fromFormalOnly) badges.append(el('span', 'qh-qbadge qh-qbadge--sync', '剧情同步'));
+  if (item.fromFormalOnly && !item.isEventChain) badges.append(el('span', 'qh-qbadge qh-qbadge--sync', '剧情同步'));
   if (item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--accepted', '进行中'));
   if (item.progress) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', '局势变动'));
   if (item.intent && !item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--intent', '★ 已锁定'));
@@ -1029,7 +1032,10 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           [
             el('div', 'qh-pocket-head-top', [
               el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
-              el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank}级`),
+              item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
+              item.rank && item.rank !== '事件链'
+                ? el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank}级`)
+                : null,
               item.accepted ? el('span', 'qh-qbadge qh-qbadge--accepted', '进行中') : null,
               item.intent && !item.accepted ? el('span', 'qh-qbadge qh-qbadge--intent', '★锁定') : null,
               el('span', 'qh-pocket-chevron', expanded ? '▴' : '▾'),
@@ -1102,7 +1108,10 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       const rowTop = el('div', 'qh-index-top', [
         el('div', 'qh-index-tags', [
           el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
-          el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank}级`),
+          item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
+          item.rank && item.rank !== '事件链'
+            ? el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank}级`)
+            : null,
           item.accepted ? el('span', 'qh-qbadge qh-qbadge--accepted', '进行中') : null,
           item.progress ? el('span', 'qh-qbadge qh-qbadge--progress', '变动') : null,
           item.intent && !item.accepted ? el('span', 'qh-qbadge qh-qbadge--intent', '★') : null,

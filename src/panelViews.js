@@ -1050,24 +1050,32 @@ export function renderQuestRewardsBox(
   const lostCount = typeof item.lostCount === 'number'
     ? item.lostCount
     : rewardItems.filter((r) => !r.claimed && r.lost).length;
-  const rewardTitle = claimedCount > 0 && lostCount > 0
-    ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
-    : (lostCount > 0
-      ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
-      : (claimedCount > 0
-        ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
-        : `预期收益 · ${totalSlots} 栏`));
+  const isEmptyChainRewards = rewardItems.length === 0 && !!item.isEventChain;
+  const isEmptyFormalRewards = rewardItems.length === 0 && !item.isEventChain && !!item.fromFormalOnly;
+  const rewardTitle = isEmptyChainRewards
+    ? '预期收益 · 随事件链揭晓'
+    : (isEmptyFormalRewards
+      ? '预期收益 · 随剧情揭晓'
+      : (claimedCount > 0 && lostCount > 0
+        ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
+        : (lostCount > 0
+          ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
+          : (claimedCount > 0
+            ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
+            : `预期收益 · ${totalSlots} 栏`))));
   const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly);
   const useMystery = rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
-  const rewardNote = item.fromFormalOnly
-    ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
-    : (canEditThisQuest
-      ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
-        ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
-        : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
-      : (questEditRewards
-        ? '接取后可在修改模式中切换收益状态'
-        : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')));
+  const rewardNote = item.isEventChain
+    ? (rewardItems.length > 0 ? '事件链明面报酬 · 其余以实际推进为准' : '以事件链实际推进为准')
+    : (item.fromFormalOnly
+      ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
+      : (canEditThisQuest
+        ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
+          ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
+          : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
+        : (questEditRewards
+          ? '接取后可在修改模式中切换收益状态'
+          : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕'))));
 
   const rewardHeadRight = el('div', 'qh-rewards-head-right', [
     canEditThisQuest
@@ -1260,6 +1268,14 @@ export function renderQuestRewardsBox(
       });
       rewardBox.append(chips);
     }
+  } else if (isEmptyChainRewards) {
+    rewardBox.append(
+      el('div', 'qh-quest-reward-empty is-chain', '本任务承接自独立事件链，阶段报酬与最终收获以事件链实际推进为准。'),
+    );
+  } else if (isEmptyFormalRewards) {
+    rewardBox.append(
+      el('div', 'qh-quest-reward-empty', '以原版任务推进与实际发放为准。'),
+    );
   } else {
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));
   }
