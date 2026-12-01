@@ -2212,6 +2212,7 @@ function render(options = {}) {
       chatCount: curCount,
       chat: chatSnapshot,
       geoData: currentGeoData(),
+      eventHooks: currentEventHooks(),
     })
   ) {
     sweeping = true;
@@ -2225,6 +2226,7 @@ function render(options = {}) {
           chatCount: liveCount,
           chat: liveChat,
           geoData: currentGeoData(),
+          eventHooks: currentEventHooks(),
         });
       },
       { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },

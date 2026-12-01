@@ -8092,7 +8092,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
   assertCleanOutput(initOut, 'channel-init-update');
   assert.match(initOut, /公开告示用委托\/悬赏；非公开的私下托付、查证、探索或突发目击用周旋\/调查\/探索\/危机\/异象/);
   assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
-  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位/;
+  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位|均无/;
   assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
   assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现审校已清理的中式古装、口语或半文言');
 
@@ -8391,4 +8391,41 @@ test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_e
     },
   };
   assert.equal(hasExpiredDirectorLeads(mainEvDirectorStat, { chatCount: 30 }), false, '主线事件进行中应暂缓过期销毁导演引信');
+
+  // 信号事件/世界事件通过 qa_event_hooks 启用 yieldMainBoard 时，即使原版 事件.开启 !== true 也须暂缓过期清理
+  const hookYieldDirectorStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: {
+          待引爆: [{ 标题: '旧案', 类型: '假象余震', 引信: '裂痕', 过期消息数: 5 }],
+        },
+      },
+    },
+  };
+  const yieldHooks = { frost_arc: { active: true, title: '长垣终战', yieldMainBoard: true } };
+  assert.equal(hasExpiredDirectorLeads(hookYieldDirectorStat, { chatCount: 30, eventHooks: yieldHooks }), false, 'Hook 开启 yieldMainBoard 时应暂缓销毁导演引信');
+  assert.equal(hasPendingMaintenance(hookYieldDirectorStat, { chatCount: 30, eventHooks: yieldHooks }), false, 'hasPendingMaintenance 应透传 eventHooks 暂停导演引信过期维护');
+  assert.equal(hasExpiredDirectorLeads(hookYieldDirectorStat, { chatCount: 30, eventHooks: {} }), true, 'Hook 撤下后应正常恢复过期判定');
+
+  // 异地旧任务被 Hook/主线事件合并升格为活跃事件链时，应同步清除 staleRegion 与 intent
+  const staleMergeStat = {
+    世界: { 地点: '灰港', 时间: '复兴纪元488年-6月-20日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        已锁定: ['m1'],
+        列表: [{ id: 'm1', 类别: '本地主线', 等级: 'C', 标题: '暗账迷局', 摘要: '旧城线索', 预期收益: ['600Z'] }],
+      },
+    },
+  };
+  const mergedStaleState = readState(staleMergeStat, { eventHooks: { fraud_arc: { active: true, title: '暗账迷局', stage: '第二章' } } });
+  const mergedCard = mergedStaleState.questBoard.items.find((x) => x.title === '暗账迷局');
+  assert.ok(mergedCard);
+  assert.equal(mergedCard.isEventChain, true);
+  assert.equal(mergedCard.staleRegion, false, '升格为活跃事件链后不应残留异地旧档标记');
+  assert.equal(mergedCard.intent, false, '升格为活跃事件链后不应残留普通锁定标记');
 });
