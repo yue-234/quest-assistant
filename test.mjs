@@ -2104,11 +2104,13 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2200 字符、见闻开放态 <2380 字符），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
-  assert.ok(outIdle.length < 2380, `0 接取日常渲染（见闻开放态）应控制在 2380 字符以内，实际为 ${outIdle.length}`);
+  const outIdleLen = outIdle.replace(/\r/g, '').length;
+  assert.ok(outIdleLen < 2380, `0 接取日常渲染（见闻开放态）应控制在 2380 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
-  assert.ok(outIdleMuted.length < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMuted.length}`);
+  const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
+  assert.ok(outIdleMutedLen < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMutedLen}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
