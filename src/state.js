@@ -459,6 +459,27 @@ const QUEST_WAY_RULES = [
   { re: /委托|雇佣|征召|代办|跑腿|采集|押运/, way: '委托接取', wayKind: 'contact', guideLabel: '接取指引' },
 ];
 
+const PRIVATE_WAY_RE = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
+const PUBLIC_WAY_RE = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
+const EXPLICIT_PUBLIC_GUIDE_RE = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|官府布告)/;
+const PRIVATE_GUIDE_STRONG_RE = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
+const PRIVATE_GUIDE_WEAK_RE = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
+const PRIVATE_SUMMARY_CUE_RE = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
+
+export function classifyQuestChannel(rawWay, guide = '', summary = '') {
+  const way = text(rawWay).trim() || '委托';
+  const g = text(guide);
+  const s = text(summary);
+  const isPublicWay = PUBLIC_WAY_RE.test(way) && !PRIVATE_WAY_RE.test(way);
+  const hasStrongPrivate = PRIVATE_GUIDE_STRONG_RE.test(g) || PRIVATE_SUMMARY_CUE_RE.test(s);
+  const hasWeakPrivate = PRIVATE_GUIDE_WEAK_RE.test(g) && !EXPLICIT_PUBLIC_GUIDE_RE.test(g);
+  const isPublic = isPublicWay && !hasStrongPrivate && !hasWeakPrivate;
+  return {
+    channelType: isPublic ? 'public' : 'private',
+    channelLabel: isPublic ? '公开告示' : '非公开线索',
+  };
+}
+
 function normalizeQuestWay(raw) {
   const s = text(raw).trim();
   if (!s) return { way: '委托接取', wayKind: 'contact', guideLabel: '接取指引' };
@@ -1469,6 +1490,7 @@ export function questBoardState(stat, current = {}) {
       const guide = safeStr(r['引导'] || r['切入'] || r['接取方式']).trim();
       const deadline = safeStr(r['时限']).trim();
       const summary = safeStr(r['摘要']).trim();
+      const channelInfo = classifyQuestChannel(r['方式'], guide, summary);
       const boardProgressRaw = safeStr(r['进展'] || r['动态'] || r['最新进展']).trim();
       const boardProgress = /^(?:尚未接取|未接取|暂未接取|未开始|尚未开始|待接取|待开启|暂无进展|暂无|无|待定|未知|待更新|冻结|—|-+|none|n\/a)$/i.test(boardProgressRaw)
         ? ''
@@ -1526,6 +1548,8 @@ export function questBoardState(stat, current = {}) {
         displayTitle: stripQuestBackendTags(title) || title,
         way: wayInfo.way,
         wayKind: wayInfo.wayKind,
+        channelType: channelInfo.channelType,
+        channelLabel: channelInfo.channelLabel,
         guideLabel: wayInfo.guideLabel,
         guide,
         location,
