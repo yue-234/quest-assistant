@@ -326,6 +326,7 @@ const _skeletonDefs = [
     scope: 'both',
     mystery: true,
     aftershockHost: false,
+    channel: 'clue',
     incompatMicros: ['精密保护', '限损代价', '资源调度', '择时取舍'],
     genDesc: '认知错位、旧线索重解（初段仅露可察觉的微矛盾，不提前说破）',
     beatDesc: '【悬疑反转】初段先给出客观可察觉的微矛盾，NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示与不可逆代价取舍',
@@ -335,6 +336,7 @@ const _skeletonDefs = [
     scope: 'local',
     mystery: false,
     aftershockHost: true,
+    channel: 'public',
     incompatMicros: ['精密保护', '真伪查证', '规则禁忌', '活捉问讯', '善后稳控', '契约漏洞', '择时取舍'],
     genDesc: '时间窗口与共享筹码争夺（公开竞夺抢先出手，限本地主线，摘要写明紧迫态势，时限通常 3~10 天）',
     beatDesc: '【多方竞速】接取时直接明示存在竞争方争抢同一时间窗口与共享筹码（无需幕后黑手），拖延会逐步错失先机并折损报酬，围绕竞夺与让步取舍展开',
@@ -344,6 +346,7 @@ const _skeletonDefs = [
     scope: 'both',
     mystery: false,
     aftershockHost: true,
+    channel: 'public',
     incompatMicros: ['真伪查证', '派系制衡', '活捉问讯', '舆论声誉'],
     genDesc: '自然异变、未知古迹或机制失控（无阴谋欺诈，重在规律揭露、恶化控损与逆转灾源；现场留有异常迹象）',
     beatDesc: '【灾变探索】自然异变、未知古迹或机制失控（无阴谋欺诈），抵达现场时先写出异常运行迹象与强行拆解的反噬征兆，供 <user> 预先察觉风险，围绕揭露规律、控制恶化与逆转灾源推进',
@@ -353,6 +356,7 @@ const _skeletonDefs = [
     scope: 'both',
     mystery: false,
     aftershockHost: true,
+    channel: 'public',
     incompatMicros: ['真伪查证', '契约漏洞'],
     genDesc: '线路布防与准备度考验（摘要或引导写明可见路况隐患、物资缺口或待核实接应节点，不泄露伏击安排）',
     beatDesc: '【护送破局】出发前通过委托人或路况传闻带出沿途难点与可准备事项（不泄露伏击安排），途中遭遇截击或接应出现变故；排除关键盲区且零核心损毁伤亡时圆满，仅靠强行突围留有货损或伤亡按普通完成处理',
@@ -362,6 +366,7 @@ const _skeletonDefs = [
     scope: 'both',
     mystery: false,
     aftershockHost: false,
+    channel: 'private',
     incompatMicros: ['隐蔽潜入', '善后稳控', '资源调度'],
     genDesc: '两方以上势力因领地、税权或旧怨对峙，促成可执行停战或盟约（武力压服一方会破坏履约基础，只能改变各方席位）',
     beatDesc: '【阵营调停】初段明确展露各方公开诉求、已破裂旧约与可作担保的中立方，点明单靠武力压服无法保证履约；围绕利益置换、担保与处理搅局方促成可执行协议，<user> 自行决定立场或担保代价',
@@ -371,6 +376,7 @@ const _skeletonDefs = [
     scope: 'local',
     mystery: true,
     aftershockHost: false,
+    channel: 'private',
     incompatMicros: ['派系制衡', '规则禁忌', '限损代价', '善后稳控', '资源调度'],
     genDesc: '识破委托或交易骗局，伪装潜入并反向留证替换（限本地主线，暴露或鲁莽动手会毁掉身份与证据链）',
     beatDesc: '【骗局反制】初段提供可当场核验的具体说辞破绽与可用的伪装切入点；围绕顺势周旋、暗中留存反证与争取内应完成替换或反诉，暴露后强攻虽然可以平息事态但会断掉核心筹码',
@@ -380,6 +386,7 @@ const _skeletonDefs = [
     scope: 'local',
     mystery: false,
     aftershockHost: false,
+    channel: 'either',
     incompatMicros: ['善后稳控', '资源调度', '契约漏洞', '择时取舍'],
     genDesc: '围绕违约条款、往来账目与抵押物追偿仲裁（限本地主线，贸然动手会冻结资产或惊走债务人）',
     beatDesc: '【契约追索】接取时提供争议条款原文、账目与抵押物去向，点明贸然动手会惊走债务人或冻结资产；围绕偿付顺位周旋、拦截资产转移并达成仲裁、抵债或分期方案',
@@ -389,6 +396,7 @@ const _skeletonDefs = [
     scope: 'story',
     mystery: false,
     aftershockHost: false,
+    channel: 'clue',
     incompatMicros: ['善后稳控', '舆论声誉', '择时取舍'],
     genDesc: '跨地点旧物、失踪记录或废档残片互相校验、排除伪线索还原链条（限剧情任务，使用暴力容易损毁知情者与残件）',
     beatDesc: '【拼图寻踪】初段交出首批残片、证词与明确的待查缺口及可走访经手人，不限制查访顺序；跨地交叉核验并筛除伪线索，还原完整链条后在追回目标与保全关联人之间取舍',
@@ -398,6 +406,7 @@ const _skeletonDefs = [
     scope: 'both',
     mystery: false,
     aftershockHost: true,
+    channel: 'field',
     incompatMicros: ['活捉问讯', '舆论声誉'],
     genDesc: '失控造物、封印或仪式干预（强攻会破坏封印加速失控，重在查明维持条件、重设边界与处置抉择）',
     beatDesc: '【收容干预】抵达现场时先写出收容边界、维持条件、侵蚀迹象与强攻反噬征兆；围绕筹备替补材料或主持者、周旋争夺处置权的势力，最终重设、转移或终止封存',
@@ -407,6 +416,7 @@ const _skeletonDefs = [
     scope: 'local',
     mystery: false,
     aftershockHost: true,
+    channel: 'public',
     incompatMicros: ['真伪查证', '隐蔽潜入', '规则禁忌', '善后稳控', '资源调度'],
     genDesc: '面对周期袭扰协调驻军、商会与居民分摊人手与工期（限本地主线，单场胜负不解决防线缺口）',
     beatDesc: '【防线共建】接取时明确交代防线缺口、下轮袭扰逼近态势及各方人手与物资缺口，说明单靠一场胜负无法终结周期袭扰；围绕协调分摊争议与实战守防完成稳固',
@@ -416,6 +426,7 @@ const _skeletonDefs = [
     scope: 'story',
     mystery: true,
     aftershockHost: false,
+    channel: 'clue',
     incompatMicros: ['精密保护', '派系制衡', '限损代价', '善后稳控', '资源调度'],
     genDesc: '旧案重查、跨地寻找缺席证人与推动重审翻案（限剧情任务，打倒执行者无法改变官方通缉与裁决权）',
     beatDesc: '【错案翻查】初段公开官方原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销官方裁决；随取证与跨地周旋争取裁决方重审，公开推翻原判并承担后续反扑或余波',
@@ -1972,11 +1983,33 @@ const _aftershockHostCombo = _allowAftershockSlot
     return { sk, micros: wantMicro ? _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) : [] };
   })()
   : null;
+const _privateMicroChannelMap = {
+  隐蔽潜入: 'private',
+  派系制衡: 'private',
+  舆论声誉: 'private',
+  真伪查证: 'clue',
+};
+const _recChannelHint = (c) => {
+  let ch = c.sk.channel || 'public';
+  if (ch === 'public' || ch === 'either') {
+    for (const m of c.micros || []) {
+      if (_privateMicroChannelMap[m.tag]) {
+        ch = _privateMicroChannelMap[m.tag];
+        break;
+      }
+    }
+  }
+  if (ch === 'private') return '｜非公开·私下接洽（周旋/调查）';
+  if (ch === 'clue') return '｜非公开·传闻线索（调查/周旋）';
+  if (ch === 'field') return '｜非公开·实地异象（异象/危机）';
+  if (ch === 'either') return '｜公开或非公开（委托或周旋/调查）';
+  return '｜公开（委托/悬赏）';
+};
 const _fmtRecCombo = (c) => {
   const mText = c.micros.length
     ? `＋${c.micros.map((m) => `[${m.tag}]（${m.genDesc}）`).join('＋')}`
     : '（纯骨架，不附加微词条）';
-  return `【${c.sk.tag}】${c.sk.genDesc}${mText}`;
+  return `【${c.sk.tag}】${c.sk.genDesc}${mText}${_recChannelHint(c)}`;
 };
 const _activeSkeletonSet = new Set();
 let _hasPlainAftershock = false;
@@ -2373,14 +2406,34 @@ const _removePatchHint = (it) => {
   if (_qbListIsArr) return `{ "op": "remove", "path": "/事件/任务情报板/列表/${it.rawIdx}" }`;
   return `{ "op": "remove", "path": ${JSON.stringify(`/事件/任务情报板/列表/${_escPtr(it.rawKey)}`)} }`;
 };
+const _privateWayRe = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
+const _publicWayRe = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
+const _explicitPublicGuideRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|官府布告)/;
+const _privateGuideStrongRe = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
+const _privateGuideWeakRe = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
+const _privateSummaryCueRe = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
+const _classifyQuestChannel = (it) => {
+  const way = String(it.way || '').trim() || '委托';
+  const guide = String(it.guide || '');
+  const summary = String(it.summary || '');
+  const isPublicWay = _publicWayRe.test(way) && !_privateWayRe.test(way);
+  const hasStrongPrivate = _privateGuideStrongRe.test(guide) || _privateSummaryCueRe.test(summary);
+  const hasWeakPrivate = _privateGuideWeakRe.test(guide) && !_explicitPublicGuideRe.test(guide);
+  const isPublic = isPublicWay && !hasStrongPrivate && !hasWeakPrivate;
+  return {
+    isPublic,
+    tag: isPublic ? '公开' : (guide ? '非公开' : `非公开·${way}`),
+  };
+};
 const _renderBoardCatalog = (indent) => {
   if (!_qbBoardCatalogItems.length) return '';
-  const head = `${indent}在板可接（本地委托沿用原标题与内容，不改名、合并或重编；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
+  const head = `${indent}在板可接（本地任务沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、官府或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
   const rows = _qbBoardCatalogItems.map((it) => {
     const t = _stripBackendTags(it.title) || it.title;
     const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
+    const ch = _classifyQuestChannel(it);
     const loc = it.location && it.location !== _region.name ? it.location : '';
-    const meta = [catShort, it.rank, loc, it.deadline ? `时限${it.deadline}` : ''].filter(Boolean).join('|');
+    const meta = [catShort, it.rank, ch.tag, loc, it.deadline ? `时限${it.deadline}` : ''].filter(Boolean).join('|');
     const summary = it.summary || it.guide || '';
     const guide = it.guide && it.summary && it.guide !== it.summary ? `｜引导：${it.guide}` : '';
     return `${indent}- [${meta}] ${t}${summary ? `：${summary}` : ''}${guide}`;
@@ -2507,7 +2560,7 @@ _%>
 <% if (_qbNeedGen) { _%>
 <%- _ind %>  生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级；下列条数为参考配额，剧情追加不受上限限制）:
 <%- _ind %>    字段:
-<%- _ind %>      基础: `id`、`类别`（剧情任务/本地主线/支线任务）、`等级`（D~S；支线最高 B 级）、`标题`（纯任务名，不带 `（个人/团队）` 后缀）、`方式`（委托/悬赏/调查/探索/危机/周旋/异象）、`引导`（委托/悬赏写联络人与去处；其余写地点与起始线索）、`地点`（仅写当前阶段已知的单个起始地点或首个外部去处，禁止用 `→` 串联多站路线或提前透露后续与最终目的地）、`时限`（对照当前世界时间按当前公开表象匹配紧迫度与路程，紧急事件不写数天；剧情任务创建时不强行拉长时限，进入新阶段后再动态刷新）、`摘要`（按普通委托单或公开传闻口吻平实陈述已知需求、事件起因与委托诉求，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但/可/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露）、`预期收益`（字符串数组）
+<%- _ind %>      基础: `id`、`类别`（剧情任务/本地主线/支线任务）、`等级`（D~S；支线最高 B 级）、`标题`（纯任务名，不带 `（个人/团队）` 后缀）、`方式`（公开告示用委托/悬赏；非公开的私下托付、查证、探索或突发目击用周旋/调查/探索/危机/异象，不把隐秘事务写成公开招募）、`引导`（委托/悬赏写公开告示处或联络人；非公开方式写具体场所的私下接洽、中间人引荐、传闻旧档或现场目击，不登上公开公告板）、`地点`（仅写当前阶段已知的单个起始地点或首个外部去处，禁止用 `→` 串联多站路线或提前透露后续与最终目的地）、`时限`（对照当前世界时间按当前公开表象匹配紧迫度与路程，紧急事件不写数天；剧情任务创建时不强行拉长时限，进入新阶段后再动态刷新）、`摘要`（按对应渠道口吻平实陈述已知需求、事件起因与委托诉求，委托/悬赏保持可公开张贴的正式措辞，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但/可/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露）、`预期收益`（字符串数组）
 <%- _ind %>      附加: 剧情任务与本地主线附加 `真相`（1~3 句隐藏设定，仅后台保存不展示也不泄露给 <user>）：开头写定所选骨架标签 `【4字骨架】` 并按下方推荐紧跟微词条标签（剧情任务附 2 个 `[4字词条]`，本地主线附 0~1 个 `[4字词条]`，都禁止写入公开 `标题` 或 `摘要`）<% if (_allowAftershockSlot) { %>，如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条<% } %>；本地主线写明单城焦点障碍与触发普通完成的客观条件；剧情任务写清跨城多方动态博弈（2~3 方势力或人物各自诉求、彼此牵制的筹码或弱点、跨地关联与放任恶化后果，禁止预设固定线性步骤或唯一解法），不要千篇一律写成雇主骗人后一战收尾。同步附 `更新日`（`<%- _day %>`）；未接取时不写 `进展` 字段（不填「尚未接取」「暂无」等占位文本）
 <%- _ind %>      骨架与词条: <% if (_usedSkeletonTags.size > 0) { %>当前保留任务已占骨架：<%- Array.from(_usedSkeletonTags).map((t) => '【' + t + '】').join('、') %>，新生成尽量错开；<% } %>本轮剧情推荐：<%- _storyRecCombos.map(_fmtRecCombo).join('；') %>｜本轮本地主线推荐（一半单微词条、一半纯骨架）：<%- _localRecCombos.map(_fmtRecCombo).join('；') %>（如果推荐组合与当地设定明显冲突，可改用另一组推荐，或在不违反互斥前提下微调兼容微词条，本地主线可改用纯骨架，禁止自创互斥组合）
 <%- _ind %>    剧情任务（1~2 条，普通城镇 C 级起步，中危/高阶区域或长线升级出 B~A 级，5 层以上高阶区可出 S 级，跨区保留｜分阶段刷新时限｜仅 B 级及以上圆满第 1 栏可+1 档｜收益 6 栏）: 高危、大范围的跨城或跨大区多方博弈事件（如重大灾害、封印松动、跨国阴谋、势力冲突、跨地寻踪或旧案重审等），不得写成局限于当前城镇的局部事务；S 级剧情可出现六层神话与七层成神对手，仅提高危险度与敌对层级、不增加奖励栏位或突破神话封顶。`引导`可由本地传闻或线索引入，后台 `真相` 只供推演不提前公开；从悬疑反转、灾变探索、护送破局、阵营调停、收容干预、拼图寻踪、错案翻查七种骨架中轮换，随 <user> 介入、站队或提前解决核心矛盾实时演化，关键对手在推进中安排直接出场交锋或交涉，不全程仅靠传话。接取后具备明确紧迫性，跨区不触发恶化，连续未推进满 <%- _storyAdvanceDays %> 天（有明确时限且剩余超过 14 天时放宽到 10 天）对手或局势自行演进 1 步，长期放任会导致局势失控并波及多个区域与世界

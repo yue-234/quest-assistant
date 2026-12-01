@@ -784,8 +784,12 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
   if (item.staleRegion) badges.append(el('span', 'qh-qbadge qh-qbadge--stale', '异地旧档'));
 
   const head = el('div', 'qh-dossier-head', [badges]);
-  if (item.location || item.deadline) {
+  const showChannelSlip = !item.fromFormalOnly && !!item.channelLabel;
+  if (item.location || item.deadline || showChannelSlip) {
     const slips = el('div', 'qh-meta-slips', [
+      showChannelSlip
+        ? el('span', `qh-meta-slip ${item.channelType === 'public' ? 'is-channel-public' : 'is-channel-private'}`, `渠道 · ${item.channelLabel}`)
+        : null,
       item.location ? el('span', 'qh-meta-slip', `地点 · ${item.location}`) : null,
       item.deadline ? el('span', 'qh-meta-slip is-deadline', `时限 · ${item.deadline}`) : null,
     ]);

@@ -1467,6 +1467,18 @@ body {
   color: #8f261b;
 }
 
+.qh-meta-slip.is-channel-public {
+  background: rgba(43, 122, 108, 0.09);
+  border-color: rgba(43, 122, 108, 0.28);
+  color: #215e53;
+}
+
+.qh-meta-slip.is-channel-private {
+  background: rgba(122, 78, 128, 0.09);
+  border-color: rgba(122, 78, 128, 0.28);
+  color: #5e3864;
+}
+
 .qh-quest-title {
   margin: 0;
   font-family: var(--qh-font-serif);
@@ -4449,6 +4461,18 @@ html[data-qh-theme="dark"] {
   background: rgba(227, 113, 98, 0.15);
   border-color: rgba(227, 113, 98, 0.36);
   color: #f59c90;
+}
+
+.qh[data-theme="dark"] .qh-meta-slip.is-channel-public {
+  background: rgba(92, 184, 165, 0.14);
+  border-color: rgba(92, 184, 165, 0.34);
+  color: #8fd9ca;
+}
+
+.qh[data-theme="dark"] .qh-meta-slip.is-channel-private {
+  background: rgba(178, 132, 189, 0.15);
+  border-color: rgba(178, 132, 189, 0.36);
+  color: #d6b2e0;
 }
 
 .qh[data-theme="dark"] .qh-quest-progress {

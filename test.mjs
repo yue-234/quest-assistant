@@ -29,6 +29,7 @@ import {
   normalizeDay,
   parseEraYmd,
   classifyLoreNote,
+  classifyQuestChannel,
   normalizeRawLoreItems,
   resolveRegionText,
   sameRegion,
@@ -2101,16 +2102,16 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
     },
   });
 
-  // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2200 字符、见闻开放态 <2380 字符），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
+  // 1) 0 接取、无提及闲聊：大幅瘦身（见闻静音态 <2280 字符、见闻开放态 <2480 字符，含在板公开/非公开渠道分流），关闭波折/折损/默认3条/14天重返/锁定与换区，但保留层级护栏与双红线
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
   const outIdleLen = outIdle.replace(/\r/g, '').length;
-  assert.ok(outIdleLen < 2380, `0 接取日常渲染（见闻开放态）应控制在 2380 字符以内，实际为 ${outIdleLen}`);
+  assert.ok(outIdleLen < 2480, `0 接取日常渲染（见闻开放态）应控制在 2480 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
   const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
-  assert.ok(outIdleMutedLen < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.ok(outIdleMutedLen < 2280, `0 接取日常渲染（见闻静音态）应瘦身至 2280 字符以内，实际为 ${outIdleMutedLen}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
@@ -7973,4 +7974,134 @@ test('风物志双页 UI 真实 DOM 交互：无图隐身、有图灯箱与破�
   assert.equal(devCompat.mismatch, false);
   const remoteSrc = fs.readFileSync(remoteLoaderPath, 'utf8');
   assert.equal(remoteSrc.includes('HTTP\\s*404|不是有效'), true, '远程加载器应仅在 404/内容无效时清空自定义版本，超时保留用户配置');
+});
+
+test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源判定、在板目录禁贴规则、建板骨架推荐渠道与反回潮回归', () => {
+  // 1) 前端 classifyQuestChannel 全分支真值表
+  assert.deepEqual(
+    classifyQuestChannel('委托', '风车镇冒险者公会公告板接单', '清理南坡麦田灰爪地鼠。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('公会委托', '公会公告板接单，出发前可向车夫打听北道风声', '护送麦酒商队前往北坡驿站。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+    '带显式公告板载体时，弱线索词不应误伤正常公开护送委托',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('官府悬赏', '公告板悬赏，目击者称矿道外围岩甲野猪伤人', '驱赶或猎杀矿道口岩甲野猪。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('护送', '商队在东门驿站公开招募护卫', '押送铜齿轮前往风车镇。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('周旋', '橡木桶酒馆老板娘在后门低声打听可靠生面孔', '酒馆里外人多眼杂，想找生面孔暗中核对假麦酒账目。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '橡木桶酒馆老板娘在后门低声打听可靠生面孔', '清理假麦酒。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+    '即使方式误填委托，强私密引导词也应兜底判为非公开',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('私下委托', '公会柜台转交', '核对往来账目。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '风车镇北街商行办事处', '货栈丢了关键凭证，此事切勿声张。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '酒馆邻桌闲谈提起矿场旧事', '矿场旧坑道近期常有异响。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+    '无显式公告板载体且引导仅为酒馆闲谈时应判为非公开',
+  );
+
+  // 2) 剧情引导条在板可接输出：准确标注公开/非公开且附带禁贴规则
+  const channelStat = {
+    主角: { 等级: 4 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-14日' },
+    事件: {
+      任务情报板: {
+        区域: '风车镇',
+        区域键: '风车镇',
+        更新日: '复兴纪元488年-3月-14日',
+        区域访问日: { 风车镇: '复兴纪元488年-3月-14日' },
+        列表: [
+          {
+            id: 's1',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '南坡麦田驱鼠杂务',
+            方式: '委托',
+            地点: '风车镇南门外',
+            引导: '公会公告板揭榜后前往农夫协会报到',
+            时限: '3天内',
+            摘要: '清理休耕麦田里的灰爪地鼠。',
+            预期收益: ['450Z 帝冕币', '普通杂物 ×1'],
+          },
+          {
+            id: 'l1',
+            类别: '本地主线',
+            等级: 'D',
+            标题: '暗账里的假麦酒坊',
+            方式: '周旋',
+            地点: '风车镇东侧橡木桶酒馆',
+            引导: '风味酒馆主街东侧的橡木桶酒馆老板娘在后门低声打听可靠生面孔',
+            时限: '6天内',
+            摘要: '橡木桶酒馆怀疑有人冒用徽记私酿劣酒，但酒馆里外人多眼杂，想找生面孔暗中摸清来源并对上账目。',
+            预期收益: ['优良道具 ×1', '普通材料 ×1', '600Z 帝冕币'],
+          },
+          {
+            id: 'l2',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '风磨工坊的铜齿轮竞标',
+            方式: '公会委托',
+            地点: '巴伦磨坊',
+            引导: '公会公告板接单，出发前可向车夫打听矿区运料风声',
+            时限: '5天内',
+            摘要: '巴伦磨坊公开征召铁匠与炼金助手抢修传动轴铜齿轮。',
+            预期收益: ['优良工具 ×1', '普通素材 ×1', '1200Z 帝冕币'],
+          },
+        ],
+      },
+    },
+  };
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+  const plotOut = renderEjs(channelStat, { source: plotSrc });
+  assert.doesNotMatch(plotOut, /undefined|NaN|\/事件\/任务情报板/);
+  assert.match(plotOut, /仅「公开」项可出现在公会、官府或集市公告板，「非公开」项禁止公开张贴并按引导自然引出/);
+  assert.match(plotOut, /\[支线\|D\|公开\|风车镇南门外\|时限3天内\] 南坡麦田驱鼠杂务/);
+  assert.match(plotOut, /\[主线\|D\|非公开\|风车镇东侧橡木桶酒馆\|时限6天内\] 暗账里的假麦酒坊/);
+  assert.match(plotOut, /\[主线\|C\|公开\|巴伦磨坊\|时限5天内\] 风磨工坊的铜齿轮竞标/);
+  assert.doesNotMatch(plotOut, /\*\*[^*]+\*\*/, 'plot 剧情引导条应保持 0 加粗');
+
+  // 3) 变量更新条建板轮：推荐组合携带渠道短签且无口语/古风回潮
+  const initOut = renderEjs({
+    主角: { 等级: 4 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-14日' },
+    事件: {},
+  }, { source: updateSrc });
+  assertCleanOutput(initOut, 'channel-init-update');
+  assert.match(initOut, /公开告示用委托\/悬赏；非公开的私下托付、查证、探索或突发目击用周旋\/调查\/探索\/危机\/异象/);
+  assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
+  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可/;
+  assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现渠道审校已清理的口语或半文言');
+  assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现渠道审校已清理的口语或半文言');
+
+  // 4) readState 返回的任务对象携带同源 channelType / channelLabel
+  const st = readState(channelStat);
+  const ratItem = st.questBoard.items.find((x) => x.id === 's1');
+  const aleItem = st.questBoard.items.find((x) => x.id === 'l1');
+  const gearItem = st.questBoard.items.find((x) => x.id === 'l2');
+  assert.equal(ratItem.channelType, 'public');
+  assert.equal(ratItem.channelLabel, '公开告示');
+  assert.equal(aleItem.channelType, 'private');
+  assert.equal(aleItem.channelLabel, '非公开线索');
+  assert.equal(gearItem.channelType, 'public');
+  assert.equal(gearItem.channelLabel, '公开告示');
 });
