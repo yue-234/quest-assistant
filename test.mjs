@@ -256,7 +256,7 @@ function assertCleanOutput(out, label) {
 // 1. EJS 六种模式渲染测试
 // ---------------------------------------------------------------------------
 
-test('EJS init 模式：首次初始化任务情报板 + 通用事件链承接提示词', () => {
+test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与本地起步提示词', () => {
   const stat = {
     主角: { 等级: 5 },
     世界: { 地点: '艾尔登大陆-巨龙山脉-铁炉堡-铁砧酒馆', 时间: '复兴纪元488年-3月-10日-12:00' },
@@ -266,15 +266,18 @@ test('EJS init 模式：首次初始化任务情报板 + 通用事件链承接�
   assertCleanOutput(out, 'init');
   assert.match(out, /首次初始化任务情报板/);
   assert.match(out, /"op": "insert", "path": "\/事件\/任务情报板"/);
-  assert.match(out, /事件承接/);
-  assert.match(out, /创意工坊自制事件链/);
-  assert.match(out, /未在上下文中激活的事件链不得凭空捏造/);
-  assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
+  assert.match(out, /外部事件隔离:/);
+  assert.match(out, /含原版与创意工坊事件/);
+  assert.match(out, /禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）/);
+  assert.match(out, /不从 `世界` 词条或远方事件衍生远程任务/);
+  assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
+  assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
   assert.match(out, /生成规格/);
   assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
   assert.match(out, /收益 6 栏/);
   assert.match(out, /跨城或跨大区多方博弈事件/);
-  assert.match(out, /禁止用 `→` 串联多站路线/);
+  assert.match(out, /第一阶段切入线索与首个行动目标落在当前驻地或相邻周边/);
+  assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 串联多站路线.*远程任务/);
   assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
 });
 
@@ -343,7 +346,7 @@ test('EJS relocate 模式：跨城迁移保留剧情任务与已锁定项', () =
   assert.match(out, /群山远征/);
   assert.match(out, /熔炉异变/);
   assert.doesNotMatch(out, /酒馆杂务/);
-  assert.match(out, /事件承接/);
+  assert.match(out, /外部事件隔离:/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
 });
 
@@ -1005,7 +1008,8 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assert.match(outNone, /非任务的重大剧情与事件链变故（如敌对势力袭击城镇/);
   assert.match(outNone, /并随局势同步升降色阶（恶化转黄或升红，好转降黄或转绿/);
   assert.match(outNone, /发生重大剧情或事件链变故时按规则更新区域或世界词条/);
-  assert.match(outNone, /`世界` 词条同样使用 `\[绿\/黄\/红\]` 色阶，不默认生成，仅剧情任务或重大剧情与事件链引发的跨大区或全大陆级重大后果允许写入或改写 `世界`/);
+  assert.match(outNone, /`世界` 词条保存在 `余波` 下的 `世界` 键（用 `\[绿\/黄\/红\]` 色阶），记录已改写多地常态的持续世界格局，不是新闻快讯或传闻播报，默认不写；只在剧情任务、重大剧情或外部事件落地为既成事实，并实质改变多个大区或全大陆客观常态时写入或改写/);
+  assert.match(outNone, /传闻、前兆、倒计时预告、征召令、单城\/单省封锁、局部物价波动由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或无关区域词条/);
   assert.match(outNone, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outNone, /"op": "insert", "path": "\/事件\/任务情报板\/余波"/);
 
@@ -1506,7 +1510,8 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
-  assert.match(out, /优先从本区与世界现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
+  assert.match(out, /优先从当前驻地现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
+  assert.doesNotMatch(out, /本区与世界现有/);
   assert.match(out, /可在对应区域同步写入 1 条 `\[黄\]` 隐患词条/);
 });
 
@@ -2133,12 +2138,12 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
   const outIdleLen = outIdle.replace(/\r/g, '').length;
-  assert.ok(outIdleLen < 2590, `0 接取日常渲染（见闻开放态）应控制在 2590 字符以内，实际为 ${outIdleLen}`);
+  assert.ok(outIdleLen < 2800, `0 接取日常渲染（见闻开放态）应控制在 2800 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
   const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
-  assert.ok(outIdleMutedLen < 2400, `0 接取日常渲染（见闻静音态）应瘦身至 2400 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.ok(outIdleMutedLen < 2600, `0 接取日常渲染（见闻静音态）应瘦身至 2600 字符以内，实际为 ${outIdleMutedLen}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
@@ -5509,7 +5514,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const idleUpdLoaded = renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.equal(idlePlotLoaded, idlePlotBase);
   assert.equal(idleUpdLoaded, idleUpdBase);
-  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).replace(/\r/g, '').length < 2450);
+  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).replace(/\r/g, '').length < 2660);
 
   // 2) 隔绝地点多级路径与「地下城」识别：铁炉堡-旧城区-地牢 / 黑石地下城 / 南郊荒野 均判隔绝；荒野-商队驿站 判可流通
   const makeRaceStat = (loc, day, extraBoard = {}, truth = '【多方竞速】两家商行争抢秘银匣') => ({
@@ -7007,12 +7012,12 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.doesNotMatch(idlePlot, /门槛前置告知:/);
   assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
   const idleUpdLen = idleUpd.replace(/\r/g, '').length;
-  assert.ok(idleUpdLen < 2390, `闲置 update（见闻开放态）长度应保持 <2390，当前 ${idleUpdLen}`);
+  assert.ok(idleUpdLen < 2600, `闲置 update（见闻开放态）长度应保持 <2600，当前 ${idleUpdLen}`);
   const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
   idleStatMuted.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-7月-10日', 分类: '风貌', 标题: '码头灯雾', 正文: '今早码头起雾。' }] };
   const idleUpdMuted = renderEjs(idleStatMuted, { source: updateSrc });
   const idleUpdMutedLen = idleUpdMuted.replace(/\r/g, '').length;
-  assert.ok(idleUpdMutedLen < 2200, `闲置 update（见闻静音态）长度应保持 <2200，当前 ${idleUpdMutedLen}`);
+  assert.ok(idleUpdMutedLen < 2400, `闲置 update（见闻静音态）长度应保持 <2400，当前 ${idleUpdMutedLen}`);
 
   // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
   const activeStoryStat = {
@@ -8312,9 +8317,20 @@ test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_e
   const updPastEra = renderEjs(timeTravelStat, { source: updateSrc });
   assert.match(updPastEra, /`分类`: `风貌`\/`食宿`\/`民风`\/`奇闻`\/`人情`/, '跨时代回到百年前应重新开放食宿等分类');
 
-  // 2) 事件链防照抄原文与剧透红线
-  const initOut = renderEjs({ 主角: { 等级: 4 }, 世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' }, 事件: {} }, { source: updateSrc });
-  assert.match(initOut, /禁止照抄原设定，不得把后续阶段、幕后人物或反转真相写入公开 `标题`\/`摘要`\/`引导`/);
+  // 2) 外部事件零干涉隔离、本地起步地理锚点与关注方向优先级防误吞回归
+  const initFocusStat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    事件: { 任务情报板: { 关注方向: { 文本: '商队护卫', 模式: 'long' } } },
+  };
+  const initOut = renderEjs(initFocusStat, { source: updateSrc });
+  assert.match(initOut, /外部事件隔离: 上下文中通过 `<event>` 或其他世界书事件条目注入/);
+  assert.match(initOut, /禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）/);
+  assert.match(initOut, /未达上方 `世界` 词条门槛的远方事件、传闻、前兆或局部战事，由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或当前驻地区域词条，也不得转为板上任务；即使达标写入 `世界` 词条，也不从 `世界` 词条或远方事件衍生远程任务/);
+  assert.match(initOut, /关注方向（商队护卫）: 按「当前驻地现有 \[黄\]\/\[红\] 词条矛盾 > 关注方向 > 常规原创」的优先级适度侧重/);
+  assert.doesNotMatch(initOut, /已激活事件链 >|至多承接 1 条/);
+  const initPlotOut = renderEjs(initFocusStat, { source: plotSrc });
+  assert.doesNotMatch(initPlotOut, /外部事件隔离:|关注方向（/, 'plot 剧情引导条不应泄漏变量更新侧的生成隔离细则');
 
   // 3) qa_event_hooks 未激活、为空或仅面板展示型 Hook（模板 1）时严格 +0 字节（无空标题泄漏）
   const basePlotIdle = renderEjs(loreCatStat, { source: plotSrc });
