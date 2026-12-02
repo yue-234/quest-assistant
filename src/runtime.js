@@ -24,7 +24,6 @@ import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from '
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import { countAllUnreadNotes, readNotesSeen } from './notesSeen.js';
-import { createLoreImageManager } from './loreImages.js';
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
@@ -94,35 +93,6 @@ export function start() {
   let motionEnabled = readMotionEnabled(host.readStorage);
   let themePref = readThemePref(host.readStorage);
   let entryControl = null;
-  const loreImages = createLoreImageManager({
-    getBaseHref: () => {
-      try {
-        return (win.location && win.location.href) || '';
-      } catch {
-        return '';
-      }
-    },
-    fetchFn: typeof win.fetch === 'function' ? win.fetch.bind(win) : (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
-    readStorage: host.readStorage,
-    writeStorage: host.writeStorage,
-    onChange: (detail) => {
-      if (stopped) return;
-      try {
-        if (typeof win.CustomEvent === 'function' && typeof win.dispatchEvent === 'function') {
-          win.dispatchEvent(new win.CustomEvent('qa:lore-image-changed', { detail }));
-        }
-      } catch {
-        /* 忽略事件派发异常 */
-      }
-      if (panelOpened && frame) {
-        try {
-          frame.contentWindow?.questHelperPanel?.refresh?.();
-        } catch {
-          /* 忽略 */
-        }
-      }
-    },
-  });
   const resolvedTheme = () => resolveTheme(themePref, typeof win.matchMedia === 'function' ? (q) => win.matchMedia(q) : null);
 
   const toast = (message, kind = 'error') => {
@@ -268,7 +238,6 @@ export function start() {
       };
       panel.onUnreadSync = () => syncEntryUnread();
       panel.getScriptMeta = getScriptMeta;
-      panel.loreImages = loreImages;
       panel.onScriptRefChange = async (nextRef) => {
         const loader = win.__QuestHelperRemoteLoader;
         if (loader && typeof loader.switchRef === 'function') {
@@ -779,24 +748,9 @@ export function start() {
       return themePref;
     },
     getScriptMeta,
-    images: {
-      apiVersion: loreImages.apiVersion,
-      attach: (opts) => loreImages.attach(opts),
-      detach: (opts) => loreImages.detach(opts),
-      resolve: (opts) => loreImages.resolve(opts),
-      reload: () => loreImages.reload(),
-      getConfig: () => loreImages.getConfig(),
-    },
   };
   win.QuestHelperApp = surface;
   api = surface;
-  try {
-    if (typeof win.CustomEvent === 'function' && typeof win.dispatchEvent === 'function') {
-      win.dispatchEvent(new win.CustomEvent('qa:ready', { detail: { apiVersion: loreImages.apiVersion } }));
-    }
-  } catch {
-    /* 忽略 */
-  }
 
   // 若使用单行 import 或离线脚本启动且曾切换固定版本，后台自动拉取目标版本接管（单会话防循环）
   const overrideRef = readScriptRef(host.readStorage);

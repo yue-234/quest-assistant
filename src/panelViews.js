@@ -301,50 +301,23 @@ function loreEraStampText(note) {
   return '';
 }
 
-function createSafeImg(url, alt, className, onFail) {
-  const img = document.createElement('img');
-  img.className = className;
-  img.alt = alt || '';
-  img.loading = 'lazy';
-  img.decoding = 'async';
-  img.referrerPolicy = 'no-referrer';
-  img.addEventListener('error', () => {
-    onFail?.();
-  });
-  img.src = url;
-  return img;
-}
-
-/** 渲染单条旅途见闻手账卡（支持 5 类墨印、时代戳、无图 100% 隐身缩略图、修改模式删除与贴图）。 */
+/** 渲染单条旅途见闻手账卡（支持 5 类墨印、时代戳与修改模式删除）。 */
 function renderTravelNoteCard(
   note,
   {
     editMode = false,
     confirmDeleteLore = '',
-    editingLoreImageKey = '',
-    imageApi = null,
     onToggleConfirmLore,
     onDeleteLoreNote,
-    onToggleEditLoreImage,
-    onSaveLoreImage,
-    onOpenLightbox,
   } = {},
 ) {
   const noteUid = `lore:${note.rawKey}:${note.index}:${note.date}:${note.title}`;
-  const imgKey = `${note.regionName}|${note.date}|${note.title}`;
   const confirming = !!(editMode && confirmDeleteLore === noteUid);
-  const editingImg = !!(editMode && editingLoreImageKey === imgKey);
   const catCls = LORE_CAT_CLASS[note.category] || 'is-cat-fengmao';
   const eraCls = note.layer === 'past'
     ? ' is-era-past'
     : (note.layer === 'future' ? ' is-era-future' : (note.layer === 'undated' ? ' is-era-undated' : ''));
   const eraStamp = loreEraStampText(note);
-  const resolvedImg = imageApi?.resolveNoteImage?.({
-    region: note.regionName,
-    date: note.date,
-    title: note.title,
-    category: note.category,
-  }) || null;
 
   const card = el('article', `qh-travel-card${eraCls}${confirming ? ' is-confirming' : ''}`);
   const head = el('div', 'qh-travel-head');
@@ -376,19 +349,7 @@ function renderTravelNoteCard(
         ),
       );
     } else {
-      const existingRef = imageApi?.getCustomRef?.({
-        region: note.regionName,
-        date: note.date,
-        title: note.title,
-      }) || '';
       acts.append(
-        el(
-          'button',
-          'qh-trait-btn',
-          existingRef ? '改图' : '贴图',
-          { type: 'button' },
-          { click: () => onToggleEditLoreImage?.(editingImg ? '' : imgKey) },
-        ),
         el(
           'button',
           'qh-trait-btn is-delete',
@@ -407,72 +368,11 @@ function renderTravelNoteCard(
     card.append(el('h3', 'qh-travel-title', note.title));
   }
 
-  const bodyRow = el('div', 'qh-travel-body-row' + (resolvedImg ? ' has-photo' : ''));
+  const bodyRow = el('div', 'qh-travel-body-row');
   if (note.body) {
     bodyRow.append(el('p', 'qh-travel-body', note.body));
   }
-  if (resolvedImg && resolvedImg.src) {
-    const photoBtn = el(
-      'button',
-      'qh-travel-photo-btn',
-      null,
-      { type: 'button', title: '点击查看大图' },
-      {
-        click: () => onOpenLightbox?.({
-          src: resolvedImg.src,
-          title: note.title || note.regionName,
-          subtitle: [note.regionName, note.category, note.date].filter(Boolean).join(' · '),
-          body: note.body || '',
-        }),
-      },
-    );
-    const imgEl = createSafeImg(
-      resolvedImg.thumb || resolvedImg.src,
-      note.title || note.regionName,
-      'qh-travel-photo-img',
-      () => {
-        imageApi?.markFailed?.(resolvedImg.src);
-        photoBtn.remove();
-        bodyRow.classList.remove('has-photo');
-      },
-    );
-    photoBtn.append(imgEl);
-    bodyRow.append(photoBtn);
-  }
   card.append(bodyRow);
-
-  if (editingImg) {
-    const currentRef = imageApi?.getCustomRef?.({
-      region: note.regionName,
-      date: note.date,
-      title: note.title,
-    }) || '';
-    const input = el('input', 'qh-lore-img-input', null, {
-      type: 'text',
-      value: currentRef,
-      placeholder: '填图包相对路径（如 风车镇-食宿.webp）或 https:// 链接，留空清除',
-    });
-    const editor = el('div', 'qh-lore-img-editor', [
-      input,
-      el('div', 'qh-lore-img-editor-acts', [
-        el(
-          'button',
-          'qh-trait-btn is-confirm',
-          '保存贴图',
-          { type: 'button' },
-          { click: () => onSaveLoreImage?.(note, input.value) },
-        ),
-        el(
-          'button',
-          'qh-trait-btn is-cancel',
-          '取消',
-          { type: 'button' },
-          { click: () => onToggleEditLoreImage?.('') },
-        ),
-      ]),
-    ]);
-    card.append(editor);
-  }
 
   return card;
 }
@@ -489,9 +389,7 @@ export function renderLoreView(
     editMode = false,
     confirmDeleteTrait = '',
     confirmDeleteLore = '',
-    editingLoreImageKey = '',
     compact = false,
-    imageApi = null,
     onSelectRegion,
     onToggleArchive,
     onToggleTraitChip,
@@ -500,9 +398,6 @@ export function renderLoreView(
     onDeleteTrait,
     onToggleConfirmLore,
     onDeleteLoreNote,
-    onToggleEditLoreImage,
-    onSaveLoreImage,
-    onOpenLightbox,
   } = {},
 ) {
   const loreState = qb?.lore || null;
@@ -561,31 +456,6 @@ export function renderLoreView(
       ]),
     ]);
     section.append(head);
-
-    // 城邦封面明信片横幅（无图 100% 隐身；加载失败立刻整块移除）
-    const coverHit = imageApi?.resolveCover?.(activeName) || null;
-    if (coverHit && coverHit.src) {
-      const coverWrap = el(
-        'button',
-        'qh-lore-cover',
-        null,
-        { type: 'button', title: `点击查看「${activeName}」大图` },
-        {
-          click: () => onOpenLightbox?.({
-            src: coverHit.src,
-            title: activeName,
-            subtitle: activeRegion.lastVisitDay ? `最近到访 · ${activeRegion.lastVisitDay}` : '城邦风貌',
-            body: '',
-          }),
-        },
-      );
-      const coverImg = createSafeImg(coverHit.thumb || coverHit.src, activeName, 'qh-lore-cover-img', () => {
-        imageApi?.markFailed?.(coverHit.src);
-        coverWrap.remove();
-      });
-      coverWrap.append(coverImg, el('span', 'qh-lore-cover-caption', activeName));
-      section.append(coverWrap);
-    }
 
     // 1) 限时与常驻地区现状词条（默认收成彩色标签胶囊墙，点击胶囊展开该条，按分区独立展开全部；修改模式自动全展开）
     const isSectionOpen = (sectionKey) => {
@@ -688,20 +558,15 @@ export function renderLoreView(
           renderTravelNoteCard(note, {
             editMode,
             confirmDeleteLore,
-            editingLoreImageKey,
-            imageApi,
             onToggleConfirmLore,
             onDeleteLoreNote,
-            onToggleEditLoreImage,
-            onSaveLoreImage,
-            onOpenLightbox,
           }),
         );
       });
       section.append(noteList);
     }
 
-    // 3) 底部可折叠跨时代旧卷（折叠时不创建任何 <img> DOM）
+    // 3) 底部可折叠跨时代旧卷
     if (archivedNotes.length > 0) {
       const archiveWrap = el('div', 'qh-lore-archive-box');
       archiveWrap.append(
@@ -723,13 +588,8 @@ export function renderLoreView(
             renderTravelNoteCard(note, {
               editMode,
               confirmDeleteLore,
-              editingLoreImageKey,
-              imageApi,
               onToggleConfirmLore,
               onDeleteLoreNote,
-              onToggleEditLoreImage,
-              onSaveLoreImage,
-              onOpenLightbox,
             }),
           );
         });
