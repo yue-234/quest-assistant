@@ -4059,6 +4059,39 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   assert.equal(failErrors.length, 1);
   assert.match(failErrors[0], /jsDelivr/);
   assert.match(failErrors[0], /请检查网络或稍后重试/);
+
+  // 场景 4：dev 测试版加载器必须隔离正式版 quest_helper_script_ref_v1，不得被旧锁定版本劫持
+  const devLoaderCode = buildRemoteLoaderCode('dev');
+  const devStorage = new Map([['quest_helper_script_ref_v1', 'v2.5.0']]);
+  const devUrls = [];
+  const ctxDev = {
+    console: { error: () => {} },
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    window: {
+      localStorage: {
+        getItem: (k) => devStorage.get(k) ?? null,
+        setItem: (k, v) => devStorage.set(k, String(v)),
+      },
+    },
+    toastr: { error: () => {} },
+    fetch: async (url) => {
+      devUrls.push(url);
+      return {
+        ok: true,
+        status: 200,
+        text: async () => 'globalThis.QuestHelperApp = { stop() {}, open() {} };',
+      };
+    },
+  };
+  ctxDev.globalThis = ctxDev;
+  ctxDev.window.parent = ctxDev.window;
+  vm.runInNewContext(devLoaderCode, ctxDev);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(devUrls.length, 1);
+  assert.match(devUrls[0], /@dev\/dist\/quest-assistant\.js$/, 'dev 测试版必须始终拉取 @dev，不受正式版旧锁定版本影响');
+  assert.equal(devStorage.get('quest_helper_script_ref_v1'), 'v2.5.0', 'dev 测试版不得污染正式版存储的版本锁定');
 });
 
 test('轻量关注方向：归一化、重扫联动提交、仅本次宽限期保护与过期自动清理', () => {

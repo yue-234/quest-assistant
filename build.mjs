@@ -98,19 +98,21 @@ export function scriptFilename(version = SCRIPT_VERSION) {
   return /-dev$/i.test(ver) ? `命定任务助手脚本-${ver}.json` : '命定任务助手脚本.json';
 }
 
-/** 生成 jsDelivr 四节点自动回退与版本热切远程加载器脚本源码。 */
+/** 生成 jsDelivr 四节点自动回退与版本热切远程加载器脚本源码（非 main 测试分支隔离正式版版本锁定键，防止被旧版本劫持）。 */
 export function buildRemoteLoaderCode(defaultRef = 'main') {
-  const refLiteral = JSON.stringify(String(defaultRef || 'main').trim() || 'main');
+  const normalizedDefault = String(defaultRef || 'main').trim() || 'main';
+  const refLiteral = JSON.stringify(normalizedDefault);
+  const refStorageLiteral = JSON.stringify(normalizedDefault === 'main' ? 'quest_helper_script_ref_v1' : '');
   return `// 命定之诗 · 独立任务助手（jsDelivr 远程版本切换加载器）
 // 项目地址：https://github.com/yue-234/quest-assistant
-// 默认跟随 ${defaultRef} 分支最新构建（推送后自动同步）；如需固定老版本，可在面板「⚙ 设置」中切换为指定 Tag（如 v3.0.0）。
+// 默认跟随 ${normalizedDefault} 分支最新构建（推送后自动同步）；如需固定老版本，可在面板「⚙ 设置」中切换为指定 Tag（如 v3.0.0）。
 
 (function () {
   const DEFAULT_REF = ${refLiteral};
   const REPO = 'yue-234/quest-assistant';
   const ASSET_PATH = 'dist/quest-assistant.js';
   const ORIGIN_STORAGE_KEY = 'quest_helper_cdn_origin_v1';
-  const REF_STORAGE_KEY = 'quest_helper_script_ref_v1';
+  const REF_STORAGE_KEY = ${refStorageLiteral};
   const TIMEOUT_MS = 8000;
   const CDN_ORIGINS = [
     'https://testingcf.jsdelivr.net',
@@ -136,6 +138,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
   }
 
   function readStorage(key) {
+    if (!key) return '';
     for (const win of [parentWindow(), window]) {
       try {
         const val = win?.localStorage?.getItem(key) || '';
@@ -148,6 +151,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
   }
 
   function writeStorage(key, val) {
+    if (!key) return;
     for (const win of [parentWindow(), window]) {
       try {
         if (win?.localStorage) {
