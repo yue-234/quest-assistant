@@ -5,7 +5,6 @@ const REPO = 'yue-234/quest-assistant';
 const ref = process.argv[2] || 'main';
 const targets = [
   `/gh/${REPO}@${ref}/dist/quest-assistant.js`,
-  `/gh/${REPO}@${ref}/⭐粘这个-任务助手脚本.js`,
 ];
 
 async function purge(path) {

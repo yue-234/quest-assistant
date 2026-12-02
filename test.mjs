@@ -174,7 +174,13 @@ import {
   readMessages,
   readActiveWorldbookInfo,
 } from './src/host.js';
-import { buildWorldbookJson, worldbookFilename } from './build.mjs';
+import {
+  buildWorldbookJson,
+  worldbookFilename,
+  scriptFilename,
+  buildRemoteLoaderCode,
+  buildScriptJson,
+} from './build.mjs';
 import {
   sanitizePackDir,
   sanitizeFilenameSlug,
@@ -220,12 +226,11 @@ function loadEjs() {
 
 const ejs = loadEjs();
 const ejsSource = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
-const builtScriptPath = path.join(__dirname, '⭐粘这个-任务助手脚本.js');
-const builtScriptTxtPath = path.join(__dirname, '⭐粘这个-任务助手脚本.txt');
 const builtDistScriptPath = path.join(__dirname, 'dist', 'quest-assistant.js');
+const builtScriptJsonName = scriptFilename(SCRIPT_VERSION);
+const builtScriptJsonPath = path.join(__dirname, builtScriptJsonName);
 const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
-const remoteLoaderPath = path.join(__dirname, '⭐粘这个-远程自动更新脚本.js');
 
 function renderEjs(statData, { chat = [], lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
   const ctx = {
@@ -3036,22 +3041,30 @@ test('魔法棒菜单入口：挂载 #extensionsMenu、同步未读、点击收�
 // 4. 最终构建产物校验
 // ---------------------------------------------------------------------------
 
-test(`构建产物 ⭐粘这个-任务助手脚本.js、.txt、dist/quest-assistant.js 与 ${builtWorldbookName} 合法且一致`, () => {
-  assert.equal(fs.existsSync(builtScriptPath), true, '应先运行 build.mjs 生成最终脚本');
-  assert.equal(fs.existsSync(builtScriptTxtPath), true, '应同步生成 .txt 脚本产物');
-  assert.equal(fs.existsSync(builtDistScriptPath), true, '应同步生成 dist/quest-assistant.js 供 jsDelivr 分发');
+test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName} 与 ${builtWorldbookName} 合法且一致`, () => {
+  assert.equal(fs.existsSync(builtDistScriptPath), true, '应先运行 build.mjs 生成 dist/quest-assistant.js 供 jsDelivr 分发');
+  assert.equal(fs.existsSync(builtScriptJsonPath), true, `应同步生成 ${builtScriptJsonName} 交付物`);
   assert.equal(fs.existsSync(builtWorldbookPath), true, `应同步生成 ${builtWorldbookName} 交付物`);
+  assert.equal(fs.existsSync(path.join(__dirname, '⭐粘这个-任务助手脚本.js')), false, '旧版离线粘贴 .js 脚本应已清理');
+  assert.equal(fs.existsSync(path.join(__dirname, '⭐粘这个-任务助手脚本.txt')), false, '旧版离线粘贴 .txt 脚本应已清理');
+  assert.equal(fs.existsSync(path.join(__dirname, '⭐粘这个-远程自动更新脚本.js')), false, '旧版手动粘贴远程脚本应已清理');
   assert.equal(fs.existsSync(path.join(__dirname, '⭐导入这个-命定任务助手世界书.json')), false, '旧版固定名称世界书文件应已清理');
   const strayWb = fs.readdirSync(__dirname).filter(
     (name) => /^命定任务助手世界书v\d+\.\d+\.\d+.*\.json$/i.test(name) && name !== builtWorldbookName,
   );
   assert.deepEqual(strayWb, [], '不应残留历史版本的世界书交付 JSON');
-  const code = fs.readFileSync(builtScriptPath, 'utf8');
-  const txtCode = fs.readFileSync(builtScriptTxtPath, 'utf8');
-  const distCode = fs.readFileSync(builtDistScriptPath, 'utf8');
+  const strayScript = fs.readdirSync(__dirname).filter(
+    (name) => /^命定任务助手脚本(?:-v\d+\.\d+\.\d+.*)?\.json$/i.test(name) && name !== builtScriptJsonName,
+  );
+  assert.deepEqual(strayScript, [], '不应残留历史版本的脚本交付 JSON');
+  const code = fs.readFileSync(builtDistScriptPath, 'utf8');
+  const scriptJson = JSON.parse(fs.readFileSync(builtScriptJsonPath, 'utf8'));
+  const builtScriptJson = buildScriptJson(SCRIPT_VERSION, WORLDBOOK_VERSION);
+  assert.deepEqual(scriptJson, builtScriptJson, `${builtScriptJsonName} 应与 buildScriptJson 产物完全一致`);
+  assert.equal(scriptJson.type, 'script');
+  assert.equal(scriptJson.enabled, true);
+  assert.doesNotThrow(() => new Function(scriptJson.content), 'JSON 内嵌远程加载器必须语法合法');
   const wbJson = JSON.parse(fs.readFileSync(builtWorldbookPath, 'utf8'));
-  assert.equal(txtCode, code, '⭐粘这个-任务助手脚本.txt 应与 .js 产物完全一致');
-  assert.equal(distCode, code, 'dist/quest-assistant.js 应与 .js 产物完全一致');
   const builtWbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.deepEqual(wbJson, builtWbJson, `${builtWorldbookName} 应与 buildWorldbookJson 产物完全一致`);
   assert.equal(wbJson?.entries?.['0']?.comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
@@ -3881,10 +3894,9 @@ test('内置 fetchScriptByRef：四节点回退、内容校验与记住可用节
 });
 
 test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退、热切固定老版本与失效回退', async () => {
-  assert.equal(fs.existsSync(remoteLoaderPath), true, '应存在远程自动更新脚本');
-  const loaderCode = fs.readFileSync(remoteLoaderPath, 'utf8');
+  const loaderCode = buildRemoteLoaderCode('main');
   assert.doesNotThrow(() => new Function(loaderCode), '远程加载器必须语法合法');
-  assert.match(loaderCode, /DEFAULT_REF = 'main'/);
+  assert.match(loaderCode, /DEFAULT_REF = "main"/);
   assert.match(loaderCode, /testingcf\.jsdelivr\.net/);
   assert.match(loaderCode, /cdn\.jsdelivr\.net/);
   assert.match(loaderCode, /fastly\.jsdelivr\.net/);
@@ -4046,7 +4058,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
 
   assert.equal(failErrors.length, 1);
   assert.match(failErrors[0], /jsDelivr/);
-  assert.match(failErrors[0], /⭐粘这个-任务助手脚本\.js/);
+  assert.match(failErrors[0], /请检查网络或稍后重试/);
 });
 
 test('轻量关注方向：归一化、重扫联动提交、仅本次宽限期保护与过期自动清理', () => {
@@ -6557,7 +6569,7 @@ test('移动端 / TauriTavern 兼容：多层嵌套爬升顶层窗口、iframe !
   const runtimeJs = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, 'src/host.js'), 'utf8');
   const panelCss = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
-  const remoteLoader = fs.readFileSync(path.join(__dirname, '⭐粘这个-远程自动更新脚本.js'), 'utf8');
+  const remoteLoader = buildRemoteLoaderCode('main');
   assert.match(hostJs, /resolveHostWindow/);
   assert.match(runtimeJs, /ensureFrameHostStyle\(doc\)/);
   assert.match(runtimeJs, /readSafeProp/);
@@ -8006,7 +8018,7 @@ test('风物志双页 UI 真实 DOM 交互：无图隐身、有图灯箱与破�
   );
   assert.equal(devCompat.status, 'matched');
   assert.equal(devCompat.mismatch, false);
-  const remoteSrc = fs.readFileSync(remoteLoaderPath, 'utf8');
+  const remoteSrc = buildRemoteLoaderCode('main');
   assert.equal(remoteSrc.includes('HTTP\\s*404|不是有效'), true, '远程加载器应仅在 404/内容无效时清空自定义版本，超时保留用户配置');
 });
 

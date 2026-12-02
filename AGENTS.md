@@ -4,7 +4,7 @@
 
 - **核心入口**：
   - 世界书条目：[任务助手-世界书.ejs](任务助手-世界书.ejs)（交付导入 JSON 按版本命名为 `命定任务助手世界书v*.json`，当前为 [命定任务助手世界书v3.0.0.json](命定任务助手世界书v3.0.0.json)）
-  - 前端源码：[src/](src/)（构建产物为 [⭐粘这个-任务助手脚本.js](⭐粘这个-任务助手脚本.js)、[⭐粘这个-任务助手脚本.txt](⭐粘这个-任务助手脚本.txt) 与 CDN 分发产物 [dist/quest-assistant.js](dist/quest-assistant.js)；远程加载壳为 [⭐粘这个-远程自动更新脚本.js](⭐粘这个-远程自动更新脚本.js)）
+  - 前端源码：[src/](src/)（构建产物为 CDN 分发产物 [dist/quest-assistant.js](dist/quest-assistant.js) 与酒馆一键导入远程自动更新脚本 JSON：正式版 `命定任务助手脚本.json` / 测试版 `命定任务助手脚本-v*-dev.json`；不再保留离线 `.js`/`.txt` 粘贴文件）
   - 构建、测试与 CDN 工具：[build.mjs](build.mjs)、[test.mjs](test.mjs)、[tools/purge-cdn.mjs](tools/purge-cdn.mjs)
   - 更新日志与文档：[CHANGELOG.md](CHANGELOG.md)、[README.md](README.md)、[使用说明.md](使用说明.md)
 - **提示词去古风与标准化（重要）**：编写、修改 [任务助手-世界书.ejs](任务助手-世界书.ejs) 及任何模型提示词时，须严格拆成三步隔离执行：**① 先完成功能与模板改动 → ② 另起独立新窗口（或独立审校子代理），专职按 [prompt-style](.agents/skills/prompt-style/SKILL.md)、[提示词写作与古风清理](docs/archaic-wording-cleanup.md) 与 [Token 估算参考](docs/gemini-tokenizer-estimation.md) 完成语体、文风、`<user>` 指代、冗余与 Token 审校并定稿（严禁与功能编写在同一轮混在一起自查）→ ③ 最后再执行模型探针与回归验证**（严禁先跑探针后再大改词句导致语义偏移）。

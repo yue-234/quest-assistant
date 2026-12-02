@@ -35,7 +35,7 @@
 2. **更新版本号**：
    - 在 [src/data.js](../src/data.js) 更新 `SCRIPT_VERSION`（若本次更新了世界书，同步更新 `WORLDBOOK_VERSION` 与 [任务助手-世界书.ejs](../任务助手-世界书.ejs) 顶部的 `// @version`）。
 3. **执行打包构建**：
-   - 运行 `node build.mjs`，自动生成最新前端脚本（[⭐粘这个-任务助手脚本.js](../⭐粘这个-任务助手脚本.js)、`.txt`、[dist/quest-assistant.js](../dist/quest-assistant.js)），若升级了 `WORLDBOOK_VERSION` 还会自动替换生成 `命定任务助手世界书v*.json`。
+   - 运行 `node build.mjs`，自动生成最新 CDN 分发脚本（[dist/quest-assistant.js](../dist/quest-assistant.js)）与酒馆导入脚本 JSON（正式版 `命定任务助手脚本.json` / 测试版 `命定任务助手脚本-v*-dev.json`），若升级了 `WORLDBOOK_VERSION` 还会自动替换生成 `命定任务助手世界书v*.json`。
 4. **同步文档与日志**：
    - 按 [更新日志模版](changelog-template.md) 更新 [CHANGELOG.md](../CHANGELOG.md)（标注【需更新世界书】或【无需更新世界书】）。
    - 同步更新 [README.md](../README.md)、[使用说明.md](../使用说明.md) 与 [AGENTS.md](../AGENTS.md) 中的当前版本号及世界书文件名引用；若本次新增或调整了面向作者的扩展接口（如 `qa_event_hooks`、图包协议），同步更新 [event-chain-integration.md](event-chain-integration.md) 等开发者文档与模板。

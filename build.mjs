@@ -1,4 +1,4 @@
-// 构建独立任务助手单文件粘贴脚本「⭐粘这个-任务助手脚本.js」
+// 构建独立任务助手 CDN 分发脚本（dist/quest-assistant.js）、酒馆导入脚本 JSON 与双条目世界书 JSON
 // 项目地址：https://github.com/yue-234/quest-assistant
 // 优先从当前环境解析 esbuild，亦可通过环境变量 ESBUILD_PATH 指定路径
 
@@ -92,6 +92,271 @@ export function worldbookFilename(version = WORLDBOOK_VERSION) {
   return `命定任务助手世界书${ver}.json`;
 }
 
+/** 生成标准酒馆导入脚本 JSON 文件名（测试版带版本号后缀，正式版固定为「命定任务助手脚本.json」）。 */
+export function scriptFilename(version = SCRIPT_VERSION) {
+  const ver = String(version ?? '').trim();
+  return /-dev$/i.test(ver) ? `命定任务助手脚本-${ver}.json` : '命定任务助手脚本.json';
+}
+
+/** 生成 jsDelivr 四节点自动回退与版本热切远程加载器脚本源码。 */
+export function buildRemoteLoaderCode(defaultRef = 'main') {
+  const refLiteral = JSON.stringify(String(defaultRef || 'main').trim() || 'main');
+  return `// 命定之诗 · 独立任务助手（jsDelivr 远程版本切换加载器）
+// 项目地址：https://github.com/yue-234/quest-assistant
+// 默认跟随 ${defaultRef} 分支最新构建（推送后自动同步）；如需固定老版本，可在面板「⚙ 设置」中切换为指定 Tag（如 v3.0.0）。
+
+(function () {
+  const DEFAULT_REF = ${refLiteral};
+  const REPO = 'yue-234/quest-assistant';
+  const ASSET_PATH = 'dist/quest-assistant.js';
+  const ORIGIN_STORAGE_KEY = 'quest_helper_cdn_origin_v1';
+  const REF_STORAGE_KEY = 'quest_helper_script_ref_v1';
+  const TIMEOUT_MS = 8000;
+  const CDN_ORIGINS = [
+    'https://testingcf.jsdelivr.net',
+    'https://cdn.jsdelivr.net',
+    'https://fastly.jsdelivr.net',
+    'https://gcore.jsdelivr.net',
+  ];
+
+  function parentWindow() {
+    let cur = window;
+    while (true) {
+      try {
+        if (cur.parent && cur.parent !== cur && cur.parent.document) {
+          cur = cur.parent;
+          continue;
+        }
+      } catch {
+        /* 跨源退回当前可访问最顶层 */
+      }
+      break;
+    }
+    return cur;
+  }
+
+  function readStorage(key) {
+    for (const win of [parentWindow(), window]) {
+      try {
+        const val = win?.localStorage?.getItem(key) || '';
+        if (val) return val;
+      } catch {
+        /* 忽略 */
+      }
+    }
+    return '';
+  }
+
+  function writeStorage(key, val) {
+    for (const win of [parentWindow(), window]) {
+      try {
+        if (win?.localStorage) {
+          win.localStorage.setItem(key, val);
+          return;
+        }
+      } catch {
+        /* 忽略 */
+      }
+    }
+  }
+
+  function normalizeRef(raw) {
+    const cleaned = String(raw ?? '').trim().replace(/^@+/, '');
+    if (!cleaned || cleaned.length > 64 || cleaned.includes('..') || cleaned.startsWith('/') || cleaned.endsWith('/')) {
+      return '';
+    }
+    return /^[A-Za-z0-9._/-]+$/.test(cleaned) ? cleaned : '';
+  }
+
+  function notifyError(message) {
+    const toastr = globalThis.toastr || parentWindow()?.toastr;
+    if (typeof toastr?.error === 'function') toastr.error(message);
+    console.error(\`[任务助手 CDN] \${message}\`);
+  }
+
+  function buildCandidateOrigins() {
+    const saved = readStorage(ORIGIN_STORAGE_KEY);
+    if (!saved || !CDN_ORIGINS.includes(saved)) return CDN_ORIGINS.slice();
+    return [saved, ...CDN_ORIGINS.filter((item) => item !== saved)];
+  }
+
+  async function fetchScript(url) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
+    try {
+      const res = await fetch(url, {
+        cache: 'no-cache',
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) throw new Error(\`HTTP \${res.status}\`);
+      const code = await res.text();
+      if (!code || !code.includes('QuestHelperApp')) {
+        throw new Error('返回内容不是有效的任务助手脚本');
+      }
+      return code;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function fetchByRef(ref) {
+    const origins = buildCandidateOrigins();
+    const errors = [];
+    for (const origin of origins) {
+      const url = \`\${origin}/gh/\${REPO}@\${ref}/\${ASSET_PATH}\`;
+      try {
+        const code = await fetchScript(url);
+        writeStorage(ORIGIN_STORAGE_KEY, origin);
+        return { code, origin, ref };
+      } catch (err) {
+        errors.push(\`\${origin}: \${err && err.message ? err.message : err}\`);
+      }
+    }
+    throw new Error(errors.join(' | '));
+  }
+
+  let loadedCode = '';
+  let switchingPromise = null;
+  const remoteState = {
+    defaultRef: DEFAULT_REF,
+    loadedRef: DEFAULT_REF,
+    loadedOrigin: '',
+    switchRef(nextRef, { reopen = false } = {}) {
+      if (switchingPromise) {
+        return Promise.reject(new Error('正在切换脚本版本，请稍等片刻'));
+      }
+      const runSwitch = (async () => {
+        const normalized = normalizeRef(nextRef);
+        const targetRef = normalized || DEFAULT_REF;
+        const prevOverride = readStorage(REF_STORAGE_KEY);
+        const prevLoadedRef = remoteState.loadedRef;
+        const prevLoadedOrigin = remoteState.loadedOrigin;
+        const prevLoadedCode = loadedCode;
+        const result = await fetchByRef(targetRef);
+        writeStorage(REF_STORAGE_KEY, normalized === DEFAULT_REF ? '' : normalized);
+        remoteState.loadedRef = result.ref;
+        remoteState.loadedOrigin = result.origin;
+        const win = parentWindow();
+        try {
+          if (win?.QuestHelperApp && typeof win.QuestHelperApp.stop === 'function') {
+            win.QuestHelperApp.stop();
+          }
+          (0, eval)(result.code);
+          loadedCode = result.code;
+          if (reopen && win?.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
+            void win.QuestHelperApp.open();
+          }
+          return { ref: result.ref, origin: result.origin };
+        } catch (err) {
+          writeStorage(REF_STORAGE_KEY, prevOverride);
+          remoteState.loadedRef = prevLoadedRef;
+          remoteState.loadedOrigin = prevLoadedOrigin;
+          if (prevLoadedCode) {
+            try {
+              if (win?.QuestHelperApp && typeof win.QuestHelperApp.stop === 'function') {
+                win.QuestHelperApp.stop();
+              }
+              (0, eval)(prevLoadedCode);
+              loadedCode = prevLoadedCode;
+              if (reopen && win?.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
+                void win.QuestHelperApp.open();
+              }
+            } catch {
+              /* 旧版重装异常忽略 */
+            }
+          }
+          notifyError(\`切换脚本版本 \${result.ref} 失败，已回退 \${prevLoadedRef}：\${err && err.message ? err.message : err}\`);
+          throw err;
+        }
+      })();
+      switchingPromise = runSwitch.finally(() => {
+        switchingPromise = null;
+      });
+      return switchingPromise;
+    },
+  };
+
+  function exposeRemoteHandle() {
+    const win = parentWindow();
+    if (win) win.__QuestHelperRemoteLoader = remoteState;
+    globalThis.__QuestHelperRemoteLoader = remoteState;
+  }
+
+  async function boot() {
+    exposeRemoteHandle();
+    const customRef = normalizeRef(readStorage(REF_STORAGE_KEY));
+    const preferredRef = customRef || DEFAULT_REF;
+
+    try {
+      const result = await fetchByRef(preferredRef);
+      remoteState.loadedRef = result.ref;
+      remoteState.loadedOrigin = result.origin;
+      loadedCode = result.code;
+      (0, eval)(result.code);
+      return;
+    } catch (firstErr) {
+      if (customRef && customRef !== DEFAULT_REF) {
+        const errMsg = String(firstErr && firstErr.message ? firstErr.message : firstErr || '');
+        const isNotFound = /HTTP\\s*404|不是有效/.test(errMsg);
+        if (isNotFound) {
+          writeStorage(REF_STORAGE_KEY, '');
+        }
+        try {
+          const fallback = await fetchByRef(DEFAULT_REF);
+          remoteState.loadedRef = fallback.ref;
+          remoteState.loadedOrigin = fallback.origin;
+          loadedCode = fallback.code;
+          (0, eval)(fallback.code);
+          notifyError(
+            isNotFound
+              ? \`自定义版本 \${customRef} 无效，已自动回退到默认版本 \${DEFAULT_REF}\`
+              : \`自定义版本 \${customRef} 暂时网络超时，本次先使用 \${DEFAULT_REF}，已保留你的版本设置\`,
+          );
+          return;
+        } catch (fallbackErr) {
+          notifyError(
+            \`任务助手远程脚本加载失败（\${customRef} 与默认 \${DEFAULT_REF} 均不可达），请检查网络或稍后重试。详情：\${fallbackErr?.message || fallbackErr}\`,
+          );
+          return;
+        }
+      }
+      notifyError(
+        \`任务助手远程脚本加载失败（版本 \${preferredRef} 所有 jsDelivr 节点均不可达），请检查网络或稍后重试。详情：\${firstErr?.message || firstErr}\`,
+      );
+    }
+  }
+
+  void boot();
+})();
+`;
+}
+
+/** 构造可直接导入酒馆脚本助手（TavernHelper）的标准 JSON 脚本文件。 */
+export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
+  const ver = String(version ?? '').trim();
+  const isDev = /-dev$/i.test(ver);
+  const wbName = worldbookFilename(worldbookVersion);
+  return {
+    type: 'script',
+    enabled: true,
+    name: isDev ? `命定任务助手（${ver} 测试版）` : '命定任务助手（远程自动更新）',
+    id: isDev ? '9f6e4c12-260d-4e5a-b7c8-1a2b3c4d5e60' : '4e2a8d7c-91b4-4a62-8c53-7d9e1f0a2b34',
+    content: buildRemoteLoaderCode(isDev ? 'dev' : 'main'),
+    info: isDev
+      ? `命定任务助手 ${ver} 内测版（默认跟随 dev 分支，内置四节点自动回退与设置页版本热切）。测试期间请暂时关闭正式版任务助手脚本，并配套导入「${wbName}」。`
+      : `命定任务助手远程自动更新版（默认跟随 main 分支最新构建，内置 jsDelivr 四节点自动回退，可在设置页随时切回并固定历史版本）。请配套导入「${wbName}」。`,
+    button: {
+      enabled: false,
+      buttons: [],
+    },
+    data: {},
+    export_with: {
+      data: true,
+      button: false,
+    },
+  };
+}
+
 /** 从单一 EJS 源码导出双条目标准酒馆世界书 JSON（剧情引导 + 变量更新，统一使用 [mvu_plot] 供主模型注入）。 */
 export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
   const normalized = String(ejsContent ?? '').replace(/\r\n/g, '\n');
@@ -140,8 +405,6 @@ export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
 export async function build() {
   const esbuild = loadEsbuild();
   const srcDir = path.join(__dirname, 'src');
-  const outFile = path.join(__dirname, '⭐粘这个-任务助手脚本.js');
-  const outTxtFile = path.join(__dirname, '⭐粘这个-任务助手脚本.txt');
   const outDistFile = path.join(__dirname, 'dist', 'quest-assistant.js');
 
   // 1. 打包并压缩 iframe 面板 CSS 与 JS
@@ -197,11 +460,26 @@ export async function build() {
   }
 
   fs.mkdirSync(path.dirname(outDistFile), { recursive: true });
-  fs.writeFileSync(outFile, finalCode, 'utf8');
-  fs.writeFileSync(outTxtFile, finalCode, 'utf8');
   fs.writeFileSync(outDistFile, finalCode, 'utf8');
 
-  // 3. 清理历史世界书交付文件并导出按当前世界书版本号命名的标准酒馆双条目世界书 JSON
+  // 3. 清理旧版粘贴脚本文件并导出标准酒馆导入脚本 JSON（仅保留 JSON 格式脚本文件）
+  const targetScriptName = scriptFilename(SCRIPT_VERSION);
+  const legacyScriptNames = new Set([
+    '⭐粘这个-任务助手脚本.js',
+    '⭐粘这个-任务助手脚本.txt',
+    '⭐粘这个-远程自动更新脚本.js',
+  ]);
+  const versionedScriptRe = /^命定任务助手脚本(?:-v\d+\.\d+\.\d+.*)?\.json$/i;
+  for (const name of fs.readdirSync(__dirname)) {
+    if ((legacyScriptNames.has(name) || versionedScriptRe.test(name)) && name !== targetScriptName) {
+      fs.unlinkSync(path.join(__dirname, name));
+    }
+  }
+  const scriptJson = buildScriptJson(SCRIPT_VERSION, WORLDBOOK_VERSION);
+  const outScriptJsonFile = path.join(__dirname, targetScriptName);
+  fs.writeFileSync(outScriptJsonFile, JSON.stringify(scriptJson, null, 2) + '\n', 'utf8');
+
+  // 4. 清理历史世界书交付文件并导出按当前世界书版本号命名的标准酒馆双条目世界书 JSON
   const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
   const worldbookJson = buildWorldbookJson(ejsContent, WORLDBOOK_VERSION);
   const targetWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
@@ -217,7 +495,7 @@ export async function build() {
 
   const kb = (Buffer.byteLength(finalCode, 'utf8') / 1024).toFixed(1);
   const wbComments = Object.values(worldbookJson.entries).map((e) => e.comment).join(' + ');
-  console.log(`构建完成(${SCRIPT_VERSION})：${outFile} & ${outTxtFile} & ${outDistFile} (${kb} KB) + ${outWorldbookFile} (${wbComments})`);
+  console.log(`构建完成(${SCRIPT_VERSION})：${outDistFile} (${kb} KB) + ${outScriptJsonFile} + ${outWorldbookFile} (${wbComments})`);
 }
 
 const isMain = (() => {
