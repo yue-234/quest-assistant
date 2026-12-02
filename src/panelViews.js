@@ -587,30 +587,7 @@ export function renderLoreView(
       section.append(coverWrap);
     }
 
-    // 1) 当代旅途见闻（第一人称随笔）
-    if (contemporaryNotes.length > 0) {
-      const maxContemp = loreState?.maxContemporary || 4;
-      section.append(el('div', 'qh-subhead', `旅途见闻（${contemporaryNotes.length}/${maxContemp}）`));
-      const noteList = el('div', 'qh-travel-list');
-      contemporaryNotes.forEach((note) => {
-        noteList.append(
-          renderTravelNoteCard(note, {
-            editMode,
-            confirmDeleteLore,
-            editingLoreImageKey,
-            imageApi,
-            onToggleConfirmLore,
-            onDeleteLoreNote,
-            onToggleEditLoreImage,
-            onSaveLoreImage,
-            onOpenLightbox,
-          }),
-        );
-      });
-      section.append(noteList);
-    }
-
-    // 2) 限时与常驻地区现状词条（默认收成彩色标签胶囊墙，点击胶囊展开该条，按分区独立展开全部；修改模式自动全展开）
+    // 1) 限时与常驻地区现状词条（默认收成彩色标签胶囊墙，点击胶囊展开该条，按分区独立展开全部；修改模式自动全展开）
     const isSectionOpen = (sectionKey) => {
       if (editMode) return true;
       if (traitsAllOpen && typeof traitsAllOpen === 'object') return Boolean(traitsAllOpen[sectionKey]);
@@ -700,6 +677,29 @@ export function renderLoreView(
 
     renderLocalTraitSection('限时活动与近期异动', temp, 'temp');
     renderLocalTraitSection('地区现状与余波', perm, 'perm');
+
+    // 2) 当代旅途见闻（第一人称随笔）
+    if (contemporaryNotes.length > 0) {
+      const maxContemp = loreState?.maxContemporary || 4;
+      section.append(el('div', 'qh-subhead', `旅途见闻（${contemporaryNotes.length}/${maxContemp}）`));
+      const noteList = el('div', 'qh-travel-list');
+      contemporaryNotes.forEach((note) => {
+        noteList.append(
+          renderTravelNoteCard(note, {
+            editMode,
+            confirmDeleteLore,
+            editingLoreImageKey,
+            imageApi,
+            onToggleConfirmLore,
+            onDeleteLoreNote,
+            onToggleEditLoreImage,
+            onSaveLoreImage,
+            onOpenLightbox,
+          }),
+        );
+      });
+      section.append(noteList);
+    }
 
     // 3) 底部可折叠跨时代旧卷（折叠时不创建任何 <img> DOM）
     if (archivedNotes.length > 0) {
