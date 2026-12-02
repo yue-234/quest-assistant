@@ -98,6 +98,12 @@ export function scriptFilename(version = SCRIPT_VERSION) {
   return /-dev$/i.test(ver) ? `命定任务助手脚本-${ver}.json` : '命定任务助手脚本.json';
 }
 
+/** 生成本地离线版酒馆导入脚本 JSON 文件名（内置完整脚本正文，零外网与 CDN 缓存依赖）。 */
+export function offlineScriptFilename(version = SCRIPT_VERSION) {
+  const ver = String(version ?? '').trim();
+  return `命定任务助手脚本-本地版-${ver}.json`;
+}
+
 /** 生成 jsDelivr 四节点自动回退与版本热切远程加载器脚本源码（非 main 测试分支隔离正式版版本锁定键，防止被旧版本劫持）。 */
 export function buildRemoteLoaderCode(defaultRef = 'main') {
   const normalizedDefault = String(defaultRef || 'main').trim() || 'main';
@@ -363,6 +369,30 @@ export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WOR
   };
 }
 
+/** 构造本地离线版标准酒馆 JSON 脚本文件（直接内嵌完整打包脚本，无任何网络与 CDN 缓存依赖）。 */
+export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
+  const ver = String(version ?? '').trim();
+  const isDev = /-dev$/i.test(ver);
+  const wbName = worldbookFilename(worldbookVersion);
+  return {
+    type: 'script',
+    enabled: true,
+    name: isDev ? `命定任务助手（${ver} 本地离线版）` : `命定任务助手（${ver} 本地离线版）`,
+    id: isDev ? '7b4d2a91-63e0-4c8f-9a12-5e8b7c6d4f31' : '6c3e9f82-54a1-4b7d-8e21-3a9c5b4d2f18',
+    content: String(finalCode ?? ''),
+    info: `命定任务助手 ${ver} 本地离线版（直接内置完整脚本，无外网与 CDN 缓存依赖；导入后请暂时关闭远程自动更新版避免重复挂载，并配套导入「${wbName}」）。`,
+    button: {
+      enabled: false,
+      buttons: [],
+    },
+    data: {},
+    export_with: {
+      data: true,
+      button: false,
+    },
+  };
+}
+
 /** 从单一 EJS 源码导出双条目标准酒馆世界书 JSON（剧情引导 + 变量更新，统一使用 [mvu_plot] 供主模型注入）。 */
 export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
   const normalized = String(ejsContent ?? '').replace(/\r\n/g, '\n');
@@ -468,22 +498,31 @@ export async function build() {
   fs.mkdirSync(path.dirname(outDistFile), { recursive: true });
   fs.writeFileSync(outDistFile, finalCode, 'utf8');
 
-  // 3. 清理旧版粘贴脚本文件并导出标准酒馆导入脚本 JSON（仅保留 JSON 格式脚本文件）
+  // 3. 清理旧版粘贴脚本文件并导出标准酒馆导入脚本 JSON（远程自动更新版 + 本地离线版）
   const targetScriptName = scriptFilename(SCRIPT_VERSION);
+  const targetOfflineScriptName = offlineScriptFilename(SCRIPT_VERSION);
   const legacyScriptNames = new Set([
     '⭐粘这个-任务助手脚本.js',
     '⭐粘这个-任务助手脚本.txt',
     '⭐粘这个-远程自动更新脚本.js',
   ]);
-  const versionedScriptRe = /^命定任务助手脚本(?:-v\d+\.\d+\.\d+.*)?\.json$/i;
+  const versionedScriptRe = /^命定任务助手脚本(?:-本地版)?(?:-v\d+\.\d+\.\d+.*)?\.json$/i;
   for (const name of fs.readdirSync(__dirname)) {
-    if ((legacyScriptNames.has(name) || versionedScriptRe.test(name)) && name !== targetScriptName) {
+    if (
+      (legacyScriptNames.has(name) || versionedScriptRe.test(name))
+      && name !== targetScriptName
+      && name !== targetOfflineScriptName
+    ) {
       fs.unlinkSync(path.join(__dirname, name));
     }
   }
   const scriptJson = buildScriptJson(SCRIPT_VERSION, WORLDBOOK_VERSION);
   const outScriptJsonFile = path.join(__dirname, targetScriptName);
   fs.writeFileSync(outScriptJsonFile, JSON.stringify(scriptJson, null, 2) + '\n', 'utf8');
+
+  const offlineScriptJson = buildOfflineScriptJson(finalCode, SCRIPT_VERSION, WORLDBOOK_VERSION);
+  const outOfflineScriptJsonFile = path.join(__dirname, targetOfflineScriptName);
+  fs.writeFileSync(outOfflineScriptJsonFile, JSON.stringify(offlineScriptJson), 'utf8');
 
   // 4. 清理历史世界书交付文件并导出按当前世界书版本号命名的标准酒馆双条目世界书 JSON
   const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
@@ -501,7 +540,7 @@ export async function build() {
 
   const kb = (Buffer.byteLength(finalCode, 'utf8') / 1024).toFixed(1);
   const wbComments = Object.values(worldbookJson.entries).map((e) => e.comment).join(' + ');
-  console.log(`构建完成(${SCRIPT_VERSION})：${outDistFile} (${kb} KB) + ${outScriptJsonFile} + ${outWorldbookFile} (${wbComments})`);
+  console.log(`构建完成(${SCRIPT_VERSION})：${outDistFile} (${kb} KB) + ${outScriptJsonFile} + ${outOfflineScriptJsonFile} + ${outWorldbookFile} (${wbComments})`);
 }
 
 const isMain = (() => {

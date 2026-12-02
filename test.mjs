@@ -178,8 +178,10 @@ import {
   buildWorldbookJson,
   worldbookFilename,
   scriptFilename,
+  offlineScriptFilename,
   buildRemoteLoaderCode,
   buildScriptJson,
+  buildOfflineScriptJson,
 } from './build.mjs';
 import {
   sanitizePackDir,
@@ -229,6 +231,8 @@ const ejsSource = fs.readFileSync(path.join(__dirname, '任务助手-世界书.e
 const builtDistScriptPath = path.join(__dirname, 'dist', 'quest-assistant.js');
 const builtScriptJsonName = scriptFilename(SCRIPT_VERSION);
 const builtScriptJsonPath = path.join(__dirname, builtScriptJsonName);
+const builtOfflineScriptJsonName = offlineScriptFilename(SCRIPT_VERSION);
+const builtOfflineScriptJsonPath = path.join(__dirname, builtOfflineScriptJsonName);
 const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 
@@ -3041,9 +3045,10 @@ test('魔法棒菜单入口：挂载 #extensionsMenu、同步未读、点击收�
 // 4. 最终构建产物校验
 // ---------------------------------------------------------------------------
 
-test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName} 与 ${builtWorldbookName} 合法且一致`, () => {
+test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOfflineScriptJsonName} 与 ${builtWorldbookName} 合法且一致`, () => {
   assert.equal(fs.existsSync(builtDistScriptPath), true, '应先运行 build.mjs 生成 dist/quest-assistant.js 供 jsDelivr 分发');
   assert.equal(fs.existsSync(builtScriptJsonPath), true, `应同步生成 ${builtScriptJsonName} 交付物`);
+  assert.equal(fs.existsSync(builtOfflineScriptJsonPath), true, `应同步生成 ${builtOfflineScriptJsonName} 本地离线版交付物`);
   assert.equal(fs.existsSync(builtWorldbookPath), true, `应同步生成 ${builtWorldbookName} 交付物`);
   assert.equal(fs.existsSync(path.join(__dirname, '⭐粘这个-任务助手脚本.js')), false, '旧版离线粘贴 .js 脚本应已清理');
   assert.equal(fs.existsSync(path.join(__dirname, '⭐粘这个-任务助手脚本.txt')), false, '旧版离线粘贴 .txt 脚本应已清理');
@@ -3054,7 +3059,9 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName} 与 ${builtW
   );
   assert.deepEqual(strayWb, [], '不应残留历史版本的世界书交付 JSON');
   const strayScript = fs.readdirSync(__dirname).filter(
-    (name) => /^命定任务助手脚本(?:-v\d+\.\d+\.\d+.*)?\.json$/i.test(name) && name !== builtScriptJsonName,
+    (name) => /^命定任务助手脚本(?:-本地版)?(?:-v\d+\.\d+\.\d+.*)?\.json$/i.test(name)
+      && name !== builtScriptJsonName
+      && name !== builtOfflineScriptJsonName,
   );
   assert.deepEqual(strayScript, [], '不应残留历史版本的脚本交付 JSON');
   const code = fs.readFileSync(builtDistScriptPath, 'utf8');
@@ -3064,6 +3071,12 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName} 与 ${builtW
   assert.equal(scriptJson.type, 'script');
   assert.equal(scriptJson.enabled, true);
   assert.doesNotThrow(() => new Function(scriptJson.content), 'JSON 内嵌远程加载器必须语法合法');
+  const offlineScriptJson = JSON.parse(fs.readFileSync(builtOfflineScriptJsonPath, 'utf8'));
+  const builtOfflineJson = buildOfflineScriptJson(code, SCRIPT_VERSION, WORLDBOOK_VERSION);
+  assert.deepEqual(offlineScriptJson, builtOfflineJson, `${builtOfflineScriptJsonName} 应与 buildOfflineScriptJson 产物完全一致`);
+  assert.equal(offlineScriptJson.type, 'script');
+  assert.equal(offlineScriptJson.content, code, '本地离线版 JSON 正文应与 dist/quest-assistant.js 完全一致');
+  assert.notEqual(offlineScriptJson.id, scriptJson.id, '本地离线版与远程版 ID 不得冲突');
   const wbJson = JSON.parse(fs.readFileSync(builtWorldbookPath, 'utf8'));
   const builtWbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.deepEqual(wbJson, builtWbJson, `${builtWorldbookName} 应与 buildWorldbookJson 产物完全一致`);
