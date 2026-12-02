@@ -158,6 +158,163 @@ export function readInput() {
   return inputBox()?.value ?? '';
 }
 
+function isTextareaElement(el) {
+  if (!el || typeof el !== 'object') return false;
+  const tag = String(el.tagName || '').toUpperCase();
+  return tag === 'TEXTAREA' && !el.disabled && !el.readOnly;
+}
+
+function setTextareaValue(box, nextValue, win = parentWindow) {
+  const boxWin = box?.ownerDocument?.defaultView || null;
+  const proto = boxWin?.HTMLTextAreaElement?.prototype
+    || win?.HTMLTextAreaElement?.prototype
+    || globalThis.HTMLTextAreaElement?.prototype;
+  const desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+  if (desc && typeof desc.set === 'function') {
+    try {
+      desc.set.call(box, nextValue);
+    } catch {
+      box.value = nextValue;
+    }
+  } else {
+    box.value = nextValue;
+  }
+  const InputEv = boxWin?.InputEvent || win?.InputEvent || globalThis.InputEvent;
+  const Ev = boxWin?.Event || win?.Event || globalThis.Event;
+  if (typeof box.dispatchEvent === 'function') {
+    let ev = null;
+    if (typeof InputEv === 'function') {
+      try {
+        ev = new InputEv('input', { bubbles: true, cancelable: false, inputType: 'insertText' });
+      } catch {
+        ev = null;
+      }
+    }
+    if (!ev && typeof Ev === 'function') {
+      ev = new Ev('input', { bubbles: true });
+    }
+    if (ev) box.dispatchEvent(ev);
+  }
+}
+
+/** 将文本复制到系统剪贴板（优先 Clipboard API，受限时降级 execCommand）。 */
+export async function copyToClipboard(text, options = {}) {
+  const str = String(text ?? '');
+  if (!str) return false;
+  if (typeof options.copyFn === 'function') {
+    try {
+      return Boolean(await options.copyFn(str));
+    } catch {
+      return false;
+    }
+  }
+  const win = options.win || parentWindow;
+  for (const nav of [win?.navigator, globalThis.navigator]) {
+    try {
+      if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
+        await nav.clipboard.writeText(str);
+        return true;
+      }
+    } catch {
+      /* 尝试下一个剪贴板实现 */
+    }
+  }
+  for (const doc of [win?.document, globalThis.document]) {
+    try {
+      if (!doc || !doc.body || typeof doc.createElement !== 'function' || typeof doc.execCommand !== 'function') {
+        continue;
+      }
+      const ta = doc.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute?.('readonly', '');
+      if (ta.style) {
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        ta.style.opacity = '0';
+      }
+      doc.body.appendChild(ta);
+      ta.select?.();
+      const copied = Boolean(doc.execCommand('copy'));
+      ta.remove?.();
+      if (copied) return true;
+    } catch {
+      /* 尝试下一个 document */
+    }
+  }
+  return false;
+}
+
+/**
+ * 安全向酒馆 #send_textarea 末尾追加一行（不 trim 原文、不用正则替换、写后回读校验、不自动发送）。
+ * 非 textarea、只读/禁用或写入被第三方插件拦截时，自动降级复制到剪贴板。
+ * @returns {Promise<{ok: boolean, mode: 'appended'|'clipboard'|'failed'|'empty', insertedPiece: string, copied?: boolean, value?: string, reason?: string}>}
+ */
+export async function appendInput(text, options = {}) {
+  const line = String(text ?? '').replace(/^[\r\n]+|[\r\n]+$/g, '');
+  if (!line) {
+    return { ok: false, mode: 'empty', insertedPiece: '' };
+  }
+  const win = options.win || parentWindow;
+  const box = Object.prototype.hasOwnProperty.call(options, 'box') ? options.box : inputBox();
+  if (!isTextareaElement(box)) {
+    const copied = await copyToClipboard(line, options);
+    return copied
+      ? { ok: true, mode: 'clipboard', insertedPiece: '', copied: true, reason: 'not_textarea' }
+      : { ok: false, mode: 'failed', insertedPiece: '', copied: false, reason: 'not_textarea' };
+  }
+  const prev = String(box.value ?? '');
+  const insertedPiece = (!prev || prev.endsWith('\n')) ? line : `\n${line}`;
+  const nextValue = prev + insertedPiece;
+  try {
+    setTextareaValue(box, nextValue, win);
+  } catch {
+    const copied = await copyToClipboard(line, options);
+    return copied
+      ? { ok: true, mode: 'clipboard', insertedPiece: '', copied: true, reason: 'write_error' }
+      : { ok: false, mode: 'failed', insertedPiece: '', copied: false, reason: 'write_error' };
+  }
+  const after = String(box.value ?? '');
+  if (after === nextValue) {
+    return { ok: true, mode: 'appended', insertedPiece, value: after };
+  }
+  const copied = await copyToClipboard(line, options);
+  return copied
+    ? { ok: true, mode: 'clipboard', insertedPiece: '', copied: true, reason: 'readback_mismatch' }
+    : { ok: false, mode: 'failed', insertedPiece: '', copied: false, reason: 'readback_mismatch' };
+}
+
+/**
+ * 仅当当前输入框末尾仍精确以 expectedPiece 结尾时撤销上一次追加，用户改动过正文则不覆盖。
+ * @returns {{ok: boolean, mode: 'undone'|'modified'|'unavailable'|'mismatch', restored: boolean, value?: string}}
+ */
+export function undoAppend(expectedPiece, options = {}) {
+  const piece = String(expectedPiece ?? '');
+  if (!piece) {
+    return { ok: false, mode: 'unavailable', restored: false };
+  }
+  const win = options.win || parentWindow;
+  const box = Object.prototype.hasOwnProperty.call(options, 'box') ? options.box : inputBox();
+  if (!isTextareaElement(box)) {
+    return { ok: false, mode: 'unavailable', restored: false };
+  }
+  const cur = String(box.value ?? '');
+  if (!cur.endsWith(piece)) {
+    return { ok: false, mode: 'modified', restored: false, value: cur };
+  }
+  const nextValue = cur.slice(0, cur.length - piece.length);
+  try {
+    setTextareaValue(box, nextValue, win);
+  } catch {
+    return { ok: false, mode: 'unavailable', restored: false };
+  }
+  const after = String(box.value ?? '');
+  if (after === nextValue) {
+    return { ok: true, mode: 'undone', restored: true, value: after };
+  }
+  return { ok: false, mode: 'mismatch', restored: false, value: after };
+}
+
 /**
  * 写进输入框。pattern 命中旧内容时替换，否则追加在前面。
  * @returns {boolean} 是否写入成功

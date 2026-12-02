@@ -40,5 +40,10 @@ export const DATA = {
     maxLoreTotalPerRegion: 12,
     /** 判定旅途见闻跨越时代（尘封旧志 / 异时余响）的年数阈值。 */
     loreEraYears: 15,
+    /** 行动笔记按任务类别的来源组数与总条数上限（由前端按固定安全顺序自动合并裁剪）。 */
+    notesLimits: {
+      剧情任务: { maxSources: 8, maxItems: 16 },
+      本地主线: { maxSources: 5, maxItems: 10 },
+    },
   },
 };

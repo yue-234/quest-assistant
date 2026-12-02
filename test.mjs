@@ -36,6 +36,10 @@ import {
   isDirectProvinceChild,
   CLAIMED_MARK_RE,
   LOST_MARK_RE,
+  NOTE_STATUS_LIST,
+  normalizeNoteStatus,
+  stableQuestNoteId,
+  parseTaskNotesBucket,
 } from './src/state.js';
 import {
   toggleQuestIntent,
@@ -46,6 +50,9 @@ import {
   hasLoreMaintenance,
   maintainLoreNotes,
   deleteLoreNote,
+  hasNotesMaintenance,
+  normalizeNotesContainer,
+  deleteQuestNote,
   hasExpiredAftermath,
   sweepExpiredAftermath,
   setQuestFocus,
@@ -92,6 +99,25 @@ import {
   readThemePref,
   writeThemePref,
 } from './src/themePref.js';
+import {
+  renderQuestNotesPane,
+  renderNotesStickyBar,
+  buildNoteActionText,
+  defaultNoteActionKind,
+  MAX_NOTE_SELECTION,
+} from './src/panelViews.js';
+import { appendInput, undoAppend } from './src/host.js';
+import {
+  NOTES_SEEN_KEY,
+  notesSeenStorageKey,
+  noteFingerprint,
+  readNotesSeen,
+  writeNotesSeen,
+  isNoteUnread,
+  countUnreadNotes,
+  countAllUnreadNotes,
+  markQuestNotesSeen,
+} from './src/notesSeen.js';
 import {
   REWARD_DISPLAY_KEY,
   REWARD_DISPLAY_MODES,
@@ -8428,4 +8454,750 @@ test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_e
   assert.equal(mergedCard.isEventChain, true);
   assert.equal(mergedCard.staleRegion, false, '升格为活跃事件链后不应残留异地旧档标记');
   assert.equal(mergedCard.intent, false, '升格为活跃事件链后不应残留普通锁定标记');
+});
+
+test('行动笔记第 1 步：安全末尾追加 appendInput/undoAppend 与本地未读存储 notesSeen', async () => {
+  // 1) appendInput：原生 setter + InputEvent，绝不 trim 原文、不自动发送、精确可逆 undoAppend
+  const events = [];
+  let setterCalled = 0;
+  function FakeTextarea(initial = '') {
+    this.tagName = 'TEXTAREA';
+    this.disabled = false;
+    this.readOnly = false;
+    this._val = initial;
+    this.dispatchEvent = (ev) => { events.push(ev); };
+  }
+  Object.defineProperty(FakeTextarea.prototype, 'value', {
+    get() { return this._val; },
+    set(v) { setterCalled += 1; this._val = String(v); },
+    configurable: true,
+  });
+  const fakeWin = {
+    HTMLTextAreaElement: FakeTextarea,
+    InputEvent: class FakeInputEvent {
+      constructor(type, init) { this.type = type; this.init = init; }
+    },
+  };
+
+  const box = new FakeTextarea('  先保留前导和尾随空格  ');
+  const res1 = await appendInput('我想核实「灯塔日志」这几条线索。', { box, win: fakeWin });
+  assert.equal(res1.ok, true);
+  assert.equal(res1.mode, 'appended');
+  assert.equal(res1.insertedPiece, '\n我想核实「灯塔日志」这几条线索。');
+  assert.equal(box.value, '  先保留前导和尾随空格  \n我想核实「灯塔日志」这几条线索。');
+  assert.equal(setterCalled, 1, '应走 HTMLTextAreaElement.prototype 原生 value setter');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, 'input');
+
+  // 撤销上一次追加：未改动正文时无损还原（含前后空格）
+  const undoOk = undoAppend(res1.insertedPiece, { box, win: fakeWin });
+  assert.equal(undoOk.ok, true);
+  assert.equal(undoOk.restored, true);
+  assert.equal(box.value, '  先保留前导和尾随空格  ');
+
+  // 已有尾随换行时不重复添加空行
+  box._val = '第一段话\n';
+  const res2 = await appendInput('我把「暗账」拿给对方看。', { box, win: fakeWin });
+  assert.equal(res2.insertedPiece, '我把「暗账」拿给对方看。');
+  assert.equal(box.value, '第一段话\n我把「暗账」拿给对方看。');
+
+  // 用户手动修改正文后，undoAppend 绝不覆盖
+  box._val += '顺便再问一句';
+  const undoBlocked = undoAppend(res2.insertedPiece, { box, win: fakeWin });
+  assert.equal(undoBlocked.ok, false);
+  assert.equal(undoBlocked.mode, 'modified');
+  assert.equal(undoBlocked.restored, false);
+  assert.equal(box.value, '第一段话\n我把「暗账」拿给对方看。顺便再问一句');
+
+  // 非 textarea 降级复制到剪贴板
+  const copiedTexts = [];
+  const divEl = { tagName: 'DIV', value: '' };
+  const resDiv = await appendInput('「暗账」', {
+    box: divEl,
+    win: fakeWin,
+    copyFn: async (s) => { copiedTexts.push(s); return true; },
+  });
+  assert.equal(resDiv.ok, true);
+  assert.equal(resDiv.mode, 'clipboard');
+  assert.equal(resDiv.reason, 'not_textarea');
+  assert.deepEqual(copiedTexts, ['「暗账」']);
+
+  // 写后回读校验失败（第三方插件拦截清空）降级复制到剪贴板
+  const hijackedBox = {
+    tagName: 'TEXTAREA',
+    disabled: false,
+    readOnly: false,
+    get value() { return '被插件强行改写'; },
+    set value(_) {},
+    dispatchEvent() {},
+  };
+  const resHijack = await appendInput('我已经按「光源」做好准备，现在出发。', {
+    box: hijackedBox,
+    win: {},
+    copyFn: async (s) => { copiedTexts.push(s); return true; },
+  });
+  assert.equal(resHijack.ok, true);
+  assert.equal(resHijack.mode, 'clipboard');
+  assert.equal(resHijack.reason, 'readback_mismatch');
+  assert.equal(copiedTexts[1], '我已经按「光源」做好准备，现在出发。');
+
+  // 2) notesSeen：指纹、按 chatId 隔离、当次保留显示/下次隐藏与状态变化复亮
+  assert.equal(notesSeenStorageKey('chat_a'), `${NOTES_SEEN_KEY}:chat_a`);
+  assert.equal(notesSeenStorageKey(''), NOTES_SEEN_KEY);
+  const noteA = { key: 'c1', tag: '灯塔日志', status: '待核实', content: '守塔人说雾很浓' };
+  const noteB = { key: 'c2', tag: '矿道照明', status: '待准备', content: '需要稳定光源' };
+  assert.equal(noteFingerprint(noteA), '灯塔日志|待核实|7');
+
+  const store = new Map();
+  const readSt = (k) => store.get(k) || '';
+  const writeSt = (k, v) => store.set(k, String(v));
+
+  const sessionSnapshot = readNotesSeen(readSt, 'chat_a');
+  assert.equal(isNoteUnread(sessionSnapshot, 'q_main1', noteA), true);
+  assert.equal(countUnreadNotes(sessionSnapshot, 'q_main1', [noteA, noteB]), 2);
+  assert.equal(countAllUnreadNotes(sessionSnapshot, [{ id: 'q_main1', notesKey: 'q_main1', notes: [noteA, noteB] }]), 2);
+
+  // 切到行动笔记页签后记录已读到 localStorage，但当次 sessionSnapshot 保持未读（当次保留显示）
+  const marked = markQuestNotesSeen(readSt, writeSt, 'chat_a', 'q_main1', [noteA, noteB]);
+  assert.equal(marked.changed, true);
+  assert.equal(isNoteUnread(sessionSnapshot, 'q_main1', noteA), true, '当次浏览快照应继续保留未读显示');
+
+  // 下次打开面板重新读取 localStorage：两项已读隐藏；不同 chatId 仍隔离为未读
+  const nextSnapshot = readNotesSeen(readSt, 'chat_a');
+  assert.equal(countUnreadNotes(nextSnapshot, 'q_main1', [noteA, noteB]), 0, '下次打开面板应隐藏已读标记');
+  assert.equal(countUnreadNotes(readNotesSeen(readSt, 'chat_b'), 'q_main1', [noteA, noteB]), 2, '不同对话必须独立隔离');
+
+  // 条目状态改判为 已核实 后指纹变更，自动重新标未读
+  const noteAVerified = { ...noteA, status: '已核实' };
+  assert.equal(isNoteUnread(nextSnapshot, 'q_main1', noteAVerified), true, '状态变化后应重新亮起未读标记');
+
+  // 原型污染防护
+  writeSt(notesSeenStorageKey('chat_proto'), '{"__proto__":{"c1":"x"},"q_ok":{"c1":"标签|待核实|2"}}');
+  const parsedProto = readNotesSeen(readSt, 'chat_proto');
+  assert.equal(Object.prototype.hasOwnProperty.call(parsedProto, '__proto__'), false);
+  assert.equal(parsedProto.q_ok.c1, '标签|待核实|2');
+});
+
+test('行动笔记第 2 步：状态解析、禁用位置号、三处清理防漏、容器自愈裁剪与精确删除', () => {
+  assert.deepEqual(NOTE_STATUS_LIST, ['待核实', '待准备', '已核实', '已准备', '已推翻']);
+  assert.equal(normalizeNoteStatus('[待核实]'), '待核实');
+  assert.equal(normalizeNoteStatus('已证伪'), '已推翻');
+  assert.equal(normalizeNoteStatus('需准备'), '待准备');
+
+  // 1) 状态解析：按来源分组排序、已推翻原说法/推翻理由、无来源独立、禁用数组位置号
+  const legacyHashId = stableQuestNoteId('', '矿道幽光');
+  assert.match(legacyHashId, /^q_[a-z0-9]{6,8}$/);
+  const parseStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: {
+      '古井失踪案': { 状态: '进行中', 进展: '已询问镇长' },
+      '矿道幽光': { 状态: '进行中', 进展: '刚到矿口' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'q_well', 类别: '剧情任务', 等级: 'B', 标题: '古井失踪案', 方式: '调查', 预期收益: ['600Z'] },
+          { 类别: '本地主线', 等级: 'C', 标题: '矿道幽光', 方式: '探索', 预期收益: ['300Z'] },
+        ],
+        笔记: {
+          q_well: {
+            c1: { 来源: '镇长', 标签: '【夜间封井】', 状态: '已推翻', 原说法: '镇长称案发夜井口无人值守', 推翻理由: '巡夜簿登记当晚有两名家丁值班' },
+            c2: { 来源: '守井人', 标签: '绳索断口', 状态: '已核实', 内容: '井绳是利刃齐根割断的，并非老化磨损' },
+            c3: { 来源: '镇长', 标签: '仓库钥匙', 状态: '待核实', 内容: '镇长声称备用钥匙上月就丢了' },
+            c4: { 来源: '', 标签: '现场脚印', 状态: '待核实', 内容: '井沿泥地留有带铁钉的靴印' },
+            c5: { 来源: '矿工', 标签: '井下照明', 状态: '已准备', 内容: '已备好油灯', 用完: true },
+            c6: { 来源: '矿工', 标签: '防毒面巾', 状态: '待准备', 内容: '井底有沼气需准备湿布或过滤道具' },
+          },
+          [legacyHashId]: {
+            c1: { 来源: '老矿头', 标签: '塌方暗道', 状态: '待准备', 内容: '主巷东侧有旧通风井可绕行' },
+          },
+          q2: {
+            c1: { 来源: '错误位置号', 标签: '不应绑定', 状态: '待核实', 内容: '数组位置号 q2 绝不能错绑到矿道幽光' },
+          },
+        },
+      },
+    },
+  };
+  const qb = questBoardState(parseStat);
+  const well = qb.items.find((x) => x.id === 'q_well');
+  const mine = qb.items.find((x) => x.title === '矿道幽光');
+  assert.ok(well && mine);
+  assert.equal(well.noteCount, 6);
+  assert.equal(well.noteCounts.pendingVerify, 2);
+  assert.equal(well.noteCounts.pendingPrep, 1);
+  assert.equal(well.noteCounts.verified, 1);
+  assert.equal(well.noteCounts.prepared, 1);
+  assert.equal(well.noteCounts.refuted, 1);
+  // 含待核实的组置顶，且镇长组内待核实(c3)排在已推翻(c1)前面
+  const mayorGroup = well.noteGroups.find((g) => g.source === '镇长');
+  assert.ok(mayorGroup);
+  assert.deepEqual(mayorGroup.notes.map((n) => n.key), ['c3', 'c1']);
+  assert.equal(mayorGroup.notes[1].tag, '夜间封井');
+  assert.equal(mayorGroup.notes[1].oldClaim, '镇长称案发夜井口无人值守');
+  assert.equal(mayorGroup.notes[1].refuteReason, '巡夜簿登记当晚有两名家丁值班');
+  assert.equal(well.noteGroups.some((g) => g.ungrouped && g.notes[0].key === 'c4'), true, '无来源条目应独立成组');
+  // 矿道幽光只绑定稳定哈希 legacyHashId，绝不绑定位置号 q2
+  assert.equal(mine.noteCount, 1);
+  assert.equal(mine.notesKey, legacyHashId);
+  assert.equal(mine.notes[0].tag, '塌方暗道');
+  // q2 是脱离显式键的数组位置号孤儿键，应被 hasClosedQuestLeftovers 检出
+  assert.equal(hasClosedQuestLeftovers(parseStat), true, '位置号孤儿键 q2 应被检出');
+
+  // 2) ignoreQuest 与 sweepClosedQuests 精确清理笔记（不误伤其余任务）
+  const afterIgnore = ignoreQuest(parseStat, 'q_well', '古井失踪案').stat;
+  assert.equal(afterIgnore['事件']['任务情报板']['笔记']['q_well'], undefined, '忽略任务必须同步清除其行动笔记');
+  assert.ok(afterIgnore['事件']['任务情报板']['笔记'][legacyHashId], '其他任务的行动笔记不得被误删');
+  assert.equal(afterIgnore['事件']['任务情报板']['笔记']['q2'], undefined, '孤儿位置号笔记应顺带清理');
+
+  const closeStat = JSON.parse(JSON.stringify(parseStat));
+  closeStat['任务列表']['古井失踪案']['状态'] = '已完成';
+  const afterSweep = sweepClosedQuests(closeStat).stat;
+  assert.equal(afterSweep['事件']['任务情报板']['笔记']['q_well'], undefined, '结案清扫必须清除该任务行动笔记');
+  assert.ok(afterSweep['事件']['任务情报板']['笔记'][legacyHashId], '进行中任务的笔记应保留');
+
+  // 活跃事件链开启 notes 时，其 hookId 下的笔记不得被误判为孤儿键
+  const hookNoteStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        笔记: {
+          clock_arc: { c1: { 来源: '钟表匠', 标签: '发条缺口', 状态: '待核实', 内容: '三号齿轮缺了一枚销钉' } },
+        },
+      },
+    },
+  };
+  const activeNoteHooks = { clock_arc: { active: true, title: '锈钟回响', notes: { enabled: true } } };
+  assert.equal(hasClosedQuestLeftovers(hookNoteStat, { eventHooks: activeNoteHooks }), false, '开启 notes 的活跃事件链笔记不应被判为孤儿键');
+  assert.equal(hasClosedQuestLeftovers(hookNoteStat, { eventHooks: {} }), true, '事件链关闭后其残留笔记应被判为孤儿键并清理');
+
+  // 3) normalizeNotesContainer：自愈 "-" 键、老存档补全稳定 id、超限安全裁剪（永不删已核实）
+  const malformedStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '矿道幽光': { 状态: '进行中' }, '港口密账': { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { 类别: '本地主线', 等级: 'C', 标题: '矿道幽光', 方式: '探索' },
+          { id: 'q_port', 类别: '本地主线', 等级: 'C', 标题: '港口密账', 方式: '调查' },
+        ],
+        笔记: {
+          '矿道幽光': {
+            c2: { 来源: '矿工', 标签: '旧通风井', 状态: '已核实', 内容: '通风井可直达二层' },
+            '-': { 来源: '矿工', 标签: '误用追加', 状态: '待核实', 内容: '模型误用 /- 写入的条目' },
+          },
+          q_port: {
+            // 本地主线上限 10 条 / 5 组来源：构造 12 条测试安全淘汰顺序
+            c1: { 来源: '甲', 标签: '核心物证1', 状态: '已核实', 内容: '绝不能被删的铁证一' },
+            c2: { 来源: '乙', 标签: '核心物证2', 状态: '已核实', 内容: '绝不能被删的铁证二' },
+            c3: { 来源: '丙', 标签: '已用完准备', 状态: '已准备', 内容: '借来的通行证已交回', 用完: true },
+            c4: { 来源: '丙', 标签: '被推翻证词', 状态: '已推翻', 原说法: '船长说没靠岸', 推翻理由: '灯塔记录已靠岸' },
+            c5: { 来源: '丁', 标签: '丁的待核实1', 状态: '待核实', 内容: '同来源多余的待核实条目' },
+            c6: { 来源: '丁', 标签: '丁的待核实2', 状态: '待核实', 内容: '同来源第二条待核实' },
+            c7: { 来源: '戊', 标签: '准备一', 状态: '待准备', 内容: '需要夜行斗篷' },
+            c8: { 来源: '甲', 标签: '核心物证3', 状态: '已核实', 内容: '铁证三' },
+            c9: { 来源: '乙', 标签: '核心物证4', 状态: '已核实', 内容: '铁证四' },
+            c10: { 来源: '丙', 标签: '核心物证5', 状态: '已核实', 内容: '铁证五' },
+            c11: { 来源: '丁', 标签: '核心物证6', 状态: '已核实', 内容: '铁证六' },
+            c12: { 来源: '戊', 标签: '核心物证7', 状态: '已核实', 内容: '铁证七' },
+          },
+        },
+      },
+    },
+  };
+  assert.equal(hasNotesMaintenance(malformedStat), true);
+  const normRes = normalizeNotesContainer(malformedStat);
+  assert.ok(normRes.stat);
+  const normBoard = normRes.stat['事件']['任务情报板'];
+  // 老存档列表项已补全稳定 id，且笔记键迁移到稳定 id、"-" 自愈为 c3（保留 c2 不重排）
+  assert.equal(normBoard['列表'][0]['id'], legacyHashId);
+  assert.equal(normBoard['笔记']['矿道幽光'], undefined);
+  assert.deepEqual(Object.keys(normBoard['笔记'][legacyHashId]).sort(), ['c2', 'c3']);
+  assert.equal(normBoard['笔记'][legacyHashId].c3['标签'], '误用追加');
+  // 本地主线 12 条裁剪至 10 条：优先删 c3（已用完准备）和 c4（已推翻），所有已核实物证全部保留
+  const portNotes = normBoard['笔记']['q_port'];
+  assert.equal(Object.keys(portNotes).length, 10);
+  assert.equal(portNotes.c3, undefined, '应第 1 顺位淘汰已用完的 [已准备]');
+  assert.equal(portNotes.c4, undefined, '应第 2 顺位淘汰 [已推翻]');
+  for (const ck of ['c1', 'c2', 'c8', 'c9', 'c10', 'c11', 'c12']) {
+    assert.ok(portNotes[ck], `核心 [已核实] 物证 ${ck} 绝不可被裁剪`);
+  }
+  assert.equal(hasNotesMaintenance(normRes.stat), false, '规范化后应保持幂等');
+
+  // 4) deleteQuestNote：修改模式精确删除，空桶与空根自动清理
+  const del1 = deleteQuestNote(normRes.stat, legacyHashId, 'c2');
+  assert.ok(del1.stat);
+  assert.equal(del1.stat['事件']['任务情报板']['笔记'][legacyHashId].c2, undefined);
+  assert.ok(del1.stat['事件']['任务情报板']['笔记'][legacyHashId].c3);
+  // 支持 questKey:noteKey 组合键，删空任务桶后自动删除任务键
+  const del2 = deleteQuestNote(del1.stat, `${legacyHashId}:c3`);
+  assert.equal(del2.stat['事件']['任务情报板']['笔记'][legacyHashId], undefined);
+  // 精确匹配：传入不存在的键返回 error
+  assert.ok(deleteQuestNote(del2.stat, 'q_nonexistent', 'c1').error);
+});
+
+test('行动笔记第 3 步：4 种固定句式、来源便签 DOM、已推翻删除线、粘底栏与窄屏 CSS 契约', () => {
+  // 1) 4 种固定单主语句式 + 最多 5 条上限
+  assert.equal(buildNoteActionText('verify', ['灯塔日志']), '我想核实「灯塔日志」这条线索。');
+  assert.equal(buildNoteActionText('verify', ['灯塔日志', '仓库钥匙']), '我想核实「灯塔日志」「仓库钥匙」这几条线索。');
+  assert.equal(buildNoteActionText('show', ['绳索断口', '巡夜簿']), '我把「绳索断口」「巡夜簿」拿给对方看。');
+  assert.equal(buildNoteActionText('prep', ['洞窟照明', '防毒面巾']), '我已经按「洞窟照明」「防毒面巾」做好准备，现在出发。');
+  assert.equal(buildNoteActionText('raw', ['一', '二', '三', '四', '五', '六']), '「一」「二」「三」「四」「五」');
+  assert.equal(MAX_NOTE_SELECTION, 5);
+  assert.equal(defaultNoteActionKind([{ status: '待准备' }]), 'prep');
+  assert.equal(defaultNoteActionKind([{ status: '已核实' }]), 'show');
+  assert.equal(defaultNoteActionKind([{ status: '待核实' }]), 'verify');
+
+  // 2) 真实 DOM 桩验证来源便签渲染、已推翻仅旧说法删除线、PC/Mobile 摘要隔离、修改模式两步确认与粘底栏原地同步
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const cls = new Set();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      parentNode: null,
+      textContent: '',
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+        toggle: (x, f) => (f === undefined ? (cls.has(x) ? cls.delete(x) : cls.add(x)) : (f ? cls.add(x) : cls.delete(x))),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch(ev, payload = {}) {
+        for (const fn of listeners.get(ev) || []) fn({ currentTarget: node, target: node, stopPropagation() {}, ...payload });
+      },
+      appendChild(it) { node.append(it); return it; },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') node.textContent += String(it);
+          else { it.parentNode = node; node.children.push(it); }
+        }
+      },
+    };
+    return node;
+  };
+  const walk = (rootNode, fn) => {
+    fn(rootNode);
+    for (const c of rootNode.children || []) walk(c, fn);
+  };
+  const findAll = (rootNode, pred) => {
+    const out = [];
+    walk(rootNode, (n) => { if (pred(n)) out.push(n); });
+    return out;
+  };
+  const textOf = (rootNode) => {
+    let s = rootNode.textContent || '';
+    for (const c of rootNode.children || []) s += textOf(c);
+    return s;
+  };
+
+  globalThis.document = {
+    createElement: (tag) => makeNode(tag),
+    createTextNode: (t) => String(t),
+  };
+  try {
+    const parsed = parseTaskNotesBucket({
+      c1: { 来源: '镇长', 标签: '夜间封井', 状态: '已推翻', 原说法: '案发夜无人值守', 推翻理由: '巡夜簿记有两人值班' },
+      c2: { 来源: '镇长', 标签: '仓库钥匙', 状态: '待核实', 内容: '备用钥匙上月丢失' },
+      c3: { 来源: '矿工', 标签: '井下照明', 状态: '待准备', 内容: '井底无光需准备稳定光源' },
+    }, 'q_well');
+    const item = {
+      id: 'q_well',
+      notesKey: 'q_well',
+      notes: parsed.notes,
+      noteGroups: parsed.groups,
+      noteCounts: parsed.counts,
+      noteCount: parsed.counts.total,
+    };
+
+    // PC 端有迷你计数条，Mobile (compact:true) 不渲染多余 1 行摘要条
+    const pcPane = renderQuestNotesPane(item, {
+      compact: false,
+      editMode: true,
+      seenSnapshot: {},
+      confirmDeleteNote: 'q_well:c2',
+      isNoteUnreadFn: isNoteUnread,
+    });
+    assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-notes-mini-counts')).length, 1);
+    const delTags = findAll(pcPane, (n) => n.tagName === 'DEL' && n.classList.contains('qh-note-old-claim'));
+    assert.equal(delTags.length, 1, '已推翻必须且仅给原说法加 <del> 删除线');
+    assert.equal(textOf(delTags[0]), '案发夜无人值守');
+    const reasonNodes = findAll(pcPane, (n) => n.classList.contains('qh-note-refute-reason'));
+    assert.equal(reasonNodes.length, 1);
+    assert.equal(textOf(reasonNodes[0]), '巡夜簿记有两人值班');
+    assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-note-unread-dot')).length, 3);
+    assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-trait-btn') && n.classList.contains('is-confirm')).length, 1);
+
+    const mobilePane = renderQuestNotesPane(item, { compact: true, seenSnapshot: {}, isNoteUnreadFn: isNoteUnread });
+    assert.equal(findAll(mobilePane, (n) => n.classList.contains('qh-notes-mini-counts')).length, 0, '手机端不得渲染迷你计数/多余摘要条');
+
+    // 底部固定操作栏：原地 _sync 更新，Mobile 首按钮为「复制这句」
+    let lastAction = '';
+    const bar = renderNotesStickyBar({
+      compact: true,
+      visible: true,
+      selectedNotes: [{ tag: '仓库钥匙', status: '待核实' }, { tag: '井下照明', status: '待准备' }],
+      actionKind: 'verify',
+      onSelectAction: (k) => { lastAction = k; },
+    });
+    assert.equal(bar.hidden, false);
+    const preview = findAll(bar, (n) => n.classList.contains('qh-notes-preview'))[0];
+    assert.equal(preview.textContent, '我想核实「仓库钥匙」「井下照明」这几条线索。');
+    const actionBtnRow = findAll(bar, (n) => n.classList.contains('qh-notes-action-btns'))[0];
+    assert.equal(actionBtnRow.children[0].classList.contains('qh-notes-copy-btn'), true, '移动端应将「复制这句」作为首要出口');
+    // 切换为出示句式原地更新
+    const showBtn = findAll(bar, (n) => n.getAttribute('data-note-action') === 'show')[0];
+    showBtn.dispatch('click');
+    assert.equal(lastAction, 'show');
+    bar._sync([{ tag: '仓库钥匙', status: '待核实' }], 'show', true);
+    assert.equal(preview.textContent, '我把「仓库钥匙」拿给对方看。');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // 3) CSS 与 panel.js 布局防回归契约
+  const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+  const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.match(panelCssSrc, /@media\s*\(max-width:\s*768px\)[\s\S]*?\.qh-notes-mini-counts/, '768px 以下必须隐藏迷你计数行');
+  assert.match(panelCssSrc, /@media\s*\(max-width:\s*300px\)/, '需适配最窄 200px iframe 宽度');
+  assert.match(panelCssSrc, /\.qh-notes-sticky-bar[\s\S]*?position:\s*sticky/, '底部操作栏需使用 sticky 固定');
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s*\.qh-note-old-claim/, '暗色主题需完整覆盖行动笔记样式');
+  assert.match(panelJsSrc, /qh-mobile-scroll qh-pocket-board[\s\S]*?mobileStickyBar/, '移动端粘底栏必须置于 .qh-mobile-scroll 直接子节点上');
+  assert.match(panelJsSrc, /qh-page-sheet qh-page-right[\s\S]*?pcStickyBar/, 'PC 端粘底栏必须置于 .qh-page-right 直接子节点上');
+  assert.match(panelJsSrc, /detailPane\.hidden\s*=\s*nextTab\s*!==\s*'detail'/, '双页签必须用 hidden 原地切换，不整页重绘');
+});
+
+test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档回喂、MVU Patch 规则与 qa_event_hooks.notes 联动', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+
+  // 1) 白名单红线：_preservedKeysText 含「笔记」，_qbBaseKeys 不含 笔记
+  const preservedMatch = ejsSource.match(/const\s+_preservedKeysText\s*=\s*'([^']+)'/);
+  const baseKeysMatch = ejsSource.match(/const\s+_qbBaseKeys\s*=\s*\[([^\]]+)\]/);
+  assert.ok(preservedMatch && preservedMatch[1].includes('「笔记」'), '_preservedKeysText 必须包含「笔记」');
+  assert.ok(baseKeysMatch && !baseKeysMatch[1].includes('笔记'), '_qbBaseKeys 绝不能加入 笔记');
+
+  // 2) +0 Token 门控：仅未接取任务 + 已接取普通支线时，plot/update/all 均不得出现任何行动笔记规则或清单
+  const sideOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '采集药草': { 状态: '进行中', 进展: '已到山坡' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        列表: [
+          { id: 'q_s1', 类别: '支线任务', 等级: 'D', 标题: '采集药草', 方式: '委托', 预期收益: ['50Z', '药水 ×1'] },
+          { id: 'q_m0', 类别: '本地主线', 等级: 'C', 标题: '古井失踪案', 方式: '调查', 预期收益: ['300Z'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+      },
+    },
+  };
+  const plotZero = renderEjs(sideOnlyStat, { source: plotTpl });
+  const updZero = renderEjs(sideOnlyStat, { source: updTpl });
+  const allZero = renderEjs(sideOnlyStat, { source: ejsSource });
+  assert.doesNotMatch(plotZero, /行动笔记|笔记键|待核实|待准备/, '无已接取主线/剧情时剧情引导条必须严格 +0 Token');
+  assert.doesNotMatch(updZero, /行动笔记|笔记键|待核实|待准备/, '无已接取主线/剧情时变量更新条必须严格 +0 Token');
+  assert.doesNotMatch(allZero, /行动笔记|笔记键|待核实|待准备/, '无已接取主线/剧情时单条目模式必须严格 +0 Token');
+
+  // 3) 有已接取主线但 0 条笔记：plot 严格 +0 Token，update 输出合并建表规则与 c1 且老存档无 id 使用确定性 q_<hash>
+  const zeroNotesMainStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '矿道幽光': { 状态: '进行中', 进展: '刚抵矿口' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        列表: [
+          { 类别: '本地主线', 等级: 'C', 标题: '矿道幽光', 方式: '探索', 预期收益: ['300Z', '矿灯 ×1', '矿石 ×2'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o4', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+      },
+    },
+  };
+  const expectedHashId = stableQuestNoteId('', '矿道幽光');
+  const plotEmptyNotes = renderEjs(zeroNotesMainStat, { source: plotTpl });
+  const updEmptyNotes = renderEjs(zeroNotesMainStat, { source: updTpl });
+  assert.doesNotMatch(plotEmptyNotes, /行动笔记/, '已接取主线但 0 条笔记时剧情引导条必须保持 +0 Token');
+  assert.match(updEmptyNotes, /合并为一条 `\{ "op": "insert", "path": "\/事件\/任务情报板\/笔记"/, '首次未建笔记节点时必须提示合并单条 insert');
+  assert.match(updEmptyNotes, new RegExp(`笔记键:\`${expectedHashId}\`（待新建，首条用c1）`), '老存档无显式 id 应使用确定性 q_<hash>，禁止位置号 q1');
+  assert.doesNotMatch(updEmptyNotes, /原文见上文剧情引导/, '0 条笔记时变量更新条不得误现「原文见上文剧情引导」');
+
+  // 4) 活跃轮两档回喂 + 叶子级 cN 更新 + 完结移出附带笔记 remove + 自由度红线 + 反回潮
+  const activeNotesStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '古井失踪案': { 状态: '进行中', 进展: '已核对巡夜簿' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        列表: [
+          { id: 'q_well', 类别: '剧情任务', 等级: 'B', 标题: '古井失踪案', 方式: '调查', 预期收益: ['600Z', '线索包 ×1', '徽章 ×1', '路费 ×1', '干粮 ×2', '人情 ×1'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o4', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+        笔记: {
+          q_well: {
+            c1: { 来源: '镇长', 标签: '夜间封井', 状态: '已推翻', 原说法: '镇长说当晚井口无人值守', 推翻理由: '巡夜簿登记有两名家丁值班' },
+            c3: { 来源: '守井人', 标签: '绳索断口', 状态: '已核实', 内容: '井绳被利刃齐根割断' },
+            c4: { 来源: '矿工', 标签: '井下照明', 状态: '已准备', 内容: '备好油灯与火折', 用完: true },
+          },
+        },
+      },
+    },
+  };
+  const plotActive = renderEjs(activeNotesStat, { source: plotTpl });
+  const updActive = renderEjs(activeNotesStat, { source: updTpl });
+  assert.match(plotActive, /未核实不阻止推进/, '剧情引导条必须包含自由度红线');
+  assert.match(plotActive, /未准备不设道具门槛/, '剧情引导条必须包含未准备不设道具门槛');
+  assert.match(plotActive, /c3｜守井人｜已核实｜【绳索断口】井绳被利刃齐根割断/, '活跃条目应输出完整一档回喂');
+  assert.match(plotActive, /c4｜矿工｜已准备\(已用\)｜【井下照明】备好油灯与火折/, '已用完的已准备条目应标 (已用)');
+  assert.match(plotActive, /c1｜已推翻｜【夜间封井】/, '已推翻条目只回喂短键｜状态｜【短标签】');
+  assert.doesNotMatch(plotActive, /巡夜簿登记有两名家丁值班/, '已推翻条目不得回喂冗长推翻理由浪费 Token');
+  assert.doesNotMatch(plotActive, /\*\*/, 'plot 角色输出不得包含加粗标记');
+
+  assert.match(updActive, /已有任务键时禁止整块 `replace`/, '已有笔记节点时应提示禁止整块 replace 任务键');
+  assert.match(updActive, /禁止 `\/-`/, '必须明确禁止在笔记对象上使用 /-');
+  assert.match(updActive, /笔记键:`q_well`（已存在，下一可用键:c5）/, '已存在 c1/c3/c4 时下一可用键应跳到 c5 不复用 c2');
+  assert.match(updActive, /并同步移除笔记 \{ "op": "remove", "path": "\/事件\/任务情报板\/笔记\/q_well" \}/, '完结移出应附带对应笔记的 remove');
+  assert.match(updActive, /原文见上文剧情引导/, '双条目变量更新条已有笔记时应做精简去重回喂');
+  assert.doesNotMatch(updActive, /井绳被利刃齐根割断/, '双条目变量更新条不应重复回喂笔记正文');
+  assert.doesNotMatch(updActive, /严禁|务必|切勿|尚无|建表|笔记桶|购物清单/, '定稿提示词不得含反回潮词与内部黑话');
+
+  // 5) qa_event_hooks.notes 预留接口：关闭时 +0 Token；开启带 preset 时前后端与 EJS 完整贯通
+  const hookNoteCfg = {
+    clocktower_case: {
+      active: true,
+      title: '钟楼停摆调查',
+      stage: '现场勘查',
+      notes: {
+        enabled: true,
+        preset: [
+          { 来源: '值班学徒', 标签: '反锁塔门', 状态: '待核实', 内容: '学徒坚称昨晚塔门一直从内部反锁' },
+        ],
+      },
+    },
+  };
+  const stHookNotes = readState(sideOnlyStat, { eventHooks: hookNoteCfg });
+  const hookCard = stHookNotes.questBoard.items.find((x) => x.id === 'event-hook:clocktower_case');
+  assert.ok(hookCard, '启用 notes 的事件链卡应正常渲染');
+  assert.equal(hookCard.noteCount, 1);
+  assert.equal(hookCard.notes[0].tag, '反锁塔门');
+  assert.equal(hookCard.notes[0].preset, true);
+
+  const plotHookNotes = renderEjs(sideOnlyStat, { source: plotTpl, eventHooks: hookNoteCfg });
+  const updHookNotes = renderEjs(sideOnlyStat, { source: updTpl, eventHooks: hookNoteCfg });
+  assert.match(plotHookNotes, /钟楼停摆调查：p1｜值班学徒｜待核实｜【反锁塔门】学徒坚称昨晚塔门一直从内部反锁/);
+  assert.match(updHookNotes, /钟楼停摆调查｜笔记键:`clocktower_case`（待新建，首条用c1）/);
+});
+
+test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁剪、跨端哈希对齐、跨 realm 写入与冒泡保护', async () => {
+  // 1) ignoreQuest 透传 eventHooks：忽略无关支线时绝不误删开启 notes 的活跃事件链笔记
+  const igHookStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'q_s1', 类别: '支线任务', 等级: 'D', 标题: '采集药草', 方式: '委托' },
+        ],
+        笔记: {
+          clock_arc: { c1: { 来源: '学徒', 标签: '反锁塔门', 状态: '待核实', 内容: '塔门从内反锁' } },
+        },
+      },
+    },
+  };
+  const liveHooks = { clock_arc: { active: true, title: '钟楼停摆调查', notes: { enabled: true } } };
+  const afterIg = ignoreQuest(igHookStat, 'q_s1', '采集药草', { eventHooks: liveHooks }).stat;
+  assert.ok(afterIg['事件']['任务情报板']['笔记']?.clock_arc?.c1, '忽略普通支线时不得误删活跃事件链的行动笔记');
+
+  // 2) 仅超 maxSources（本地主线 6 组来源 / 6 条，未超 10 条）：淘汰单条来源候选并永不删已核实
+  const overSrcStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '港口密账': { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [{ id: 'q_port', 类别: '本地主线', 等级: 'C', 标题: '港口密账', 方式: '调查' }],
+        笔记: {
+          q_port: {
+            c1: { 来源: '源1', 标签: '铁证一', 状态: '已核实', 内容: '物证一' },
+            c2: { 来源: '源2', 标签: '铁证二', 状态: '已核实', 内容: '物证二' },
+            c3: { 来源: '源3', 标签: '铁证三', 状态: '已核实', 内容: '物证三' },
+            c4: { 来源: '源4', 标签: '铁证四', 状态: '已核实', 内容: '物证四' },
+            c5: { 来源: '源5', 标签: '铁证五', 状态: '已核实', 内容: '物证五' },
+            c6: { 来源: '源6', 标签: '可删疑点', 状态: '待核实', 内容: '第 6 组来源的单条待核实' },
+          },
+        },
+      },
+    },
+  };
+  const srcTrim = normalizeNotesContainer(overSrcStat).stat;
+  const trimmedBucket = srcTrim['事件']['任务情报板']['笔记'].q_port;
+  assert.equal(Object.keys(trimmedBucket).length, 5, '仅超 maxSources 时应将来源组数裁回上限 5');
+  assert.equal(trimmedBucket.c6, undefined, '应淘汰第 6 来源的待核实条目');
+  for (const k of ['c1', 'c2', 'c3', 'c4', 'c5']) {
+    assert.ok(trimmedBucket[k], `核心已核实物证 ${k} 不得被删`);
+  }
+
+  // 3) 带 [B 级] / 【待演进:二章】 的老存档无 id 标题：前后端 stableQuestNoteId 完全一致，且同名 Hook 不双出目标
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const updTpl = dual.entries['1'].content;
+  const specialTitle = '[B 级]【待演进:二章】古井失踪案';
+  const expectedHash = stableQuestNoteId('', specialTitle);
+  const hashStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { [specialTitle]: { 状态: '进行中', 进展: '已核查' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        列表: [
+          { 类别: '本地主线', 等级: 'B', 标题: specialTitle, 方式: '调查', 预期收益: ['400Z'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o4', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+      },
+    },
+  };
+  const sameTitleHook = { well_hook: { active: true, title: '古井失踪案', notes: { enabled: true } } };
+  const updHashOut = renderEjs(hashStat, { source: updTpl, eventHooks: sameTitleHook });
+  assert.match(updHashOut, new RegExp(`笔记键:\`${expectedHash}\``), '前后端 _stripTaskTitle 对齐后稳定哈希必须完全一致');
+  assert.equal((updHashOut.match(/笔记键:/g) || []).length, 1, '板上任务与同名活跃 Hook 不得重复输出两条笔记目标');
+
+  // 4) appendInput 跨 realm 原生 setter 抛 TypeError 时自动回退直接赋值并回读通过
+  function ForeignTextarea() {}
+  Object.defineProperty(ForeignTextarea.prototype, 'value', {
+    get() { return ''; },
+    set() { throw new TypeError('Illegal invocation'); },
+    configurable: true,
+  });
+  const localBox = { tagName: 'TEXTAREA', disabled: false, readOnly: false, value: '原句', dispatchEvent() {} };
+  const crossRes = await appendInput('我想核实「账本」这条线索。', {
+    box: localBox,
+    win: { HTMLTextAreaElement: ForeignTextarea },
+  });
+  assert.equal(crossRes.ok, true);
+  assert.equal(crossRes.mode, 'appended', '跨 realm setter 抛 TypeError 时应回退 box.value 成功写入');
+  assert.equal(localBox.value, '原句\n我想核实「账本」这条线索。');
+
+  // 5) 修改模式点击删除/确认按钮不触发行勾选（真实事件冒泡保护）
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const cls = new Set();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      parentNode: null,
+      textContent: '',
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+        toggle: (x, f) => (f === undefined ? (cls.has(x) ? cls.delete(x) : cls.add(x)) : (f ? cls.add(x) : cls.delete(x))),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      closest(sel) {
+        const want = sel.replace(/^\./, '');
+        let cur = node;
+        while (cur) {
+          if (cur.classList?.contains(want)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch(ev) {
+        let stopped = false;
+        let cur = node;
+        const eventObj = { target: node, stopPropagation() { stopped = true; } };
+        while (cur && !stopped) {
+          eventObj.currentTarget = cur;
+          for (const fn of listeners.get(ev) || []) {
+            if (cur === node) fn(eventObj);
+          }
+          if (cur !== node) {
+            for (const fn of cur._listeners?.get(ev) || []) fn(eventObj);
+          }
+          cur = cur.parentNode;
+        }
+      },
+      _listeners: listeners,
+      appendChild(it) { node.append(it); return it; },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') node.textContent += String(it);
+          else { it.parentNode = node; node.children.push(it); }
+        }
+      },
+    };
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  globalThis.document = { createElement: (t) => makeNode(t), createTextNode: (s) => String(s) };
+  try {
+    let selectCalls = 0;
+    let confirmCalls = 0;
+    const parsed = parseTaskNotesBucket({ c1: { 来源: '镇长', 标签: '钥匙', 状态: '待核实', 内容: '测试' } }, 'q_1');
+    const pane = renderQuestNotesPane(
+      { id: 'q_1', notesKey: 'q_1', notes: parsed.notes, noteGroups: parsed.groups, noteCounts: parsed.counts, noteCount: 1 },
+      {
+        editMode: true,
+        onToggleSelect: () => { selectCalls += 1; },
+        onToggleConfirmDelete: () => { confirmCalls += 1; },
+      },
+    );
+    let delBtn = null;
+    walk(pane, (n) => { if (n.classList.contains('is-delete')) delBtn = n; });
+    assert.ok(delBtn);
+    delBtn.dispatch('click');
+    assert.equal(confirmCalls, 1, '点击删除应展开二次确认');
+    assert.equal(selectCalls, 0, '点击删除按钮不得冒泡误触发条目勾选');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
