@@ -3885,11 +3885,11 @@ test('内置 fetchScriptByRef：四节点回退、内容校验与记住可用节
     },
   });
   assert.equal(res.ref, 'v1.4.0');
-  assert.equal(res.origin, 'https://testingcf.jsdelivr.net');
-  assert.equal(mem.get(CDN_ORIGIN_KEY), 'https://testingcf.jsdelivr.net');
+  assert.equal(res.origin, 'https://fastly.jsdelivr.net');
+  assert.equal(mem.get(CDN_ORIGIN_KEY), 'https://fastly.jsdelivr.net');
   assert.deepEqual(urls, [
     'https://gcore.jsdelivr.net/gh/yue-234/quest-assistant@v1.4.0/dist/quest-assistant.js',
-    'https://testingcf.jsdelivr.net/gh/yue-234/quest-assistant@v1.4.0/dist/quest-assistant.js',
+    'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v1.4.0/dist/quest-assistant.js',
   ]);
 });
 
@@ -3924,7 +3924,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
     toastr: { error: (m) => errors.push(m) },
     fetch: async (url) => {
       requestedUrls.push(url);
-      if (url.includes('@main/') && url.startsWith('https://testingcf.jsdelivr.net')) {
+      if (url.includes('@main/') && url.startsWith('https://fastly.jsdelivr.net')) {
         return { ok: false, status: 503, text: async () => '' };
       }
       if (url.includes('@main/') && url.startsWith('https://cdn.jsdelivr.net')) {
@@ -3954,11 +3954,11 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   assert.deepEqual(loadedTags, ['main']);
   assert.equal(errors.length, 0);
   assert.deepEqual(requestedUrls, [
-    'https://testingcf.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
-    'https://cdn.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
     'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
+    'https://cdn.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
+    'https://gcore.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
   ]);
-  assert.equal(storage.get('quest_helper_cdn_origin_v1'), 'https://fastly.jsdelivr.net');
+  assert.equal(storage.get('quest_helper_cdn_origin_v1'), 'https://gcore.jsdelivr.net');
   assert.equal(ctx1.window.__QuestHelperRemoteLoader.loadedRef, 'main');
 
   // 热切换并固定至老版本 v1.4.0（应先拉取校验，停止旧实例并重新执行和打开）
@@ -4060,9 +4060,12 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   assert.match(failErrors[0], /jsDelivr/);
   assert.match(failErrors[0], /请检查网络或稍后重试/);
 
-  // 场景 4：dev 测试版加载器必须隔离正式版 quest_helper_script_ref_v1，不得被旧锁定版本劫持
+  // 场景 4：dev 测试版加载器必须隔离正式版 quest_helper_script_ref_v1，且忽略易卡旧缓存的 testingcf 历史记忆节点
   const devLoaderCode = buildRemoteLoaderCode('dev');
-  const devStorage = new Map([['quest_helper_script_ref_v1', 'v2.5.0']]);
+  const devStorage = new Map([
+    ['quest_helper_script_ref_v1', 'v2.5.0'],
+    ['quest_helper_cdn_origin_v1', 'https://testingcf.jsdelivr.net'],
+  ]);
   const devUrls = [];
   const ctxDev = {
     console: { error: () => {} },
@@ -4090,7 +4093,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   vm.runInNewContext(devLoaderCode, ctxDev);
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(devUrls.length, 1);
-  assert.match(devUrls[0], /@dev\/dist\/quest-assistant\.js$/, 'dev 测试版必须始终拉取 @dev，不受正式版旧锁定版本影响');
+  assert.equal(devUrls[0], 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@dev/dist/quest-assistant.js', 'dev 测试版必须绕开 testingcf 历史缓存优先走 fastly 拉取 @dev');
   assert.equal(devStorage.get('quest_helper_script_ref_v1'), 'v2.5.0', 'dev 测试版不得污染正式版存储的版本锁定');
 });
 

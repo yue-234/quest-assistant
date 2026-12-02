@@ -7,10 +7,10 @@ export const CDN_ORIGIN_KEY = 'quest_helper_cdn_origin_v1';
 export const SCRIPT_REPO = 'yue-234/quest-assistant';
 export const SCRIPT_ASSET_PATH = 'dist/quest-assistant.js';
 export const CDN_ORIGINS = [
-  'https://testingcf.jsdelivr.net',
-  'https://cdn.jsdelivr.net',
   'https://fastly.jsdelivr.net',
+  'https://cdn.jsdelivr.net',
   'https://gcore.jsdelivr.net',
+  'https://testingcf.jsdelivr.net',
 ];
 export const JSDELIVR_VERSIONS_URL = `https://data.jsdelivr.net/v1/packages/gh/${SCRIPT_REPO}`;
 export const GITHUB_TAGS_URL = `https://api.github.com/repos/${SCRIPT_REPO}/tags?per_page=100`;
@@ -624,7 +624,7 @@ export async function fetchScriptByRef(
       savedOrigin = '';
     }
   }
-  const origins = savedOrigin && CDN_ORIGINS.includes(savedOrigin)
+  const origins = savedOrigin && savedOrigin !== 'https://testingcf.jsdelivr.net' && CDN_ORIGINS.includes(savedOrigin)
     ? [savedOrigin, ...CDN_ORIGINS.filter((o) => o !== savedOrigin)]
     : CDN_ORIGINS.slice();
 

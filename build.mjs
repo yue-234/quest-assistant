@@ -115,10 +115,10 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
   const REF_STORAGE_KEY = ${refStorageLiteral};
   const TIMEOUT_MS = 8000;
   const CDN_ORIGINS = [
-    'https://testingcf.jsdelivr.net',
-    'https://cdn.jsdelivr.net',
     'https://fastly.jsdelivr.net',
+    'https://cdn.jsdelivr.net',
     'https://gcore.jsdelivr.net',
+    'https://testingcf.jsdelivr.net',
   ];
 
   function parentWindow() {
@@ -180,7 +180,9 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
 
   function buildCandidateOrigins() {
     const saved = readStorage(ORIGIN_STORAGE_KEY);
-    if (!saved || !CDN_ORIGINS.includes(saved)) return CDN_ORIGINS.slice();
+    if (!saved || saved === 'https://testingcf.jsdelivr.net' || !CDN_ORIGINS.includes(saved)) {
+      return CDN_ORIGINS.slice();
+    }
     return [saved, ...CDN_ORIGINS.filter((item) => item !== saved)];
   }
 
