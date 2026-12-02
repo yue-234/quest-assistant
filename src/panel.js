@@ -84,6 +84,7 @@ const ui = {
   noteSel: [],
   noteSelQuestKey: '',
   noteActionKind: '',
+  expandedNoteUids: new Set(),
   insertedPiece: '',
   confirmDeleteNote: '',
   notesSeenSnapshot: null,
@@ -91,6 +92,8 @@ const ui = {
   mobileDiaryIndexOpen: false,
   selectedLoreRegion: '',
   loreArchiveOpen: false,
+  expandedTraitUid: '',
+  loreTraitsAllOpen: { temp: false, perm: false },
   questEditRewards: false,
   confirmDeleteTrait: '',
   confirmDeleteLore: '',
@@ -940,7 +943,7 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
   if (item.location || item.deadline || showChannelSlip) {
     const slips = el('div', 'qh-meta-slips', [
       showChannelSlip
-        ? el('span', `qh-meta-slip ${item.channelType === 'public' ? 'is-channel-public' : 'is-channel-private'}`, `渠道 · ${item.channelLabel}`)
+        ? el('span', `qh-meta-slip ${item.channelType === 'public' ? 'is-channel-public' : 'is-channel-private'}`, item.channelType === 'public' ? '公开' : '非公开')
         : null,
       item.location ? el('span', 'qh-meta-slip', `地点 · ${item.location}`) : null,
       item.deadline ? el('span', 'qh-meta-slip is-deadline', `时限 · ${item.deadline}`) : null,
@@ -1102,7 +1105,11 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
       if (idx >= 0) {
         ui.noteSel.splice(idx, 1);
         rowEl.classList.remove('is-selected');
-        rowEl.setAttribute('aria-checked', 'false');
+        const chkBtn = rowEl.querySelector('.qh-note-check-btn');
+        if (chkBtn) {
+          chkBtn.setAttribute('aria-checked', 'false');
+          chkBtn.setAttribute('title', '勾选此条用于组合动作句式');
+        }
         const chk = rowEl.querySelector('.qh-note-check');
         if (chk) chk.textContent = '';
       } else {
@@ -1118,11 +1125,26 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
           status: note.status,
         });
         rowEl.classList.add('is-selected');
-        rowEl.setAttribute('aria-checked', 'true');
+        const chkBtn = rowEl.querySelector('.qh-note-check-btn');
+        if (chkBtn) {
+          chkBtn.setAttribute('aria-checked', 'true');
+          chkBtn.setAttribute('title', '取消勾选');
+        }
         const chk = rowEl.querySelector('.qh-note-check');
         if (chk) chk.textContent = '✓';
       }
       stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), true);
+    },
+    expandedUids: ui.expandedNoteUids,
+    onToggleExpand: (noteUid, isOpen) => {
+      if (isOpen) ui.expandedNoteUids.add(noteUid);
+      else ui.expandedNoteUids.delete(noteUid);
+    },
+    onToggleExpandAll: (uids, isOpen) => {
+      for (const u of uids || []) {
+        if (isOpen) ui.expandedNoteUids.add(u);
+        else ui.expandedNoteUids.delete(u);
+      }
     },
     onToggleConfirmDelete: (uid) => {
       ui.confirmDeleteNote = uid;
@@ -1137,6 +1159,7 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
           ui.confirmDeleteNote = '';
           const delUid = `${targetQKey}:${targetNKey}`;
           ui.noteSel = ui.noteSel.filter((x) => x.uid !== delUid);
+          ui.expandedNoteUids.delete(delUid);
         },
       },
     ),
@@ -1320,7 +1343,11 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         if (root) {
           root.querySelectorAll('.qh-note-row.is-selected').forEach((node) => {
             node.classList.remove('is-selected');
-            node.setAttribute('aria-checked', 'false');
+            const chkBtn = node.querySelector('.qh-note-check-btn');
+            if (chkBtn) {
+              chkBtn.setAttribute('aria-checked', 'false');
+              chkBtn.setAttribute('title', '勾选此条用于组合动作句式');
+            }
             const chk = node.querySelector('.qh-note-check');
             if (chk) chk.textContent = '';
           });
@@ -2618,6 +2645,8 @@ function render(options = {}) {
         regionDisplay,
         selectedRegionKey: ui.selectedLoreRegion,
         archiveOpen: ui.loreArchiveOpen,
+        expandedTraitUid: ui.expandedTraitUid,
+        traitsAllOpen: ui.loreTraitsAllOpen,
         editMode: ui.questEditRewards,
         confirmDeleteTrait: ui.confirmDeleteTrait,
         confirmDeleteLore: ui.confirmDeleteLore,
@@ -2627,6 +2656,8 @@ function render(options = {}) {
         onSelectRegion: (regionKey) => {
           ui.selectedLoreRegion = regionKey || '';
           ui.loreArchiveOpen = false;
+          ui.expandedTraitUid = '';
+          ui.loreTraitsAllOpen = { temp: false, perm: false };
           ui.confirmDeleteTrait = '';
           ui.confirmDeleteLore = '';
           ui.editingLoreImageKey = '';
@@ -2634,6 +2665,20 @@ function render(options = {}) {
         },
         onToggleArchive: (open) => {
           ui.loreArchiveOpen = !!open;
+          render();
+        },
+        onToggleTraitChip: (uid) => {
+          ui.expandedTraitUid = uid || '';
+          render();
+        },
+        onToggleTraitsAll: (sectionKey, open) => {
+          if (sectionKey === 'temp' || sectionKey === 'perm') {
+            ui.loreTraitsAllOpen = { ...ui.loreTraitsAllOpen, [sectionKey]: !!open };
+          } else {
+            const flag = !!sectionKey;
+            ui.loreTraitsAllOpen = { temp: flag, perm: flag };
+          }
+          if (open) ui.expandedTraitUid = '';
           render();
         },
         onToggleConfirm: (uid) => {
@@ -2648,6 +2693,7 @@ function render(options = {}) {
             redraw: true,
             after: () => {
               ui.confirmDeleteTrait = '';
+              ui.expandedTraitUid = '';
             },
           },
         ),
@@ -3172,6 +3218,7 @@ app = {
     ui.noteSel = [];
     ui.noteSelQuestKey = '';
     ui.noteActionKind = '';
+    ui.expandedNoteUids = new Set();
     ui.insertedPiece = '';
     ui.confirmDeleteNote = '';
     ui.notesSeenSnapshot = null;
@@ -3179,6 +3226,8 @@ app = {
     ui.mobileDiaryIndexOpen = false;
     ui.selectedLoreRegion = '';
     ui.loreArchiveOpen = false;
+    ui.expandedTraitUid = '';
+    ui.loreTraitsAllOpen = { temp: false, perm: false };
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';

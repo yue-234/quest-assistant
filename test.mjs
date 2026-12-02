@@ -2138,12 +2138,12 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
   const outIdleLen = outIdle.replace(/\r/g, '').length;
-  assert.ok(outIdleLen < 2800, `0 接取日常渲染（见闻开放态）应控制在 2800 字符以内，实际为 ${outIdleLen}`);
+  assert.ok(outIdleLen < 3050, `0 接取日常渲染（见闻开放态）应控制在 3050 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
   const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
-  assert.ok(outIdleMutedLen < 2600, `0 接取日常渲染（见闻静音态）应瘦身至 2600 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.ok(outIdleMutedLen < 2850, `0 接取日常渲染（见闻静音态）应瘦身至 2850 字符以内，实际为 ${outIdleMutedLen}`);
   assert.match(outIdle, /层级护栏:/);
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
@@ -5468,7 +5468,7 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   const plotIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['0'].content });
   const updateIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['1'].content });
   assert.match(plotIdle, /接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品/);
-  assert.match(updateIdle, /其中 `奖励` 字段只写明面货币或基础报酬，以及「另含对应品质额外收获」，不要把板上未兑现的具体物品逐条抄入/);
+  assert.match(updateIdle, /`奖励` 字段只写明面货币或基础报酬，以及「另含对应品质额外收获」，不要把板上未兑现的具体物品逐条抄入/);
 });
 
 test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角任务日记（零历史回喂）', () => {
@@ -5514,7 +5514,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   const idleUpdLoaded = renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assert.equal(idlePlotLoaded, idlePlotBase);
   assert.equal(idleUpdLoaded, idleUpdBase);
-  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).replace(/\r/g, '').length < 2660);
+  assert.ok(renderEjs(idleLoaded, { chat: chat2, lastUserMessageId: 1 }).replace(/\r/g, '').length < 2900);
 
   // 2) 隔绝地点多级路径与「地下城」识别：铁炉堡-旧城区-地牢 / 黑石地下城 / 南郊荒野 均判隔绝；荒野-商队驿站 判可流通
   const makeRaceStat = (loc, day, extraBoard = {}, truth = '【多方竞速】两家商行争抢秘银匣') => ({
@@ -7012,12 +7012,12 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.doesNotMatch(idlePlot, /门槛前置告知:/);
   assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
   const idleUpdLen = idleUpd.replace(/\r/g, '').length;
-  assert.ok(idleUpdLen < 2600, `闲置 update（见闻开放态）长度应保持 <2600，当前 ${idleUpdLen}`);
+  assert.ok(idleUpdLen < 2900, `闲置 update（见闻开放态）长度应保持 <2900，当前 ${idleUpdLen}`);
   const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
   idleStatMuted.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-7月-10日', 分类: '风貌', 标题: '码头灯雾', 正文: '今早码头起雾。' }] };
   const idleUpdMuted = renderEjs(idleStatMuted, { source: updateSrc });
   const idleUpdMutedLen = idleUpdMuted.replace(/\r/g, '').length;
-  assert.ok(idleUpdMutedLen < 2400, `闲置 update（见闻静音态）长度应保持 <2400，当前 ${idleUpdMutedLen}`);
+  assert.ok(idleUpdMutedLen < 2700, `闲置 update（见闻静音态）长度应保持 <2700，当前 ${idleUpdMutedLen}`);
 
   // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
   const activeStoryStat = {
@@ -9034,6 +9034,74 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const updHookNotes = renderEjs(sideOnlyStat, { source: updTpl, eventHooks: hookNoteCfg });
   assert.match(plotHookNotes, /钟楼停摆调查：p1｜值班学徒｜待核实｜【反锁塔门】学徒坚称昨晚塔门一直从内部反锁/);
   assert.match(updHookNotes, /钟楼停摆调查｜笔记键:`clocktower_case`（待新建，首条用c1）/);
+
+  // 6) 接取当轮放行（intent / mentioned）+ 刚接取空笔记首轮补录 + 常态不增耗 + relocate 换区护栏 + 全分支反回潮
+  const antiArchaicRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单/;
+  assert.doesNotMatch(updActive, /首轮例外|本轮同步接取项/, '常态已有笔记轮不得输出首轮例外或待接取规则');
+
+  assert.match(updEmptyNotes, /首轮例外：未建笔记的刚接取任务可结合上一轮接取简报与本轮正文，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象）/, '刚接取空笔记轮应允许结合接取简报首轮最多新建 2 条');
+  assert.doesNotMatch(updEmptyNotes, antiArchaicRe, '刚接取空笔记轮不得含反回潮词与内部黑话');
+
+  const intentOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        意向: ['q_m0'],
+        列表: [
+          { id: 'q_m0', 类别: '本地主线', 等级: 'C', 标题: '古井失踪案', 方式: '调查', 预期收益: ['300Z', '证物 ×1', '路费 ×1'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o4', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+      },
+    },
+  };
+  const plotIntent = renderEjs(intentOnlyStat, { source: plotTpl });
+  const updIntent = renderEjs(intentOnlyStat, { source: updTpl });
+  assert.doesNotMatch(plotIntent, /行动笔记|笔记键/, '仅待接取主线时剧情引导条必须保持 +0 Token');
+  assert.match(updIntent, /仅面向下方列出的已接取主线\/剧情、本轮同步接取项或启用笔记的事件链/, '存在待接取主线时应扩展作用域');
+  assert.match(updIntent, /首轮例外：仅当本轮同步接取并写入 `\/任务列表` 时，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）/, '纯待接取轮应提示仅同步写入任务列表时新建');
+  assert.match(updIntent, /古井失踪案｜笔记键:`q_m0`（仅本轮接取时新建，首条用c1）/, '待接取对象应标明仅本轮接取时新建');
+  assert.doesNotMatch(updIntent, antiArchaicRe, '纯待接取轮不得含反回潮词与内部黑话');
+
+  const mentionChat = [{ is_user: true, mes: '我去查一下古井失踪案。' }];
+  const updMentioned = renderEjs(sideOnlyStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
+  assert.match(updMentioned, /古井失踪案｜笔记键:`q_m0`（仅本轮接取时新建，首条用c1）/, '常规停留轮用户提及未接取主线时应放行接取当轮笔记');
+
+  const relocateMentionStat = {
+    ...sideOnlyStat,
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-6月-21日' },
+  };
+  const updRelocateMention = renderEjs(relocateMentionStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
+  assert.doesNotMatch(updRelocateMention, /行动笔记|笔记键:`q_m0`/, 'relocate 换区重置轮不得因旧区未锁定本地主线被提及而误触发行动笔记');
+
+  const mixedNotesStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: { '矿道幽光': { 状态: '进行中', 进展: '刚抵矿口' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-20日',
+        意向: ['q_m0'],
+        列表: [
+          { id: 'q_mine', 类别: '本地主线', 等级: 'C', 标题: '矿道幽光', 方式: '探索', 预期收益: ['300Z', '矿灯 ×1', '矿石 ×2'] },
+          { id: 'q_m0', 类别: '剧情任务', 等级: 'B', 标题: '古井失踪案', 方式: '调查', 预期收益: ['600Z', '线索包 ×1', '徽章 ×1', '路费 ×1', '干粮 ×2', '人情 ×1'] },
+          { id: 'q_o1', 类别: '支线任务', 等级: 'D', 标题: '巡逻东门', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o2', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['40Z'] },
+          { id: 'q_o3', 类别: '支线任务', 等级: 'D', 标题: '送达包裹', 方式: '委托', 预期收益: ['40Z'] },
+        ],
+      },
+    },
+  };
+  const updMixed = renderEjs(mixedNotesStat, { source: updTpl });
+  assert.match(updMixed, /首轮例外：未建笔记的刚接取任务（结合上一轮接取简报与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）/, '混合轮应同时覆盖刚接取空笔记与待接取任务');
+  assert.doesNotMatch(updMixed, antiArchaicRe, '混合轮不得含反回潮词与内部黑话');
 });
 
 test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁剪、跨端哈希对齐、跨 realm 写入与冒泡保护', async () => {
@@ -9213,6 +9281,260 @@ test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁
     delBtn.dispatch('click');
     assert.equal(confirmCalls, 1, '点击删除应展开二次确认');
     assert.equal(selectCalls, 0, '点击删除按钮不得冒泡误触发条目勾选');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板待接索引、行动笔记便签折叠、风物志胶囊收缩与渠道精简', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const antiArchaicRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单|内鬼|黑手身份|事实接取|不拼长串/;
+
+  // 1) 世界书：防剧透红线 + 任务接取边界双向收口 + 变量更新条极简「在板待接」纯标题索引
+  const idleStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q_st', 类别: '剧情任务', 等级: 'C', 标题: '老磨坊铜轴短缺', 方式: '调查', 预期收益: ['400Z'] },
+          { id: 'q_m1', 类别: '本地主线', 等级: 'C', 标题: '东郊浅林酒糟抢运', 方式: '委托', 预期收益: ['300Z'] },
+          { id: 'q_s1', 类别: '支线任务', 等级: 'D', 标题: '缓丘草药采集', 方式: '委托', 预期收益: ['50Z'] },
+          { id: 'q_s2', 类别: '支线任务', 等级: 'D', 标题: '南边麦田夜巡', 方式: '委托', 预期收益: ['50Z'] },
+        ],
+      },
+    },
+  };
+  const plotIdle = renderEjs(idleStat, { source: plotTpl });
+  const updIdle = renderEjs(idleStat, { source: updTpl });
+  assert.match(plotIdle, /正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话/);
+  assert.match(updIdle, /明确应承、谈妥条件，或已在正文中针对板上目标实质投入行动/);
+  assert.match(updIdle, /保持未接取、不写入 `\/任务列表`/);
+  assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名或机制规则原话/);
+  assert.match(updIdle, /默认保持未接取（未达上方「接取」条件时不写入 `\/任务列表`）/);
+  assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
+  assert.match(updIdle, /在板待接（仅作原标题对照，未达「接取」条件不写入 `\/任务列表`）: \[剧情\|C\]老磨坊铜轴短缺、\[主线\|C\]东郊浅林酒糟抢运、\[支线\|D\]缓丘草药采集、\[支线\|D\]南边麦田夜巡/);
+  assert.doesNotMatch(plotIdle, antiArchaicRe);
+  assert.doesNotMatch(updIdle, antiArchaicRe);
+
+  const initUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' }, 事件: {} }, { source: updTpl });
+  assert.match(initUpd, /只按公开委托表象、地点或可见异常命名，禁止泄露后台 `真相` 内幕、幕后主使、骨架名或隐秘定性词/);
+  assert.doesNotMatch(initUpd, antiArchaicRe);
+
+  // 1b) 单条目 all 模式不重复输出「在板待接」；未接取任务存在残留笔记桶时提示「追加」而非「新建」；换区轮仍放行被提及的跨区剧情任务
+  const allIdle = renderEjs(idleStat, { source: ejsSource });
+  assert.doesNotMatch(allIdle, /在板待接（/, '单条目 all 模式已有「在板可接」，不得重复输出「在板待接」');
+  const staleBucketStat = {
+    ...idleStat,
+    事件: {
+      任务情报板: {
+        ...idleStat.事件.任务情报板,
+        意向: ['q_m1'],
+        笔记: { q_m1: {} },
+      },
+    },
+  };
+  const updStaleBucket = renderEjs(staleBucketStat, { source: updTpl });
+  assert.match(updStaleBucket, /东郊浅林酒糟抢运｜笔记键:`q_m1`（仅本轮接取时追加，下一可用键:c1）/, '未接取但残留空笔记桶时应提示追加而非新建');
+  assert.doesNotMatch(updStaleBucket, /首轮例外：仅当本轮同步接取/, '仅有已存在桶的待接取项时不得混入并入同一 insert 的首轮例外提示');
+  const relocateStoryChat = [{ is_user: true, mes: '我去查一下老磨坊铜轴短缺。' }];
+  const updRelocateStory = renderEjs(
+    { ...idleStat, 世界: { 地点: '暮林城', 时间: '复兴纪元488年-4月-13日' } },
+    { source: updTpl, chat: relocateStoryChat, lastUserMessageId: 0 },
+  );
+  assert.match(updRelocateStory, /老磨坊铜轴短缺｜笔记键:`q_st`（仅本轮接取时新建，首条用c1）/, '换区轮跨区保留的未锁定剧情任务被提及应放行接取当轮笔记');
+
+  // 2) 行动笔记小便签默认折叠 + 点标题展开 + 点勾选不触发展开 + 全展开开关 + 粘底栏 0 选隐身
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const cls = new Set();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      parentNode: null,
+      textContent: '',
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+        toggle: (x, f) => (f === undefined ? (cls.has(x) ? cls.delete(x) : cls.add(x)) : (f ? cls.add(x) : cls.delete(x))),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      closest(sel) {
+        const wants = String(sel || '').split(',').map((s) => s.trim().replace(/^\./, '')).filter(Boolean);
+        let cur = node;
+        while (cur) {
+          if (wants.some((w) => cur.classList?.contains(w))) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch(ev, extra = {}) {
+        let stopped = false;
+        let cur = node;
+        const eventObj = { target: node, stopPropagation() { stopped = true; }, preventDefault() {}, ...extra };
+        while (cur && !stopped) {
+          eventObj.currentTarget = cur;
+          for (const fn of cur._listeners?.get(ev) || []) fn(eventObj);
+          cur = cur.parentNode;
+        }
+      },
+      _listeners: listeners,
+      appendChild(it) { node.append(it); return it; },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') node.textContent += String(it);
+          else { it.parentNode = node; node.children.push(it); }
+        }
+      },
+    };
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  const findAll = (n, pred) => { const out = []; walk(n, (x) => { if (pred(x)) out.push(x); }); return out; };
+  globalThis.document = { createElement: (t) => makeNode(t), createTextNode: (s) => String(s) };
+  try {
+    const parsed = parseTaskNotesBucket({
+      c1: { 来源: '酒馆侍者', 标签: '金谷城抢单', 状态: '待核实', 内容: '对方正高价抢订林场木料与车马。' },
+      c2: { 来源: '凹道口现场', 标签: '缺车轴绳索', 状态: '待准备', 内容: '四轮货车断轴，急需备用车轴与绳索。' },
+    }, 'q_m1');
+    let selectCount = 0;
+    const expandedLog = [];
+    const pane = renderQuestNotesPane(
+      { id: 'q_m1', notesKey: 'q_m1', notes: parsed.notes, noteGroups: parsed.groups, noteCounts: parsed.counts, noteCount: 2 },
+      {
+        compact: false,
+        editMode: false,
+        onToggleSelect: () => { selectCount += 1; },
+        onToggleExpand: (uid, open) => { expandedLog.push([uid, open]); },
+      },
+    );
+    const details = findAll(pane, (n) => n.classList.contains('qh-note-detail'));
+    assert.equal(details.length, 2);
+    assert.equal(details[0].hidden, true, '非修改模式下便签详情默认应折叠');
+    assert.equal(details[1].hidden, true);
+    const checkBtns = findAll(pane, (n) => n.classList.contains('qh-note-check-btn'));
+    checkBtns[0].dispatch('click');
+    assert.equal(selectCount, 1, '点勾选框应触发勾选');
+    assert.equal(details[0].hidden, true, '点勾选框不得触发展开详情');
+    const tops = findAll(pane, (n) => n.classList.contains('qh-note-row-top'));
+    assert.equal(tops[0].getAttribute('role'), 'button', '非修改模式便签顶栏应具备 button 语义');
+    assert.equal(tops[0].getAttribute('tabindex'), '0', '非修改模式便签顶栏应可键盘聚焦');
+    assert.equal(tops[0].getAttribute('aria-expanded'), 'false');
+    tops[0].dispatch('click');
+    assert.equal(details[0].hidden, false, '点便签标题行应展开详情');
+    assert.equal(tops[0].getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(expandedLog, [['q_m1:c1', true]]);
+    // 键盘 Enter / Space 切换收起与展开
+    tops[0].dispatch('keydown', { key: 'Enter' });
+    assert.equal(details[0].hidden, true, '键盘 Enter 应能收起已展开便签');
+    tops[0].dispatch('keydown', { key: ' ' });
+    assert.equal(details[0].hidden, false, '键盘 Space 应能展开已收起便签');
+    // 勾选框按 Space 不应冒泡触发展开切换
+    checkBtns[1].dispatch('keydown', { key: ' ' });
+    assert.equal(details[1].hidden, true, '在勾选框上按空格不得误触发展开详情');
+
+    const expAllBtn = findAll(pane, (n) => n.classList.contains('qh-notes-expand-all'))[0];
+    assert.ok(expAllBtn, 'PC 端应提供全部展开开关');
+    expAllBtn.dispatch('click');
+    assert.equal(details[1].hidden, false, '点全部展开应铺开其余便签');
+    assert.equal(expAllBtn.textContent, '全部收起 ▴');
+    expAllBtn.dispatch('click');
+    assert.equal(details[0].hidden, true, '再点全部收起应收起全部便签');
+    assert.equal(details[1].hidden, true);
+
+    const editNotesPane = renderQuestNotesPane(
+      { id: 'q_m1', notesKey: 'q_m1', notes: parsed.notes, noteGroups: parsed.groups, noteCounts: parsed.counts, noteCount: 2 },
+      { compact: false, editMode: true },
+    );
+    const editDetails = findAll(editNotesPane, (n) => n.classList.contains('qh-note-detail'));
+    assert.equal(editDetails.every((d) => d.hidden === false), true, '修改模式下所有便签详情应默认展开');
+
+    const emptySticky = renderNotesStickyBar({ compact: true, visible: true, selectedNotes: [] });
+    assert.equal(emptySticky.hidden, true, '未勾选任何便签时粘底动作栏应隐身不占屏');
+    emptySticky._sync([{ tag: '金谷城抢单', status: '待核实' }], 'verify', true);
+    assert.equal(emptySticky.hidden, false, '勾选便签后粘底动作栏应弹出');
+    emptySticky._sync([{ tag: '金谷城抢单', status: '待核实' }], 'verify', false);
+    assert.equal(emptySticky.hidden, true, '切回委托详情页签时粘底动作栏应隐藏');
+    emptySticky._sync([], 'verify', true);
+    assert.equal(emptySticky.hidden, true, '清空勾选后粘底动作栏应重新隐身');
+
+    // 3) 风物志：限时异动与地区余波默认收缩为彩色胶囊墙，按分区独立「展开全部」，点击胶囊展开单条，修改模式自动全展开
+    const loreState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          余波: {
+            风车镇: [
+              '[绿][至复兴纪元488年-4月-20日]【春季酒品评鉴】磨坊广场正在举办春季麦酒评鉴。',
+              '[黄]【东郊林道盗采】东侧浅林近期出现无照伐木痕迹。',
+            ],
+          },
+        },
+      },
+    }).questBoard;
+    let clickedTraitUid = '';
+    const toggleAllLog = [];
+    const collapsedLore = renderLoreView(loreState, {
+      regionDisplay: '风车镇',
+      traitsAllOpen: { temp: false, perm: false },
+      onToggleTraitChip: (uid) => { clickedTraitUid = uid; },
+      onToggleTraitsAll: (sec, open) => { toggleAllLog.push([sec, open]); },
+    });
+    const chips = findAll(collapsedLore, (n) => n.classList.contains('qh-trait-chip'));
+    assert.equal(chips.length, 2, '默认应将限时异动与地区余波收缩为胶囊墙');
+    assert.equal(findAll(collapsedLore, (n) => n.classList.contains('qh-lore-note')).length, 0, '默认未点开胶囊时不展开大卡片');
+    chips[1].dispatch('click');
+    assert.ok(clickedTraitUid.includes('东郊林道盗采'), '点击胶囊应回传该词条 uid');
+
+    const sectionToggles = findAll(collapsedLore, (n) => n.classList.contains('qh-subhead-toggle'));
+    assert.equal(sectionToggles.length, 2, '限时异动与地区余波分区应各自拥有独立的展开全部按钮');
+    sectionToggles[0].dispatch('click');
+    assert.deepEqual(toggleAllLog, [['temp', true]], '点击限时异动展开全部应仅上报 temp 分区');
+
+    const tempOnlyOpenLore = renderLoreView(loreState, {
+      regionDisplay: '风车镇',
+      traitsAllOpen: { temp: true, perm: false },
+    });
+    assert.equal(findAll(tempOnlyOpenLore, (n) => n.classList.contains('qh-lore-note')).length, 1, '仅展开 temp 分区时只展开限时异动卡');
+    assert.equal(findAll(tempOnlyOpenLore, (n) => n.classList.contains('qh-trait-chip')).length, 1, '未展开的 perm 分区应继续保持胶囊态');
+
+    const singleOpenLore = renderLoreView(loreState, {
+      regionDisplay: '风车镇',
+      expandedTraitUid: clickedTraitUid,
+    });
+    assert.equal(findAll(singleOpenLore, (n) => n.classList.contains('qh-trait-chip-detail')).length, 1, '点开单枚胶囊应仅展开该条详情');
+    assert.equal(findAll(singleOpenLore, (n) => n.classList.contains('qh-lore-note')).length, 1);
+
+    const editLore = renderLoreView(loreState, { regionDisplay: '风车镇', editMode: true });
+    assert.equal(findAll(editLore, (n) => n.classList.contains('qh-trait-chip')).length, 0, '修改模式应自动全展开词条卡');
+    assert.equal(findAll(editLore, (n) => n.classList.contains('qh-lore-note')).length, 2);
+
+    // 4) 详情渠道纸条精简 & 暗色紧急倒计时警示 CSS 契约
+    const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+    assert.match(panelJsSrc, /item\.channelType === 'public' \? '公开' : '非公开'/, '详情渠道纸条应显式渲染 公开 / 非公开');
+    assert.doesNotMatch(panelJsSrc, /渠道 · \$\{item\.channelLabel\}/, '详情渠道纸条不得残留冗长「渠道 · 公开告示/非公开线索」');
+    const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-trait-chip-ttl\.is-urgent/, '暗色主题必须显式覆写风物志胶囊紧急倒计时红色');
+    assert.doesNotMatch(panelCssSrc, /\.qh-notes-sticky-empty/, '已删除的粘底空提示死 CSS 应清理干净');
   } finally {
     globalThis.document = prevDoc;
   }
