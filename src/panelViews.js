@@ -1282,3 +1282,311 @@ export function renderQuestRewardsBox(
 
   return rewardBox;
 }
+
+export const MAX_NOTE_SELECTION = 5;
+
+export const NOTE_ACTION_MODES = [
+  { id: 'verify', label: '核实' },
+  { id: 'show', label: '出示' },
+  { id: 'prep', label: '准备' },
+  { id: 'raw', label: '只插入词条' },
+];
+
+const NOTE_STATUS_META = {
+  待核实: { cls: 'is-pending-verify', label: '待核实' },
+  待准备: { cls: 'is-pending-prep', label: '待准备' },
+  已核实: { cls: 'is-verified', label: '已核实' },
+  已准备: { cls: 'is-prepared', label: '已准备' },
+  已推翻: { cls: 'is-refuted', label: '已推翻' },
+};
+
+/** 构造 4 种固定单主语句式（核实 / 出示 / 准备 / 只插入词条）。 */
+export function buildNoteActionText(actionKind, tags = []) {
+  const cleanTags = (Array.isArray(tags) ? tags : [])
+    .map((t) => String(t ?? '').trim())
+    .filter(Boolean)
+    .slice(0, MAX_NOTE_SELECTION);
+  if (!cleanTags.length) return '';
+  const quoted = cleanTags.map((t) => `「${t}」`).join('');
+  if (actionKind === 'show') return `我把${quoted}拿给对方看。`;
+  if (actionKind === 'prep') return `我已经按${quoted}做好准备，现在出发。`;
+  if (actionKind === 'raw') return quoted;
+  return cleanTags.length === 1
+    ? `我想核实${quoted}这条线索。`
+    : `我想核实${quoted}这几条线索。`;
+}
+
+/** 按首个选中条目的状态给出默认动作类型。 */
+export function defaultNoteActionKind(selectedNotes = []) {
+  const first = Array.isArray(selectedNotes) && selectedNotes.length ? selectedNotes[0] : null;
+  if (!first) return 'verify';
+  if (first.status === '待准备' || first.status === '已准备') return 'prep';
+  if (first.status === '已核实') return 'show';
+  return 'verify';
+}
+
+/** 渲染单个任务的「行动笔记」面板内容（来源便签卡、五态徽章、已推翻对照删除线、修改模式精确删除）。 */
+export function renderQuestNotesPane(
+  item,
+  {
+    compact = false,
+    editMode = false,
+    seenSnapshot = null,
+    selectedUids = null,
+    confirmDeleteNote = '',
+    isNoteUnreadFn = null,
+    onToggleSelect,
+    onToggleConfirmDelete,
+    onDeleteNote,
+  } = {},
+) {
+  const pane = el('div', 'qh-notes-pane');
+  const groups = Array.isArray(item?.noteGroups) ? item.noteGroups : [];
+  const counts = item?.noteCounts || { total: 0, pendingVerify: 0, pendingPrep: 0, verified: 0, prepared: 0, refuted: 0 };
+  const questKey = item?.notesKey || item?.stableNoteId || item?.id || '';
+  const selSet = selectedUids instanceof Set ? selectedUids : new Set(Array.isArray(selectedUids) ? selectedUids : []);
+
+  // PC 端迷你状态计数行（手机端 <=768px 隐藏且 compact 下不渲染多余 1 行摘要）
+  if (!compact) {
+    const bits = [];
+    if (counts.pendingVerify > 0) bits.push(`${counts.pendingVerify} 待核实`);
+    if (counts.pendingPrep > 0) bits.push(`${counts.pendingPrep} 待准备`);
+    if (counts.verified > 0) bits.push(`${counts.verified} 已核实`);
+    if (counts.prepared > 0) bits.push(`${counts.prepared} 已准备`);
+    if (counts.refuted > 0) bits.push(`${counts.refuted} 已推翻`);
+    if (bits.length > 0) {
+      pane.append(
+        el('div', 'qh-notes-mini-counts', [
+          el('span', 'qh-notes-mini-text', bits.join(' · ')),
+          el('span', 'qh-notes-pc-tip', '点选条目可组合追加到输入框（最多 5 条）'),
+        ]),
+      );
+    }
+  }
+
+  if (groups.length === 0) {
+    pane.append(el('div', 'qh-notes-empty', '当前任务暂无行动笔记。'));
+    return pane;
+  }
+
+  const listWrap = el('div', 'qh-note-groups');
+  groups.forEach((group) => {
+    const groupCard = el('section', 'qh-note-group' + (group.ungrouped ? ' is-ungrouped' : ''));
+    if (!group.ungrouped && group.source) {
+      groupCard.append(
+        el('div', 'qh-note-group-head', [
+          el('span', 'qh-note-group-pin', null, { 'aria-hidden': 'true' }),
+          el('span', 'qh-note-group-source', group.source),
+          group.notes.length > 1 ? el('span', 'qh-note-group-count', `${group.notes.length} 条`) : null,
+        ]),
+      );
+    }
+
+    const rowsWrap = el('div', 'qh-note-rows');
+    group.notes.forEach((note) => {
+      const noteUid = `${questKey}:${note.key}`;
+      const isSelected = selSet.has(noteUid);
+      const isUnread = typeof isNoteUnreadFn === 'function' ? Boolean(isNoteUnreadFn(seenSnapshot, questKey, note)) : false;
+      const meta = NOTE_STATUS_META[note.status] || NOTE_STATUS_META['待核实'];
+      const confirming = Boolean(editMode && !note.preset && confirmDeleteNote === noteUid);
+
+      const row = el(
+        'div',
+        `qh-note-row ${meta.cls}${isSelected ? ' is-selected' : ''}${note.used ? ' is-used' : ''}${confirming ? ' is-confirming' : ''}`,
+        null,
+        {
+          'data-note-uid': noteUid,
+          'data-note-key': note.key,
+          role: 'checkbox',
+          tabindex: '0',
+          'aria-checked': isSelected ? 'true' : 'false',
+        },
+        {
+          click: (ev) => {
+            if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.qh-trait-actions')) {
+              return;
+            }
+            onToggleSelect?.(item, note, row);
+          },
+          keydown: (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              onToggleSelect?.(item, note, row);
+            }
+          },
+        },
+      );
+
+      const topBar = el('div', 'qh-note-row-top');
+      const leftMeta = el('div', 'qh-note-row-badges', [
+        el('span', 'qh-note-check', isSelected ? '✓' : '', { 'aria-hidden': 'true' }),
+        el('span', `qh-note-status ${meta.cls}`, meta.label),
+        el('span', 'qh-note-tag', `【${note.tag}】`),
+        note.status === '已准备' && note.used ? el('span', 'qh-note-used-pill', '已用') : null,
+        isUnread ? el('span', 'qh-note-unread-dot', null, { title: '新线索 / 状态更新', 'aria-label': '未读' }) : null,
+      ]);
+      topBar.append(leftMeta);
+
+      if (editMode && !note.preset) {
+        const acts = el('div', 'qh-trait-actions');
+        if (confirming) {
+          acts.append(
+            el(
+              'button',
+              'qh-trait-btn is-confirm',
+              '确认删除',
+              { type: 'button' },
+              {
+                click: (ev) => {
+                  ev.stopPropagation();
+                  onDeleteNote?.(questKey, note.key);
+                },
+              },
+            ),
+            el(
+              'button',
+              'qh-trait-btn is-cancel',
+              '取消',
+              { type: 'button' },
+              {
+                click: (ev) => {
+                  ev.stopPropagation();
+                  onToggleConfirmDelete?.('');
+                },
+              },
+            ),
+          );
+        } else {
+          acts.append(
+            el(
+              'button',
+              'qh-trait-btn is-delete',
+              '删除',
+              { type: 'button' },
+              {
+                click: (ev) => {
+                  ev.stopPropagation();
+                  onToggleConfirmDelete?.(noteUid);
+                },
+              },
+            ),
+          );
+        }
+        topBar.append(acts);
+      }
+
+      row.append(topBar);
+
+      if (note.status === '已推翻' && (note.oldClaim || note.refuteReason)) {
+        const refutedBody = el('div', 'qh-note-body qh-note-body--refuted', [
+          note.oldClaim ? el('del', 'qh-note-old-claim', note.oldClaim) : null,
+          note.oldClaim && note.refuteReason ? el('span', 'qh-note-arrow', ' → ') : null,
+          note.refuteReason ? el('span', 'qh-note-refute-reason', note.refuteReason) : null,
+        ]);
+        row.append(refutedBody);
+      } else if (note.content) {
+        row.append(el('div', 'qh-note-body', note.content));
+      }
+
+      rowsWrap.append(row);
+    });
+
+    groupCard.append(rowsWrap);
+    listWrap.append(groupCard);
+  });
+
+  pane.append(listWrap);
+  return pane;
+}
+
+/**
+ * 渲染底部固定行动笔记操作栏（挂载在 .qh-page-right 或 .qh-mobile-scroll 直接子节点上，避免被卡片 overflow:hidden 截断）。
+ * 提供 _sync() 原地更新，勾选条目或切换动作无需整页重绘。
+ */
+export function renderNotesStickyBar({
+  compact = false,
+  visible = false,
+  selectedNotes = [],
+  actionKind = 'verify',
+  onSelectAction,
+  onAppend,
+  onCopy,
+  onClear,
+} = {}) {
+  const bar = el('div', 'qh-notes-sticky-bar' + (compact ? ' is-compact' : ''));
+  const emptyHint = el('div', 'qh-notes-sticky-empty', `点选上方笔记（最多 ${MAX_NOTE_SELECTION} 条）组合动作句式`);
+  const activeWrap = el('div', 'qh-notes-sticky-active');
+
+  const modeRow = el('div', 'qh-notes-mode-row');
+  const modeBtns = new Map();
+  NOTE_ACTION_MODES.forEach((m) => {
+    const btn = el(
+      'button',
+      'qh-notes-mode-btn',
+      m.label,
+      { type: 'button', 'data-note-action': m.id, 'aria-pressed': 'false' },
+      { click: () => onSelectAction?.(m.id) },
+    );
+    modeBtns.set(m.id, btn);
+    modeRow.append(btn);
+  });
+
+  const previewEl = el('div', 'qh-notes-preview');
+  const btnRow = el('div', 'qh-notes-action-btns');
+
+  const appendBtn = el(
+    'button',
+    `qh-btn qh-btn--sm ${compact ? 'qh-btn--paper' : 'qh-btn--teal'} qh-notes-append-btn`,
+    '追加到输入框',
+    { type: 'button', title: '安全追加到聊天输入框末尾，不会自动发送' },
+    { click: () => onAppend?.() },
+  );
+  const copyBtn = el(
+    'button',
+    `qh-btn qh-btn--sm ${compact ? 'qh-btn--teal' : 'qh-btn--paper'} qh-notes-copy-btn`,
+    '复制这句',
+    { type: 'button', title: '复制组合后的句式到剪贴板' },
+    { click: () => onCopy?.() },
+  );
+  const clearBtn = el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--ghost-ink qh-notes-clear-btn',
+    '清空',
+    { type: 'button' },
+    { click: () => onClear?.() },
+  );
+
+  // 移动端以「复制这句」作为首要出口，PC 端以「追加到输入框」作为首要出口
+  if (compact) {
+    btnRow.append(copyBtn, appendBtn, clearBtn);
+  } else {
+    btnRow.append(appendBtn, copyBtn, clearBtn);
+  }
+
+  activeWrap.append(modeRow, previewEl, btnRow);
+  bar.append(emptyHint, activeWrap);
+
+  const sync = (nextSelected, nextAction, nextVisible) => {
+    const list = Array.isArray(nextSelected) ? nextSelected : [];
+    const show = Boolean(nextVisible);
+    bar.hidden = !show;
+    if (!show) return;
+    const hasSel = list.length > 0;
+    emptyHint.hidden = hasSel;
+    activeWrap.hidden = !hasSel;
+    if (!hasSel) return;
+    const kind = nextAction || defaultNoteActionKind(list);
+    modeBtns.forEach((btn, id) => {
+      const active = id === kind;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const textPreview = buildNoteActionText(kind, list.map((n) => n.tag));
+    previewEl.textContent = textPreview;
+    clearBtn.textContent = `清空 (${list.length})`;
+  };
+
+  bar._sync = sync;
+  sync(selectedNotes, actionKind, visible);
+  return bar;
+}

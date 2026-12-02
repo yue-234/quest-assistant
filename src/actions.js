@@ -12,6 +12,7 @@ import {
   stripTaskTitle, matchFormalTask, extractHistoryStats, wasInHistoryFormalTasks,
   isAftermathEntryExpired, normalizeRawDiaryItems, normalizeRawLoreItems, classifyLoreNote,
   isDirectProvinceChild, formalEntriesOf,
+  normalizeNoteStatus, stableQuestNoteId,
 } from './state.js';
 
 export { CORE_NAME, SPEAKER };
@@ -72,7 +73,7 @@ export function toggleQuestIntent(stat, questId, questTitle = '') {
 }
 
 /** 划掉不感兴趣的任务情报，下一回合自动补入新任务。 */
-export function ignoreQuest(stat, questId, questTitle = '') {
+export function ignoreQuest(stat, questId, questTitle = '', { eventHooks = null } = {}) {
   const id = text(questId).trim();
   const title = text(questTitle).trim();
   if (!id && !title) return { error: '请先选择一条任务情报' };
@@ -105,6 +106,7 @@ export function ignoreQuest(stat, questId, questTitle = '') {
         addKeyAlias(itemId);
         addKeyAlias(r['id']);
         addKeyAlias(r['编号']);
+        if (!rawId && itemTitle) addKeyAlias(stableQuestNoteId('', itemTitle));
         addKeyAlias(itemTitle);
         addKeyAlias(stripQuestBackendTags(itemTitle));
       }
@@ -126,6 +128,7 @@ export function ignoreQuest(stat, questId, questTitle = '') {
         addKeyAlias(k);
         addKeyAlias(r['id']);
         addKeyAlias(r['编号']);
+        if (itemTitle) addKeyAlias(stableQuestNoteId(text(k).trim() || innerId, itemTitle));
         addKeyAlias(itemTitle);
         addKeyAlias(stripQuestBackendTags(itemTitle));
         delete board['列表'][k];
@@ -134,6 +137,7 @@ export function ignoreQuest(stat, questId, questTitle = '') {
   }
   addKeyAlias(removedTitle);
   addKeyAlias(stripQuestBackendTags(removedTitle));
+  if (removedTitle) addKeyAlias(stableQuestNoteId('', removedTitle));
 
   if (Array.isArray(board['意向'])) {
     board['意向'] = board['意向'].filter((x) => {
@@ -151,11 +155,9 @@ export function ignoreQuest(stat, questId, questTitle = '') {
       }
     }
   }
-  pruneRaceStageKeys(
-    board,
-    removedKeys,
-    board['列表'] && typeof board['列表'] === 'object' ? activeBoardRewardKeySet(board) : null,
-  );
+  const hasBoardList = !!(board['列表'] && typeof board['列表'] === 'object');
+  pruneBoardMapKeys(board, '竞速暂存', removedKeys, hasBoardList ? activeBoardRewardKeySet(board) : null);
+  pruneBoardMapKeys(board, '笔记', removedKeys, hasBoardList ? activeBoardNoteKeySet(board, eventHooks) : null);
   if (Array.isArray(board['曾接取'])) {
     const removedNorm = stripTaskTitle(removedTitle);
     const nextEver = board['曾接取'].filter((x) => {
@@ -910,6 +912,7 @@ function activeBoardRewardKeySet(board) {
     addKey(e.rawKey);
     addKey(e.raw['id']);
     addKey(e.raw['编号']);
+    addKey(stableQuestNoteId(e.rawId, e.title));
     addKey(e.title);
     addKey(stripQuestBackendTags(e.title));
   }
@@ -921,25 +924,79 @@ function activeBoardRewardKeySet(board) {
   return keys;
 }
 
-function pruneRaceStageKeys(board, removedKeys = null, activeKeys = null) {
-  const stageMap = board['竞速暂存'];
-  if (!stageMap || typeof stageMap !== 'object' || Array.isArray(stageMap)) return;
-  for (const mk of Object.keys(stageMap)) {
+/** 构造行动笔记专属的精确在板键集合：禁用数组位置号 q${idx+1}，兼容活跃事件链 notes 接口。 */
+function activeBoardNoteKeySet(board, eventHooks = null) {
+  const keys = new Set();
+  const addKey = (val) => {
+    const raw = safeStr(val);
+    const trimmed = raw.trim();
+    if (raw) keys.add(raw);
+    if (trimmed) keys.add(trimmed);
+  };
+  const remaining = boardEntriesOf(board);
+  for (const e of remaining) {
+    if (e.hasExplicitId) {
+      addKey(e.id);
+      addKey(e.rawKey);
+      addKey(e.raw['id']);
+      addKey(e.raw['编号']);
+    }
+    addKey(stableQuestNoteId(e.rawId, e.title));
+    addKey(e.title);
+    addKey(stripQuestBackendTags(e.title));
+  }
+  if (board['列表'] && typeof board['列表'] === 'object' && !Array.isArray(board['列表'])) {
+    for (const k of Object.keys(board['列表'])) {
+      addKey(k);
+    }
+  }
+  const hooks = parseHookMap(eventHooks) || parseHookMap(board['事件链配置']);
+  if (hooks) {
+    const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    let count = 0;
+    for (const [rawId, cfg] of Object.entries(hooks)) {
+      if (count >= 8) break;
+      const hookId = text(rawId).trim();
+      if (!hookId || unsafeKeys.has(hookId)) continue;
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const hookTitle = stripQuestBackendTags(text(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim());
+      if (!hookTitle) continue;
+      count += 1;
+      const notesOn = cfg.notes === true || (cfg.notes && typeof cfg.notes === 'object' && !Array.isArray(cfg.notes) && cfg.notes.enabled === true);
+      if (notesOn) {
+        addKey(hookId);
+        addKey(hookTitle);
+      }
+    }
+  }
+  return keys;
+}
+
+/** 通用对象键清理函数：按精确别名集合清除已移出或脱离在板列表的孤儿键（支持 竞速暂存 / 笔记 等）。 */
+function pruneBoardMapKeys(board, field, removedKeys = null, activeKeys = null) {
+  const map = board[field];
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return false;
+  let changed = false;
+  for (const mk of Object.keys(map)) {
     const trimmed = text(mk).trim();
     const hitRemoved = removedKeys && (removedKeys.has(mk) || (trimmed && removedKeys.has(trimmed)));
     const isOrphan = activeKeys && !activeKeys.has(mk) && (!trimmed || !activeKeys.has(trimmed));
     if (hitRemoved || isOrphan) {
-      delete stageMap[mk];
+      delete map[mk];
+      changed = true;
     }
   }
-  if (Object.keys(stageMap).length === 0) {
-    delete board['竞速暂存'];
+  if (Object.keys(map).length === 0) {
+    delete board[field];
+    changed = true;
   }
+  return changed;
 }
 
-function hasOrphanRewardMapKeys(board) {
+function hasOrphanRewardMapKeys(board, { eventHooks = null } = {}) {
   const entries = boardEntriesOf(board);
   const activeKeys = activeBoardRewardKeySet(board);
+  const activeNoteKeys = activeBoardNoteKeySet(board, eventHooks);
   const activeNorms = new Set(entries.map((e) => stripTaskTitle(e.title)).filter(Boolean));
   for (const mapField of ['已兑现', '已失效', '竞速暂存']) {
     const map = board[mapField];
@@ -947,6 +1004,13 @@ function hasOrphanRewardMapKeys(board) {
     for (const k of Object.keys(map)) {
       const trimmed = text(k).trim();
       if (!activeKeys.has(k) && (!trimmed || !activeKeys.has(trimmed))) return true;
+    }
+  }
+  const notesMap = board['笔记'];
+  if (notesMap && typeof notesMap === 'object' && !Array.isArray(notesMap)) {
+    for (const k of Object.keys(notesMap)) {
+      const trimmed = text(k).trim();
+      if (!activeNoteKeys.has(k) && (!trimmed || !activeNoteKeys.has(trimmed))) return true;
     }
   }
   if (Array.isArray(board['意向'])) {
@@ -966,7 +1030,7 @@ function hasOrphanRewardMapKeys(board) {
   return false;
 }
 
-/** 任务板里是否存在已完结却尚未清理的残留条目（含已脱离列表的已兑现/已失效/意向/曾接取孤儿键）。 */
+/** 任务板里是否存在已完结却尚未清理的残留条目（含已脱离列表的已兑现/已失效/竞速暂存/笔记/意向/曾接取孤儿键）。 */
 export function hasClosedQuestLeftovers(stat, current = {}) {
   const board = boardNode(stat);
   const claimedMap = obj(board['已兑现']);
@@ -990,7 +1054,7 @@ export function hasClosedQuestLeftovers(stat, current = {}) {
       if (isQuestEntryClosed(stat, v, curIdx, claimedMap, everSet, everNormSet, historyStats, k)) return true;
     }
   }
-  return hasOrphanRewardMapKeys(board);
+  return hasOrphanRewardMapKeys(board, { eventHooks: current.eventHooks });
 }
 
 const FUSE_TRIM_EDGE_RE = /^[\s"'“”‘’【】\[\]()（）:：\-—·,，;；]+|[\s"'“”‘’【】\[\]()（）:：\-—·,，;；。！？!?]+$/g;
@@ -1895,6 +1959,7 @@ export function sweepClosedQuests(stat, current = {}) {
         if (id) removedIds.add(id);
         if (rawIdField) removedIds.add(rawIdField);
         if (rawNumField) removedIds.add(rawNumField);
+        if (!rawId && title) removedIds.add(stableQuestNoteId('', title));
         if (title) {
           removedTitles.add(title);
           const cleanT = stripQuestBackendTags(title);
@@ -1933,6 +1998,7 @@ export function sweepClosedQuests(stat, current = {}) {
         if (itemId) removedIds.add(itemId);
         if (rawIdField) removedIds.add(rawIdField);
         if (rawNumField) removedIds.add(rawNumField);
+        if (title) removedIds.add(stableQuestNoteId(trimmedK || innerId, title));
         if (title) {
           removedTitles.add(title);
           const cleanT = stripQuestBackendTags(title);
@@ -2011,11 +2077,9 @@ export function sweepClosedQuests(stat, current = {}) {
       }
     }
   }
-  pruneRaceStageKeys(
-    board,
-    new Set([...removedIds, ...removedTitles]),
-    activeRewardKeys,
-  );
+  const removedAliasSet = new Set([...removedIds, ...removedTitles]);
+  pruneBoardMapKeys(board, '竞速暂存', removedAliasSet, activeRewardKeys);
+  pruneBoardMapKeys(board, '笔记', removedAliasSet, activeBoardNoteKeySet(board, current.eventHooks));
   if (Array.isArray(board['曾接取'])) {
     const remaining = boardEntriesOf(board);
     const remainIds = new Set(remaining.map((e) => e.id).filter(Boolean));
@@ -2210,6 +2274,306 @@ export function normalizeDiaryContainer(stat) {
   return { stat: next, done: '已规范化任务日记数组结构' };
 }
 
+const NOTE_UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const NOTE_KEY_RE = /^c(\d+)$/;
+
+function isValidNoteEntryObject(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  return Boolean(
+    safeStr(val['内容'] ?? val.content).trim()
+    || safeStr(val['标签'] ?? val.tag).trim()
+    || safeStr(val['原说法'] ?? val['旧说法'] ?? val.oldClaim).trim()
+    || safeStr(val['推翻理由'] ?? val['理由'] ?? val.refuteReason).trim(),
+  );
+}
+
+function noteKeyOrder(k) {
+  const m = NOTE_KEY_RE.exec(k);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+/** 按固定安全顺序裁剪超限的行动笔记（始终不删核心 [已核实] 物证）。 */
+function trimTaskNotesBucket(bucket, category = '本地主线') {
+  const limitsMap = (DATA.questBoard && DATA.questBoard.notesLimits) || {};
+  const limit = limitsMap[category] || limitsMap['本地主线'] || { maxSources: 5, maxItems: 10 };
+  const maxItems = Math.max(1, Number(limit.maxItems) || 10);
+  const maxSources = Math.max(1, Number(limit.maxSources) || 5);
+  let trimmed = false;
+
+  const getEntries = () => Object.keys(bucket)
+    .sort((a, b) => noteKeyOrder(a) - noteKeyOrder(b))
+    .map((key) => {
+      const val = bucket[key] || {};
+      const status = normalizeNoteStatus(val['状态'] ?? val.status);
+      const source = safeStr(val['来源'] ?? val.source).trim();
+      const used = Boolean(val['用完'] === true || val.used === true);
+      return { key, status, source, used };
+    });
+
+  for (let guard = 0; guard < 128; guard += 1) {
+    const list = getEntries();
+    const sourceCounts = new Map();
+    for (const item of list) {
+      if (item.source) sourceCounts.set(item.source, (sourceCounts.get(item.source) || 0) + 1);
+    }
+    const overItems = list.length > maxItems;
+    const overSources = sourceCounts.size > maxSources;
+    if (!overItems && !overSources) break;
+
+    const pickFrom = (candidates) => {
+      if (!candidates.length) return null;
+      if (overSources && !overItems) {
+        const reducesSource = candidates.find((c) => c.source && sourceCounts.get(c.source) === 1);
+        if (reducesSource) return reducesSource;
+      }
+      return candidates[0];
+    };
+
+    // 固定安全淘汰顺序：1) 已用完的[已准备] → 2) [已推翻] → 3) 同来源多余的[待核实] → 4) 最早的[待核实]；绝不删 [已核实]
+    const victim = pickFrom(list.filter((c) => c.status === '已准备' && c.used))
+      || pickFrom(list.filter((c) => c.status === '已推翻'))
+      || pickFrom(list.filter((c) => c.status === '待核实' && c.source && (sourceCounts.get(c.source) || 0) >= 2))
+      || pickFrom(list.filter((c) => c.status === '待核实'));
+
+    if (!victim) break;
+    delete bucket[victim.key];
+    trimmed = true;
+  }
+  return trimmed;
+}
+
+/** 计算 `/事件/任务情报板/笔记` 的自愈与配额裁剪计划（修复 "-" 键、数组化、补全老存档稳定 ID、超限裁剪）。 */
+function computeNotesMaintenance(stat, { eventHooks = null } = {}) {
+  const board = boardNode(stat);
+  if (!Object.prototype.hasOwnProperty.call(board, '笔记')) {
+    return { changed: false, nextNotes: null, listIdPatches: [] };
+  }
+  const rawRoot = board['笔记'];
+  if (!rawRoot || typeof rawRoot !== 'object' || Array.isArray(rawRoot)) {
+    return { changed: true, nextNotes: null, listIdPatches: [] };
+  }
+
+  const entries = boardEntriesOf(board);
+  const findQuestMeta = (qKey) => {
+    const trimmed = safeStr(qKey).trim();
+    if (!trimmed) return null;
+    for (const e of entries) {
+      const cleanT = stripQuestBackendTags(e.title);
+      const stableId = stableQuestNoteId(e.rawId, e.title);
+      const candidates = [
+        e.hasExplicitId ? e.id : '',
+        e.rawKey,
+        e.rawKey ? e.rawKey.trim() : '',
+        safeStr(e.raw['id']).trim(),
+        safeStr(e.raw['编号']).trim(),
+        stableId,
+        e.title,
+        cleanT,
+      ].filter(Boolean);
+      if (candidates.includes(qKey) || candidates.includes(trimmed)) {
+        return { entry: e, stableId, category: normalizeQuestCategory(e.raw['类别']) };
+      }
+    }
+    const hooks = parseHookMap(eventHooks) || parseHookMap(board['事件链配置']);
+    if (hooks) {
+      for (const [rawId, cfg] of Object.entries(hooks)) {
+        const hid = safeStr(rawId).trim();
+        if (!hid || NOTE_UNSAFE_KEYS.has(hid)) continue;
+        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+        const hTitle = stripQuestBackendTags(safeStr(cfg.title).trim());
+        if (hid === trimmed || (hTitle && hTitle === trimmed)) {
+          const cat = safeStr(cfg.category).trim() ? normalizeQuestCategory(cfg.category) : '剧情任务';
+          return { entry: null, stableId: hid, category: cat };
+        }
+      }
+    }
+    return null;
+  };
+
+  let changed = false;
+  const nextNotes = {};
+  const listIdPatches = [];
+  const patchedIdxSet = new Set();
+
+  const mergeBucketInto = (targetKey, rawBucket, category) => {
+    const existingBucket = Object.prototype.hasOwnProperty.call(nextNotes, targetKey)
+      ? nextNotes[targetKey]
+      : {};
+    let maxN = 0;
+    for (const k of Object.keys(existingBucket)) {
+      const m = NOTE_KEY_RE.exec(k);
+      if (m) maxN = Math.max(maxN, Number(m[1]));
+    }
+    if (rawBucket && typeof rawBucket === 'object' && !Array.isArray(rawBucket)) {
+      for (const k of Object.keys(rawBucket)) {
+        const m = NOTE_KEY_RE.exec(k);
+        if (m) maxN = Math.max(maxN, Number(m[1]));
+      }
+    }
+
+    const pushReassigned = (val) => {
+      if (!isValidNoteEntryObject(val)) {
+        changed = true;
+        return;
+      }
+      maxN += 1;
+      setOwnProp(existingBucket, `c${maxN}`, JSON.parse(JSON.stringify(val)));
+      changed = true;
+    };
+
+    if (Array.isArray(rawBucket)) {
+      changed = true;
+      for (let i = 0; i < rawBucket.length; i += 1) {
+        pushReassigned(rawBucket[i]);
+      }
+    } else if (rawBucket && typeof rawBucket === 'object') {
+      if (isValidNoteEntryObject(rawBucket)) {
+        pushReassigned(rawBucket);
+      } else {
+        for (const [nk, nv] of Object.entries(rawBucket)) {
+          if (!nk || NOTE_UNSAFE_KEYS.has(nk)) {
+            changed = true;
+            continue;
+          }
+          if (nk === '-' || !NOTE_KEY_RE.test(nk)) {
+            changed = true;
+            if (Array.isArray(nv)) {
+              for (let i = 0; i < nv.length; i += 1) pushReassigned(nv[i]);
+            } else {
+              pushReassigned(nv);
+            }
+            continue;
+          }
+          if (!isValidNoteEntryObject(nv)) {
+            changed = true;
+            continue;
+          }
+          if (Object.prototype.hasOwnProperty.call(existingBucket, nk)) {
+            pushReassigned(nv);
+          } else {
+            setOwnProp(existingBucket, nk, JSON.parse(JSON.stringify(nv)));
+          }
+        }
+      }
+    } else {
+      changed = true;
+    }
+
+    if (trimTaskNotesBucket(existingBucket, category)) {
+      changed = true;
+    }
+    if (Object.keys(existingBucket).length > 0) {
+      setOwnProp(nextNotes, targetKey, existingBucket);
+    } else {
+      changed = true;
+    }
+  };
+
+  for (const [rawQKey, rawBucket] of Object.entries(rawRoot)) {
+    const qKey = safeStr(rawQKey).trim();
+    if (!qKey || NOTE_UNSAFE_KEYS.has(qKey)) {
+      changed = true;
+      continue;
+    }
+    if (qKey === '-') {
+      // 顶层误用 /笔记/-：尝试提取内部 任务id 归位，无法归属则丢弃
+      changed = true;
+      if (rawBucket && typeof rawBucket === 'object' && !Array.isArray(rawBucket)) {
+        const innerTarget = safeStr(rawBucket['任务id'] ?? rawBucket['任务ID'] ?? rawBucket.questId).trim();
+        const meta = innerTarget ? findQuestMeta(innerTarget) : null;
+        if (meta && meta.stableId) {
+          const clone = JSON.parse(JSON.stringify(rawBucket));
+          delete clone['任务id'];
+          delete clone['任务ID'];
+          delete clone.questId;
+          mergeBucketInto(meta.stableId, clone, meta.category);
+        }
+      }
+      continue;
+    }
+    const meta = findQuestMeta(qKey);
+    let targetKey = qKey;
+    if (meta && meta.entry && !meta.entry.hasExplicitId && Array.isArray(board['列表']) && meta.stableId) {
+      targetKey = meta.stableId;
+      if (!patchedIdxSet.has(meta.entry.idx)) {
+        patchedIdxSet.add(meta.entry.idx);
+        listIdPatches.push({ idx: meta.entry.idx, id: meta.stableId });
+      }
+      if (targetKey !== rawQKey) changed = true;
+    } else if (targetKey !== rawQKey) {
+      changed = true;
+    }
+    const category = meta ? meta.category : '本地主线';
+    mergeBucketInto(targetKey, rawBucket, category);
+  }
+
+  const hasAny = Object.keys(nextNotes).length > 0;
+  if (!hasAny) changed = true;
+  return { changed, nextNotes: hasAny ? nextNotes : null, listIdPatches };
+}
+
+/** 检测 `/事件/任务情报板/笔记` 是否需要自愈（修复 "-" 键、数组化、补全老存档 ID 或超限裁剪）。 */
+export function hasNotesMaintenance(stat, { eventHooks = null } = {}) {
+  return computeNotesMaintenance(stat, { eventHooks }).changed;
+}
+
+/** 静默规范化 `/事件/任务情报板/笔记`（修复误用 /- 产生的 "-" 键、补全老存档稳定 ID、按安全顺序裁剪超限条目）。 */
+export function normalizeNotesContainer(stat, { eventHooks = null } = {}) {
+  const { changed, nextNotes, listIdPatches } = computeNotesMaintenance(stat, { eventHooks });
+  if (!changed) return { skip: true };
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  if (Array.isArray(board['列表']) && listIdPatches.length) {
+    for (const patch of listIdPatches) {
+      const item = board['列表'][patch.idx];
+      if (item && typeof item === 'object' && !Array.isArray(item) && !safeStr(item['id'] || item['编号']).trim()) {
+        item['id'] = patch.id;
+      }
+    }
+  }
+  if (nextNotes) board['笔记'] = nextNotes;
+  else delete board['笔记'];
+  return { stat: next, done: '已规范化行动笔记数据结构' };
+}
+
+/** 修改模式精确删除 `/事件/任务情报板/笔记/<questKey>/<noteKey>`（按精确键删除，空桶与空根自动清理）。 */
+export function deleteQuestNote(stat, questKey, noteKey = '') {
+  let qKey = safeStr(questKey).trim();
+  let nKey = safeStr(noteKey).trim();
+  if (!nKey && qKey.includes(':')) {
+    const idx = qKey.lastIndexOf(':');
+    nKey = qKey.slice(idx + 1).trim();
+    qKey = qKey.slice(0, idx).trim();
+  }
+  if (!qKey || !nKey || NOTE_UNSAFE_KEYS.has(qKey) || NOTE_UNSAFE_KEYS.has(nKey)) {
+    return { error: '未找到要删除的行动笔记' };
+  }
+  const boardNow = boardNode(stat);
+  const rootNow = boardNow['笔记'];
+  if (!rootNow || typeof rootNow !== 'object' || Array.isArray(rootNow)) {
+    return { error: '未找到要删除的行动笔记' };
+  }
+  if (!Object.prototype.hasOwnProperty.call(rootNow, qKey)) {
+    return { error: '未找到要删除的行动笔记' };
+  }
+  const bucketNow = rootNow[qKey];
+  if (!bucketNow || typeof bucketNow !== 'object' || Array.isArray(bucketNow) || !Object.prototype.hasOwnProperty.call(bucketNow, nKey)) {
+    return { error: '未找到要删除的行动笔记' };
+  }
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  const nextRoot = board['笔记'];
+  const nextBucket = nextRoot[qKey];
+  delete nextBucket[nKey];
+  if (Object.keys(nextBucket).length === 0) {
+    delete nextRoot[qKey];
+  }
+  if (Object.keys(nextRoot).length === 0) {
+    delete board['笔记'];
+  }
+  return { stat: next, done: '已删除该条行动笔记' };
+}
+
 /** 检测当前是否从「省级父区」细化进入其直属下级城镇（如 红丘省 → 风车镇），需静默更新任务板区域标注以免后续同省异城漏切。 */
 export function needsProvinceRegionRefine(stat, { geoData = null } = {}) {
   const board = boardNode(stat);
@@ -2242,11 +2606,12 @@ export function hasPendingMaintenance(
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
-  if (hasClosedQuestLeftovers(stat, { chat, historyStats })) return true;
+  if (hasClosedQuestLeftovers(stat, { chat, historyStats, eventHooks })) return true;
   const board = boardNode(stat);
   if (board['列表'] && needsQuestAcceptedRecord(stat)) return true;
   if (needsProvinceRegionRefine(stat, { geoData })) return true;
   if (hasMalformedDiaryContainer(stat)) return true;
+  if (hasNotesMaintenance(stat, { eventHooks })) return true;
   if (hasLoreMaintenance(stat, { chat, historyStats })) return true;
   if (hasExpiredAftermath(stat)) return true;
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
@@ -2276,8 +2641,8 @@ export function maintainQuestBoard(
       changed = true;
     }
   }
-  if (hasClosedQuestLeftovers(cur, { chat, historyStats })) {
-    cur = sweepClosedQuests(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat }).stat;
+  if (hasClosedQuestLeftovers(cur, { chat, historyStats, eventHooks })) {
+    cur = sweepClosedQuests(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat, eventHooks }).stat;
     changed = true;
   }
   if (boardNode(cur)['列表'] && needsQuestAcceptedRecord(cur)) {
@@ -2295,6 +2660,13 @@ export function maintainQuestBoard(
     const normRes = normalizeDiaryContainer(cur);
     if (normRes && normRes.stat) {
       cur = normRes.stat;
+      changed = true;
+    }
+  }
+  if (hasNotesMaintenance(cur, { eventHooks })) {
+    const notesRes = normalizeNotesContainer(cur, { eventHooks });
+    if (notesRes && notesRes.stat) {
+      cur = notesRes.stat;
       changed = true;
     }
   }

@@ -23,6 +23,7 @@ import { mountWand } from './wand.js';
 import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
+import { countAllUnreadNotes, readNotesSeen } from './notesSeen.js';
 import { createLoreImageManager } from './loreImages.js';
 import {
   DEFAULT_SCRIPT_REF,
@@ -410,7 +411,9 @@ export function start() {
       const diarySig = qb ? (qb.diarySignature || '') : '';
       const seenDiary = host.readStorage(seenDiaryKey());
       const diaryUnread = !!(diarySig && diarySig !== seenDiary);
-      lastUnread = progressUnread || receiptUnread || diaryUnread;
+      const seenNotes = readNotesSeen(host.readStorage, host.readChatId());
+      const notesUnread = !!(qb && countAllUnreadNotes(seenNotes, qb.items) > 0);
+      lastUnread = progressUnread || receiptUnread || diaryUnread || notesUnread;
       entryControl?.setUnread(lastUnread);
     } catch {
       lastUnread = false;
@@ -674,6 +677,7 @@ export function start() {
       chatCount: curCount,
       chat,
       geoData: readHostGeoData(),
+      eventHooks: readHostEventHooks(),
     });
   };
   const onPassiveRefresh = (clearSettle = false) => {

@@ -1,9 +1,9 @@
 // 独立任务助手配置数据。与「任务助手-世界书.ejs」开头的 _data 保持同一份口径。
 
 export const DATA_VERSION = 1;
-export const SCRIPT_VERSION = 'v2.6.0-dev';
+export const SCRIPT_VERSION = 'v3.1.0-dev';
 /** 与当前脚本配套的世界书基准版本（纯前端更新时可保持不变，与既有世界书直接兼容）。 */
-export const WORLDBOOK_VERSION = 'v2.6.0-dev';
+export const WORLDBOOK_VERSION = 'v3.1.0-dev';
 
 export const DATA = {
   questBoard: {
@@ -40,5 +40,10 @@ export const DATA = {
     maxLoreTotalPerRegion: 12,
     /** 判定旅途见闻跨越时代（尘封旧志 / 异时余响）的年数阈值。 */
     loreEraYears: 15,
+    /** 行动笔记按任务类别的来源组数与总条数上限（由前端按固定安全顺序自动合并裁剪）。 */
+    notesLimits: {
+      剧情任务: { maxSources: 8, maxItems: 16 },
+      本地主线: { maxSources: 5, maxItems: 10 },
+    },
   },
 };

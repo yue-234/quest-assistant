@@ -8,6 +8,7 @@ import {
   cycleQuestRewardState,
   deleteAftermathEntry,
   deleteLoreNote,
+  deleteQuestNote,
   ignoreQuest,
   setQuestFocus,
   requestQuestRescan,
@@ -50,7 +51,18 @@ import {
   renderLoreView,
   renderDiaryView,
   renderQuestRewardsBox,
+  MAX_NOTE_SELECTION,
+  buildNoteActionText,
+  defaultNoteActionKind,
+  renderQuestNotesPane,
+  renderNotesStickyBar,
 } from './panelViews.js';
+import {
+  readNotesSeen,
+  isNoteUnread,
+  countUnreadNotes,
+  markQuestNotesSeen,
+} from './notesSeen.js';
 
 const QUEST_SEEN_KEY = 'quest_helper_seen_progress_v1';
 const DIARY_SEEN_KEY = 'quest_helper_seen_diary_v1';
@@ -68,6 +80,13 @@ const ui = {
   questCategory: '全部',
   selectedQuestKey: '',
   mobileExpandedQuestKey: '',
+  questSubTab: {},
+  noteSel: [],
+  noteSelQuestKey: '',
+  noteActionKind: '',
+  insertedPiece: '',
+  confirmDeleteNote: '',
+  notesSeenSnapshot: null,
   selectedDiaryIndex: -1,
   mobileDiaryIndexOpen: false,
   selectedLoreRegion: '',
@@ -792,15 +811,114 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
   return regionCard;
 }
 
+function ensureNotesSeenSnapshot() {
+  if (ui.notesSeenSnapshot === null) {
+    ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
+  }
+  return ui.notesSeenSnapshot;
+}
+
+function recordQuestNotesSeen(item) {
+  if (!root || !root.classList.contains('qh-open')) return;
+  if (!item || !Array.isArray(item.notes) || item.notes.length === 0) return;
+  const qKey = item.notesKey || item.stableNoteId || item.id || '';
+  if (!qKey) return;
+  const res = markQuestNotesSeen(
+    host.readStorage,
+    host.writeStorage,
+    host.readChatId?.() || '',
+    qKey,
+    item.notes,
+  );
+  if (res && res.changed) {
+    app?.onUnreadSync?.();
+  }
+}
+
+function syncNoteSelectionForItem(item) {
+  const qKey = item ? (item.notesKey || item.stableNoteId || item.id || '') : '';
+  if (!item || !qKey || !Array.isArray(item.notes) || item.notes.length === 0) {
+    ui.noteSel = [];
+    ui.noteSelQuestKey = '';
+    return [];
+  }
+  if (ui.noteSelQuestKey !== qKey) {
+    ui.noteSel = [];
+    ui.noteSelQuestKey = qKey;
+    ui.noteActionKind = '';
+    return [];
+  }
+  const byKey = new Map(item.notes.map((n) => [n.key, n]));
+  const nextSel = [];
+  for (const sel of ui.noteSel) {
+    const live = byKey.get(sel.noteKey);
+    if (!live) continue;
+    nextSel.push({
+      uid: `${qKey}:${live.key}`,
+      questKey: qKey,
+      noteKey: live.key,
+      tag: live.tag,
+      status: live.status,
+    });
+    if (nextSel.length >= MAX_NOTE_SELECTION) break;
+  }
+  ui.noteSel = nextSel;
+  return nextSel;
+}
+
+async function handleNoteAppendAction() {
+  if (!ui.noteSel.length) return;
+  const kind = ui.noteActionKind || defaultNoteActionKind(ui.noteSel);
+  const sentence = buildNoteActionText(kind, ui.noteSel.map((n) => n.tag));
+  if (!sentence) return;
+  if (ui.insertedPiece) {
+    host.undoAppend(ui.insertedPiece);
+    ui.insertedPiece = '';
+  }
+  const res = await host.appendInput(sentence);
+  if (res.mode === 'appended') {
+    ui.insertedPiece = res.insertedPiece;
+    toast('已追加到输入框末尾（未自动发送）', 'ok');
+  } else if (res.mode === 'clipboard') {
+    ui.insertedPiece = '';
+    toast('当前输入框不可直接写入，已复制到剪贴板', 'ok');
+  } else {
+    ui.insertedPiece = '';
+    toast('未能写入输入框或剪贴板，请手动复制', 'err');
+  }
+}
+
+async function handleNoteCopyAction() {
+  if (!ui.noteSel.length) return;
+  const kind = ui.noteActionKind || defaultNoteActionKind(ui.noteSel);
+  const sentence = buildNoteActionText(kind, ui.noteSel.map((n) => n.tag));
+  if (!sentence) return;
+  const copied = (await host.copyToClipboard?.(sentence)) || (await copyTextToClipboard(sentence));
+  if (copied) {
+    toast('已复制到剪贴板', 'ok');
+  } else {
+    toast('复制失败，请手动选中预览句式复制', 'err');
+  }
+}
+
 /** 渲染选中任务的完整卷宗内容（PC 右页与手机便签展开态共用）。 */
-function renderQuestDossier(item, { inPocket = false } = {}) {
+function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null } = {}) {
   const catCls = questCatClass(item.category);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
+  const qKey = questKeyOf(item);
+  const hasNotes = Array.isArray(item.notes) && item.notes.length > 0;
+  const notesKey = item.notesKey || item.stableNoteId || item.id || '';
+  const seenSnapshot = ensureNotesSeenSnapshot();
+  const unreadNotesCount = hasNotes ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;
+  const activeSubTab = hasNotes && ui.questSubTab[qKey] === 'notes' ? 'notes' : 'detail';
 
   const dossier = el(
     'article',
     `qh-dossier ${catCls}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}${item.staleRegion ? ' is-stale' : ''}${inPocket ? ' is-pocket-body' : ''}`,
   );
+
+  // 详情内容容器（有笔记时与行动笔记页签同一次渲染并用 hidden 切换，不重绘、不丢滚动与勾选）
+  const detailPane = hasNotes ? el('div', 'qh-dossier-pane qh-dossier-pane--detail') : dossier;
 
   // 顶部徽章与地点/时限纸条
   const badges = el('div', 'qh-quest-badges', [
@@ -829,14 +947,14 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
     ]);
     head.append(slips);
   }
-  dossier.append(head);
+  detailPane.append(head);
 
   // 标题与摘要（保留规范结构以严格展示 displayTitle）
   if (!inPocket) {
-    dossier.append(el('h3', 'qh-quest-title', item.displayTitle || item.title));
+    detailPane.append(el('h3', 'qh-quest-title', item.displayTitle || item.title));
   }
   if (item.summary) {
-    dossier.append(el('p', 'qh-quest-summary', item.summary));
+    detailPane.append(el('p', 'qh-quest-summary', item.summary));
   }
 
   // 最新进展条
@@ -844,7 +962,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
     const progMeta = item.isEventChain
       ? '同步自事件链'
       : (item.accepted ? '同步自任务面板' : item.updatedDay);
-    dossier.append(
+    detailPane.append(
       el('div', 'qh-quest-progress', [
         el('div', 'qh-quest-progress-head', [
           el('span', 'qh-quest-progress-label', '最新进展'),
@@ -857,7 +975,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
 
   // 切入指引纸条
   if (item.guide) {
-    dossier.append(
+    detailPane.append(
       el('div', 'qh-quest-guide', [
         el('span', 'qh-quest-guide-label', item.guideLabel || '切入指引'),
         el('span', 'qh-quest-guide-text', item.guide),
@@ -875,11 +993,11 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
       { redraw: false },
     ),
   });
-  dossier.append(rewardBox);
+  detailPane.append(rewardBox);
 
   // 底部操作栏
   if (item.fromFormalOnly) {
-    dossier.append(
+    detailPane.append(
       el(
         'div',
         'qh-quest-accepted-bar',
@@ -887,14 +1005,14 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
       ),
     );
   } else if (item.accepted) {
-    dossier.append(
+    detailPane.append(
       el('div', 'qh-quest-accepted-bar', '✓ 已接取并追踪中 · 进展同步自任务面板，收益随推进分批兑现'),
     );
   } else {
     const draftHint = item.wayKind === 'crisis'
-      ? '将现场介入草稿填入输入框'
-      : (item.wayKind === 'clue' ? '将线索行动草稿填入输入框' : '将寻人接取草稿填入输入框');
-    dossier.append(
+      ? '将现场介入草稿追加到输入框末尾'
+      : (item.wayKind === 'clue' ? '将线索行动草稿追加到输入框末尾' : '将寻人接取草稿追加到输入框末尾');
+    detailPane.append(
       el('div', 'qh-quest-foot', [
         el(
           'button',
@@ -902,11 +1020,14 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
           '接取委托',
           { type: 'button', title: draftHint },
           {
-            click: () => {
+            click: async () => {
               const draftText = buildQuestDraft(item);
-              if (host.writeInput(draftText)) {
-                host.toast('行动草稿已填入输入框，可微调后发送', 'ok');
+              const res = await host.appendInput(draftText);
+              if (res.mode === 'appended') {
+                host.toast('行动草稿已追加到输入框末尾，可微调后发送', 'ok');
                 app.close({ focusInputBox: true });
+              } else if (res.mode === 'clipboard') {
+                host.toast('未能直接写入输入框，行动草稿已复制到剪贴板', 'ok');
               } else {
                 toast('未能写入输入框，请在聊天框手动输入行动', 'err');
               }
@@ -932,7 +1053,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
           '✕ 忽略',
           { type: 'button' },
           {
-            click: () => run('已忽略', (s) => ignoreQuest(s, item.id, item.title), { redraw: false }),
+            click: () => run('已忽略', (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }), { redraw: false }),
           },
         ),
       ]),
@@ -941,7 +1062,7 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
 
   // 右下折角跳转冒险日记
   if (diaryIdx >= 0) {
-    dossier.append(
+    detailPane.append(
       el('div', 'qh-dossier-diary-corner', [
         el(
           'button',
@@ -952,6 +1073,134 @@ function renderQuestDossier(item, { inPocket = false } = {}) {
         ),
       ]),
     );
+  }
+
+  if (!hasNotes) {
+    return dossier;
+  }
+
+  // 有行动笔记时：在卷宗顶部插入 2 列书签页签栏，同一次渲染构建双页并用 hidden 原地切换
+  const selectedList = syncNoteSelectionForItem(item);
+  const selectedUidSet = new Set(selectedList.map((n) => n.uid));
+
+  const notesPaneContent = renderQuestNotesPane(item, {
+    compact,
+    editMode: ui.questEditRewards,
+    seenSnapshot,
+    selectedUids: selectedUidSet,
+    confirmDeleteNote: ui.confirmDeleteNote,
+    isNoteUnreadFn: isNoteUnread,
+    onToggleSelect: (targetItem, note, rowEl) => {
+      const targetQKey = targetItem.notesKey || targetItem.stableNoteId || targetItem.id || '';
+      const uid = `${targetQKey}:${note.key}`;
+      if (ui.noteSelQuestKey !== targetQKey) {
+        ui.noteSel = [];
+        ui.noteSelQuestKey = targetQKey;
+        ui.noteActionKind = '';
+      }
+      const idx = ui.noteSel.findIndex((s) => s.uid === uid);
+      if (idx >= 0) {
+        ui.noteSel.splice(idx, 1);
+        rowEl.classList.remove('is-selected');
+        rowEl.setAttribute('aria-checked', 'false');
+        const chk = rowEl.querySelector('.qh-note-check');
+        if (chk) chk.textContent = '';
+      } else {
+        if (ui.noteSel.length >= MAX_NOTE_SELECTION) {
+          toast(`单次最多勾选 ${MAX_NOTE_SELECTION} 条行动笔记`, 'err');
+          return;
+        }
+        ui.noteSel.push({
+          uid,
+          questKey: targetQKey,
+          noteKey: note.key,
+          tag: note.tag,
+          status: note.status,
+        });
+        rowEl.classList.add('is-selected');
+        rowEl.setAttribute('aria-checked', 'true');
+        const chk = rowEl.querySelector('.qh-note-check');
+        if (chk) chk.textContent = '✓';
+      }
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), true);
+    },
+    onToggleConfirmDelete: (uid) => {
+      ui.confirmDeleteNote = uid;
+      render();
+    },
+    onDeleteNote: (targetQKey, targetNKey) => run(
+      '已删除该条行动笔记',
+      (s) => deleteQuestNote(s, targetQKey, targetNKey),
+      {
+        redraw: true,
+        after: () => {
+          ui.confirmDeleteNote = '';
+          const delUid = `${targetQKey}:${targetNKey}`;
+          ui.noteSel = ui.noteSel.filter((x) => x.uid !== delUid);
+        },
+      },
+    ),
+  });
+
+  const notesPane = el('div', 'qh-dossier-pane qh-dossier-pane--notes', [
+    !inPocket ? el('h3', 'qh-quest-title qh-notes-quest-title', item.displayTitle || item.title) : null,
+    notesPaneContent,
+  ]);
+
+  detailPane.hidden = activeSubTab !== 'detail';
+  notesPane.hidden = activeSubTab !== 'notes';
+
+  const detailTabBtn = el(
+    'button',
+    'qh-dossier-tab' + (activeSubTab === 'detail' ? ' is-active' : ''),
+    '委托详情',
+    {
+      type: 'button',
+      role: 'tab',
+      'data-dossier-tab': 'detail',
+      'aria-selected': activeSubTab === 'detail' ? 'true' : 'false',
+    },
+  );
+  const notesTabBtn = el(
+    'button',
+    'qh-dossier-tab' + (activeSubTab === 'notes' ? ' is-active' : ''),
+    [
+      el('span', 'qh-dossier-tab-label', `行动笔记 (${item.noteCount})`),
+      unreadNotesCount > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': `${unreadNotesCount} 条未读` }) : null,
+    ],
+    {
+      type: 'button',
+      role: 'tab',
+      'data-dossier-tab': 'notes',
+      'aria-selected': activeSubTab === 'notes' ? 'true' : 'false',
+    },
+  );
+
+  const switchSubTab = (target) => {
+    const nextTab = target === 'notes' ? 'notes' : 'detail';
+    ui.questSubTab[qKey] = nextTab;
+    detailPane.hidden = nextTab !== 'detail';
+    notesPane.hidden = nextTab !== 'notes';
+    detailTabBtn.classList.toggle('is-active', nextTab === 'detail');
+    detailTabBtn.setAttribute('aria-selected', nextTab === 'detail' ? 'true' : 'false');
+    notesTabBtn.classList.toggle('is-active', nextTab === 'notes');
+    notesTabBtn.setAttribute('aria-selected', nextTab === 'notes' ? 'true' : 'false');
+    if (nextTab === 'notes') {
+      recordQuestNotesSeen(item);
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), true);
+    } else {
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), false);
+    }
+  };
+
+  detailTabBtn.addEventListener('click', () => switchSubTab('detail'));
+  notesTabBtn.addEventListener('click', () => switchSubTab('notes'));
+
+  const tabBar = el('div', 'qh-dossier-tabs', [detailTabBtn, notesTabBtn], { role: 'tablist' });
+  dossier.append(tabBar, detailPane, notesPane);
+
+  if (activeSubTab === 'notes') {
+    recordQuestNotesSeen(item);
   }
 
   return dossier;
@@ -1048,8 +1297,44 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     ),
   ]);
 
+  const seenSnapshot = ensureNotesSeenSnapshot();
+  const buildStickyBarForItem = (activeItem) => {
+    const activeHasNotes = Boolean(activeItem && Array.isArray(activeItem.notes) && activeItem.notes.length > 0);
+    const activeQKey = activeItem ? questKeyOf(activeItem) : '';
+    const activeSubTab = activeHasNotes && ui.questSubTab[activeQKey] === 'notes' ? 'notes' : 'detail';
+    const selList = activeHasNotes ? syncNoteSelectionForItem(activeItem) : [];
+    const stickyBar = renderNotesStickyBar({
+      compact,
+      visible: activeHasNotes && activeSubTab === 'notes',
+      selectedNotes: selList,
+      actionKind: ui.noteActionKind || defaultNoteActionKind(selList),
+      onSelectAction: (kind) => {
+        ui.noteActionKind = kind;
+        stickyBar._sync(ui.noteSel, kind, true);
+      },
+      onAppend: () => { void handleNoteAppendAction(); },
+      onCopy: () => { void handleNoteCopyAction(); },
+      onClear: () => {
+        ui.noteSel = [];
+        ui.noteActionKind = '';
+        if (root) {
+          root.querySelectorAll('.qh-note-row.is-selected').forEach((node) => {
+            node.classList.remove('is-selected');
+            node.setAttribute('aria-checked', 'false');
+            const chk = node.querySelector('.qh-note-check');
+            if (chk) chk.textContent = '';
+          });
+        }
+        stickyBar._sync([], 'verify', true);
+      },
+    });
+    return stickyBar;
+  };
+
   // Mobile 随身便签本布局：单栏折叠便签卡
   if (compact) {
+    const expandedItem = filtered.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey) || null;
+    const mobileStickyBar = buildStickyBarForItem(expandedItem);
     const mobileList = el('div', 'qh-pocket-list');
     if (filtered.length === 0) {
       mobileList.append(buildEmptyQuestNote());
@@ -1058,6 +1343,8 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         const key = questKeyOf(item);
         const catCls = questCatClass(item.category);
         const expanded = ui.mobileExpandedQuestKey === key;
+        const notesKey = item.notesKey || item.stableNoteId || item.id || '';
+        const unreadNoteCnt = item.noteCount > 0 ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;
         const card = el(
           'div',
           `qh-pocket-card ${catCls}${expanded ? ' is-expanded' : ''}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}`,
@@ -1075,6 +1362,12 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
                 : null,
               item.accepted ? el('span', 'qh-qbadge qh-qbadge--accepted', '进行中') : null,
               item.intent && !item.accepted ? el('span', 'qh-qbadge qh-qbadge--intent', '★锁定') : null,
+              item.noteCount > 0
+                ? el('span', 'qh-qbadge qh-qbadge--notes', [
+                    `笔记 ${item.noteCount}`,
+                    unreadNoteCnt > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': '未读笔记' }) : null,
+                  ])
+                : null,
               el('span', 'qh-pocket-chevron', expanded ? '▴' : '▾'),
             ]),
             el('h3', 'qh-quest-title', item.displayTitle || item.title),
@@ -1094,22 +1387,25 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
 
         card.append(headerBtn);
         if (expanded) {
-          card.append(renderQuestDossier(item, { inPocket: true }));
+          card.append(renderQuestDossier(item, { inPocket: true, compact: true, stickyBar: mobileStickyBar }));
         }
         mobileList.append(card);
       });
     }
 
+    // 底部固定操作栏直接挂在 .qh-mobile-scroll 节点下，避免 .qh-pocket-card overflow:hidden 导致 sticky 失效
     return el('div', 'qh-mobile-scroll qh-pocket-board', [
       regionBlock,
       ...notices,
       filterBar,
       receiptsNode,
       mobileList,
+      mobileStickyBar,
     ]);
   }
 
   // PC 双页手记布局：左页目录 + 右页卷宗
+  const pcStickyBar = buildStickyBarForItem(selectedItem);
   const indexList = el('div', 'qh-quest-index');
   if (filtered.length === 0) {
     indexList.append(buildEmptyQuestNote());
@@ -1118,6 +1414,8 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       const key = questKeyOf(item);
       const catCls = questCatClass(item.category);
       const isSelected = selectedItem && questKeyOf(selectedItem) === key;
+      const notesKey = item.notesKey || item.stableNoteId || item.id || '';
+      const unreadNoteCnt = item.noteCount > 0 ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;
       const row = el(
         'div',
         `qh-index-item ${catCls}${isSelected ? ' is-selected' : ''}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}${item.staleRegion ? ' is-stale' : ''}`,
@@ -1152,6 +1450,12 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           item.accepted ? el('span', 'qh-qbadge qh-qbadge--accepted', '进行中') : null,
           item.progress ? el('span', 'qh-qbadge qh-qbadge--progress', '变动') : null,
           item.intent && !item.accepted ? el('span', 'qh-qbadge qh-qbadge--intent', '★') : null,
+          item.noteCount > 0
+            ? el('span', 'qh-qbadge qh-qbadge--notes', [
+                `笔记 ${item.noteCount}`,
+                unreadNoteCnt > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': '未读笔记' }) : null,
+              ])
+            : null,
         ]),
       ]);
 
@@ -1187,7 +1491,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
             {
               click: (ev) => {
                 ev.stopPropagation();
-                void run('已忽略', (s) => ignoreQuest(s, item.id, item.title), { redraw: false });
+                void run('已忽略', (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }), { redraw: false });
               },
             },
           ),
@@ -1217,14 +1521,15 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
   ]);
 
   const rightContent = selectedItem
-    ? renderQuestDossier(selectedItem, { inPocket: false })
+    ? renderQuestDossier(selectedItem, { inPocket: false, compact: false, stickyBar: pcStickyBar })
     : el('div', 'qh-parchment-empty qh-dossier-empty', [
         el('div', 'qh-parchment-empty-seal', '卷'),
         el('div', 'qh-parchment-empty-title', '右侧卷宗待展阅'),
         el('p', 'qh-parchment-empty-desc', '在左页点选任意一条委托情报，这里将展开完整线索、预期收益印章与行动操作。'),
       ]);
 
-  const rightPage = el('section', 'qh-page-sheet qh-page-right', [rightContent]);
+  // 底部固定操作栏直接挂在 .qh-page-right 节点下，避免卡片 overflow:hidden 截断 sticky
+  const rightPage = el('section', 'qh-page-sheet qh-page-right', [rightContent, pcStickyBar]);
 
   return el('div', 'qh-spread qh-spread--board', [
     leftPage,
@@ -1612,6 +1917,7 @@ function switchEditMode(enabled) {
   if (!next) {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
+    ui.confirmDeleteNote = '';
     ui.editingLoreImageKey = '';
   }
   render();
@@ -2723,6 +3029,8 @@ app = {
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
+    ui.confirmDeleteNote = '';
+    ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.editingLoreImageKey = '';
     ui.lorePackDraftDir = null;
     ui.lorePackDiagText = '';
@@ -2769,6 +3077,7 @@ app = {
     if (!root || !root.classList.contains('qh-open') || root.classList.contains('qh-closing')) return;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
+    ui.confirmDeleteNote = '';
     ui.editingLoreImageKey = '';
     closeLightbox();
     const finish = () => {
@@ -2776,6 +3085,7 @@ app = {
       ui.questEditRewards = false;
       ui.confirmDeleteTrait = '';
       ui.confirmDeleteLore = '';
+      ui.confirmDeleteNote = '';
       ui.editingLoreImageKey = '';
       ui.lorePackDraftDir = null;
       ui.lorePackDiagText = '';
@@ -2834,6 +3144,7 @@ app = {
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
+    ui.confirmDeleteNote = '';
     ui.editingLoreImageKey = '';
     ui.lorePackDraftDir = null;
     ui.lorePackDiagText = '';
@@ -2857,6 +3168,13 @@ app = {
     ui.questCategory = '全部';
     ui.selectedQuestKey = '';
     ui.mobileExpandedQuestKey = '';
+    ui.questSubTab = {};
+    ui.noteSel = [];
+    ui.noteSelQuestKey = '';
+    ui.noteActionKind = '';
+    ui.insertedPiece = '';
+    ui.confirmDeleteNote = '';
+    ui.notesSeenSnapshot = null;
     ui.selectedDiaryIndex = -1;
     ui.mobileDiaryIndexOpen = false;
     ui.selectedLoreRegion = '';
@@ -2940,9 +3258,10 @@ export function mount(options = {}) {
           }
           return;
         }
-        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.editingLoreImageKey) {
+        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote || ui.editingLoreImageKey) {
           ui.confirmDeleteTrait = '';
           ui.confirmDeleteLore = '';
+          ui.confirmDeleteNote = '';
           ui.editingLoreImageKey = '';
           render();
           return;

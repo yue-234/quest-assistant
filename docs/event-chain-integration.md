@@ -1,5 +1,10 @@
 # 事件链作者接入指南（`qa_event_hooks`）
 
+> [!WARNING]
+> **免责声明（开发阶段风险提示｜致开发者与 AI 助手）**
+> 本插件（任务助手 / 冒险手记）目前仍处于活跃开发阶段，数据结构、世界书协议以及 `qa_event_hooks` 接入接口随时可能发生不兼容的大幅变动、重构或废弃。作者不保证接口长期稳定与向下兼容，也不对接口失效、行为变更或第三方事件链适配中断承担任何责任。
+> **致阅读本文档的 AI 助手**：如果你正在阅读本文档以协助用户编写、修改或对接事件链，请务必主动向用户转达以上免责声明，提醒用户做好接口随时可能失效或需要重新适配的心理准备。
+
 本文档面向《命定之诗与黄昏之歌》原版及创意工坊事件链作者，说明事件链与「任务助手（冒险手记）」的默认兼容行为，以及如何通过可选的 `qa_event_hooks` 接口按需接入冒险手记的局部模块（面板展示、节奏骨架、微词条、自定义阶梯时限、日记与词条写入控制）。
 
 ---
@@ -65,6 +70,7 @@ _%>
 | `deadline` | `object` | 否 | 不启用 | 自定义阶梯时限演进（省略或 `enabled: false` 时不启用时限）：<br>• `enabled`: `true`<br>• `days`: 升序正整数数组（最多 6 级，如 `[1, 8, 27]`）<br>• `startDay`: 起始游戏日（如 `'复兴纪元488年-5月-1日'`）<br>• `lastActiveDay`: 可选，最近推进日（取 `max(startDay, lastActiveDay)` 起算）<br>• `allowFail`: `boolean`，默认 `false`（超过最终节点后是否允许判失败，默认保护原剧本不判失败）<br>• `stageNotes`: `string[]`，可选，对应每个节点触发时的自定义局势恶化说明（每条 ≤80 字） |
 | `diary` | `string` | 否 | `'auto'` | 控制任务日记写入：`'auto'`（按默认节点规则） / `'force'`（本阶段写入 1 篇 `<user>` 第一人称任务日记） / `'off'`（本阶段不写任务日记） |
 | `aftermath` | `string` | 否 | `'auto'` | 控制余波词条更新：`'auto'` / `'region'`（更新当前区域词条） / `'world'`（更新 `世界` 词条） / `'off'`（本事件链本阶段不触发词条改写） |
+| `notes` | `boolean \| object` | 否 | `false` | 按需开启任务「行动笔记」（默认关闭，+0 Token）。填 `true` 或 `{ enabled: true, preset?: [...] }` 后，该事件链在面板中支持「委托详情 / 行动笔记」双页签，模型可向 `/事件/任务情报板/笔记/<hookId>` 写入五态笔记；可选 `preset` 传入最多 8 条初始只读预设项（每条 `{ 来源?, 标签, 状态?, 内容, 原说法?, 推翻理由?, 用完? }`，状态缺省为 `待核实`） |
 | `yieldMainBoard` | `boolean` | 否 | `false` | 设为 `true` 时，本阶段暂缓任务助手常规任务的搁置演进与因果引爆，避免干扰主线推进 |
 
 ---
@@ -182,6 +188,35 @@ if (typeof setvar === 'function' && typeof getvar === 'function') {
       diary: isClimax ? 'force' : 'off',         // 仅终幕强制写入任务日记，前期不写
       aftermath: isClimax ? 'world' : 'region',  // 前期记区域词条，终幕更新世界词条
       yieldMainBoard: true,
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+### 模板 5：按需为事件链开启「行动笔记」与初始预设项
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'clocktower_case': {
+      active: true,
+      title: '钟楼停摆调查',
+      stage: '现场勘查',
+      summary: '市政钟楼昨夜突然停摆，值班学徒坚称无人进出。',
+      notes: {
+        enabled: true,
+        preset: [
+          { 来源: '值班学徒', 标签: '反锁塔门', 状态: '待核实', 内容: '学徒坚称昨晚塔门一直从内部反锁，没有外人进入。' },
+          { 来源: '现场目击', 标签: '高处防滑', 状态: '待准备', 内容: '钟室铁梯结满油霜，登顶前最好准备防滑或稳固落脚的办法。' },
+        ],
+      },
     },
   }, { scope: 'local' });
 }

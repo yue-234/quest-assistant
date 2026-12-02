@@ -5025,3 +5025,630 @@ html[data-qh-theme="dark"] {
   border-color: var(--qh-teal);
   box-shadow: 0 0 0 2px rgba(87, 184, 191, 0.24);
 }
+
+/* ==========================================================================
+   任务「行动笔记」：卷宗双页签、来源便签卡、五态徽章与底部固定操作栏
+   ========================================================================== */
+
+.qh-qbadge--notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(160, 112, 42, 0.14);
+  color: #7c4f13;
+  border: 1px solid rgba(160, 112, 42, 0.32);
+}
+
+.qh-note-unread-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c82b3a;
+  box-shadow: 0 0 0 1.5px rgba(200, 43, 58, 0.22);
+  flex-shrink: 0;
+}
+
+/* 卷宗顶部 2 列书签双页签（不外凸，兼容 .qh-pocket-card overflow:hidden） */
+.qh-dossier-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(139, 96, 36, 0.1);
+  border: 1px solid rgba(139, 96, 36, 0.22);
+  margin-bottom: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qh-dossier-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.qh-dossier-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-dossier-tab:hover {
+  color: var(--qh-ink);
+  background: rgba(255, 251, 241, 0.55);
+}
+
+.qh-dossier-tab.is-active {
+  background: var(--qh-paper-hi);
+  color: var(--qh-ink);
+  border-color: rgba(139, 96, 36, 0.34);
+  box-shadow: 0 1px 3px rgba(58, 36, 23, 0.1);
+}
+
+.qh-dossier-pane[hidden] {
+  display: none !important;
+}
+
+.qh-dossier-pane--detail,
+.qh-dossier-pane--notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qh-notes-quest-title {
+  margin: 0 0 2px;
+}
+
+.qh-notes-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.qh-notes-mini-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(139, 96, 36, 0.08);
+  border: 1px dashed rgba(139, 96, 36, 0.24);
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+}
+
+.qh-notes-mini-text {
+  font-weight: 700;
+  color: var(--qh-ink);
+}
+
+.qh-notes-pc-tip {
+  color: var(--qh-ink-muted);
+}
+
+.qh-notes-empty {
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--qh-ink-muted);
+}
+
+/* 来源便签分组卡 */
+.qh-note-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qh-note-group {
+  border-radius: 9px;
+  border: 1px solid rgba(139, 96, 36, 0.24);
+  background: linear-gradient(180deg, rgba(254, 250, 241, 0.96) 0%, rgba(248, 241, 226, 0.94) 100%);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qh-note-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(139, 96, 36, 0.22);
+  min-width: 0;
+}
+
+.qh-note-group-pin {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--qh-gold-deep, #9a6d28);
+  flex-shrink: 0;
+}
+
+.qh-note-group-source {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--qh-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.qh-note-group-count {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--qh-ink-muted);
+  flex-shrink: 0;
+}
+
+.qh-note-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 单条笔记行（可勾选） */
+.qh-note-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(139, 96, 36, 0.18);
+  background: rgba(255, 253, 247, 0.92);
+  cursor: pointer;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.qh-note-row:hover {
+  border-color: rgba(29, 107, 115, 0.45);
+  background: #fffdf8;
+}
+
+.qh-note-row.is-selected {
+  border-color: var(--qh-teal);
+  background: rgba(29, 107, 115, 0.08);
+  box-shadow: 0 0 0 1.5px rgba(29, 107, 115, 0.22);
+}
+
+.qh-note-row.is-confirming {
+  border-color: var(--qh-crimson);
+  box-shadow: 0 0 0 2px rgba(169, 50, 38, 0.2);
+}
+
+.qh-note-row.is-used {
+  opacity: 0.78;
+}
+
+.qh-note-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.qh-note-row-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.qh-note-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(139, 96, 36, 0.45);
+  background: var(--qh-paper-hi);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.qh-note-row.is-selected .qh-note-check {
+  background: var(--qh-teal);
+  border-color: var(--qh-teal);
+}
+
+/* 五态状态徽章 */
+.qh-note-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.qh-note-status.is-pending-verify {
+  background: rgba(196, 134, 34, 0.16);
+  color: #825107;
+  border-color: rgba(196, 134, 34, 0.36);
+}
+
+.qh-note-status.is-pending-prep {
+  background: rgba(29, 107, 115, 0.14);
+  color: #14545b;
+  border-color: rgba(29, 107, 115, 0.34);
+}
+
+.qh-note-status.is-verified {
+  background: rgba(47, 122, 87, 0.15);
+  color: #1f5c3f;
+  border-color: rgba(47, 122, 87, 0.36);
+}
+
+.qh-note-status.is-prepared {
+  background: rgba(58, 134, 107, 0.15);
+  color: #215f49;
+  border-color: rgba(58, 134, 107, 0.34);
+}
+
+.qh-note-status.is-refuted {
+  background: rgba(169, 50, 38, 0.14);
+  color: #8d241a;
+  border-color: rgba(169, 50, 38, 0.35);
+}
+
+.qh-note-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--qh-ink);
+  overflow-wrap: anywhere;
+}
+
+.qh-note-used-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(120, 104, 84, 0.15);
+  color: var(--qh-ink-muted);
+}
+
+.qh-note-body {
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: var(--qh-ink);
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 已推翻：仅旧说法加删除线，推翻理由小字保持高对比可读 */
+.qh-note-body--refuted {
+  display: block;
+}
+
+.qh-note-old-claim {
+  color: var(--qh-ink-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.4px;
+  opacity: 0.86;
+}
+
+.qh-note-arrow {
+  color: var(--qh-crimson);
+  font-weight: 800;
+}
+
+.qh-note-refute-reason {
+  color: var(--qh-ink);
+  font-size: 11.8px;
+  font-weight: 600;
+}
+
+/* 底部固定操作栏（位于 .qh-page-right / .qh-mobile-scroll 直接子节点，防 overflow:hidden 截断） */
+.qh-notes-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 96, 36, 0.34);
+  background: rgba(251, 245, 232, 0.97);
+  box-shadow: 0 -4px 16px rgba(58, 36, 23, 0.12);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qh-notes-sticky-bar[hidden] {
+  display: none !important;
+}
+
+.qh-notes-sticky-empty {
+  font-size: 11.5px;
+  color: var(--qh-ink-muted);
+  text-align: center;
+  padding: 2px 0;
+}
+
+.qh-notes-sticky-active {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.qh-notes-sticky-active[hidden],
+.qh-notes-sticky-empty[hidden] {
+  display: none !important;
+}
+
+.qh-notes-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.qh-notes-mode-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 96, 36, 0.3);
+  background: var(--qh-paper-hi);
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.qh-notes-mode-btn.is-active {
+  background: var(--qh-teal);
+  border-color: var(--qh-teal);
+  color: #f7fbfb;
+}
+
+.qh-notes-preview {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(29, 107, 115, 0.08);
+  border: 1px dashed rgba(29, 107, 115, 0.28);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--qh-ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+}
+
+.qh-notes-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qh-notes-action-btns .qh-btn {
+  max-width: 100%;
+}
+
+/* 移动端 <=768px：隐藏迷你计数与多余 PC 提示，保持紧凑 */
+@media (max-width: 768px) {
+  .qh-notes-mini-counts,
+  .qh-notes-pc-tip {
+    display: none !important;
+  }
+
+  .qh-note-body {
+    padding-left: 0;
+  }
+
+  .qh-notes-sticky-bar {
+    padding: 8px;
+    border-radius: 9px;
+  }
+}
+
+/* 极窄双指缩放 iframe（最窄至 200px）安全适配 */
+@media (max-width: 300px) {
+  .qh-dossier-tabs {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .qh-dossier-tab {
+    font-size: 11px;
+    padding: 3px 4px;
+    min-height: 26px;
+  }
+
+  .qh-note-group {
+    padding: 6px;
+  }
+
+  .qh-note-row {
+    padding: 5px 6px;
+  }
+
+  .qh-note-tag,
+  .qh-note-body,
+  .qh-notes-preview {
+    font-size: 11px;
+  }
+
+  .qh-notes-mode-btn {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .qh-notes-sticky-bar {
+    padding: 6px;
+    gap: 5px;
+  }
+}
+
+/* 暗色主题：行动笔记全套高对比适配 */
+.qh[data-theme="dark"] .qh-qbadge--notes {
+  background: rgba(214, 152, 58, 0.16);
+  color: #f0be73;
+  border-color: rgba(240, 190, 115, 0.36);
+}
+
+.qh[data-theme="dark"] .qh-note-unread-dot {
+  background: #f05664;
+  box-shadow: 0 0 0 1.5px rgba(240, 86, 100, 0.3);
+}
+
+.qh[data-theme="dark"] .qh-dossier-tabs {
+  background: rgba(201, 157, 86, 0.1);
+  border-color: rgba(201, 157, 86, 0.25);
+}
+
+.qh[data-theme="dark"] .qh-dossier-tab:hover {
+  background: rgba(255, 245, 224, 0.08);
+}
+
+.qh[data-theme="dark"] .qh-dossier-tab.is-active {
+  background: rgba(46, 39, 32, 0.98);
+  color: var(--qh-ink);
+  border-color: rgba(201, 157, 86, 0.42);
+}
+
+.qh[data-theme="dark"] .qh-notes-mini-counts {
+  background: rgba(201, 157, 86, 0.09);
+  border-color: rgba(201, 157, 86, 0.26);
+}
+
+.qh[data-theme="dark"] .qh-note-group {
+  background: linear-gradient(180deg, rgba(40, 34, 28, 0.96) 0%, rgba(32, 27, 22, 0.96) 100%);
+  border-color: rgba(201, 157, 86, 0.28);
+}
+
+.qh[data-theme="dark"] .qh-note-row {
+  background: rgba(28, 24, 20, 0.92);
+  border-color: rgba(201, 157, 86, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-note-row:hover {
+  background: rgba(38, 32, 26, 0.96);
+  border-color: rgba(124, 212, 220, 0.45);
+}
+
+.qh[data-theme="dark"] .qh-note-row.is-selected {
+  background: rgba(65, 168, 178, 0.15);
+  border-color: rgba(124, 212, 220, 0.56);
+  box-shadow: 0 0 0 1.5px rgba(124, 212, 220, 0.26);
+}
+
+.qh[data-theme="dark"] .qh-note-check {
+  background: rgba(24, 20, 17, 0.95);
+  border-color: rgba(201, 157, 86, 0.45);
+}
+
+.qh[data-theme="dark"] .qh-note-status.is-pending-verify {
+  background: rgba(226, 164, 58, 0.18);
+  color: #f3c674;
+  border-color: rgba(243, 198, 116, 0.38);
+}
+
+.qh[data-theme="dark"] .qh-note-status.is-pending-prep {
+  background: rgba(65, 168, 178, 0.18);
+  color: #84d6de;
+  border-color: rgba(132, 214, 222, 0.38);
+}
+
+.qh[data-theme="dark"] .qh-note-status.is-verified {
+  background: rgba(74, 168, 120, 0.18);
+  color: #84cfa6;
+  border-color: rgba(132, 207, 166, 0.38);
+}
+
+.qh[data-theme="dark"] .qh-note-status.is-prepared {
+  background: rgba(76, 175, 143, 0.18);
+  color: #8bd9be;
+  border-color: rgba(139, 217, 190, 0.38);
+}
+
+.qh[data-theme="dark"] .qh-note-status.is-refuted {
+  background: rgba(209, 88, 74, 0.2);
+  color: #f39a8f;
+  border-color: rgba(243, 154, 143, 0.42);
+}
+
+.qh[data-theme="dark"] .qh-note-old-claim {
+  color: rgba(212, 198, 175, 0.62);
+}
+
+.qh[data-theme="dark"] .qh-note-arrow {
+  color: #f39a8f;
+}
+
+.qh[data-theme="dark"] .qh-note-refute-reason {
+  color: #f1e6d2;
+}
+
+.qh[data-theme="dark"] .qh-notes-sticky-bar {
+  background: rgba(28, 23, 19, 0.96);
+  border-color: rgba(201, 157, 86, 0.36);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.48);
+}
+
+.qh[data-theme="dark"] .qh-notes-mode-btn {
+  background: rgba(40, 34, 28, 0.95);
+  border-color: rgba(201, 157, 86, 0.34);
+  color: var(--qh-ink-sub);
+}
+
+.qh[data-theme="dark"] .qh-notes-mode-btn.is-active {
+  background: #2f8b94;
+  border-color: #6bc8d1;
+  color: #f4fdfd;
+}
+
+.qh[data-theme="dark"] .qh-notes-preview {
+  background: rgba(65, 168, 178, 0.12);
+  border-color: rgba(124, 212, 220, 0.34);
+  color: var(--qh-ink);
+}

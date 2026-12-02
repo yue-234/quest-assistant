@@ -70,6 +70,233 @@ const MONTH_PREFIX_STD = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
 
 export const LORE_CATEGORIES = ['风貌', '食宿', '民风', '奇闻', '人情'];
 
+export const NOTE_STATUS_LIST = ['待核实', '待准备', '已核实', '已准备', '已推翻'];
+export const NOTE_STATUS_ORDER = { 待核实: 0, 待准备: 1, 已核实: 2, 已准备: 3, 已推翻: 4 };
+export const NOTE_STATUS_TIER = { 待核实: 0, 待准备: 0, 已核实: 1, 已准备: 1, 已推翻: 2 };
+
+const UNSAFE_OBJ_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** 归一化行动笔记五种状态标签，兼容方括号与常见近义写法。 */
+export function normalizeNoteStatus(raw) {
+  const s = safeStr(raw).trim().replace(/^[\[【(（]+|[\]】)）]+$/g, '').trim();
+  if (NOTE_STATUS_LIST.includes(s)) return s;
+  if (/推翻|证伪|否认|说谎|不实|造假/.test(s)) return '已推翻';
+  if (/已核实|证实|查实|确认/.test(s)) return '已核实';
+  if (/已准备|备妥|就绪|备齐/.test(s)) return '已准备';
+  if (/待准备|需准备|准备|弱点|禁忌|障碍|情报/.test(s)) return '待准备';
+  return '待核实';
+}
+
+/** 计算稳定任务笔记 ID：优先使用显式 ID，老存档缺失显式 ID 时基于规范化标题生成确定性 q_<hash>（禁用数组位置号）。 */
+export function stableQuestNoteId(rawId, title = '') {
+  const explicit = safeStr(rawId).trim();
+  if (explicit && !UNSAFE_OBJ_KEYS.has(explicit)) return explicit;
+  const seed = stripTaskTitle(title) || safeStr(title).trim();
+  if (!seed) return '';
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `q_${h.toString(36).padStart(6, '0').slice(0, 8)}`;
+}
+
+function emptyNoteCounts() {
+  return {
+    total: 0,
+    pendingVerify: 0,
+    pendingPrep: 0,
+    verified: 0,
+    prepared: 0,
+    refuted: 0,
+    pending: 0,
+  };
+}
+
+function cleanNoteTag(raw) {
+  return safeStr(raw).trim().replace(/^[\[【]+|[\]】]+$/g, '').trim();
+}
+
+function isRawNoteRecord(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  return Boolean(
+    safeStr(item['内容'] ?? item.content).trim()
+    || safeStr(item['标签'] ?? item.tag).trim()
+    || safeStr(item['原说法'] ?? item['旧说法'] ?? item.oldClaim).trim()
+    || safeStr(item['推翻理由'] ?? item['理由'] ?? item.refuteReason).trim(),
+  );
+}
+
+/** 解析单个任务下的扁平行动笔记对象（兼容容器误用数组或 "-" 键，禁用数组位置号关联任务）。 */
+export function parseTaskNotesBucket(rawBucket, questKey = '') {
+  const entries = [];
+  const pushItem = (noteKey, val, preset = false) => {
+    if (!isRawNoteRecord(val)) return;
+    const r = obj(val);
+    const status = normalizeNoteStatus(r['状态'] ?? r.status);
+    let rawContent = safeStr(r['内容'] ?? r.content).trim();
+    let tag = cleanNoteTag(r['标签'] ?? r.tag);
+    if (!tag && rawContent) {
+      const m = rawContent.match(/^【([^】]{1,12})】\s*([\s\S]*)$/);
+      if (m) {
+        tag = m[1].trim();
+        rawContent = m[2].trim();
+      }
+    }
+    const source = safeStr(r['来源'] ?? r.source).trim();
+    let oldClaim = safeStr(r['原说法'] ?? r['旧说法'] ?? r.oldClaim).trim();
+    let refuteReason = safeStr(r['推翻理由'] ?? r['理由'] ?? r.refuteReason).trim();
+    if (status === '已推翻' && !oldClaim && rawContent) {
+      const arrow = rawContent.match(/^([\s\S]+?)\s*(?:→|->|=>)\s*([\s\S]+)$/);
+      if (arrow) {
+        oldClaim = arrow[1].trim();
+        if (!refuteReason) refuteReason = arrow[2].trim();
+      } else {
+        oldClaim = rawContent;
+      }
+    }
+    const content = rawContent || (
+      status === '已推翻'
+        ? (oldClaim && refuteReason ? `${oldClaim} → ${refuteReason}` : (oldClaim || refuteReason))
+        : ''
+    );
+    const finalTag = tag || source || safeStr(noteKey).trim();
+    if (!content && !finalTag) return;
+    const used = Boolean(r['用完'] === true || r.used === true);
+    entries.push({
+      key: safeStr(noteKey).trim(),
+      questKey: safeStr(questKey).trim(),
+      source,
+      tag: finalTag,
+      status,
+      content,
+      oldClaim,
+      refuteReason,
+      used,
+      preset: Boolean(preset),
+      orderIdx: entries.length,
+    });
+  };
+
+  if (Array.isArray(rawBucket)) {
+    for (let i = 0; i < rawBucket.length; i += 1) {
+      pushItem(`c${i + 1}`, rawBucket[i]);
+    }
+  } else if (rawBucket && typeof rawBucket === 'object') {
+    if (isRawNoteRecord(rawBucket)) {
+      pushItem('c1', rawBucket);
+    } else {
+      for (const [k, v] of Object.entries(rawBucket)) {
+        if (!k || UNSAFE_OBJ_KEYS.has(k)) continue;
+        if (Array.isArray(v)) {
+          for (let i = 0; i < v.length; i += 1) {
+            pushItem(`${k}_${i + 1}`, v[i]);
+          }
+        } else {
+          pushItem(k, v);
+        }
+      }
+    }
+  }
+
+  if (!entries.length) {
+    return { notes: [], groups: [], counts: emptyNoteCounts() };
+  }
+
+  const groupMap = new Map();
+  for (const note of entries) {
+    const gKey = note.source ? `src:${note.source}` : `solo:${note.key}:${note.orderIdx}`;
+    let group = groupMap.get(gKey);
+    if (!group) {
+      group = {
+        groupKey: gKey,
+        source: note.source,
+        ungrouped: !note.source,
+        notes: [],
+        tier: 9,
+        minStatusOrder: 9,
+        firstOrder: note.orderIdx,
+      };
+      groupMap.set(gKey, group);
+    }
+    group.notes.push(note);
+    const tier = NOTE_STATUS_TIER[note.status] ?? 9;
+    const stOrd = NOTE_STATUS_ORDER[note.status] ?? 9;
+    if (tier < group.tier) group.tier = tier;
+    if (stOrd < group.minStatusOrder) group.minStatusOrder = stOrd;
+  }
+
+  const compareNotes = (a, b) => {
+    const oa = NOTE_STATUS_ORDER[a.status] ?? 9;
+    const ob = NOTE_STATUS_ORDER[b.status] ?? 9;
+    if (oa !== ob) return oa - ob;
+    if (a.status === '已准备' && a.used !== b.used) return a.used ? 1 : -1;
+    return a.orderIdx - b.orderIdx;
+  };
+
+  const groups = Array.from(groupMap.values()).map((g) => {
+    g.notes.sort(compareNotes);
+    return g;
+  });
+  groups.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.minStatusOrder !== b.minStatusOrder) return a.minStatusOrder - b.minStatusOrder;
+    return a.firstOrder - b.firstOrder;
+  });
+
+  const notes = [];
+  const counts = emptyNoteCounts();
+  for (const g of groups) {
+    for (const n of g.notes) {
+      notes.push(n);
+      counts.total += 1;
+      if (n.status === '待核实') counts.pendingVerify += 1;
+      else if (n.status === '待准备') counts.pendingPrep += 1;
+      else if (n.status === '已核实') counts.verified += 1;
+      else if (n.status === '已准备') counts.prepared += 1;
+      else if (n.status === '已推翻') counts.refuted += 1;
+    }
+  }
+  counts.pending = counts.pendingVerify + counts.pendingPrep;
+  return { notes, groups, counts };
+}
+
+/** 仅按精确显式键集合查找任务对应的笔记桶（禁止传入数组位置号或子串模糊匹配）。 */
+export function findQuestNotesEntry(notesRoot, candidates = []) {
+  if (!notesRoot || typeof notesRoot !== 'object' || Array.isArray(notesRoot)) return null;
+  const tried = new Set();
+  for (const raw of candidates) {
+    const s = safeStr(raw);
+    const trimmed = s.trim();
+    for (const cand of [s, trimmed]) {
+      if (!cand || UNSAFE_OBJ_KEYS.has(cand) || tried.has(cand)) continue;
+      tried.add(cand);
+      if (Object.prototype.hasOwnProperty.call(notesRoot, cand)) {
+        const val = notesRoot[cand];
+        if (val && typeof val === 'object') {
+          return { notesKey: cand, rawBucket: val };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function parseEventHookNotesConfig(rawNotes) {
+  if (rawNotes === true) return { enabled: true, preset: [] };
+  if (!rawNotes || typeof rawNotes !== 'object' || Array.isArray(rawNotes)) {
+    return { enabled: false, preset: [] };
+  }
+  if (rawNotes.enabled !== true) return { enabled: false, preset: [] };
+  const rawPreset = Array.isArray(rawNotes.preset) ? rawNotes.preset : [];
+  const preset = [];
+  for (let i = 0; i < rawPreset.length && preset.length < 8; i += 1) {
+    const item = rawPreset[i];
+    if (isRawNoteRecord(item)) preset.push(item);
+  }
+  return { enabled: true, preset };
+}
+
 /** 归一化旅途见闻分类（5 选 1，缺省回退「风貌」）。 */
 export function normalizeLoreCategory(raw) {
   const s = safeStr(raw).trim();
@@ -1385,6 +1612,7 @@ export function questBoardState(stat, current = {}) {
     : extractHistoryStats(current.chat || current.messages);
   const claimedMap = obj(board['已兑现']);
   const lostMap = obj(board['已失效']);
+  const notesRoot = obj(board['笔记']);
 
   const formalList = formalEntriesOf(stat);
 
@@ -1482,7 +1710,10 @@ export function questBoardState(stat, current = {}) {
       const rawIdField = safeStr(r['id']).trim();
       const rawNumField = safeStr(r['编号']).trim();
       const innerId = rawIdField || rawNumField;
-      const id = text(rawKey).trim() || innerId || `q${idx + 1}`;
+      const explicitId = text(rawKey).trim() || innerId;
+      const hasExplicitId = !!explicitId;
+      const id = explicitId || `q${idx + 1}`;
+      const stableNoteId = stableQuestNoteId(explicitId, title);
       const category = normalizeQuestCategory(r['类别']);
       const rankRaw = safeStr(r['等级']).trim().toUpperCase().match(/[SABCD]/);
       const rank = rankRaw ? rankRaw[0] : 'C';
@@ -1544,8 +1775,29 @@ export function questBoardState(stat, current = {}) {
         || (!!rawKey && intentSet.has(rawKey));
       const staleRegion = !accepted && !cfg.crossRegion && regionChanged;
       const diaryIndex = findDiaryIndex(diaryEntries, id, title);
+      // 禁用数组位置号 q${idx+1} 关联笔记：仅用显式键 / 稳定哈希 / 精确标题匹配
+      const noteHit = findQuestNotesEntry(notesRoot, [
+        text(rawKey),
+        text(rawKey).trim(),
+        rawIdField,
+        rawNumField,
+        stableNoteId,
+        title,
+        cleanTitle,
+      ]);
+      const notesKey = noteHit ? noteHit.notesKey : stableNoteId;
+      const parsedNotes = noteHit
+        ? parseTaskNotesBucket(noteHit.rawBucket, notesKey)
+        : { notes: [], groups: [], counts: emptyNoteCounts() };
       return {
         id,
+        hasExplicitId,
+        stableNoteId,
+        notesKey,
+        notes: parsedNotes.notes,
+        noteGroups: parsedNotes.groups,
+        noteCounts: parsedNotes.counts,
+        noteCount: parsedNotes.counts.total,
         category,
         rank,
         title,
@@ -1603,6 +1855,13 @@ export function questBoardState(stat, current = {}) {
       const diaryIndex = findDiaryIndex(diaryEntries, '', f.key);
       return {
         id: `formal:${f.key}`,
+        hasExplicitId: false,
+        stableNoteId: stableQuestNoteId('', f.key),
+        notesKey: '',
+        notes: [],
+        noteGroups: [],
+        noteCounts: emptyNoteCounts(),
+        noteCount: 0,
         category,
         rank,
         title: f.key,
@@ -1661,6 +1920,13 @@ export function questBoardState(stat, current = {}) {
       const evDiaryIdx = findDiaryIndex(diaryEntries, '', mainEventTitle);
       eventChainOnlyItems.push({
         id: `event-chain:${mainEventTitle}`,
+        hasExplicitId: false,
+        stableNoteId: stableQuestNoteId('', mainEventTitle),
+        notesKey: '',
+        notes: [],
+        noteGroups: [],
+        noteCounts: emptyNoteCounts(),
+        noteCount: 0,
         category: '剧情任务',
         rank: '事件链',
         title: mainEventTitle,
@@ -1740,6 +2006,50 @@ export function questBoardState(stat, current = {}) {
         claimed: CLAIMED_MARK_RE.test(rawRw),
         lost: !CLAIMED_MARK_RE.test(rawRw) && LOST_MARK_RE.test(rawRw),
       }));
+      const hookNotesCfg = parseEventHookNotesConfig(cfg.notes);
+      const resolveHookNotes = () => {
+        if (!hookNotesCfg.enabled) return null;
+        const hit = findQuestNotesEntry(notesRoot, [hookId, hookTitle]);
+        const nKey = hit ? hit.notesKey : hookId;
+        const merged = {};
+        if (hit && hit.rawBucket && typeof hit.rawBucket === 'object') {
+          if (Array.isArray(hit.rawBucket)) {
+            hit.rawBucket.forEach((v, i) => { merged[`c${i + 1}`] = v; });
+          } else {
+            Object.assign(merged, hit.rawBucket);
+          }
+        }
+        const existingTags = new Set(
+          Object.values(merged)
+            .filter((v) => isRawNoteRecord(v))
+            .map((v) => cleanNoteTag(v['标签'] ?? v.tag) || safeStr(v['内容'] ?? v.content).trim()),
+        );
+        const presetEntries = [];
+        for (let i = 0; i < hookNotesCfg.preset.length; i += 1) {
+          const item = hookNotesCfg.preset[i];
+          const pTag = cleanNoteTag(item['标签'] ?? item.tag) || safeStr(item['内容'] ?? item.content).trim();
+          if (pTag && existingTags.has(pTag)) continue;
+          presetEntries.push(item);
+        }
+        const parsedLive = parseTaskNotesBucket(merged, nKey);
+        if (!presetEntries.length) {
+          return { notesKey: nKey, parsed: parsedLive };
+        }
+        const presetObj = {};
+        presetEntries.forEach((item, i) => { presetObj[`p${i + 1}`] = item; });
+        const parsedPreset = parseTaskNotesBucket(presetObj, nKey);
+        parsedPreset.notes.forEach((n) => { n.preset = true; });
+        const combinedRaw = {};
+        Object.entries(merged).forEach(([k, v]) => { combinedRaw[k] = v; });
+        presetEntries.forEach((item, i) => { combinedRaw[`p${i + 1}`] = item; });
+        const combined = parseTaskNotesBucket(combinedRaw, nKey);
+        const presetKeySet = new Set(presetEntries.map((_, i) => `p${i + 1}`));
+        combined.notes.forEach((n) => {
+          if (presetKeySet.has(n.key)) n.preset = true;
+        });
+        return { notesKey: nKey, parsed: combined };
+      };
+      const hookNotesData = resolveHookNotes();
       const normHookTitle = stripTaskTitle(hookTitle);
       const existing = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].find((it) => {
         const nt = stripTaskTitle(it.displayTitle || it.title);
@@ -1772,6 +2082,13 @@ export function questBoardState(stat, current = {}) {
           existing.lostCount = hookRewardItems.filter((x) => x.lost).length;
           existing.expectedSlots = hookRewardItems.length;
         }
+        if (hookNotesData && existing.noteCount === 0) {
+          existing.notesKey = hookNotesData.notesKey;
+          existing.notes = hookNotesData.parsed.notes;
+          existing.noteGroups = hookNotesData.parsed.groups;
+          existing.noteCounts = hookNotesData.parsed.counts;
+          existing.noteCount = hookNotesData.parsed.counts.total;
+        }
       } else {
         const rawCat = safeStr(cfg.category).trim();
         const hookCat = rawCat ? normalizeQuestCategory(rawCat) : '剧情任务';
@@ -1780,6 +2097,13 @@ export function questBoardState(stat, current = {}) {
         const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle);
         eventChainOnlyItems.push({
           id: `event-hook:${hookId}`,
+          hasExplicitId: true,
+          stableNoteId: hookId,
+          notesKey: hookNotesData ? hookNotesData.notesKey : '',
+          notes: hookNotesData ? hookNotesData.parsed.notes : [],
+          noteGroups: hookNotesData ? hookNotesData.parsed.groups : [],
+          noteCounts: hookNotesData ? hookNotesData.parsed.counts : emptyNoteCounts(),
+          noteCount: hookNotesData ? hookNotesData.parsed.counts.total : 0,
           category: hookCat,
           rank: hookRank,
           title: hookTitle,
@@ -1838,6 +2162,7 @@ export function questBoardState(stat, current = {}) {
     editableAccepted: items.filter((x) => x.accepted && !x.fromFormalOnly && !x.isEventChain).length,
     intent: items.filter((x) => x.intent && !x.accepted).length,
     progressed: items.filter((x) => x.progress).length,
+    notesTotal: items.reduce((sum, x) => sum + (x.noteCount || 0), 0),
   };
 
   const focusInfo = normalizeQuestFocus(board['关注方向']);
