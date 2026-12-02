@@ -8957,7 +8957,7 @@ test('行动笔记第 3 步：4 种固定句式、来源便签 DOM、已推翻�
   assert.match(panelCssSrc, /@media\s*\(max-width:\s*300px\)/, '需适配最窄 200px iframe 宽度');
   assert.match(panelCssSrc, /\.qh-notes-sticky-bar[\s\S]*?position:\s*sticky/, '底部操作栏需使用 sticky 固定');
   assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s*\.qh-note-old-claim/, '暗色主题需完整覆盖行动笔记样式');
-  assert.match(panelJsSrc, /qh-mobile-scroll qh-pocket-board[\s\S]*?mobileStickyBar/, '移动端粘底栏必须置于 .qh-mobile-scroll 直接子节点上');
+  assert.match(panelJsSrc, /qh-mobile-detail-page[\s\S]*?mobileStickyBar/, '移动端行动条必须直接置于独立二级详情页 .qh-mobile-detail-page 下固定在底端');
   assert.match(panelJsSrc, /qh-page-sheet qh-page-right[\s\S]*?pcStickyBar/, 'PC 端粘底栏必须置于 .qh-page-right 直接子节点上');
   assert.match(panelJsSrc, /detailPane\.hidden\s*=\s*nextTab\s*!==\s*'detail'/, '双页签必须用 hidden 原地切换，不整页重绘');
 });
@@ -9476,56 +9476,39 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
       c2: { 来源: '凹道口现场', 标签: '缺车轴绳索', 状态: '待准备', 内容: '四轮货车断轴，急需备用车轴与绳索。' },
     }, 'q_m1');
     let selectCount = 0;
-    const expandedLog = [];
     const pane = renderQuestNotesPane(
       { id: 'q_m1', notesKey: 'q_m1', notes: parsed.notes, noteGroups: parsed.groups, noteCounts: parsed.counts, noteCount: 2 },
       {
         compact: false,
         editMode: false,
         onToggleSelect: () => { selectCount += 1; },
-        onToggleExpand: (uid, open) => { expandedLog.push([uid, open]); },
       },
     );
     const details = findAll(pane, (n) => n.classList.contains('qh-note-detail'));
     assert.equal(details.length, 2);
-    assert.equal(details[0].hidden, true, '非修改模式下便签详情默认应折叠');
-    assert.equal(details[1].hidden, true);
-    const checkBtns = findAll(pane, (n) => n.classList.contains('qh-note-check-btn'));
-    checkBtns[0].dispatch('click');
-    assert.equal(selectCount, 1, '点勾选框应触发勾选');
-    assert.equal(details[0].hidden, true, '点勾选框不得触发展开详情');
-    const tops = findAll(pane, (n) => n.classList.contains('qh-note-row-top'));
-    assert.equal(tops[0].getAttribute('role'), 'button', '非修改模式便签顶栏应具备 button 语义');
-    assert.equal(tops[0].getAttribute('tabindex'), '0', '非修改模式便签顶栏应可键盘聚焦');
-    assert.equal(tops[0].getAttribute('aria-expanded'), 'false');
-    tops[0].dispatch('click');
-    assert.equal(details[0].hidden, false, '点便签标题行应展开详情');
-    assert.equal(tops[0].getAttribute('aria-expanded'), 'true');
-    assert.deepEqual(expandedLog, [['q_m1:c1', true]]);
-    // 键盘 Enter / Space 切换收起与展开
-    tops[0].dispatch('keydown', { key: 'Enter' });
-    assert.equal(details[0].hidden, true, '键盘 Enter 应能收起已展开便签');
-    tops[0].dispatch('keydown', { key: ' ' });
-    assert.equal(details[0].hidden, false, '键盘 Space 应能展开已收起便签');
-    // 勾选框按 Space 不应冒泡触发展开切换
-    checkBtns[1].dispatch('keydown', { key: ' ' });
-    assert.equal(details[1].hidden, true, '在勾选框上按空格不得误触发展开详情');
+    assert.equal(details[0].hidden, false, '便签详情应默认常驻展示、不再折叠');
+    assert.equal(details[1].hidden, false);
+    assert.equal(findAll(pane, (n) => n.classList.contains('qh-note-caret')).length, 0, '移除便签抽屉后不应渲染折叠箭头');
+    assert.equal(findAll(pane, (n) => n.classList.contains('qh-notes-expand-all')).length, 0, '移除便签抽屉后不应渲染全展开按钮');
 
-    const expAllBtn = findAll(pane, (n) => n.classList.contains('qh-notes-expand-all'))[0];
-    assert.ok(expAllBtn, 'PC 端应提供全部展开开关');
-    expAllBtn.dispatch('click');
-    assert.equal(details[1].hidden, false, '点全部展开应铺开其余便签');
-    assert.equal(expAllBtn.textContent, '全部收起 ▴');
-    expAllBtn.dispatch('click');
-    assert.equal(details[0].hidden, true, '再点全部收起应收起全部便签');
-    assert.equal(details[1].hidden, true);
+    const rows = findAll(pane, (n) => n.classList.contains('qh-note-row'));
+    assert.equal(rows[0].getAttribute('role'), 'checkbox', '整张便签卡应作为大面积 checkbox 勾选区');
+    assert.equal(rows[0].getAttribute('tabindex'), '0', '整张便签卡应可键盘聚焦');
+    assert.equal(rows[0].getAttribute('aria-checked'), 'false');
+    // 点击便签正文或顶栏任意处均直接触发勾选
+    details[0].dispatch('click');
+    assert.equal(selectCount, 1, '点击便签正文区域应直接触发整卡勾选');
+    rows[1].dispatch('keydown', { key: 'Enter' });
+    assert.equal(selectCount, 2, '键盘 Enter 应触发便签勾选');
+    rows[1].dispatch('keydown', { key: ' ' });
+    assert.equal(selectCount, 3, '键盘 Space 应触发便签勾选');
 
     const editNotesPane = renderQuestNotesPane(
       { id: 'q_m1', notesKey: 'q_m1', notes: parsed.notes, noteGroups: parsed.groups, noteCounts: parsed.counts, noteCount: 2 },
       { compact: false, editMode: true },
     );
     const editDetails = findAll(editNotesPane, (n) => n.classList.contains('qh-note-detail'));
-    assert.equal(editDetails.every((d) => d.hidden === false), true, '修改模式下所有便签详情应默认展开');
+    assert.equal(editDetails.every((d) => d.hidden === false), true, '修改模式下所有便签详情应常驻展开');
 
     const emptySticky = renderNotesStickyBar({ compact: true, visible: true, selectedNotes: [] });
     assert.equal(emptySticky.hidden, true, '未勾选任何便签时粘底动作栏应隐身不占屏');
@@ -9589,12 +9572,15 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.equal(findAll(editLore, (n) => n.classList.contains('qh-trait-chip')).length, 0, '修改模式应自动全展开词条卡');
     assert.equal(findAll(editLore, (n) => n.classList.contains('qh-lore-note')).length, 2);
 
-    // 4) 详情渠道纸条精简 & 暗色紧急倒计时警示 CSS 契约
+    // 4) 详情渠道纸条精简、手机端独立二级详情页 & 暗色紧急倒计时警示 CSS 契约
     const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
     assert.match(panelJsSrc, /item\.channelType === 'public' \? '公开' : '非公开'/, '详情渠道纸条应显式渲染 公开 / 非公开');
     assert.doesNotMatch(panelJsSrc, /渠道 · \$\{item\.channelLabel\}/, '详情渠道纸条不得残留冗长「渠道 · 公开告示/非公开线索」');
+    assert.match(panelJsSrc, /qh-mobile-detail-page/, '手机端应采用独立二级详情页容器');
+    assert.match(panelJsSrc, /← 返回委托列表/, '手机端二级详情页应提供返回委托列表按钮');
     const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-trait-chip-ttl\.is-urgent/, '暗色主题必须显式覆写风物志胶囊紧急倒计时红色');
+    assert.match(panelCssSrc, /\.qh-mobile-detail-page\s*>\s*\.qh-notes-sticky-bar/, '手机端二级详情页底栏应独立固定不随滚动');
     assert.doesNotMatch(panelCssSrc, /\.qh-notes-sticky-empty/, '已删除的粘底空提示死 CSS 应清理干净');
   } finally {
     globalThis.document = prevDoc;

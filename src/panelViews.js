@@ -1387,7 +1387,7 @@ export function defaultNoteActionKind(selectedNotes = []) {
   return 'verify';
 }
 
-/** 渲染单个任务的「行动笔记」便签墙（随手贴小纸条：默认仅露标题与语义色边，点击展开正文与来源，勾选框免展开直接勾）。 */
+/** 渲染单个任务的「行动笔记」便签墙（彩色便利贴：常驻完整展示，整张卡片可点勾选，修改模式支持两步确认删除）。 */
 export function renderQuestNotesPane(
   item,
   {
@@ -1395,12 +1395,9 @@ export function renderQuestNotesPane(
     editMode = false,
     seenSnapshot = null,
     selectedUids = null,
-    expandedUids = null,
     confirmDeleteNote = '',
     isNoteUnreadFn = null,
     onToggleSelect,
-    onToggleExpand,
-    onToggleExpandAll,
     onToggleConfirmDelete,
     onDeleteNote,
   } = {},
@@ -1410,12 +1407,8 @@ export function renderQuestNotesPane(
   const counts = item?.noteCounts || { total: 0, pendingVerify: 0, pendingPrep: 0, verified: 0, prepared: 0, refuted: 0 };
   const questKey = item?.notesKey || item?.stableNoteId || item?.id || '';
   const selSet = selectedUids instanceof Set ? selectedUids : new Set(Array.isArray(selectedUids) ? selectedUids : []);
-  const expSet = expandedUids instanceof Set ? expandedUids : new Set(Array.isArray(expandedUids) ? expandedUids : []);
-  const allNoteUids = notes.map((n) => `${questKey}:${n.key}`);
-  const isAllExpanded = Boolean(editMode || (allNoteUids.length > 0 && allNoteUids.every((u) => expSet.has(u))));
 
-  // PC 端迷你状态计数与全展开开关（手机端 <=768px 隐藏且 compact 下不渲染多余 1 行摘要）
-  let expandAllBtn = null;
+  // PC 端迷你状态计数行（手机端 <=768px 隐藏且 compact 下不渲染多余 1 行摘要）
   if (!compact) {
     const bits = [];
     if (counts.pendingVerify > 0) bits.push(`${counts.pendingVerify} 待核实`);
@@ -1424,18 +1417,10 @@ export function renderQuestNotesPane(
     if (counts.prepared > 0) bits.push(`${counts.prepared} 已准备`);
     if (counts.refuted > 0) bits.push(`${counts.refuted} 已推翻`);
     if (bits.length > 0) {
-      expandAllBtn = !editMode
-        ? el(
-            'button',
-            'qh-notes-expand-all',
-            isAllExpanded ? '全部收起 ▴' : '全部展开 ▾',
-            { type: 'button', 'aria-expanded': isAllExpanded ? 'true' : 'false' },
-          )
-        : null;
       pane.append(
         el('div', 'qh-notes-mini-counts', [
           el('span', 'qh-notes-mini-text', bits.join(' · ')),
-          expandAllBtn || el('span', 'qh-notes-pc-tip', '点纸条展开 · 勾选拼句'),
+          el('span', 'qh-notes-pc-tip', `点选便签组合句式（最多 ${MAX_NOTE_SELECTION} 条）`),
         ]),
       );
     }
@@ -1447,80 +1432,57 @@ export function renderQuestNotesPane(
   }
 
   const board = el('div', 'qh-note-board' + (editMode ? ' is-edit-mode' : ''));
-  const rowRefs = [];
-
-  const syncExpandAllBtn = () => {
-    if (!expandAllBtn || editMode) return;
-    const allOpen = rowRefs.length > 0 && rowRefs.every((r) => r.getExpanded());
-    expandAllBtn.textContent = allOpen ? '全部收起 ▴' : '全部展开 ▾';
-    expandAllBtn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
-  };
 
   notes.forEach((note) => {
     const noteUid = `${questKey}:${note.key}`;
     const isSelected = selSet.has(noteUid);
-    let expanded = Boolean(editMode || expSet.has(noteUid));
     const isUnread = typeof isNoteUnreadFn === 'function' ? Boolean(isNoteUnreadFn(seenSnapshot, questKey, note)) : false;
     const meta = NOTE_STATUS_META[note.status] || NOTE_STATUS_META['待核实'];
     const confirming = Boolean(editMode && !note.preset && confirmDeleteNote === noteUid);
 
     const row = el(
       'div',
-      `qh-note-row ${meta.cls}${isSelected ? ' is-selected' : ''}${expanded ? ' is-expanded' : ''}${note.used ? ' is-used' : ''}${confirming ? ' is-confirming' : ''}`,
+      `qh-note-row ${meta.cls}${isSelected ? ' is-selected' : ''}${note.used ? ' is-used' : ''}${confirming ? ' is-confirming' : ''}`,
       null,
       {
         'data-note-uid': noteUid,
         'data-note-key': note.key,
-      },
-    );
-
-    const checkBtn = el(
-      'button',
-      'qh-note-check-btn',
-      [el('span', 'qh-note-check', isSelected ? '✓' : '', { 'aria-hidden': 'true' })],
-      {
-        type: 'button',
         role: 'checkbox',
+        tabindex: '0',
         'aria-checked': isSelected ? 'true' : 'false',
-        'aria-label': `勾选行动笔记：${note.tag}`,
-        title: isSelected ? '取消勾选' : '勾选此条用于组合动作句式',
+        'aria-label': `${note.status}：${note.tag}`,
       },
       {
         click: (ev) => {
-          ev.stopPropagation();
+          if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.qh-trait-actions')) {
+            return;
+          }
+          onToggleSelect?.(item, note, row);
+        },
+        keydown: (ev) => {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.qh-trait-actions')) {
+            return;
+          }
+          ev.preventDefault?.();
           onToggleSelect?.(item, note, row);
         },
       },
     );
 
-    const caretEl = el('span', 'qh-note-caret', expanded ? '▴' : '▾', { 'aria-hidden': 'true' });
-
-    const topBar = el(
-      'div',
-      'qh-note-row-top',
-      null,
-      !editMode
-        ? {
-            role: 'button',
-            tabindex: '0',
-            'aria-expanded': expanded ? 'true' : 'false',
-          }
-        : null,
-    );
+    const topBar = el('div', 'qh-note-row-top');
     const leftMeta = el('div', 'qh-note-row-badges', [
-      checkBtn,
+      el('span', 'qh-note-check', isSelected ? '✓' : '', { 'aria-hidden': 'true' }),
       el('span', 'qh-note-tag', note.tag),
       note.status === '已准备' && note.used ? el('span', 'qh-note-used-pill', '已用') : null,
       isUnread ? el('span', 'qh-note-unread-dot', null, { title: '新线索 / 状态更新', 'aria-label': '未读' }) : null,
     ]);
     const rightMeta = el('div', 'qh-note-row-right', [
       el('span', `qh-note-status ${meta.cls}`, meta.label),
-      !editMode ? caretEl : null,
     ]);
     topBar.append(leftMeta, rightMeta);
 
     const detailWrap = el('div', 'qh-note-detail');
-    detailWrap.hidden = !expanded;
 
     if (note.status === '已推翻' && (note.oldClaim || note.refuteReason)) {
       const refutedBody = el('div', 'qh-note-body qh-note-body--refuted', [
@@ -1588,48 +1550,9 @@ export function renderQuestNotesPane(
       detailWrap.append(detailFoot);
     }
 
-    const setExpanded = (next, notify = true) => {
-      expanded = Boolean(next);
-      row.classList.toggle('is-expanded', expanded);
-      if (!editMode) topBar.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      detailWrap.hidden = !expanded;
-      caretEl.textContent = expanded ? '▴' : '▾';
-      if (notify) onToggleExpand?.(noteUid, expanded);
-      syncExpandAllBtn();
-    };
-
-    const handleTopToggle = (ev) => {
-      if (editMode) return;
-      if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.qh-note-check-btn, .qh-trait-actions')) {
-        return;
-      }
-      setExpanded(!expanded, true);
-    };
-
-    topBar.addEventListener('click', handleTopToggle);
-    topBar.addEventListener('keydown', (ev) => {
-      if (editMode) return;
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.qh-note-check-btn, .qh-trait-actions')) {
-        return;
-      }
-      ev.preventDefault?.();
-      setExpanded(!expanded, true);
-    });
-
     row.append(topBar, detailWrap);
     board.append(row);
-    rowRefs.push({ uid: noteUid, setExpanded, getExpanded: () => expanded });
   });
-
-  if (expandAllBtn) {
-    expandAllBtn.addEventListener('click', () => {
-      const nextAll = !(rowRefs.length > 0 && rowRefs.every((r) => r.getExpanded()));
-      rowRefs.forEach((r) => r.setExpanded(nextAll, false));
-      onToggleExpandAll?.(allNoteUids, nextAll);
-      syncExpandAllBtn();
-    });
-  }
 
   pane.append(board);
   return pane;

@@ -84,7 +84,6 @@ const ui = {
   noteSel: [],
   noteSelQuestKey: '',
   noteActionKind: '',
-  expandedNoteUids: new Set(),
   insertedPiece: '',
   confirmDeleteNote: '',
   notesSeenSnapshot: null,
@@ -1105,11 +1104,7 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
       if (idx >= 0) {
         ui.noteSel.splice(idx, 1);
         rowEl.classList.remove('is-selected');
-        const chkBtn = rowEl.querySelector('.qh-note-check-btn');
-        if (chkBtn) {
-          chkBtn.setAttribute('aria-checked', 'false');
-          chkBtn.setAttribute('title', '勾选此条用于组合动作句式');
-        }
+        rowEl.setAttribute('aria-checked', 'false');
         const chk = rowEl.querySelector('.qh-note-check');
         if (chk) chk.textContent = '';
       } else {
@@ -1125,26 +1120,11 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
           status: note.status,
         });
         rowEl.classList.add('is-selected');
-        const chkBtn = rowEl.querySelector('.qh-note-check-btn');
-        if (chkBtn) {
-          chkBtn.setAttribute('aria-checked', 'true');
-          chkBtn.setAttribute('title', '取消勾选');
-        }
+        rowEl.setAttribute('aria-checked', 'true');
         const chk = rowEl.querySelector('.qh-note-check');
         if (chk) chk.textContent = '✓';
       }
       stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), true);
-    },
-    expandedUids: ui.expandedNoteUids,
-    onToggleExpand: (noteUid, isOpen) => {
-      if (isOpen) ui.expandedNoteUids.add(noteUid);
-      else ui.expandedNoteUids.delete(noteUid);
-    },
-    onToggleExpandAll: (uids, isOpen) => {
-      for (const u of uids || []) {
-        if (isOpen) ui.expandedNoteUids.add(u);
-        else ui.expandedNoteUids.delete(u);
-      }
     },
     onToggleConfirmDelete: (uid) => {
       ui.confirmDeleteNote = uid;
@@ -1159,7 +1139,6 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
           ui.confirmDeleteNote = '';
           const delUid = `${targetQKey}:${targetNKey}`;
           ui.noteSel = ui.noteSel.filter((x) => x.uid !== delUid);
-          ui.expandedNoteUids.delete(delUid);
         },
       },
     ),
@@ -1245,9 +1224,11 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     ui.selectedQuestKey = questKeyOf(selectedItem);
   }
   if (compact) {
-    const expandedMatch = filtered.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey);
-    if (!expandedMatch && ui.mobileExpandedQuestKey !== '__none__') {
-      ui.mobileExpandedQuestKey = filtered.length > 0 ? questKeyOf(filtered[0]) : '';
+    if (ui.mobileExpandedQuestKey === '__none__') {
+      ui.mobileExpandedQuestKey = '';
+    }
+    if (ui.mobileExpandedQuestKey && !qb.items.some((it) => questKeyOf(it) === ui.mobileExpandedQuestKey)) {
+      ui.mobileExpandedQuestKey = '';
     }
   }
 
@@ -1343,11 +1324,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         if (root) {
           root.querySelectorAll('.qh-note-row.is-selected').forEach((node) => {
             node.classList.remove('is-selected');
-            const chkBtn = node.querySelector('.qh-note-check-btn');
-            if (chkBtn) {
-              chkBtn.setAttribute('aria-checked', 'false');
-              chkBtn.setAttribute('title', '勾选此条用于组合动作句式');
-            }
+            node.setAttribute('aria-checked', 'false');
             const chk = node.querySelector('.qh-note-check');
             if (chk) chk.textContent = '';
           });
@@ -1358,10 +1335,46 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     return stickyBar;
   };
 
-  // Mobile 随身便签本布局：单栏折叠便签卡
+  // Mobile 随身便签本布局：一级列表页 ⇄ 独立二级详情页（顶部固定返回栏 + 中间独立滚动 + 底部固定行动条）
   if (compact) {
-    const expandedItem = filtered.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey) || null;
-    const mobileStickyBar = buildStickyBarForItem(expandedItem);
+    const mobileDetailItem = ui.mobileExpandedQuestKey
+      ? qb.items.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey) || null
+      : null;
+
+    if (mobileDetailItem) {
+      const mobileStickyBar = buildStickyBarForItem(mobileDetailItem);
+      const catCls = questCatClass(mobileDetailItem.category);
+      const detailBar = el('div', 'qh-mobile-detail-bar', [
+        el(
+          'button',
+          'qh-mobile-back-btn',
+          '← 返回委托列表',
+          { type: 'button' },
+          {
+            click: () => {
+              ui.mobileExpandedQuestKey = '';
+              ui.confirmDeleteNote = '';
+              render({ resetScroll: true });
+            },
+          },
+        ),
+        el('div', 'qh-mobile-detail-crumb', [
+          el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, mobileDetailItem.category),
+          mobileDetailItem.rank && mobileDetailItem.rank !== '事件链'
+            ? el('span', 'qh-qbadge qh-qbadge--rank', mobileDetailItem.rank === '原版' ? '原版' : `${mobileDetailItem.rank}级`)
+            : null,
+        ]),
+      ]);
+      const detailScroll = el('div', 'qh-mobile-scroll qh-mobile-detail-scroll', [
+        renderQuestDossier(mobileDetailItem, { inPocket: false, compact: true, stickyBar: mobileStickyBar }),
+      ]);
+      return el('div', 'qh-mobile-detail-page', [
+        detailBar,
+        detailScroll,
+        mobileStickyBar,
+      ]);
+    }
+
     const mobileList = el('div', 'qh-pocket-list');
     if (filtered.length === 0) {
       mobileList.append(buildEmptyQuestNote());
@@ -1369,12 +1382,11 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       filtered.forEach((item) => {
         const key = questKeyOf(item);
         const catCls = questCatClass(item.category);
-        const expanded = ui.mobileExpandedQuestKey === key;
         const notesKey = item.notesKey || item.stableNoteId || item.id || '';
         const unreadNoteCnt = item.noteCount > 0 ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;
         const card = el(
           'div',
-          `qh-pocket-card ${catCls}${expanded ? ' is-expanded' : ''}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}`,
+          `qh-pocket-card ${catCls}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}`,
         );
 
         const headerBtn = el(
@@ -1395,39 +1407,35 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
                     unreadNoteCnt > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': '未读笔记' }) : null,
                   ])
                 : null,
-              el('span', 'qh-pocket-chevron', expanded ? '▴' : '▾'),
+              el('span', 'qh-pocket-chevron', '›', { 'aria-hidden': 'true' }),
             ]),
             el('h3', 'qh-quest-title', item.displayTitle || item.title),
-            !expanded && (item.summary || item.location)
+            (item.summary || item.location)
               ? el('div', 'qh-pocket-preview', item.summary || item.location)
               : null,
           ],
-          { type: 'button', 'aria-expanded': expanded ? 'true' : 'false' },
+          { type: 'button' },
           {
             click: () => {
-              ui.mobileExpandedQuestKey = expanded ? '__none__' : key;
+              ui.mobileExpandedQuestKey = key;
               ui.selectedQuestKey = key;
-              render();
+              ui.confirmDeleteNote = '';
+              render({ resetScroll: true });
             },
           },
         );
 
         card.append(headerBtn);
-        if (expanded) {
-          card.append(renderQuestDossier(item, { inPocket: true, compact: true, stickyBar: mobileStickyBar }));
-        }
         mobileList.append(card);
       });
     }
 
-    // 底部固定操作栏直接挂在 .qh-mobile-scroll 节点下，避免 .qh-pocket-card overflow:hidden 导致 sticky 失效
     return el('div', 'qh-mobile-scroll qh-pocket-board', [
       regionBlock,
       ...notices,
       filterBar,
       receiptsNode,
       mobileList,
-      mobileStickyBar,
     ]);
   }
 
@@ -3218,7 +3226,6 @@ app = {
     ui.noteSel = [];
     ui.noteSelQuestKey = '';
     ui.noteActionKind = '';
-    ui.expandedNoteUids = new Set();
     ui.insertedPiece = '';
     ui.confirmDeleteNote = '';
     ui.notesSeenSnapshot = null;
