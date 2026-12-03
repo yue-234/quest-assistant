@@ -10046,19 +10046,32 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.equal(clueTitle.textContent, '北坡铁角猪群抢收超长测试任务标题');
   assert.equal(clueCount.textContent, '2');
 
-  // M4：真实 pointer 拖拽仅在超阈值后调用 setPointerCapture，且拖拽结束立即点击气泡不被 260ms 窗口吞掉
+  // M4 + 手机端触屏拖拽专项回归：
+  // 1) 触屏(pointerType:'touch') 拖过阈值不转移 setPointerCapture，且子按钮冒泡的 lostpointercapture 绝不打断拖拽，位置正常更新并落盘
   let captureCount = 0;
   rootEl.setPointerCapture = () => { captureCount += 1; };
   rootEl.releasePointerCapture = () => {};
-  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 1200, clientY: 360, target: bookBtn });
-  // 短移动（未过阈值）不捕获指针；第二指重入应被忽略
-  win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 1202, clientY: 361 });
+  const beforeTouchTransform = rootEl.style.transform;
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 10, pointerType: 'touch', isPrimary: true, clientX: 1200, clientY: 360, target: bookBtn });
+  win.dispatchEvent({ type: 'pointermove', pointerId: 10, pointerType: 'touch', clientX: 1080, clientY: 320 });
+  assert.equal(captureCount, 0, '触屏拖拽不应强行向父容器转移 setPointerCapture');
+  // 模拟旧子节点冒泡的 lostpointercapture，不得误杀正在进行的触屏拖拽
+  rootEl.dispatchEvent({ type: 'lostpointercapture', pointerId: 10, target: bookBtn });
+  assert.equal(rootEl.classList.contains('is-dragging'), true, '子节点冒泡的 lostpointercapture 不得中止拖拽');
+  win.dispatchEvent({ type: 'pointermove', pointerId: 10, pointerType: 'touch', clientX: 980, clientY: 280 });
+  win.dispatchEvent({ type: 'pointerup', pointerId: 10, pointerType: 'touch', clientX: 980, clientY: 280 });
+  assert.equal(rootEl.classList.contains('is-dragging'), false);
+  assert.notEqual(rootEl.style.transform, beforeTouchTransform, '触屏拖拽松手后坐标应真实变化');
+  assert.ok(mem.get('quest_helper_fab_pos_v1'), '触屏拖拽完成后应持久化位置');
+
+  // 2) 桌面鼠标拖拽：未达阈值不捕获、次指(isPrimary:false)被忽略、超阈值捕获指针、拖拽刚结束气泡点击不被 260ms 窗口吞掉，但书本首次关联 click 被正确抑制
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 980, clientY: 280, target: bookBtn });
+  win.dispatchEvent({ type: 'pointermove', pointerId: 1, pointerType: 'mouse', clientX: 982, clientY: 281 });
   assert.equal(captureCount, 0, '未达拖拽阈值不得提前 setPointerCapture');
-  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, clientX: 100, clientY: 100, target: toggleBtn });
-  // 超过阈值开始拖拽并触发捕获
-  win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 1000, clientY: 300 });
-  assert.equal(captureCount, 1, '超过拖拽阈值后应捕获指针');
-  win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 1000, clientY: 300 });
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, pointerType: 'touch', isPrimary: false, clientX: 100, clientY: 100, target: toggleBtn });
+  win.dispatchEvent({ type: 'pointermove', pointerId: 1, pointerType: 'mouse', clientX: 780, clientY: 260 });
+  assert.equal(captureCount, 1, '桌面端超过拖拽阈值后应捕获指针');
+  win.dispatchEvent({ type: 'pointerup', pointerId: 1, pointerType: 'mouse', clientX: 780, clientY: 260 });
   // M5：中段停靠时动态写入可用最大宽度 CSS 变量
   assert.ok(rootEl.style['--qh-tray-max-w'], '应按当前坐标动态写入 --qh-tray-max-w 防越界');
   assert.ok(rootEl.style['--qh-bubble-max-w'], '应按当前坐标动态写入 --qh-bubble-max-w 防裁切');
@@ -10067,11 +10080,27 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   bubbleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.deepEqual(openedNotes[1], { questKey: 'q_harbor', notesKey: 'n_harbor' }, '拖拽后立刻点气泡不应被吞掉');
   assert.equal(bubbleBtn.hidden, true);
-
-  // 始终保留的小书本本体正常打开完整手记（过了拖拽抑制或普通点击）
+  // 拖拽后 260ms 窗口内书本首次 click 应被拦截（并消费清零窗口），随后正常点击即可打开完整手记
   bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-  // 前一步未点击书本，若处于拖拽抑制窗口内仅首次被拦截，下一拍可点开；直接验证普通点击打开
-  if (openedBook === 0) bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(openedBook, 0, '拖拽松手后的首次关联 click 应被抑制防止误开手记');
+  bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(openedBook, 1, '抑制窗口消费后正常点击书本应立即打开完整手记');
+
+  // 3) 丢 pointerup 卡态自愈：失焦 blur 与新主指针到来均能恢复可拖拽
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 30, pointerType: 'touch', isPrimary: true, clientX: 780, clientY: 260, target: bookBtn });
+  win.dispatchEvent({ type: 'pointermove', pointerId: 30, pointerType: 'touch', clientX: 720, clientY: 250 });
+  assert.equal(rootEl.classList.contains('is-dragging'), true);
+  win.dispatchEvent({ type: 'blur' });
+  assert.equal(rootEl.classList.contains('is-dragging'), false, '窗口失焦时应自动复位拖拽态');
+  // 模拟再次丢失 pointerup（未 blur），新主指针到来直接接管不永久锁死
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 31, pointerType: 'touch', isPrimary: true, clientX: 720, clientY: 250, target: bookBtn });
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 32, pointerType: 'touch', isPrimary: true, clientX: 720, clientY: 250, target: bookBtn });
+  win.dispatchEvent({ type: 'pointermove', pointerId: 32, pointerType: 'touch', clientX: 600, clientY: 240 });
+  assert.equal(rootEl.classList.contains('is-dragging'), true, '丢失 pointerup 后新主指针应自愈接管拖拽');
+  win.dispatchEvent({ type: 'pointerup', pointerId: 32, pointerType: 'touch', clientX: 600, clientY: 240 });
+  assert.equal(rootEl.classList.contains('is-dragging'), false);
+  // 消费拖拽松手后浏览器可能补发的一次关联 click
+  bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(openedBook, 1);
 
   // 原地再点同一个三角钮缩回书页并记住偏好，书本与三角耳标仍在原位，且抽屉恢复 inert
@@ -10120,9 +10149,10 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   const runtimeSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
   assert.match(runtimeSrc, /entryMode === ENTRY_MODES\.WAND && qb[\s\S]*?countAllUnreadNotes/, '魔法棒模式应保留行动笔记未读提示，悬浮条模式保持零线索红点');
-  assert.match(runtimeSrc, /isUninitializedEmptyStat\s*=/, '空壳 stat {} 不得覆写线索基线');
+  assert.match(runtimeSrc, /isUninitializedEmptyStat\s*=[\s\S]*?lastClueQuests\s*=\s*\[\];/, '切到空变量新聊天时应清空旧抽屉防跨档串显');
   assert.match(runtimeSrc, /if\s*\(allowBubble && diff\.hasChange\)/, '仅正向新回复路径才允许弹出新线索气泡');
-  assert.match(runtimeSrc, /lastNotesSnapshot\s*=\s*null;[\s\S]*?entryControl\?\.clearClueBubble\?\.\(\);/, '切聊天时应清空基线与气泡防止历史线索误弹');
+  assert.match(runtimeSrc, /onPassiveRefresh[\s\S]*?pendingAllowBubble\s*=\s*false;[\s\S]*?onSwipeRefresh[\s\S]*?pendingAllowBubble\s*=\s*false;/, '删改楼与划卡应清除残留的 pendingAllowBubble 防误弹');
+  assert.match(runtimeSrc, /lastNotesSnapshot\s*=\s*null;[\s\S]*?entryControl\?\.clearClueBubble\?\.\(\);[\s\S]*?entryControl\?\.setClueQuests\?\.\(\[\]\);/, '切聊天时应清空基线、气泡与旧抽屉');
   assert.match(runtimeSrc, /preferredQuest:\s*closeOpts\?\.lastClueQuest/, '合上手记时应将最后点击的有线索任务同步至外部快捷栏');
   assert.match(runtimeSrc, /GENERATION_STOPPED[\s\S]*?GENERATION_ENDED/, '手动停止或生成结束时应刷新已开面板');
   assert.match(panelSrc, /ui\.pendingOpenTarget\s*=\s*\{/, 'panel.open 应接收外部直达目标任务参数');
@@ -10218,6 +10248,10 @@ test('重扫防呆：null核心缺失世界时间报错阻断、生成中占位�
     assert.equal(generating(), true);
     globalThis.streamingProcessor = { isFinished: false, isStopped: true };
     assert.equal(generating(), false, 'window.streamingProcessor.isStopped=true 不得误判生成中');
+    globalThis.streamingProcessor = { isFinished: false, isAborted: true };
+    assert.equal(generating(), false, 'window.streamingProcessor.isAborted=true 不得误判生成中');
+    globalThis.streamingProcessor = { isFinished: false, abortController: { signal: { aborted: true } } };
+    assert.equal(generating(), false, '已 abort 的 abortController 不得误判生成中');
 
     // H1 回归：宿主明确复位空闲态时，残留的 isFinished:false 流对象不得覆盖为空闲死锁
     globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: false }) };

@@ -6243,10 +6243,11 @@ button.qh-qbadge--notes.is-clickable:active {
   gap: 7px;
 }
 
+.qh-quest-foot.is-confirming .qh-btn--quest-lock {
+  display: none;
+}
+
 @media (max-width: 960px) {
-  .qh-quest-foot.is-confirming .qh-btn--quest-lock {
-    display: none;
-  }
   .qh-quest-foot.is-confirming .qh-btn--quest-ignore-confirm,
   .qh-quest-foot.is-confirming .qh-btn--quest-ignore-cancel {
     padding: 0 11px;

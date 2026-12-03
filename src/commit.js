@@ -89,7 +89,14 @@ export function generating() {
       && ctx.is_send_press === false
       && parentWindow.is_send_press !== true,
     );
-    if (sp && sp.isFinished === false && sp.isStopped !== true && !hostExplicitIdle) {
+    if (
+      sp
+      && sp.isFinished === false
+      && sp.isStopped !== true
+      && sp.isAborted !== true
+      && sp.abortController?.signal?.aborted !== true
+      && !hostExplicitIdle
+    ) {
       return true;
     }
   } catch {

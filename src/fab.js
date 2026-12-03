@@ -76,6 +76,8 @@ const FAB_CSS = `
   cursor: inherit;
   color: inherit;
   overflow: visible;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 #${FAB_ID} .qh-fab-book-trigger:focus-visible {
   outline: 2px solid #ecd08b;
@@ -205,6 +207,8 @@ const FAB_CSS = `
     0 1px 0 rgba(244, 214, 152, 0.2) inset;
   color: #f6e7c4;
   font-family: "PingFang SC", "Microsoft YaHei", "Songti SC", sans-serif;
+  touch-action: none;
+  -webkit-touch-callout: none;
   transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
 }
 #${FAB_ID} .qh-fab-drawer[hidden] {
@@ -246,6 +250,8 @@ const FAB_CSS = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
   transition: background 140ms ease, color 140ms ease;
 }
 #${FAB_ID} .qh-fab-toggle:hover {
@@ -365,6 +371,8 @@ const FAB_CSS = `
   justify-content: center;
   gap: 5px;
   cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
   transition: background 140ms ease;
 }
 #${FAB_ID} .qh-fab-clue-btn:hover {
@@ -445,6 +453,8 @@ const FAB_CSS = `
   width: min(204px, var(--qh-menu-max-w, 204px));
   max-height: 216px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 4px;
   box-sizing: border-box;
   border-radius: 10px;
@@ -491,6 +501,7 @@ const FAB_CSS = `
   gap: 6px;
   text-align: left;
   cursor: pointer;
+  touch-action: pan-y;
   transition: background 120ms ease, border-color 120ms ease;
 }
 #${FAB_ID} .qh-fab-menu-item:hover {
@@ -822,7 +833,7 @@ function findActionFromNode(node, stopNode) {
   while (cur && cur !== stopNode) {
     const act = typeof cur.getAttribute === 'function' ? cur.getAttribute('data-qh-action') : null;
     if (act) return act;
-    cur = cur.parentElement;
+    cur = cur.parentElement || cur.parentNode;
   }
   return '';
 }
@@ -831,7 +842,7 @@ function isInsideNode(node, ancestor) {
   let cur = node;
   while (cur) {
     if (cur === ancestor) return true;
-    cur = cur.parentElement;
+    cur = cur.parentElement || cur.parentNode;
   }
   return false;
 }
@@ -1013,7 +1024,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const syncDockAndSpace = (x, y, b) => {
     const dockLeft = (x - b.offX) + FAB_W / 2 <= b.vw / 2;
     const dockTop = (y - b.offY) < 92;
-    const dockBottom = (b.offY + b.vh - (y + FAB_H)) < 190;
+    const dockBottom = (b.offY + b.vh - (y + FAB_H)) < 224;
     btn.classList.toggle('is-dock-left', dockLeft);
     btn.classList.toggle('is-dock-right', !dockLeft);
     btn.classList.toggle('is-dock-top', dockTop);
@@ -1265,6 +1276,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   }
 
   let pointerId = null;
+  let pointerCapturedOnBtn = false;
   let startClientX = 0;
   let startClientY = 0;
   let originX = 0;
@@ -1280,11 +1292,15 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       dragged = true;
       closeMenu();
       btn.classList.add('is-dragging');
-      // 确认进入拖拽后才捕获指针，避免短按时重定向子按钮原生 click 导致失灵
+      // 仅对非触屏或需要跨元素跟踪的场景向父容器转移捕获；触屏由浏览器隐式捕获在触发节点上，
+      // 转移捕获会在旧子节点派发冒泡的 lostpointercapture，因此必须由 gotpointercapture + target===btn 严格把关
       try {
-        btn.setPointerCapture(pointerId);
+        if (e.pointerType !== 'touch' && typeof btn.setPointerCapture === 'function') {
+          btn.setPointerCapture(pointerId);
+          pointerCapturedOnBtn = true;
+        }
       } catch {
-        /* 忽略 */
+        pointerCapturedOnBtn = false;
       }
     }
     if (!dragged) return;
@@ -1299,16 +1315,20 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     if (pointerId === null) return;
     if (e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
     const capturedId = pointerId;
+    const hadCapture = pointerCapturedOnBtn;
     win.removeEventListener('pointermove', onPointerMove);
     win.removeEventListener('pointerup', onPointerUp);
     win.removeEventListener('pointercancel', onPointerCancel);
-    try {
-      btn.releasePointerCapture(capturedId);
-    } catch {
-      /* 忽略 */
+    if (hadCapture) {
+      try {
+        btn.releasePointerCapture(capturedId);
+      } catch {
+        /* 忽略 */
+      }
     }
     const wasDragged = dragged;
     pointerId = null;
+    pointerCapturedOnBtn = false;
     dragged = false;
     btn.classList.remove('is-dragging');
 
@@ -1335,17 +1355,30 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const onPointerUp = (e) => finishDrag(e, false);
   const onPointerCancel = (e) => finishDrag(e, true);
   const onLostPointerCapture = (e) => {
-    if (dragged) finishDrag(e, true);
+    // 严格校验 e.target === btn 且确实由 btn 持有捕获，防止触屏子节点隐式捕获转移的冒泡事件误杀拖拽
+    if (!dragged || !pointerCapturedOnBtn || e.target !== btn || e.pointerId !== pointerId) return;
+    finishDrag(e, true);
+  };
+  const onWindowBlur = () => {
+    if (pointerId !== null) finishDrag(null, true);
+  };
+  const onVisibilityChange = () => {
+    if (doc.hidden && pointerId !== null) finishDrag(null, true);
   };
 
   const onPointerDown = (e) => {
-    if (pointerId !== null) return;
+    if (e.isPrimary === false) return;
     if (e.button !== undefined && e.button !== 0) return;
     const act = findActionFromNode(e.target, btn);
     if (act === 'bubble' || act === 'menu' || act === 'menu-item') {
       return;
     }
+    // 若上一轮因滑入 iframe/系统手势丢失 pointerup 导致 pointerId 残留，新主指针到来时自动自愈清理，避免永久拖不动
+    if (pointerId !== null) {
+      finishDrag(null, true);
+    }
     pointerId = e.pointerId;
+    pointerCapturedOnBtn = false;
     startClientX = e.clientX;
     startClientY = e.clientY;
     originX = curX;
@@ -1410,6 +1443,8 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   btn.addEventListener('keydown', onKeyDown);
   doc.addEventListener('pointerdown', onDocPointerDown, true);
   doc.addEventListener('keydown', onDocKeyDown);
+  doc.addEventListener('visibilitychange', onVisibilityChange);
+  win.addEventListener('blur', onWindowBlur);
   win.addEventListener('resize', onResize);
   win.visualViewport?.addEventListener('resize', onResize);
   win.visualViewport?.addEventListener('scroll', onResize);
@@ -1419,6 +1454,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       isHidden = !!hidden;
       btn.classList.toggle('is-hidden', isHidden);
       if (isHidden) {
+        if (pointerId !== null) finishDrag(null, true);
         closeMenu();
         clearClueBubble();
       }
@@ -1481,6 +1517,8 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       btn.removeEventListener('keydown', onKeyDown);
       doc.removeEventListener('pointerdown', onDocPointerDown, true);
       doc.removeEventListener('keydown', onDocKeyDown);
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+      win.removeEventListener('blur', onWindowBlur);
       win.removeEventListener('pointermove', onPointerMove);
       win.removeEventListener('pointerup', onPointerUp);
       win.removeEventListener('pointercancel', onPointerCancel);

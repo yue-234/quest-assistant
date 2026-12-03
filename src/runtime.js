@@ -397,9 +397,15 @@ export function start() {
         entryControl?.setClueQuests?.([]);
         return;
       }
-      // 切聊天或无变量楼层瞬间读到空对象 {} 时视为变量未就绪，不覆盖已有线索基线以免后续全量误弹旧线索气泡
+      // 切聊天或无变量楼层瞬间读到空对象 {} 时视为变量未就绪，不覆盖已有线索基线以免后续全量误弹旧线索气泡；
+      // 若此时刚切换聊天或尚未建基线，仍同步清空旧聊天残留的抽屉列表避免跨档串显
       const isUninitializedEmptyStat = !('事件' in stat) && !('主角' in stat) && Object.keys(stat).length === 0;
       if (isUninitializedEmptyStat) {
+        const curChatId = String(host.readChatId?.() || '');
+        if (lastNotesSnapshot === null || curChatId !== lastNotesChatId) {
+          lastClueQuests = [];
+          entryControl?.setClueQuests?.([]);
+        }
         lastUnread = false;
         entryControl?.setUnread(false);
         return;
@@ -713,14 +719,20 @@ export function start() {
     }, delay);
   };
 
+  let genDoneTimer = 0;
+
   listen(stEvents && stEvents.CHAT_CHANGED ? stEvents.CHAT_CHANGED : 'chat_id_changed', () => {
     clearTimeout(bgTimer);
+    clearTimeout(genDoneTimer);
+    genDoneTimer = 0;
     clearReplySettle();
     graceRetry = 0;
     pendingAllowBubble = false;
+    lastClueQuests = [];
     lastNotesSnapshot = null;
     lastNotesChatId = '';
     entryControl?.clearClueBubble?.();
+    entryControl?.setClueQuests?.([]);
     try {
       frame?.contentWindow?.questHelperPanel?.resetForChatChange?.();
     } catch {
@@ -748,6 +760,7 @@ export function start() {
     clearTimeout(bgTimer);
     if (clearSettle) clearReplySettle();
     graceRetry = 0;
+    pendingAllowBubble = false;
     syncEntryUnread();
     refreshOpenPanel(clearSettle ? { forceResetReceiptAttempt: true } : undefined);
     // 删改楼层后补检全部待清理项，存在时短延迟执行维护
@@ -765,6 +778,7 @@ export function start() {
     clearTimeout(bgTimer);
     clearReplySettle();
     graceRetry = 0;
+    pendingAllowBubble = false;
     syncEntryUnread();
     refreshOpenPanel({ forceResetReceiptAttempt: true });
     if (!generating()) {
@@ -782,8 +796,18 @@ export function start() {
   listen(stEvents && stEvents.MESSAGE_SWIPED ? stEvents.MESSAGE_SWIPED : 'message_swiped', onSwipeRefresh);
   listen(stEvents && stEvents.MESSAGE_EDITED ? stEvents.MESSAGE_EDITED : 'message_edited', () => onPassiveRefresh(false));
   listen(stEvents && stEvents.MESSAGE_DELETED ? stEvents.MESSAGE_DELETED : 'message_deleted', () => onPassiveRefresh(true));
-  // 手动停止或生成结束时刷新已打开面板，避免「重扫生成中…」停留在禁用态
-  const onGenerationDone = () => refreshOpenPanel();
+  // 手动停止或生成结束时立即并延后 80ms 补刷（等宿主 finally 复位 is_send_press/#mes_stop），避免「重扫生成中…」残留禁用态
+  const onGenerationDone = () => {
+    refreshOpenPanel();
+    clearTimeout(genDoneTimer);
+    genDoneTimer = setTimeout(() => {
+      genDoneTimer = 0;
+      if (stopped) return;
+      if (applyPendingSelfBoot()) return;
+      syncEntryUnread(null, { allowBubble: false });
+      refreshOpenPanel();
+    }, 80);
+  };
   listen(stEvents && stEvents.GENERATION_STOPPED ? stEvents.GENERATION_STOPPED : 'generation_stopped', onGenerationDone);
   listen(stEvents && stEvents.GENERATION_ENDED ? stEvents.GENERATION_ENDED : 'generation_ended', onGenerationDone);
 
@@ -797,6 +821,8 @@ export function start() {
     stopped = true;
     panelOpened = false;
     clearTimeout(bgTimer);
+    clearTimeout(genDoneTimer);
+    genDoneTimer = 0;
     entryControl?.destroy();
     entryControl = null;
     for (const off of stops) {
