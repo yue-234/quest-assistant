@@ -40,6 +40,7 @@ import {
   normalizeNoteStatus,
   stableQuestNoteId,
   parseTaskNotesBucket,
+  normalizeQuestDeadline,
 } from './src/state.js';
 import {
   toggleQuestIntent,
@@ -1879,7 +1880,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   });
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
-  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜数小时~7 天｜全栏原等级｜收益 2 栏）/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限，至多 1 条限时｜全栏原等级｜收益 2 栏）/);
   assert.match(initOut, /剧情任务（6 栏：第 1 栏核心仅 B 级及以上圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
@@ -5485,7 +5486,7 @@ test('前端手记配置与牛皮书悬浮入口：motionPref、mountFab 丝带�
   const panelViewsJs = fs.readFileSync(path.join(__dirname, 'src/panelViews.js'), 'utf8');
   assert.doesNotMatch(panelCss, /url\(\s*['"]?https?:/i, 'panel.css 不得依赖外部图片 URL');
   assert.doesNotMatch(panelCss, /qh-qbadge--race|transform-style:\s*preserve-3d/i);
-  assert.match(panelCss, /perspective:\s*1200px/);
+  assert.match(panelCss, /perspective\(1200px\)/);
   assert.match(panelCss, /max-height:\s*540px.*orientation:\s*landscape/s);
   assert.doesNotMatch(panelJs, /isRace|⚡\s*多方竞速|⚡竞速/);
   assert.doesNotMatch(`${panelCss}\n${panelJs}\n${panelViewsJs}`, /UNNCore|unn-core-studio|unn-core-fab/);
@@ -7142,7 +7143,7 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   const idlePlot = renderEjs(idleStat, { source: plotSrc });
   const idleUpd = renderEjs(idleStat, { source: updateSrc });
   assert.doesNotMatch(idlePlot, /门槛前置告知:/);
-  assert.doesNotMatch(idleUpd, /跨地进入新阶段时/);
+  assert.doesNotMatch(idleUpd, /跨地进入新阶段更新/);
   const idleUpdLen = idleUpd.replace(/\r/g, '').length;
   assert.ok(idleUpdLen < 2900, `闲置 update（见闻开放态）长度应保持 <2900，当前 ${idleUpdLen}`);
   const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
@@ -7189,7 +7190,7 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.match(activePlot, /跨城多方动态博弈/);
   assert.match(activePlot, /动态刷新/);
   assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
-  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段时，可用 `replace` 同步刷新该条的 `时限` 与单个当前 `地点`/);
+  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`\/`本地主线` 进入明确截止节点补写\/刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新/);
   assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
   assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
   assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
@@ -8874,7 +8875,7 @@ test('行动笔记第 3 步：4 种固定句式、来源便签 DOM、已推翻�
   assert.match(panelCssSrc, /\.qh-notes-sticky-bar[\s\S]*?position:\s*sticky/, '底部操作栏需使用 sticky 固定');
   assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s*\.qh-note-old-claim/, '暗色主题需完整覆盖行动笔记样式');
   assert.match(panelJsSrc, /qh-mobile-detail-page[\s\S]*?mobileStickyBar/, '移动端行动条必须直接置于独立二级详情页 .qh-mobile-detail-page 下固定在底端');
-  assert.match(panelJsSrc, /qh-page-sheet qh-page-right[\s\S]*?pcStickyBar/, 'PC 端粘底栏必须置于 .qh-page-right 直接子节点上');
+  assert.match(panelJsSrc, /qh-page-sheet qh-page-right[\s\S]*?rightPage\.append\(contentNode,\s*stickyBar\)/, 'PC 端粘底栏必须置于 .qh-page-right 直接子节点上');
   assert.match(panelJsSrc, /detailPane\.hidden\s*=\s*nextTab\s*!==\s*'detail'/, '双页签必须用 hidden 原地切换，不整页重绘');
 });
 
@@ -9614,7 +9615,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
 
     // 7) 双层审查修复回归：[hidden] 兜底、暗色信封变量、安全区、手机状态重置与离线版防劫持
     assert.match(panelCssSrc, /\.qh \[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, '顶层 .qh [hidden] 规则必须覆盖 display:flex/inline-flex，防手机双返回栏与顶栏空圆点');
-    assert.match(panelCssSrc, /\.qh-mobile-detail-scroll\s*\{[\s\S]*?env\(safe-area-inset-bottom,\s*0px\)/, '手机端委托二级详情页滚动区须保留底部安全区 padding');
+    assert.match(panelCssSrc, /\.qh-mobile-detail-scroll\s+\.qh-dossier-footer\s*\{[\s\S]*?env\(safe-area-inset-bottom,\s*0px\)/, '手机端委托二级详情页固定底栏须保留底部安全区 padding');
     assert.doesNotMatch(panelCssSrc, /--qh-gold-deep/, '不得引用未定义的 --qh-gold-deep 变量');
     const darkRedChipIdx = panelCssSrc.indexOf('.qh[data-theme="dark"] .qh-trait-chip.is-red {');
     const darkActiveChipIdx = panelCssSrc.indexOf('.qh[data-theme="dark"] .qh-trait-chip.is-active {');
@@ -9628,6 +9629,105 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(runtimeJsSrc, /isOfflineBundle\s*=\s*Boolean\([^)]*__QuestHelperOfflineBundle/, 'runtime 必须识别 __QuestHelperOfflineBundle 跳过离线版联网覆盖');
     assert.match(panelJsSrc, /if \(ui\.mobileExpandedQuestKey && !filtered\.some/, '手机端 mobileExpandedQuestKey 校验必须对齐当前筛选列表 filtered');
     assert.match(panelJsSrc, /ui\.mobileExpandedQuestKey\s*=\s*'';\s*\r?\n\s*ui\.questSubTab\[mobileQKey\]\s*=\s*'detail';/, '手机端返回委托列表时应同步归位行动笔记子页状态');
+
+    // 8) 详情底栏固定吸底 + 去高危 GPU 滤镜/常驻 perspective + PC 原地切任务仅刷新右页 + 时限占位词清洗与三档色阶
+    assert.match(panelCssSrc, /\.qh-page-right\.has-dossier[\s\S]*?overflow:\s*hidden;/, 'PC 卷宗右页应采用 flex 固定底栏布局');
+    assert.match(panelCssSrc, /\.qh-dossier-detail-scroll\s*\{[\s\S]*?overflow-y:\s*auto;/, '详情正文应置于独立滚区防止底栏随内容漂移');
+    assert.match(panelCssSrc, /\.qh-btn--quest-accept\s*\{[\s\S]*?flex:\s*1 1 auto;/, 'PC 与手机端接取委托主按钮均应拉满弹性宽度');
+    assert.doesNotMatch(panelCssSrc, /qh-parchment-grain|mix-blend-mode/, '不得在 .qh-body 上叠加实时 SVG feTurbulence 滤镜或 mix-blend-mode，避免 iframe 合成层丢绘空白');
+    assert.doesNotMatch(panelViewsSrc, /qh-parchment-grain|feTurbulence/, '已移除的实时噪点 SVG filter 不得残留在外壳 defs 中');
+    assert.doesNotMatch(panelCssSrc, /\.qh\s*\{[^}]*perspective:/, '根容器 .qh 不得常驻 3D perspective');
+    assert.doesNotMatch(panelCssSrc, /\.qh-spread\s*\{[^}]*perspective:/, '双页容器 .qh-spread 不得常驻 3D perspective');
+    assert.match(panelJsSrc, /const selectPcQuest = \(targetItem\) => \{[\s\S]*?cancelOpen\(\);[\s\S]*?mountRightPage\(targetItem, \{ resetScroll: true \}\);/, 'PC 点击左页卡片应原地切换高亮并仅刷新右页且归零滚动');
+    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-soon[\s\S]*?\.qh-qbadge--deadline\.is-calm/, '时限徽章须提供 urgent / soon / calm 三档色阶');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-soon/, '暗色主题须覆盖三档时限徽章色阶');
+
+    // 时限占位词清洗与剩余天数计算
+    assert.deepEqual(normalizeQuestDeadline('无', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
+    assert.deepEqual(normalizeQuestDeadline('长期有效', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
+    assert.deepEqual(normalizeQuestDeadline('不限', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
+    assert.deepEqual(normalizeQuestDeadline('—', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
+    assert.deepEqual(normalizeQuestDeadline('复兴纪元488年-04月-11日', '复兴纪元488年-4月-12日'), { deadline: '复兴纪元488年-04月-11日', daysLeft: -1 });
+    assert.deepEqual(normalizeQuestDeadline('复兴纪元488年-04月-12日', '复兴纪元488年-4月-12日'), { deadline: '复兴纪元488年-04月-12日', daysLeft: 0 });
+    assert.deepEqual(normalizeQuestDeadline('至复兴纪元488年-4月-16日', '复兴纪元488年-4月-12日'), { deadline: '至复兴纪元488年-4月-16日', daysLeft: 4 });
+    assert.deepEqual(normalizeQuestDeadline('发车前', '复兴纪元488年-4月-12日'), { deadline: '发车前', daysLeft: null });
+
+    const dlState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          列表: [
+            { id: 'q_herb', 类别: '支线任务', 等级: 'D', 标题: '缓丘采药', 时限: '长期', 摘要: '常驻采药委托' },
+            { id: 'q_escort', 类别: '本地主线', 等级: 'C', 标题: '商队护送', 时限: '复兴纪元488年-4月-14日', 摘要: '后日启程护送' },
+          ],
+        },
+      },
+    }).questBoard;
+    const herbItem = dlState.items.find((x) => x.id === 'q_herb');
+    const escortItem = dlState.items.find((x) => x.id === 'q_escort');
+    assert.equal(herbItem.deadline, '', '占位词时限应清洗为空字符串');
+    assert.equal(herbItem.deadlineDaysLeft, null);
+    assert.equal(escortItem.deadline, '复兴纪元488年-4月-14日');
+    assert.equal(escortItem.deadlineDaysLeft, 2);
+
+    // 9) 世界书任务时限分级与 EJS 预计算契约校验
+    const wbSrc = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
+    assert.match(wbSrc, /tag:\s*'多方竞速'[\s\S]*?deadlinePolicy:\s*'required'/, '多方竞速骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /tag:\s*'护送破局'[\s\S]*?deadlinePolicy:\s*'required'/, '护送破局骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /tag:\s*'防线共建'[\s\S]*?deadlinePolicy:\s*'required'/, '防线共建骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /tag:\s*'错案翻查'[\s\S]*?deadlinePolicy:\s*'none'/, '错案翻查骨架须标为 none 默认无时限');
+    assert.match(wbSrc, /const _recDeadlineHint = \(c\) => \{[\s\S]*?'｜限时'/, 'EJS 推荐组合应为必限时骨架/择时取舍内联附带「｜限时」标记');
+    assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?直接省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
+    assert.match(wbSrc, /按已有键 `replace`、缺失键 `insert` 同步更新/, '中途补写/刷新时限须区分缺失键 insert 与已有键 replace');
+    assert.match(wbSrc, /支线任务（[^）]*默认不设时限，至多 1 条限时/, '支线任务须默认不设时限且至多 1 条限时');
+    assert.doesNotMatch(wbSrc, /支线任务（[^）]*数小时~7 天/, '支线任务不得再强制要求数小时~7 天时限');
+
+    // EJS 运行时强断言：验证推荐组合内联「｜限时」按骨架策略与择时取舍精确触发，且占位词时限不回喂
+    let seenRequired = 0;
+    let seenNonRequired = 0;
+    for (let i = 1; i <= 20; i += 1) {
+      const genOut = renderEjs({
+        世界: { 地点: `测试城${i}`, 时间: `复兴纪元488年-4月-${(i % 28) + 1}日` },
+        事件: {},
+      });
+      const recLineMatch = genOut.match(/骨架与词条:([^\n]+)/);
+      assert.ok(recLineMatch, 'init 生成轮应输出骨架与词条推荐行');
+      const recLine = recLineMatch[1].replace(/（如果推荐组合[\s\S]*$/, '');
+      const sections = recLine.split(/｜本轮本地主线推荐[^：]*：/);
+      const combos = sections.flatMap((sec) => sec.replace(/^[\s\S]*?本轮剧情推荐：/, '').split(/；(?=【)/).map((s) => s.trim()).filter(Boolean));
+      for (const combo of combos) {
+        const skMatch = combo.match(/^【([^】]+)】/);
+        if (!skMatch) continue;
+        const skTag = skMatch[1];
+        const mustDl = ['多方竞速', '护送破局', '防线共建'].includes(skTag) || combo.includes('[择时取舍]');
+        if (mustDl) {
+          seenRequired += 1;
+          assert.ok(combo.includes('｜限时'), `必限时组合应内联附带「｜限时」：${combo}`);
+        } else {
+          seenNonRequired += 1;
+          assert.ok(!combo.includes('｜限时'), `非必限时组合不应附带「｜限时」：${combo}`);
+        }
+      }
+    }
+    assert.ok(seenRequired > 0 && seenNonRequired > 0, '20 轮采样应同时覆盖必限时与非必限时推荐组合');
+
+    const placeholderMaintainOut = renderEjs({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+      任务列表: { '缓丘采药': { 状态: '进行中', 进展: '[4月-12日] 刚出发。' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-12日',
+          列表: [
+            { id: 'q_p1', 类别: '支线任务', 等级: 'D', 标题: '缓丘采药', 时限: '长期', 预期收益: ['银币 ×20', '药包 ×1'] },
+          ],
+        },
+      },
+    });
+    assert.doesNotMatch(placeholderMaintainOut, /时限\s*长期/, 'EJS 须清洗占位词时限，不得回喂「时限 长期」');
   } finally {
     globalThis.document = prevDoc;
   }

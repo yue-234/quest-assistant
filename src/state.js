@@ -1511,6 +1511,28 @@ function parseUntilOrdinal(untilRaw, curInfo) {
   return null;
 }
 
+const DEADLINE_PLACEHOLDER_RE = /^(?:无|不限|无期限|无限期|无时限|长期|长期有效|暂无|永久|常驻|待定|未定|视情况|无截止|不设限|none|n\/a|null|undefined|[-—–~～/\\·•]+)$/i;
+
+/** 清洗任务时限并基于当前世界日派生剩余天数（占位词如「无/不限/长期」归一化为空）。 */
+export function normalizeQuestDeadline(raw, currentDay = '') {
+  const cleaned = safeStr(raw).replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+  if (!cleaned || DEADLINE_PLACEHOLDER_RE.test(cleaned)) {
+    return { deadline: '', daysLeft: null };
+  }
+  let daysLeft = null;
+  if (currentDay) {
+    const curInfo = parseYmdInfo(currentDay);
+    if (curInfo) {
+      const stripped = cleaned.replace(/^(?:截止至|截止|截至|至)\s*/, '').replace(/\s*(?:前|之前|以前|为止|截止)$/, '').trim();
+      const ord = parseUntilOrdinal(stripped || cleaned, curInfo);
+      if (ord !== null) {
+        daysLeft = ord - curInfo.ord;
+      }
+    }
+  }
+  return { deadline: cleaned, daysLeft };
+}
+
 /** 解析单条区域/世界词条，支持「[绿/黄/红][至到期日]【短标签】正文」（前缀顺序任意）、无色阶与旧纯文本兼容格式。 */
 export function parseAftermathEntry(raw, currentDay = '') {
   if (typeof raw !== 'string') {
@@ -1720,7 +1742,9 @@ export function questBoardState(stat, current = {}) {
       const wayInfo = normalizeQuestWay(r['方式']);
       const location = safeStr(r['地点'] || boardRegionName || region.name).trim();
       const guide = safeStr(r['引导'] || r['切入'] || r['接取方式']).trim();
-      const deadline = safeStr(r['时限']).trim();
+      const deadlineInfo = normalizeQuestDeadline(r['时限'], currentDay);
+      const deadline = deadlineInfo.deadline;
+      const deadlineDaysLeft = deadlineInfo.daysLeft;
       const summary = safeStr(r['摘要']).trim();
       const channelInfo = classifyQuestChannel(r['方式'], guide, summary);
       const boardProgressRaw = safeStr(r['进展'] || r['动态'] || r['最新进展']).trim();
@@ -1810,6 +1834,7 @@ export function questBoardState(stat, current = {}) {
         guide,
         location,
         deadline,
+        deadlineDaysLeft,
         summary,
         progress,
         updatedDay: itemUpdatedDay,
@@ -1872,6 +1897,7 @@ export function questBoardState(stat, current = {}) {
         guide: f.goal,
         location: '',
         deadline: '',
+        deadlineDaysLeft: null,
         summary: f.detail,
         progress: f.progress,
         updatedDay: '',
@@ -1939,6 +1965,7 @@ export function questBoardState(stat, current = {}) {
         guide: mainEventStage || '进行中',
         location: '',
         deadline: '',
+        deadlineDaysLeft: null,
         summary: '当前正在进行的主线事件链，剧情推进、判定与收获以原事件链为准。',
         progress: mainEventStage ? `当前阶段：${mainEventStage}` : '',
         updatedDay: '',
@@ -2116,6 +2143,7 @@ export function questBoardState(stat, current = {}) {
           guide: hookGuide || hookStage || '进行中',
           location: hookLoc,
           deadline: hookDeadline,
+          deadlineDaysLeft: null,
           summary: hookSummary || '当前正在进行的独立事件链，剧情推进、判定与收获以原事件链为准。',
           progress: hookStage ? `当前阶段：${hookStage}` : '',
           updatedDay: '',

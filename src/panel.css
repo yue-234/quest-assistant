@@ -90,7 +90,6 @@ body {
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  perspective: 1400px;
 }
 
 .qh.qh-open {
@@ -533,7 +532,6 @@ body {
   width: 100%;
   height: 100%;
   background: var(--qh-paper);
-  perspective: 1200px;
 }
 
 .qh-spread--lore,
@@ -1529,10 +1527,23 @@ body {
   font-weight: 600;
 }
 
-.qh-meta-slip.is-deadline {
-  background: rgba(169, 50, 38, 0.08);
-  border-color: rgba(169, 50, 38, 0.28);
+.qh-meta-slip.is-deadline,
+.qh-meta-slip.is-deadline.is-urgent {
+  background: rgba(169, 50, 38, 0.1);
+  border-color: rgba(169, 50, 38, 0.34);
   color: #8f261b;
+}
+
+.qh-meta-slip.is-deadline.is-soon {
+  background: rgba(179, 113, 26, 0.13);
+  border-color: rgba(179, 113, 26, 0.38);
+  color: #854e0a;
+}
+
+.qh-meta-slip.is-deadline.is-calm {
+  background: rgba(139, 96, 36, 0.1);
+  border-color: rgba(139, 96, 36, 0.28);
+  color: var(--qh-ink-sub);
 }
 
 .qh-meta-slip.is-channel-public {
@@ -4170,10 +4181,23 @@ html[data-qh-theme="dark"] {
   border-color: rgba(201, 157, 86, 0.24);
 }
 
-.qh[data-theme="dark"] .qh-meta-slip.is-deadline {
-  background: rgba(227, 113, 98, 0.15);
-  border-color: rgba(227, 113, 98, 0.36);
+.qh[data-theme="dark"] .qh-meta-slip.is-deadline,
+.qh[data-theme="dark"] .qh-meta-slip.is-deadline.is-urgent {
+  background: rgba(227, 113, 98, 0.16);
+  border-color: rgba(227, 113, 98, 0.4);
   color: #f59c90;
+}
+
+.qh[data-theme="dark"] .qh-meta-slip.is-deadline.is-soon {
+  background: rgba(226, 164, 76, 0.16);
+  border-color: rgba(226, 164, 76, 0.4);
+  color: #f0c47a;
+}
+
+.qh[data-theme="dark"] .qh-meta-slip.is-deadline.is-calm {
+  background: rgba(186, 162, 130, 0.14);
+  border-color: rgba(186, 162, 130, 0.32);
+  color: #d0c0aa;
 }
 
 .qh[data-theme="dark"] .qh-meta-slip.is-channel-public {
@@ -5516,7 +5540,45 @@ html[data-qh-theme="dark"] {
 .qh-mobile-detail-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.qh-mobile-detail-scroll > .qh-dossier {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-pane--detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 0;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-detail-scroll {
+  padding: 10px 12px 14px;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-footer {
+  margin-top: 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(250, 244, 231, 0.96);
+  border-top: 1px solid rgba(139, 96, 36, 0.24);
+  box-shadow: 0 -4px 14px rgba(58, 36, 23, 0.1);
+}
+
+.qh-mobile-detail-scroll.is-notes-mode .qh-dossier-pane--notes {
+  padding: 10px 12px 0;
 }
 
 .qh-mobile-detail-page > .qh-notes-sticky-bar {
@@ -5560,6 +5622,12 @@ html[data-qh-theme="dark"] {
   box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.52);
 }
 
+.qh[data-theme="dark"] .qh-mobile-detail-scroll .qh-dossier-footer {
+  background: rgba(31, 26, 21, 0.96);
+  border-top-color: rgba(201, 157, 86, 0.26);
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.44);
+}
+
 
 /* ===========================================================================
  * 冒险手记视觉升级层（复古牛皮包角 · 缝线页签 · 无问号三态信封 · 回形针笔记卡 · 城邦红绿灯）
@@ -5573,31 +5641,8 @@ html[data-qh-theme="dark"] {
   pointer-events: none;
 }
 
-/* 羊皮纸极淡内联 SVG 颗粒滤镜（轻盈不发灰） */
 .qh-body {
   position: relative;
-}
-
-.qh-body::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  opacity: 0.11;
-  filter: url(#qh-parchment-grain);
-  background: #d8be90;
-  mix-blend-mode: multiply;
-}
-
-.qh[data-theme="dark"] .qh-body::before {
-  opacity: 0.08;
-  mix-blend-mode: soft-light;
-}
-
-.qh-body > * {
-  position: relative;
-  z-index: 2;
 }
 
 /* 1. 驻地大标题抬头 + 罗盘水印 */
@@ -5740,10 +5785,42 @@ html[data-qh-theme="dark"] {
   border-color: var(--qh-teal-deep);
 }
 
-.qh-qbadge--deadline {
+.qh-qbadge--deadline,
+.qh-qbadge--deadline.is-urgent {
   background: var(--qh-crimson-soft);
   color: var(--qh-crimson);
-  border-color: rgba(157, 48, 36, 0.3);
+  border-color: rgba(157, 48, 36, 0.34);
+}
+
+.qh-qbadge--deadline.is-soon {
+  background: var(--qh-amber-soft);
+  color: #854e0a;
+  border-color: rgba(179, 113, 26, 0.38);
+}
+
+.qh-qbadge--deadline.is-calm {
+  background: rgba(139, 96, 36, 0.11);
+  color: var(--qh-ink-sub);
+  border-color: rgba(139, 96, 36, 0.28);
+}
+
+.qh[data-theme="dark"] .qh-qbadge--deadline,
+.qh[data-theme="dark"] .qh-qbadge--deadline.is-urgent {
+  background: rgba(227, 113, 98, 0.18);
+  color: #f59c90;
+  border-color: rgba(227, 113, 98, 0.42);
+}
+
+.qh[data-theme="dark"] .qh-qbadge--deadline.is-soon {
+  background: rgba(226, 164, 76, 0.18);
+  color: #f0c47a;
+  border-color: rgba(226, 164, 76, 0.42);
+}
+
+.qh[data-theme="dark"] .qh-qbadge--deadline.is-calm {
+  background: rgba(186, 162, 130, 0.16);
+  color: #d0c0aa;
+  border-color: rgba(186, 162, 130, 0.32);
 }
 
 /* 3. 右页卷宗头 + PC 固定尺寸回形针叠放「行动笔记」入口按钮 + 紧凑分隔线 + 切入指引基线对齐 */
@@ -5941,12 +6018,13 @@ html[data-qh-theme="dark"] {
   line-height: 1.2;
 }
 
-/* 行动笔记二级页：顶部返回栏定死 + 中间便签独立滚动 + 底部操作框恒定吸底不漂浮 */
+/* 委托卷宗详情页 & 行动笔记二级页：上方正文独立滚动 + 底部操作栏恒定吸底不漂浮 */
+.qh-page-right.has-dossier,
 .qh-page-right.is-notes-mode {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: 12px;
+  padding-bottom: 14px;
 }
 
 .qh-mobile-detail-scroll.is-notes-mode {
@@ -5956,6 +6034,7 @@ html[data-qh-theme="dark"] {
   padding-bottom: 0;
 }
 
+.qh-page-right.has-dossier > .qh-dossier,
 .qh-page-right.is-notes-mode > .qh-dossier,
 .qh-mobile-detail-scroll.is-notes-mode > .qh-dossier {
   flex: 1 1 auto;
@@ -5963,8 +6042,11 @@ html[data-qh-theme="dark"] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 0;
+  gap: 0;
 }
 
+.qh-page-right.has-dossier .qh-dossier-pane--detail,
 .qh-page-right.is-notes-mode .qh-dossier-pane--notes,
 .qh-mobile-detail-scroll.is-notes-mode .qh-dossier-pane--notes {
   flex: 1 1 auto;
@@ -5972,6 +6054,42 @@ html[data-qh-theme="dark"] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  gap: 0;
+}
+
+.qh-dossier-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 96, 36, 0.34) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 2px 4px 12px 2px;
+}
+
+.qh-dossier-detail-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.qh-dossier-detail-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 96, 36, 0.3);
+  border-radius: 999px;
+}
+
+.qh-dossier-footer {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(118, 80, 42, 0.22);
+  overflow: visible;
+}
+
+.qh[data-theme="dark"] .qh-dossier-footer {
+  border-top-color: rgba(214, 178, 122, 0.24);
 }
 
 .qh-notes-board-head {
@@ -6031,15 +6149,35 @@ html[data-qh-theme="dark"] {
   line-height: 1.6;
 }
 
-/* 接取委托按钮唯一红色火漆印 */
+/* 底部固定操作栏：主按钮拉满全宽 + 唯一红色火漆印，次按钮等高稳排一行 */
+.qh-quest-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding-top: 0;
+}
+
 .qh-btn--quest-accept {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 40px;
-  padding: 0 18px 0 44px;
+  margin-left: 5px;
+  padding: 0 20px 0 46px;
   border-radius: 6px;
   font-size: 14px;
   letter-spacing: 0.06em;
+  justify-content: center;
   overflow: visible;
+}
+
+.qh-btn--quest-lock,
+.qh-btn--quest-ignore {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 15px;
+  justify-content: center;
 }
 
 .qh-accept-seal {

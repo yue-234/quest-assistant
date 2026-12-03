@@ -88,7 +88,7 @@ export function createMetalCornerSvg() {
   return '<svg viewBox="0 0 76 76" aria-hidden="true"><use href="#qh-book-corner-metal"/></svg>';
 }
 
-/** 面板外壳共享 SVG 滤镜与金属渐变符号定义（纸纹颗粒 + 锻铜包角）。 */
+/** 面板外壳共享金属渐变符号定义（锻铜包角）。 */
 export function createShellSvgDefs() {
   const wrap = document.createElement('div');
   wrap.className = 'qh-svg-defs';
@@ -96,10 +96,6 @@ export function createShellSvgDefs() {
   wrap.innerHTML =
     '<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">' +
     '<defs>' +
-    '<filter id="qh-parchment-grain" x="0%" y="0%" width="100%" height="100%">' +
-    '<feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="11" stitchTiles="stitch" result="noise"/>' +
-    '<feColorMatrix type="matrix" values="0.35 0 0 0 0.45 0 0.30 0 0 0.36 0 0 0.22 0 0.24 0 0 0 0.38 0" in="noise"/>' +
-    '</filter>' +
     '<linearGradient id="qhMetalCornerGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
     '<stop offset="0%" stop-color="#f2e2bf"/>' +
     '<stop offset="28%" stop-color="#bda074"/>' +
