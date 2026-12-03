@@ -1,5 +1,5 @@
 // 独立任务助手悬浮本（48×58 微缩立式牛皮冒险手记）
-// 纯内联 SVG + CSS 绘制缝线书脊、暖米书页厚度、黄铜指南针星芒扣与仅在未读时点亮的醒目红点脉冲。
+// 纯内联 SVG + CSS 绘制缝线书脊、暖米书页厚度、黄铜指南针星芒扣与仅在未读时点亮的静态高对比红点。
 // 支持自由拖拽、弱磁吸（SNAP_DISTANCE = 28）、按 xRatio/yRatio 记忆位置、visualViewport 安全边界与省电休眠。
 
 const FAB_ID = 'quest-helper-fab';
@@ -194,16 +194,6 @@ const FAB_CSS = `
   transform: scale(0.4);
   transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-#${FAB_ID} .qh-fab-unread-dot::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 2px solid rgba(244, 72, 54, 0.78);
-  opacity: 0;
-  transform: scale(0.85);
-  pointer-events: none;
-}
 #${FAB_ID}.has-unread .qh-fab-unread-dot {
   opacity: 1;
   transform: scale(1);
@@ -216,49 +206,17 @@ const FAB_CSS = `
     1px 1px 0 rgba(244, 214, 152, 0.26) inset,
     -2px 0 3px rgba(12, 6, 3, 0.45) inset;
 }
-#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-unread-dot {
-  animation: qh-fab-dot-breathe 2s ease-in-out infinite;
-}
-#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-unread-dot::after {
-  animation: qh-fab-dot-ping 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-@keyframes qh-fab-dot-breathe {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow:
-      0 0 0 1px rgba(42, 16, 10, 0.55),
-      0 0 7px rgba(244, 72, 54, 0.75);
-  }
-  50% {
-    transform: scale(1.12);
-    box-shadow:
-      0 0 0 1px rgba(42, 16, 10, 0.55),
-      0 0 12px rgba(255, 112, 86, 0.96);
-  }
-}
-@keyframes qh-fab-dot-ping {
-  0% { opacity: 0.85; transform: scale(0.9); }
-  75%, 100% { opacity: 0; transform: scale(2.15); }
-}
 @media (prefers-reduced-motion: reduce) {
   #${FAB_ID},
   #${FAB_ID} .qh-fab-book,
   #${FAB_ID} .qh-fab-unread-dot {
     transition: none;
   }
-  #${FAB_ID}.has-unread .qh-fab-unread-dot,
-  #${FAB_ID}.has-unread .qh-fab-unread-dot::after {
-    animation: none;
-  }
 }
 #${FAB_ID}.is-no-motion,
 #${FAB_ID}.is-no-motion .qh-fab-book,
 #${FAB_ID}.is-no-motion .qh-fab-unread-dot {
   transition: none !important;
-}
-#${FAB_ID}.is-no-motion .qh-fab-unread-dot,
-#${FAB_ID}.is-no-motion .qh-fab-unread-dot::after {
-  animation: none !important;
 }
 `;
 
