@@ -405,9 +405,46 @@ export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worl
   };
 }
 
+/** 根目录拼装世界书整编文件的首行防误改提示注释。 */
+export const WORLDBOOK_AUTOGEN_BANNER =
+  '<%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>';
+const WORLDBOOK_AUTOGEN_BANNER_RE =
+  /^<%#\s*\[自动生成\][^\r\n]*由\s*worldbook\/\*[^\r\n]*-%>\r?\n/;
+
+/** 剥除根目录拼装产物首行的自动生成警告注释，保持导出双条目 JSON 正文纯净且与分片正文一致。 */
+export function stripWorldbookAutogenBanner(ejsContent) {
+  return String(ejsContent ?? '').replace(WORLDBOOK_AUTOGEN_BANNER_RE, '');
+}
+
+/** 按数字前缀顺序读取 `worldbook/` 分片并拼装完整世界书 EJS 源码。 */
+export function assembleWorldbookSource({
+  worldbookDir = path.join(__dirname, 'worldbook'),
+  includeBanner = true,
+  eol = '\r\n',
+} = {}) {
+  if (!fs.existsSync(worldbookDir)) {
+    throw new Error(`未找到世界书分片目录：${worldbookDir}`);
+  }
+  const partNames = fs
+    .readdirSync(worldbookDir)
+    .filter((name) => /^\d{2}-.+\.(?:ejs|js)$/i.test(name))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (!partNames.length) {
+    throw new Error(`世界书分片目录为空：${worldbookDir}`);
+  }
+  const body = partNames
+    .map((name) => {
+      const raw = fs.readFileSync(path.join(worldbookDir, name), 'utf8').replace(/\r\n/g, '\n');
+      return raw.endsWith('\n') ? raw : `${raw}\n`;
+    })
+    .join('');
+  const combined = includeBanner ? `${WORLDBOOK_AUTOGEN_BANNER}\n${body}` : body;
+  return eol === '\r\n' ? combined.replace(/\n/g, '\r\n') : combined;
+}
+
 /** 从单一 EJS 源码导出双条目标准酒馆世界书 JSON（剧情引导 + 变量更新，统一使用 [mvu_plot] 供主模型注入）。 */
 export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
-  const normalized = String(ejsContent ?? '').replace(/\r\n/g, '\n');
+  const normalized = stripWorldbookAutogenBanner(String(ejsContent ?? '').replace(/\r\n/g, '\n'));
   const roleConstRe = /const\s+_wbRole\s*=\s*['"]all['"]\s*;/;
   const roleMetaRe = /\/\/\s*@role\s+all\b/;
   if (!roleConstRe.test(normalized) || !roleMetaRe.test(normalized)) {
@@ -515,7 +552,8 @@ export async function build() {
   const offlineScriptJson = buildOfflineScriptJson(finalCode, SCRIPT_VERSION, WORLDBOOK_VERSION);
   const offlineScriptJsonText = JSON.stringify(offlineScriptJson);
 
-  const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
+  const outWorldbookEjsFile = path.join(__dirname, '任务助手-世界书.ejs');
+  const ejsContent = assembleWorldbookSource();
   const worldbookJson = buildWorldbookJson(ejsContent, WORLDBOOK_VERSION);
   const worldbookJsonText = JSON.stringify(worldbookJson);
   const targetWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
@@ -523,6 +561,8 @@ export async function build() {
   // 4. 全部校验通过后再统一写盘并清理历史交付物
   fs.mkdirSync(path.dirname(outDistFile), { recursive: true });
   fs.writeFileSync(outDistFile, finalCode, 'utf8');
+
+  fs.writeFileSync(outWorldbookEjsFile, ejsContent, 'utf8');
 
   const outScriptJsonFile = path.join(__dirname, targetScriptName);
   fs.writeFileSync(outScriptJsonFile, scriptJsonText, 'utf8');

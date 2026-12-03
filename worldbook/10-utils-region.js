@@ -1,0 +1,313 @@
+const _int = (v) => { const m = String(v ?? '').replace(/[,，]/g, '').match(/-?\d+/); return m ? Number(m[0]) : 0; };
+const _obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+const _txt = (v) => (typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
+const _escPtr = (s) => _txt(s).replace(/~/g, '~0').replace(/\//g, '~1');
+const _isNullCore = typeof destinyImmersiveMode === 'function'
+  ? !!destinyImmersiveMode()
+  : _txt(typeof getvar === 'function' ? getvar('系统核心', { scope: 'local', defaults: '' }) : '').trim() === 'null核心';
+
+let _sd = typeof getvar === 'function' ? getvar('stat_data', { defaults: {} }) : {};
+if (typeof _sd === 'string') { try { _sd = JSON.parse(_sd); } catch (e) { _sd = {}; } }
+if (!_sd || typeof _sd !== 'object') _sd = {};
+
+const _chatList = (() => {
+  try {
+    if (typeof SillyTavern !== 'object' || !SillyTavern) return [];
+    const ctx = typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
+    if (ctx && Array.isArray(ctx.chat)) return ctx.chat;
+    if (Array.isArray(SillyTavern.chat)) return SillyTavern.chat;
+    return [];
+  } catch (e) { return []; }
+})();
+const _nonSysMsgs = _chatList.filter((m) => m && !m.is_system);
+const _msgCount = _nonSysMsgs.length;
+const _lastId = (typeof lastUserMessageId === 'number' && lastUserMessageId >= 0)
+  ? lastUserMessageId
+  : (_chatList.length > 0 ? _chatList.length - 1 : -1);
+
+const _player = _obj(_sd['主角']);
+const _world = _obj(_sd['世界']);
+
+const _normalizeDay = (raw) => {
+  const s = _txt(raw).trim();
+  if (!s) return '';
+  const ymd = s.match(/^(.*?)(\d+)\s*年.*?(\d{1,2})\s*月.*?(\d{1,2})\s*日/);
+  if (ymd) {
+    const era = (ymd[1] || '').replace(/[\s-]+$/g, '');
+    return `${era}${Number(ymd[2])}年-${Number(ymd[3])}月-${Number(ymd[4])}日`;
+  }
+  const md = s.match(/^(.*?)(\d{1,2})\s*月.*?(\d{1,2})\s*日/);
+  if (md) {
+    const prefix = (md[1] || '').replace(/[\s-]+$/g, '');
+    return `${prefix}${Number(md[2])}月-${Number(md[3])}日`;
+  }
+  const iso = s.match(/^(.*?)(\d{1,6})[-/.](\d{1,2})[-/.](\d{1,2})(?=$|[\sT\-–—,，(（])/);
+  if (iso) {
+    const prefix = (iso[1] || '').replace(/[\s-]+$/g, '');
+    const m = String(Number(iso[3])).padStart(2, '0');
+    const d = String(Number(iso[4])).padStart(2, '0');
+    return `${prefix}${iso[2]}-${m}-${d}`;
+  }
+  const stripped = s
+    .replace(/[\sT\-–—,，]+(?:星期|周|礼拜)[一二三四五六日天].*$/, '')
+    .replace(/[\sT\-–—,，]+\d{1,2}:\d{2}(?::\d{2})?.*$/, '')
+    .replace(/[\s\-–—,，]+(?:凌晨|拂晓|黎明|清晨|早晨|早上|上午|正午|中午|午后|下午|傍晚|黄昏|晚上|夜晚|深夜|午夜).*$/, '')
+    .trim();
+  const base = stripped || s.split(/\s+/)[0].split('T')[0];
+  return base.length > 32 ? base.slice(0, 32) : base;
+};
+const _day = _normalizeDay(_world['时间']);
+
+// 区域识别（与 src/state.js 的 resolveRegionText 保持一致）
+const _normGeo = (v) => _txt(v).trim().toLowerCase().replace(/\s+/g, '');
+const _splitLoc = (v) => _txt(v).split(/[-－—>＞/／,，、;；·•・\n]+/).map((s) => s.trim()).filter(Boolean);
+const _subPlaceRe = /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸)$/;
+const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
+const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
+const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
+const _settlementLabelRe = /^(?:城镇|城市|城邦|主城|王都|都市|村镇|村落|聚落|港口|要塞|学院|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
+const _provinceLabelRe = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
+const _geoData = (() => {
+  try {
+    if (typeof getLocalVar === 'function') {
+      const g = getLocalVar('runtime_geo_compact_data', { defaults: {} });
+      if (g && typeof g === 'object') return g;
+    }
+  } catch (e) {}
+  return {};
+})();
+const _resolveRegionText = (rawText) => {
+  if (typeof rawText !== 'string') return { key: '', name: '', raw: '' };
+  const raw = rawText.trim();
+  if (!raw) return { key: '', name: '', raw: '' };
+  const places = Array.isArray(_geoData.places) ? _geoData.places : [];
+  if (places.length) {
+    const byId = Object.create(null);
+    places.forEach((p) => { if (p && p.id) byId[p.id] = p; });
+    const depthOf = (p) => {
+      let d = 0, cur = p;
+      const seen = new Set();
+      while (cur && cur.parent && !seen.has(cur.parent) && byId[cur.parent]) {
+        seen.add(cur.parent); cur = byId[cur.parent]; d += 1;
+      }
+      return d;
+    };
+    const cmp = (a, b) => { for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) return a[i] - b[i]; } return 0; };
+    const nQuery = _normGeo(raw);
+    const rawSegs = _splitLoc(raw);
+    const segs = rawSegs.map(_normGeo).filter(Boolean);
+    const allPrefixMacro = (idx) => idx > 0 && rawSegs.slice(0, idx).every((s) => _macroRegionRe.test(s));
+    const macroTwoSeg = rawSegs.length === 2 && _macroRegionRe.test(rawSegs[0]);
+    const isMacroZone = (s) => /(?:核心区|自治区|特区|战区|行政区)$/.test(s);
+    let bestPlace = null, bestScore = null;
+    for (const place of places) {
+      if (!place || place.is_geographic === false) continue;
+      const placeNameRaw = _txt(place.name).trim();
+      const normName = _normGeo(placeNameRaw);
+      const normId = _normGeo(place.id);
+      const tokens = [place.id, place.name, ...(Array.isArray(place.keywords) ? place.keywords : [])].map(_normGeo).filter(Boolean);
+      const d = depthOf(place), imp = Number.isFinite(Number(place.importance)) ? Number(place.importance) : 0;
+      const placeIsSub = !macroTwoSeg && !!placeNameRaw && _subPlaceRe.test(placeNameRaw) && !isMacroZone(placeNameRaw);
+      for (const tk of tokens) {
+        const isPrimaryTk = tk === normName || tk === normId;
+        let sc = null;
+        if (nQuery === tk) sc = [2, placeIsSub ? 0 : 1, 4, d, segs.length, imp, tk.length];
+        for (let i = 0; i < segs.length; i += 1) {
+          const segIsSub = !macroTwoSeg && !allPrefixMacro(i) && _subPlaceRe.test(rawSegs[i]) && !isMacroZone(rawSegs[i]);
+          const nonSub = (!placeIsSub || allPrefixMacro(i)) && !segIsSub ? 1 : 0;
+          let cur = null;
+          if (segs[i] === tk) cur = [2, nonSub, 3, d, i, imp, tk.length];
+          else if (segs[i].includes(tk)) {
+            if (isPrimaryTk) cur = [2, nonSub, 2, d, i, imp, tk.length];
+            else if (tk.length >= 2) cur = [2, nonSub, 1, d, i, imp, tk.length];
+          }
+          if (cur && (!sc || cmp(cur, sc) > 0)) sc = cur;
+        }
+        if (!sc && nQuery.includes(tk)) sc = [1, placeIsSub ? 0 : 1, isPrimaryTk ? 2 : 1, d, 0, imp, tk.length];
+        if (sc && (!bestScore || cmp(sc, bestScore) > 0)) { bestScore = sc; bestPlace = place; }
+      }
+    }
+    if (bestPlace) {
+      const name = _txt(bestPlace.name).trim() || _txt(bestPlace.id).trim();
+      return { key: _txt(bestPlace.id).trim() || _normGeo(name), name, raw };
+    }
+  }
+  const parts = _splitLoc(raw);
+  if (!parts.length) return { key: _normGeo(raw), name: raw, raw };
+  let trimmed = parts.slice(0, Math.min(parts.length, 4));
+  while (
+    trimmed.length > 1
+    && _subPlaceRe.test(trimmed[trimmed.length - 1])
+    && !/(?:核心区|自治区|特区|战区|行政区)$/.test(trimmed[trimmed.length - 1])
+    && !(trimmed.length === 2 && _macroRegionRe.test(trimmed[0]))
+  ) trimmed = trimmed.slice(0, -1);
+  const name = trimmed[trimmed.length - 1];
+  return { key: _normGeo(name), name, raw };
+};
+const _region = _resolveRegionText(_world['地点']);
+const _worldTime = _txt(_world['时间']).trim();
+const _isProvincePlace = (place, fallbackName = '') => {
+  const name = _txt(place && place.name).trim() || _txt(fallbackName).trim();
+  const labels = Array.isArray(place && place.labels) ? place.labels : [];
+  if (labels.some((l) => _settlementLabelRe.test(_txt(l).trim()))) return false;
+  if (name && _settlementNameRe.test(name) && !_provinceRegionRe.test(name)) return false;
+  if (name && _provinceRegionRe.test(name)) return true;
+  return labels.some((l) => _provinceLabelRe.test(_txt(l).trim()));
+};
+const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
+  if (!region || (!region.key && !region.name)) return false;
+  if (!bKeyRaw && !bNameRaw) return false;
+  const places = Array.isArray(_geoData.places) ? _geoData.places : [];
+  if (places.length) {
+    const byId = Object.create(null);
+    places.forEach((p) => { if (p && p.id) byId[p.id] = p; });
+    const findP = (kr, nr) => {
+      const k = _normGeo(kr), n = _normGeo(nr);
+      return places.find((p) => p && p.is_geographic !== false && ((k && _normGeo(p.id) === k) || (n && _normGeo(p.name) === n))) || null;
+    };
+    const rPlace = findP(region.key, region.name);
+    const bPlace = findP(bKeyRaw, bNameRaw);
+    if (rPlace && bPlace && rPlace.id !== bPlace.id) {
+      return rPlace.parent === bPlace.id && _isProvincePlace(bPlace, bNameRaw || bPlace.name);
+    }
+  }
+  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
+  const provName = _txt(bNameRaw || parsed.name).trim();
+  if (!provName || !_provinceRegionRe.test(provName)) return false;
+  const provNorm = _normGeo(provName), childNorm = _normGeo(region.name);
+  if (!childNorm || childNorm === provNorm) return false;
+  const segs = _splitLoc(region.raw || '').map(_normGeo).filter(Boolean);
+  for (let i = 0; i + 1 < segs.length; i += 1) {
+    if (segs[i] === provNorm && segs[i + 1] === childNorm) return true;
+  }
+  return false;
+};
+const _sameRegion = (region, bKeyRaw, bNameRaw) => {
+  if (!region.key && !region.name) return true;
+  if (!bKeyRaw && !bNameRaw) return true;
+  const rk = _normGeo(region.key), rn = _normGeo(region.name);
+  const bk = _normGeo(bKeyRaw), bn = _normGeo(bNameRaw);
+  if ((rk && (bk === rk || bn === rk)) || (rn && (bk === rn || bn === rn))) return true;
+  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
+  const pbk = _normGeo(parsed.key), pbn = _normGeo(parsed.name);
+  if ((rk && pbk && pbk === rk) || (rn && pbn && pbn === rn)) return true;
+  if (rn && ((bn && bn.endsWith(rn)) || (bk && bk.endsWith(rn)))) return true;
+  if (_isDirectProvinceChild(region, bKeyRaw, bNameRaw)) return true;
+  if (parsed.name && _isDirectProvinceChild({ ...parsed, raw: _txt(bNameRaw || bKeyRaw) }, region.key, region.name)) return true;
+  return false;
+};
+
+const _evRoot = _obj(_sd['事件']);
+const _mainEventActive = _evRoot['开启'] === true && _evRoot['结束'] !== true;
+const _mainEventTitle = _mainEventActive ? _txt(_evRoot['标题']).trim() : '';
+const _mainEventStage = _mainEventActive ? _txt(_evRoot['阶段']).trim() : '';
+const _hasQb = !!(
+  _sd['事件'] &&
+  typeof _sd['事件'] === 'object' &&
+  Object.prototype.hasOwnProperty.call(_sd['事件'], '任务情报板') &&
+  _sd['事件']['任务情报板'] &&
+  typeof _sd['事件']['任务情报板'] === 'object' &&
+  !Array.isArray(_sd['事件']['任务情报板'])
+);
+const _qb = _hasQb ? _sd['事件']['任务情报板'] : {};
+const _qbRegionKey = _txt(_qb['区域键'] || _qb['区域']).trim();
+const _qbRegionName = _txt(_qb['区域'] || _qb['区域名']).trim();
+const _qbIntents = Array.isArray(_qb['意向']) ? _qb['意向'].map((x) => _txt(x).trim()).filter(Boolean) : [];
+const _qbIntentSet = new Set(_qbIntents);
+const _qbIgnored = Array.isArray(_qb['忽略']) ? _qb['忽略'].map((x) => _txt(x).trim()).filter(Boolean) : [];
+const _qbEver = Array.isArray(_qb['曾接取']) ? _qb['曾接取'].map((x) => _txt(x).trim()).filter(Boolean) : [];
+const _qbEverSet = new Set(_qbEver);
+const _hasClaimed = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '已兑现') &&
+  _qb['已兑现'] &&
+  typeof _qb['已兑现'] === 'object' &&
+  !Array.isArray(_qb['已兑现'])
+);
+const _claimedMap = _hasClaimed ? _qb['已兑现'] : {};
+const _hasLost = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '已失效') &&
+  _qb['已失效'] &&
+  typeof _qb['已失效'] === 'object' &&
+  !Array.isArray(_qb['已失效'])
+);
+const _lostMap = _hasLost ? _qb['已失效'] : {};
+const _hasRaceStage = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '竞速暂存') &&
+  _qb['竞速暂存'] &&
+  typeof _qb['竞速暂存'] === 'object' &&
+  !Array.isArray(_qb['竞速暂存'])
+);
+const _raceStageMap = _hasRaceStage ? _qb['竞速暂存'] : {};
+const _raceStageKeyCount = _hasRaceStage ? Object.keys(_raceStageMap).length : 0;
+const _hasDiaryArr = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '任务日记') &&
+  Array.isArray(_qb['任务日记'])
+);
+const _rawDiaryArr = _hasDiaryArr ? _qb['任务日记'] : [];
+const _maxAftermath = (_data.questBoard && Number(_data.questBoard.maxAftermathPerScope)) || 3;
+const _maxTempAftermath = (_data.questBoard && Number(_data.questBoard.maxTempAftermathPerScope)) || 2;
+const _regionRevisitDays = (_data.questBoard && Number(_data.questBoard.regionRevisitDays)) || 14;
+const _maxLorePerRegion = (_data.questBoard && Number(_data.questBoard.maxLorePerRegion)) || 4;
+const _loreEraYears = (_data.questBoard && Number(_data.questBoard.loreEraYears)) || 15;
+const _loreEraDays = _loreEraYears * 365;
+const _hasLoreRoot = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '见闻') &&
+  _qb['见闻'] &&
+  typeof _qb['见闻'] === 'object' &&
+  !Array.isArray(_qb['见闻'])
+);
+const _loreRoot = _hasLoreRoot ? _qb['见闻'] : {};
+const _hasVisitMap = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '区域访问日') &&
+  _qb['区域访问日'] &&
+  typeof _qb['区域访问日'] === 'object' &&
+  !Array.isArray(_qb['区域访问日'])
+);
+const _visitMap = _hasVisitMap ? _qb['区域访问日'] : {};
+const _hasAftermath = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '余波') &&
+  _qb['余波'] &&
+  typeof _qb['余波'] === 'object' &&
+  !Array.isArray(_qb['余波'])
+);
+const _aftermathRoot = _hasAftermath ? _qb['余波'] : {};
+const _rawFocus = _qb['关注方向'];
+const _rawFocusObj = _rawFocus && typeof _rawFocus === 'object' && !Array.isArray(_rawFocus) ? _rawFocus : null;
+const _rawFocusMode = _rawFocusObj ? _txt(_rawFocusObj['模式'] ?? _rawFocusObj.mode).trim() : '';
+const _rawFocusCountStr = _rawFocusObj ? _txt(_rawFocusObj['消息数'] ?? _rawFocusObj.messageCount).trim() : '';
+const _rawFocusCount = _rawFocusCountStr !== '' && Number.isFinite(Number(_rawFocusCountStr))
+  ? Math.floor(Number(_rawFocusCountStr))
+  : null;
+const _qbFocusRawText = _txt(
+  _rawFocusObj
+    ? (typeof (_rawFocusObj['文本'] ?? _rawFocusObj.text) === 'string' ? (_rawFocusObj['文本'] ?? _rawFocusObj.text) : '')
+    : (typeof _rawFocus === 'string' ? _rawFocus : ''),
+).replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/\*{2,}/g, '').trim().slice(0, 40).trim();
+const _hasDirector = !!(
+  _hasQb &&
+  Object.prototype.hasOwnProperty.call(_qb, '导演状态') &&
+  _qb['导演状态'] &&
+  typeof _qb['导演状态'] === 'object' &&
+  !Array.isArray(_qb['导演状态'])
+);
+const _director = _hasDirector ? _qb['导演状态'] : {};
+const _aftershockCdBase = (_data.questBoard && Number(_data.questBoard.aftershockCooldown)) || 4;
+const _aftershockCooldown = Math.max(0, Math.floor(Number(_director['余震冷却']) || 0));
+const _leadHasText = (ld) => !!_txt(_obj(ld)['引信'] || _obj(ld)['内容'] || _obj(ld)['矛盾'] || _obj(ld)['异常']).trim();
+const _isLeadExpired = (ld) => {
+  const rawExp = _txt(_obj(ld)['过期消息数']).trim();
+  return rawExp !== '' && Number.isFinite(Number(rawExp)) && _msgCount > Number(rawExp);
+};
+const _isLeadActive = (ld) => _leadHasText(ld) && !_isLeadExpired(ld);
+const _rawLeads = Array.isArray(_director['待引爆']) ? _director['待引爆'] : [];
+const _validLeadCount = _rawLeads.filter(_isLeadActive).length;
+const _hasPendingLeadsKey = _hasDirector && Object.prototype.hasOwnProperty.call(_director, '待引爆');
+const _hasPendingLeadsArr = _hasPendingLeadsKey && Array.isArray(_director['待引爆']);
+const _hasCooldownKey = _hasDirector && Object.prototype.hasOwnProperty.call(_director, '余震冷却');

@@ -49,6 +49,12 @@
 
 AI 助手使用 [prompt-style](../.agents/skills/prompt-style/SKILL.md)，例如：「按 prompt-style 检查本次提示词改动。」
 
+### 模块化源码审校入口
+
+世界书开发源码按职责拆入 `worldbook/` 目录；编写或审校提示词时直接读取并修改对应分片，定稿后运行 `node build.mjs` 自动拼装回写根目录 `任务助手-世界书.ejs`（勿直接手改整编产物）：
+- 提示词与模板审校必读：`worldbook/20-skeletons-micros.js`（11 骨架与 12 微词条字典）、`worldbook/50-prompt-rules.js`（提示词规则与 Patch 文案）、`worldbook/60-tpl-plot.ejs`（剧情引导条输出模板）、`worldbook/70-tpl-update.ejs`（变量更新条与建板生成规格模板）。
+- 元数据与纯 JS 算法区：`worldbook/00-header-data.ejs`（版本、角色与 `@data`）、`worldbook/10-utils-region.js`（地名解析与初读）、`worldbook/30-rewards.js`（标签/引信/奖励与折损）、`worldbook/35-calendar-lore.js`（历法/余波/见闻与历史匹配）、`worldbook/40-notes-board-state.js`（行动笔记与状态开关），纯提示词文风审校无需通读。
+
 ## 本仓库专用术语与保留项
 
 - 任务系统固定键名与分类名：`任务情报板`、`剧情任务`、`本地主线`、`支线任务`、`余波`、`区域访问日`、`上次重扫日`、`已完成`、`已兑现`、`已失效`、`已忽略`、`已锁定`、`真相`、`任务列表`、`关注方向`、`导演状态`、`竞速暂存`、`待阅回执`、`任务日记`。

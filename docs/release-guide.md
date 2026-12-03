@@ -6,7 +6,7 @@
 
 ## 一、版本号递进规则（语义化版本）
 
-| 本次改动范围 | 递进字段 | 示例（基于 `v2.0.3`） | `SCRIPT_VERSION` | `WORLDBOOK_VERSION` 与 `.ejs @version` | 用户侧是否需重导世界书 |
+| 本次改动范围 | 递进字段 | 示例（基于 `v2.0.3`） | `SCRIPT_VERSION` | `WORLDBOOK_VERSION` 与 `worldbook/00-header-data.ejs` `@version` | 用户侧是否需重导世界书 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **仅更新前端代码**（UI、面板交互、脚本逻辑，**未改世界书**） | 升 **修订号（PATCH）** | `v2.0.3` → `v2.0.4` | 升至 `v2.0.4` | **保持 `v2.0.3` 不变** | **否**（旧世界书直接兼容） |
 | **更新了世界书条目**（无论是否同步修改前端） | 升 **次版本（MINOR）**，PATCH 归零 | `v2.0.3` / `v2.0.4` → `v2.1.0` | 升至 `v2.1.0` | **同步升至 `v2.1.0`** | **是**（需导入新版本世界书） |
@@ -30,12 +30,12 @@
 确认进入发版后，按顺序完成以下操作：
 
 1. **审校提示词与配置同步**：
-   - 若改动了 [任务助手-世界书.ejs](../任务助手-世界书.ejs)，先按 [prompt-style](../.agents/skills/prompt-style/SKILL.md) 完成去古风与 Token 复核。
-   - 核对 [src/data.js](../src/data.js) 中的 `DATA` 与 `.ejs` 顶部的 `@data-begin` ～ `@data-end` 完全一致。
+   - 若改动了 `worldbook/` 中的世界书源码分片（如 [worldbook/20-skeletons-micros.js](../worldbook/20-skeletons-micros.js)、[worldbook/50-prompt-rules.js](../worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](../worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](../worldbook/70-tpl-update.ejs)），先按 [prompt-style](../.agents/skills/prompt-style/SKILL.md) 完成去古风与 Token 复核。
+   - 核对 [src/data.js](../src/data.js) 中的 `DATA` 与 [worldbook/00-header-data.ejs](../worldbook/00-header-data.ejs) 顶部的 `@data-begin` ～ `@data-end` 完全一致，以及 [src/state.js](../src/state.js) `SUB_PLACE_SUFFIX` 与 [worldbook/10-utils-region.js](../worldbook/10-utils-region.js) `_subPlaceRe` 字面一致。
 2. **更新版本号**：
-   - 在 [src/data.js](../src/data.js) 更新 `SCRIPT_VERSION`（若本次更新了世界书，同步更新 `WORLDBOOK_VERSION` 与 [任务助手-世界书.ejs](../任务助手-世界书.ejs) 顶部的 `// @version`）。
+   - 在 [src/data.js](../src/data.js) 更新 `SCRIPT_VERSION`（若本次更新了世界书，同步更新 `WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](../worldbook/00-header-data.ejs) 顶部的 `// @version`）。
 3. **执行打包构建**：
-   - 运行 `node build.mjs`，自动生成最新 CDN 分发脚本（[dist/quest-assistant.js](../dist/quest-assistant.js)）与酒馆导入脚本 JSON（正式版 `命定任务助手脚本.json` / 测试版 `命定任务助手脚本-v*-dev.json`），若升级了 `WORLDBOOK_VERSION` 还会自动替换生成 `命定任务助手世界书v*.json`。
+   - 运行 `node build.mjs`，自动从 `worldbook/` 拼装并回写根目录整编文件 [任务助手-世界书.ejs](../任务助手-世界书.ejs)（勿直接手改），同步生成最新 CDN 分发脚本（[dist/quest-assistant.js](../dist/quest-assistant.js)）与酒馆导入脚本 JSON（正式版 `命定任务助手脚本.json` / 测试版 `命定任务助手脚本-v*-dev.json`），若升级了 `WORLDBOOK_VERSION` 还会自动替换生成 `命定任务助手世界书v*.json`。
 4. **同步文档与日志**：
    - 按 [更新日志模版](changelog-template.md) 更新 [CHANGELOG.md](../CHANGELOG.md)（标注【需更新世界书】或【无需更新世界书】）。
    - 同步更新 [README.md](../README.md)、[使用说明.md](../使用说明.md) 与 [AGENTS.md](../AGENTS.md) 中的当前版本号及世界书文件名引用；若本次新增或调整了面向作者的扩展接口（如 `qa_event_hooks`），同步更新 [event-chain-integration.md](event-chain-integration.md) 等开发者文档与模板。

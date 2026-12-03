@@ -185,6 +185,9 @@ import {
   readActiveWorldbookInfo,
 } from './src/host.js';
 import {
+  assembleWorldbookSource,
+  WORLDBOOK_AUTOGEN_BANNER,
+  stripWorldbookAutogenBanner,
   buildWorldbookJson,
   worldbookFilename,
   scriptFilename,
@@ -3142,6 +3145,100 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   assert.match(code, new RegExp(SCRIPT_VERSION.replace(/\./g, '\\.')));
   assert.doesNotThrow(() => new Function(code), '产物必须通过 new Function 语法校验');
   assert.doesNotThrow(() => new Function(`"use strict";\n${code}`), '产物必须兼容严格模式 / ES Module import');
+});
+
+test('worldbook/ 分片源码拼装结果与根目录 任务助手-世界书.ejs 及双条目导出完全一致', () => {
+  const wbDir = path.join(__dirname, 'worldbook');
+  assert.equal(fs.existsSync(wbDir), true, '应存在 worldbook/ 模块化源码目录');
+  const expectedParts = [
+    '00-header-data.ejs',
+    '10-utils-region.js',
+    '20-skeletons-micros.js',
+    '30-rewards.js',
+    '35-calendar-lore.js',
+    '40-notes-board-state.js',
+    '50-prompt-rules.js',
+    '60-tpl-plot.ejs',
+    '70-tpl-update.ejs',
+  ];
+  const actualParts = fs
+    .readdirSync(wbDir)
+    .filter((name) => /^\d{2}-.+\.(?:ejs|js)$/i.test(name))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  assert.deepEqual(actualParts, expectedParts, 'worldbook/ 分片列表与顺序必须完整且无游离碎片');
+
+  // 纯 .js 分片不得混入 EJS 定界符，且拼合后必须通过 JS 语法解析
+  const jsParts = actualParts.filter((name) => name.endsWith('.js'));
+  const jsCombined = jsParts
+    .map((name) => fs.readFileSync(path.join(wbDir, name), 'utf8'))
+    .join('');
+  assert.doesNotMatch(jsCombined, /<%|%>/, 'worldbook/*.js 纯脚本分片不得包含 EJS 标签');
+  assert.doesNotThrow(
+    () => new Function('const _wbRole = "all"; const _emitPlot = true; const _emitUpdate = true; const _data = {};\n' + jsCombined),
+    'worldbook/*.js 分片拼合后必须语法合法',
+  );
+
+  // 根目录整编文件必须与 worldbook/* 自动拼装结果逐字符完全一致，防止手工改写造成漂移
+  const assembledWithBanner = assembleWorldbookSource();
+  assert.equal(ejsSource, assembledWithBanner, '任务助手-世界书.ejs 必须与 assembleWorldbookSource() 拼装结果完全一致（勿直接手改生成产物）');
+  assert.equal(ejsSource.startsWith(`${WORLDBOOK_AUTOGEN_BANNER}\r\n`), true, '任务助手-世界书.ejs 首行须标注由 worldbook/* 自动拼装生成');
+  assert.match(ejsSource.split(/\r?\n/)[0], /由\s*worldbook\/\*\s*自动拼装生成/);
+
+  // 剥除自动生成首行注释后与无头注释拼装完全相等，且双条目导出不受头注释影响
+  const assembledRaw = assembleWorldbookSource({ includeBanner: false });
+  assert.equal(stripWorldbookAutogenBanner(ejsSource), assembledRaw, '剥除自动生成头注释后须与无头注释分片拼装逐字节一致');
+  assert.deepEqual(
+    buildWorldbookJson(ejsSource, WORLDBOOK_VERSION),
+    buildWorldbookJson(assembledRaw, WORLDBOOK_VERSION),
+    '首行自动生成注释不得进入导出双条目世界书 JSON',
+  );
+
+  // 带头注释的整编 EJS 与无头注释拼装在各模式下渲染输出完全一致（0 字节偏差）
+  const samples = [
+    { stat: { 主角: { 等级: 5 }, 世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-3月-10日-12:00' }, 事件: {} }, opts: {} },
+    {
+      stat: {
+        主角: { 等级: 8 },
+        世界: { 地点: '雾晶港-北码头', 时间: '复兴纪元488年-3月-12日-09:00' },
+        任务列表: { '雾港走私案（个人）': { 状态: '进行中' } },
+        事件: {
+          任务情报板: {
+            区域键: '雾晶港',
+            区域: '雾晶港',
+            更新日: '复兴纪元488年-3月-11日',
+            列表: [
+              { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '雾港走私案', 方式: '调查', 真相: '【悬疑反转】商盟转移禁运核', 预期收益: ['武器 ×1', '材料 ×2'] },
+            ],
+          },
+        },
+      },
+      opts: { chat: [{ is_user: true, mes: '我去码头看看。' }], lastUserMessageId: 0 },
+    },
+    {
+      stat: {
+        世界: { 地点: '白石镇', 时间: '复兴纪元488年-3月-16日-10:00' },
+        任务列表: { 白石暗潮: { 状态: '进行中' } },
+        事件: {
+          任务情报板: {
+            区域键: '白石镇',
+            区域: '白石镇',
+            更新日: '复兴纪元488年-3月-10日',
+            列表: [
+              { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '白石暗潮', 方式: '调查', 预期收益: ['护符 ×1'], 更新日: '复兴纪元488年-3月-10日' },
+            ],
+          },
+        },
+      },
+      opts: {},
+    },
+  ];
+  for (const { stat, opts } of samples) {
+    assert.equal(
+      renderEjs(stat, { ...opts, source: ejsSource }),
+      renderEjs(stat, { ...opts, source: assembledRaw }),
+      '整编拼装版与无头注释分片版渲染输出必须逐字符相等',
+    );
+  }
 });
 
 test('脚本版本号配置与实时最新版本拉取：归一化、Semver排序与 GitHub / jsDelivr 回退', async () => {

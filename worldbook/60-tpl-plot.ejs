@@ -1,0 +1,132 @@
+_%>
+<% if (!_emitUpdate) { _%>
+<任务情报板>
+任务情报板:
+  当前环境: <%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %><% if (_qbMode === 'relocate') { %>（刚迁入新区域）<% } else if (_qbMode === 'rescan') { %>（已启动地区情报重扫，本轮生成新本地情报前正文不提前展开尚未写入的新任务）<% } %>
+  推进规则:
+    通用: 正文不打印任务情报板清单、不提前宣称接取；未接取任务不演进（按 `<任务与委托规则>` 输出 `<task_info>` 时不受影响，接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品）；正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话；存在 `<event>` 时原事件的剧情、敌对层级与专属奖励优先，不受任务情报板限制<%- _genHintRule %>
+<% if (_showCommissionRule) { _%>
+    委托权责: <%- _commissionResourceRule %>
+<% } _%>
+<% if (_mainEventActive) { _%>
+    主线事件优先: 当前正在进行世界书主线事件<% if (_mainEventTitle) { %>「<%- _mainEventTitle %>」<% } %><% if (_mainEventStage) { %>（当前阶段：<%- _mainEventStage %>）<% } %>；以 `<event>` 推进与规则为准，不主动引入无关板上任务干扰主线
+<% } _%>
+<% if (_qbHasEventChainActive) { _%>
+    事件链豁免: 标为事件链的条目以原事件链设定与推进为准，不套用任务情报板的骨架反转、微词条门槛、奖励降档与折损规则
+<% } _%>
+<% if (_qbNeedGen && !_qbHasStoryOrLocalActive) { _%>
+    层级匹配: <%- _tierGuardRule %>；更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子
+<% } else if (!_qbHasNonChainActive) { _%>
+<% if (!_qbHasEventChainActive) { _%>
+    层级护栏: <%- _tierGuardRule %>
+<% } _%>
+<% } else if (!_qbHasStoryOrLocalActive) { _%>
+    节奏: 支线任务限本区单点闭环直接推进，不设反转
+    层级与串联: <%- _tierSequelRule %>
+<% } _%>
+<% if (_qbHasStoryOrLocalActive) { _%>
+    单轮步幅: <%- _stepPaceRule %>
+    节奏: <%- _rhythmRule %>
+    波折节拍: <%- _twistBeatLine %>
+<% if (_qbHasActiveMicro) { _%>
+    门槛前置告知: <%- _microFairPlayRule %>
+<% } _%>
+    演化与完结: <%- _evolveRuleLine %>
+    层级与串联: <%- _tierSequelRule %>
+<% } _%>
+<% if (_qbHasNonChainActive) { _%>
+    收益边界: `预期收益` 中已标 `[✓]` 不重复发放；已标 `[✕]` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条微词条门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 `[□]`；仅达成公开主目标但明确未满足微词条门槛或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 `[□]` 照常发放，不得以态度或常规擦伤额外克扣；仅剧情任务圆满结案时第 1 栏核心品质可+1 档（基础对应 D普通/C优良/B稀有/A史诗/S传说，最高神话；本地主线与支线按原等级封顶，剧情与本地主线中坚栏比任务等级降 1 档，最低普通），禁止生成「唯一」品质及声望、经验、积分等虚构数值
+<% } _%>
+<% if (_qbHasAnyNotes) { _%>
+    行动笔记: <%- _notesPlotRule %>
+<% } _%>
+<% if (_hasNonRaceDue) { _%>
+    剧情演进: 下方标注 `待演进` 的已接取剧情任务已到搁置演进节点（如果近期仍在推进、正在跨城赶路前往新目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条演进与失败提示；确认搁置后再按对手或局势阶梯推进：第 1 步筹码转移或原路失效；第 2 步冲突公开化、关联地局势恶化；第 3 步造成不可逆后果并转入止损，继续搁置按失败结案，未过时限不判失败）<% if (!_qbNeedGen || !_genHintRule) { %>，需要时在正文中通过当地传闻或情报渠道自然带出一句<% } %>
+<% } _%>
+<% if (_hasRaceDue) { _%>
+    竞速风声: <% if (_hasNonRaceDue) { %>正在推进、赶往目标地或等待委托方审核回信、领取报酬交割时同样跳过本条提示；<% } else { %>如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条提示；<% } %>确认搁置后，下方标注竞速演进或待揭晓的已接取任务正被对手抢占先机。当前如果在城镇、酒馆、集市、驿站或有外界情报流通的环境，借助邻桌闲谈、商贩抱怨、公告变动等零散传闻透出危机征兆（不直接报出精确位置或完整经过，禁止同行队友在缺乏外界来源时直接告知对手去向）<% if (!(_hasRaceStage && _isIsolatedLoc)) { %>；如果在荒野、地牢、密室等与外界隔绝的环境，不强行安排信使或传闻，也不提前显露隐藏折损<% } %>
+<% } _%>
+<% if (_raceWindowLine) { _%>
+    竞速窗口: <%- _raceWindowLine %>
+<% } _%>
+<% if (_hasRaceStage && _isIsolatedLoc) { _%>
+    隔绝留白: <%- _isolatedQuietRule %>
+<% } _%>
+<% if (_dueLead) { _%>
+    异常细节: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」在无关日常细节、战利品<% if (!_dueLead.sameRegion) { %>、来信、跨区传闻<% } %>或环境变化中<%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；本轮在正文中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 追查，不动已发奖励
+<% } _%>
+<% if (_qbHasHookMicro && !_qbHasStoryOrLocalActive) { _%>
+    门槛前置告知: <%- _microFairPlayRule %>
+<% } _%>
+<% if (_activeEventHooks.length) {
+  const _hookPlotLines = [];
+  _activeEventHooks.forEach((hk) => {
+    const _parts = [];
+    if (hk.skeleton) _parts.push(`节奏骨架：${hk.skeleton.beatDesc}`);
+    if (hk.micros.length) _parts.push(`微词条：${hk.micros.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`);
+    if (hk.deadline) {
+      if (hk.deadline.dueStep > 0) {
+        const _stepNote = hk.deadline.note ? `（${hk.deadline.note}）` : '';
+        const _failBit = hk.deadline.dueStep >= hk.deadline.totalSteps
+          ? (hk.deadline.allowFail ? '已到最终节点，确认搁置可按失败结案' : '已到最终节点，仅推进局势恶化、不判失败')
+          : '按当前节点推进局势变化、不判失败';
+        _parts.push(`时限演进（已过 ${hk.deadline.elapsed} 天，到第 ${hk.deadline.dueStep}/${hk.deadline.totalSteps} 节点·${hk.deadline.dueDay} 天）：${_failBit}${_stepNote}`);
+      } else {
+        _parts.push(`时限节点：${hk.deadline.days.join('/')} 天（未到下一节点，不催促恶化）`);
+      }
+    }
+    if (hk.yieldMainBoard) _parts.push('本阶段暂缓常规板上任务搁置演进与因果引爆，不主动引入无关板上任务');
+    if (_parts.length) {
+      _hookPlotLines.push(`「${hk.title}」${hk.stage ? `（${hk.stage}）` : ''}：${_parts.join('｜')}`);
+    }
+  });
+  if (_hookPlotLines.length) { _%>
+    事件链定制接入:
+<% _hookPlotLines.forEach((line) => { _%>
+      - <%- line %>
+<% }) _%>
+<% } } _%>
+<% if (_qbPlotItems.length) { _%>
+  已跟踪任务<% if (_qbPlotItems.some((it) => !!_stripPlotTruth(it.truth))) { %>（`幕后真相` 仅作演绎，不提前查出或透露）<% } %>:
+<% _qbPlotItems.forEach((it) => {
+  const _locBit = it.location && it.location !== _region.name ? it.location : '';
+  const _metaParts = [];
+  if (_locBit) _metaParts.push(_locBit);
+  if (it.deadline) _metaParts.push(`时限 ${it.deadline}`);
+  const _metaBit = _metaParts.join('，');
+  const _statusBit = it.accepted ? `已接取:${it.formalTaskName}` : (it.intent ? '★已锁定' : it.way);
+  const _plotTitle = _stripBackendTags(it.title) || it.title;
+  const _plotTruth = _stripPlotTruth(it.truth);
+_%>
+    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- it.rank %>级｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
+<% }) _%>
+<% } _%>
+<% if (_qbHasAnyNotes) { _%>
+  行动笔记（仅记录 <user> 已知内容）:
+<% _qbNoteFeedTargets.forEach((nt) => { _%>
+    - <%- nt.title %>：<%- nt.rows.map((n) => _fmtNoteLine(n, false)).join('；') %>
+<% }) _%>
+<% } _%>
+<% if (_qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog('  ') %><% } _%>
+<% if (_loreFlashEntries.length) { _%>
+  本地见闻（仅本轮参考）:
+<% _loreFlashEntries.forEach((lf) => { _%>
+    - [<%- lf.label %>] 《<%- lf.title %>》：<%- lf.clip %>
+<% }) _%>
+<% } _%>
+<% if (_localAftermathShown.length || _worldAftermathShown.length) { _%>
+  当前词条（持续生效的客观现状）:
+<% if (_localAftermathShown.length) { _%>
+    本区词条（<%- _region.name || _localAftermathKey %>）:
+<% _localAftermathShown.forEach((af) => { _%>
+      - <%- af %>
+<% }) _%>
+<% } _%>
+<% if (_worldAftermathShown.length) { _%>
+    世界词条:
+<% _worldAftermathShown.forEach((af) => { _%>
+      - <%- af %>
+<% }) _%>
+<% } _%>
+<% } _%>
+</任务情报板>

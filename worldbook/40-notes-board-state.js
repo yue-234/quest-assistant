@@ -1,0 +1,894 @@
+const _notesUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+const _hasNotesMap = _hasQb && !!_qb['笔记'] && typeof _qb['笔记'] === 'object' && !Array.isArray(_qb['笔记']);
+const _notesMap = _hasNotesMap ? _qb['笔记'] : {};
+const _noteStatusOrder = { 备忘: 0, 已核实: 1, 已准备: 2, 已推翻: 3 };
+const _normalizeNoteStatus = (raw) => {
+  const s = _txt(raw).trim().replace(/^[\[【(（]+|[\]】)）]+$/g, '').trim();
+  if (Object.prototype.hasOwnProperty.call(_noteStatusOrder, s)) return s;
+  if (/推翻|证伪|否认|说谎|不实|造假/.test(s)) return '已推翻';
+  if (/^(?:未|待|尚未|暂未)/.test(s)) return '备忘';
+  if (/已核实|证实|查实|确认/.test(s)) return '已核实';
+  if (/已准备|备妥|就绪|备齐/.test(s)) return '已准备';
+  return '备忘';
+};
+const _stableQuestNoteId = (rawId, title = '') => {
+  const explicit = _txt(rawId).trim();
+  if (explicit && !_notesUnsafeKeys.has(explicit)) return explicit;
+  const seed = _stripTaskTitle(title) || _txt(title).trim();
+  if (!seed) return '';
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `q_${h.toString(36).padStart(6, '0').slice(0, 8)}`;
+};
+const _isRawNoteRec = (v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  return Boolean(
+    _txt(v['内容'] ?? v.content).trim()
+    || _txt(v['标签'] ?? v.tag).trim()
+    || _txt(v['原说法'] ?? v['旧说法'] ?? v.oldClaim).trim()
+    || _txt(v['推翻理由'] ?? v['理由'] ?? v.refuteReason).trim(),
+  );
+};
+const _parseNotesBucketEjs = (rawBucket, presetArr = []) => {
+  const rows = [];
+  let maxN = 0;
+  const pushRow = (key, val) => {
+    if (!_isRawNoteRec(val)) return;
+    const m = /^c(\d+)$/.exec(key);
+    if (m) maxN = Math.max(maxN, Number(m[1]));
+    const status = _normalizeNoteStatus(val['状态'] ?? val.status);
+    let content = _txt(val['内容'] ?? val.content).replace(/[\r\n]+/g, ' ').trim();
+    let tag = _txt(val['标签'] ?? val.tag).trim().replace(/^[\[【]+|[\]】]+$/g, '').trim();
+    if (!tag && content) {
+      const tm = content.match(/^【([^】]{1,12})】\s*([\s\S]*)$/);
+      if (tm) {
+        tag = tm[1].trim();
+        content = tm[2].trim();
+      }
+    }
+    const source = _txt(val['来源'] ?? val.source).replace(/[\r\n]+/g, ' ').trim();
+    const oldClaim = _txt(val['原说法'] ?? val['旧说法'] ?? val.oldClaim).replace(/[\r\n]+/g, ' ').trim();
+    const refuteReason = _txt(val['推翻理由'] ?? val['理由'] ?? val.refuteReason).replace(/[\r\n]+/g, ' ').trim();
+    const body = content || (status === '已推翻' ? (oldClaim && refuteReason ? `${oldClaim} → ${refuteReason}` : (oldClaim || refuteReason)) : '');
+    const used = val['用完'] === true || val.used === true;
+    rows.push({
+      key,
+      source,
+      tag: tag || source || key,
+      status,
+      body: body.length > 64 ? `${body.slice(0, 62)}…` : body,
+      used,
+      ord: rows.length,
+    });
+  };
+  if (Array.isArray(rawBucket)) {
+    rawBucket.forEach((v, i) => pushRow(`c${i + 1}`, v));
+  } else if (rawBucket && typeof rawBucket === 'object') {
+    if (_isRawNoteRec(rawBucket)) {
+      pushRow('c1', rawBucket);
+    } else {
+      for (const [k, v] of Object.entries(rawBucket)) {
+        if (!k || _notesUnsafeKeys.has(k)) continue;
+        const km = /^c(\d+)$/.exec(k);
+        if (km) maxN = Math.max(maxN, Number(km[1]));
+        if (Array.isArray(v)) v.forEach((x, i) => pushRow(`${k}_${i + 1}`, x));
+        else pushRow(k, v);
+      }
+    }
+  }
+  const existingTags = new Set(rows.map((r) => r.tag));
+  if (Array.isArray(presetArr)) {
+    presetArr.forEach((p, i) => {
+      if (!_isRawNoteRec(p)) return;
+      const pTag = _txt(p['标签'] ?? p.tag).trim().replace(/^[\[【]+|[\]】]+$/g, '').trim();
+      if (pTag && existingTags.has(pTag)) return;
+      pushRow(`p${i + 1}`, p);
+    });
+  }
+  rows.sort((a, b) => {
+    const oa = _noteStatusOrder[a.status] ?? 9;
+    const ob = _noteStatusOrder[b.status] ?? 9;
+    if (oa !== ob) return oa - ob;
+    if (a.status === '已准备' && a.used !== b.used) return a.used ? 1 : -1;
+    return a.ord - b.ord;
+  });
+  return {
+    rows,
+    nextKey: `c${maxN + 1}`,
+    nextKeys: [`c${maxN + 1}`, `c${maxN + 2}`],
+  };
+};
+const _findNotesBucket = (candidates = []) => {
+  if (!_hasNotesMap) return null;
+  const tried = new Set();
+  for (const raw of candidates) {
+    const s = _txt(raw);
+    const t = s.trim();
+    for (const c of [s, t]) {
+      if (!c || _notesUnsafeKeys.has(c) || tried.has(c)) continue;
+      tried.add(c);
+      if (Object.prototype.hasOwnProperty.call(_notesMap, c) && _notesMap[c] && typeof _notesMap[c] === 'object') {
+        return { key: c, bucket: _notesMap[c] };
+      }
+    }
+  }
+  return null;
+};
+const _fmtNoteLine = (n, brief = false) => {
+  if (n.status === '已推翻') return `${n.key}｜已推翻｜【${n.tag}】`;
+  if (n.status === '已准备' && n.used) return `${n.key}｜已准备(已用)｜【${n.tag}】`;
+  const parts = [n.key];
+  if (n.source) parts.push(n.source);
+  if (n.status !== '备忘') parts.push(n.status);
+  parts.push(brief === true ? `【${n.tag}】` : `【${n.tag}】${n.body}`);
+  return parts.join('｜');
+};
+const _qbListIsArr = Array.isArray(_qb['列表']);
+const _qbRawList = [];
+if (_qbListIsArr) {
+  for (let idx = 0; idx < _qb['列表'].length; idx += 1) {
+    const entry = _qb['列表'][idx];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    _qbRawList.push({ entry, rawKey: '', idx });
+  }
+} else {
+  let idx = 0;
+  for (const [k, v] of Object.entries(_obj(_qb['列表']))) {
+    const curIdx = idx;
+    idx += 1;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    _qbRawList.push({ entry: v, rawKey: _txt(k), idx: curIdx });
+  }
+}
+const _qbClosedTitles = [];
+const _qbItems = _qbRawList
+  .map(({ entry, rawKey, idx }) => {
+    const r = _obj(entry);
+    const title = _txt(r['标题']).trim();
+    if (!title) return null;
+    const closedTag = _qbListIsArr ? `${title}(索引${idx})` : `${title}(键${rawKey})`;
+    const formal = _matchFormalTask(title);
+    if (formal && _closedTaskRe.test(formal.status)) {
+      _qbClosedTitles.push(closedTag);
+      return null;
+    }
+    const rawIdField = _txt(r['id']).trim();
+    const rawNumField = _txt(r['编号']).trim();
+    const innerId = rawIdField || rawNumField;
+    const id = _txt(rawKey).trim() || innerId || `q${idx + 1}`;
+    const cat = _txt(r['类别']).includes('剧情')
+      ? '剧情任务'
+      : (_txt(r['类别']).includes('主线') ? '本地主线' : '支线任务');
+    const rawRewards = Array.isArray(r['预期收益'])
+      ? r['预期收益'].map((x) => _txt(x).trim()).filter(Boolean)
+      : _txt(r['预期收益']).split(/[、，,;\n；|｜]+/).map((x) => x.trim()).filter(Boolean);
+    const cleanTitle = _stripBackendTags(title);
+    const mapAliases = [rawIdField, rawNumField, cleanTitle];
+    const claimedInfo = _parseSlotMap(_claimedMap, id, title, rawKey, mapAliases);
+    const lostInfo = _parseSlotMap(_lostMap, id, title, rawKey, mapAliases);
+    const rewardItems = rawRewards.map((rw, rwIdx) => {
+      const slot = rwIdx + 1;
+      const cleanText = _cleanRw(rw) || rw;
+      const cleanKey = cleanText.replace(/\s+/g, '');
+      const claimed = _claimedMarkRe.test(rw)
+        || claimedInfo.slots.has(slot)
+        || claimedInfo.texts.has(cleanKey);
+      const lost = !claimed && (
+        _lostMarkRe.test(rw)
+        || lostInfo.slots.has(slot)
+        || lostInfo.texts.has(cleanKey)
+      );
+      return { slot, text: cleanText, claimed, lost };
+    });
+    const rewards = rewardItems.map((x) => x.text);
+    const claimedCount = rewardItems.filter((x) => x.claimed).length;
+    const lostCount = rewardItems.filter((x) => x.lost).length;
+    const remainingSlots = rewardItems.filter((x) => !x.claimed && !x.lost).map((x) => x.slot);
+    const accepted = !!formal;
+    const normTitle = _stripTaskTitle(title);
+    const everAccepted = _qbEverSet.has(id)
+      || (!!rawIdField && _qbEverSet.has(rawIdField))
+      || (!!rawNumField && _qbEverSet.has(rawNumField))
+      || _qbEverSet.has(title)
+      || (!!rawKey && _qbEverSet.has(rawKey))
+      || (!!normTitle && _qbEverNormSet.has(normTitle));
+    if (!accepted && (claimedCount > 0 || everAccepted || _wasInHistFormal(id, title))) {
+      _qbClosedTitles.push(closedTag);
+      return null;
+    }
+    const ownUpdatedDay = _normalizeDay(r['更新日']);
+    const updatedDay = ownUpdatedDay || _boardUpdatedDay;
+    const truth = _txt(r['真相'] || r['幕后真相']).trim();
+    const isRace = /【\s*多方竞速\s*】/.test(`${truth} ${title}`);
+    const isAftershockStage1 = (_hasAftershockTag(truth) || _hasAftershockTag(title) || _hasAftershockFuse(truth))
+      && !_hasAftershockSecondTag(truth)
+      && !_hasAftershockSecondTag(title);
+    const raceStageInfo = accepted && isRace ? _findRaceStage(id, title, rawKey, [rawIdField, rawNumField]) : null;
+    const stagedData = raceStageInfo ? raceStageInfo.data : null;
+    const stagedKey = raceStageInfo ? raceStageInfo.key : '';
+    const stagedLost = stagedData
+      ? Array.from(_parseClaimed(stagedData['待失效']).slots).sort((a, b) => a - b)
+      : [];
+    const stagedRumorsRaw = stagedData ? stagedData['待揭晓风声'] : '';
+    const stagedRumors = Array.isArray(stagedRumorsRaw)
+      ? stagedRumorsRaw.map((x) => _txt(x).trim()).filter(Boolean)
+      : (_txt(stagedRumorsRaw).trim() ? [_txt(stagedRumorsRaw).trim()] : []);
+    const stagedFailClose = !!(stagedData && stagedData['待失败结案'] === true);
+    const stagedLastDay = stagedData ? _txt(stagedData['最近演化日']).trim() : '';
+    const hasStagedRace = !!(raceStageInfo && (stagedLost.length > 0 || stagedRumors.length > 0 || stagedFailClose));
+
+    // 未接取任务状态冻结：全面取消跨区直接恶化，普通剧情与【多方竞速】均按真实未推进搁置天数与时限联动判定
+    const _rawDeadlineText = _txt(r['时限']).replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+    const deadlineRaw = /^(?:无|不限|无期限|无限期|无时限|长期|长期有效|暂无|永久|常驻|待定|未定|视情况|无截止|不设限|none|n\/a|null|undefined|[-—–~～/\\·•]+)$/i.test(_rawDeadlineText)
+      ? ''
+      : _rawDeadlineText;
+    const deadlineOrd = _parseUntilOrd(deadlineRaw);
+    const daysLeft = deadlineOrd !== null && _curDayOrd !== null ? (deadlineOrd - _curDayOrd) : null;
+    const deadlinePassed = daysLeft !== null && daysLeft < 0;
+    const beforeDeadline = daysLeft !== null && daysLeft >= 0;
+    const curClaimedSig = Array.from(claimedInfo.slots).sort((a, b) => a - b).join(',')
+      + '|' + Array.from(claimedInfo.texts).sort().join(',');
+    const histActOrd = accepted && (cat === '剧情任务' || (isRace && cat === '本地主线'))
+      ? _lastTaskActivityOrd(id, title, rawKey, mapAliases, formal.progress, curClaimedSig)
+      : null;
+    let idleDays = 0;
+    let advanceReason = '';
+    let raceNewTick = false;
+    if (accepted && isRace && (cat === '剧情任务' || cat === '本地主线')) {
+      const stagedOrd = _dayOrdinal(stagedLastDay);
+      const ordCandidates = [
+        _lastDayOrdInText(formal.progress),
+        histActOrd,
+        stagedOrd,
+        _dayOrdinal(ownUpdatedDay),
+      ].filter((x) => x !== null);
+      const lastEvolveOrd = ordCandidates.length ? Math.max(...ordCandidates) : _dayOrdinal(_boardUpdatedDay);
+      idleDays = _curDayOrd !== null && lastEvolveOrd !== null
+        ? Math.max(0, _curDayOrd - lastEvolveOrd)
+        : 0;
+      const stagedSameDay = stagedOrd !== null && _curDayOrd !== null && stagedOrd >= _curDayOrd;
+      const baseRaceDays = cat === '剧情任务' ? _storyRaceAdvanceDays : _raceAdvanceDays;
+      const raceDueDays = daysLeft !== null && daysLeft > 10 ? baseRaceDays + 1 : baseRaceDays;
+      raceNewTick = !stagedFailClose && !stagedSameDay && (idleDays >= raceDueDays || (deadlinePassed && idleDays >= 1));
+      if (raceNewTick) {
+        advanceReason = deadlinePassed && idleDays < raceDueDays ? '竞速已过时限' : `竞速搁置 ${idleDays} 天`;
+      } else if (hasStagedRace && !_isIsolatedLoc) {
+        advanceReason = '竞速待揭晓';
+      }
+    } else if (accepted && cat === '剧情任务') {
+      const activeOrds = [
+        _lastDayOrdInText(formal.progress),
+        histActOrd,
+      ].filter((x) => x !== null);
+      const itemOrd = activeOrds.length ? Math.max(...activeOrds) : _dayOrdinal(updatedDay);
+      idleDays = _curDayOrd !== null && itemOrd !== null
+        ? Math.max(0, _curDayOrd - itemOrd)
+        : 0;
+      const storyDueDays = daysLeft !== null && daysLeft > 14 ? Math.max(_storyAdvanceDays, 10) : _storyAdvanceDays;
+      if (idleDays >= storyDueDays) {
+        advanceReason = `已搁置 ${idleDays} 天`;
+      } else if (deadlinePassed && idleDays >= 1) {
+        advanceReason = '已过时限';
+      }
+    }
+    const advanceLoss = advanceReason
+      ? _planAdvanceLoss({
+        id,
+        category: cat,
+        updatedDay,
+        advanceReason,
+        rewardItems,
+        isRace,
+        isAftershockStage1,
+        stagedLost,
+        stagedFailClose,
+        raceNewTick,
+        beforeDeadline,
+      })
+      : null;
+    if (rewardItems.length > 0 && advanceReason && !advanceLoss) {
+      advanceReason = '';
+    }
+    const mentioned = !accepted && !!_lastMsgRaw && (
+      _lastMsgRaw.includes(title) || (normTitle.length >= 2 && _lastMsgNorm.includes(normTitle))
+    );
+    const diaryMeta = (accepted || _hasAftershockSecondTag(truth) || _hasAftershockSecondTag(title))
+      ? _findDiaryMeta(id, title)
+      : null;
+    const diaryIdx = diaryMeta ? diaryMeta.idx : -1;
+    const claimedMapKey = _findMatchedMapKey(_claimedMap, _hasClaimed, [id, rawKey, rawIdField, rawNumField, title, cleanTitle]);
+    const lostMapKey = _findMatchedMapKey(_lostMap, _hasLost, [id, rawKey, rawIdField, rawNumField, title, cleanTitle]);
+    const explicitId = _txt(rawKey).trim() || innerId;
+    const stableNoteId = _stableQuestNoteId(explicitId, title);
+    const notesHit = _findNotesBucket([rawKey, _txt(rawKey).trim(), rawIdField, rawNumField, stableNoteId, title, cleanTitle]);
+    const notesParsed = notesHit ? _parseNotesBucketEjs(notesHit.bucket) : { rows: [], nextKey: 'c1', nextKeys: ['c1', 'c2'] };
+    const isEventChain = _hasEventChainTag(truth) || _hasEventChainTag(title) || _txt(r['来源']).trim() === '事件链';
+    const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
+    const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
+    return {
+      id,
+      rawKey,
+      rawIdx: idx,
+      category: cat,
+      rank: _txt(r['等级']).trim() || 'C',
+      title,
+      way: _txt(r['方式']).trim() || '委托',
+      guide: _txt(r['引导'] || r['切入']).trim(),
+      location: _txt(r['地点']).trim(),
+      deadline: deadlineRaw,
+      summary: _txt(r['摘要']).trim(),
+      truth,
+      isEventChain,
+      microTags: cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [],
+      fuseInfo: isEventChain ? null : _extractFuse(truth),
+      isRace: isEventChain ? false : isRace,
+      isAftershockStage1: isEventChain ? false : isAftershockStage1,
+      stagedKey,
+      stagedLost,
+      stagedRumors,
+      stagedFailClose,
+      hasStagedRace,
+      diaryMeta,
+      diaryIdx,
+      progress: accepted ? (formal.progress || _txt(r['进展'] || r['动态'] || r['最新进展']).trim()) : '',
+      updatedDay,
+      accepted,
+      mentioned,
+      formalTaskName: formal ? formal.key : '',
+      idleDays,
+      advanceReason: effectiveAdvanceReason,
+      advanceLoss: effectiveAdvanceLoss,
+      rewards,
+      rewardItems,
+      lostCount,
+      remainingSlots,
+      claimedMapKey,
+      lostMapKey,
+      hasClaimedKey: !!claimedMapKey,
+      hasLostKey: !!lostMapKey,
+      notesKey: notesHit ? notesHit.key : stableNoteId,
+      hasNotesBucket: !!notesHit,
+      notesRows: notesParsed.rows,
+      nextNoteKey: notesParsed.nextKey,
+      nextNoteKeys: notesParsed.nextKeys,
+      intent: _qbIntentSet.has(id)
+        || (!!rawIdField && _qbIntentSet.has(rawIdField))
+        || (!!rawNumField && _qbIntentSet.has(rawNumField))
+        || _qbIntentSet.has(title)
+        || (!!rawKey && _qbIntentSet.has(rawKey)),
+    };
+  })
+  .filter(Boolean);
+
+const _qbRescan = _obj(_qb['待重扫']);
+const _lastNonSysMsg = _nonSysMsgs.length ? _nonSysMsgs[_nonSysMsgs.length - 1] : null;
+const _genType = typeof generateType === 'string' ? generateType : '';
+const _skipRescanGenTypes = ['swipe', 'continue', 'append', 'appendFinal'];
+const _isSkipRescanGen = _skipRescanGenTypes.includes(_genType);
+const _isRescanWindowDue = (curVal, baseVal) => {
+  if (curVal <= baseVal) return true;
+  if (curVal === baseVal + 1) {
+    return !(_lastNonSysMsg && _lastNonSysMsg.is_user === false);
+  }
+  return false;
+};
+const _qbRescanDue = (() => {
+  if (!Object.keys(_qbRescan).length || _isSkipRescanGen) return false;
+  const rc = _txt(_qbRescan['消息数']).trim();
+  const nc = Number(rc);
+  if (rc && Number.isFinite(nc)) return _isRescanWindowDue(_msgCount, nc);
+  const rf = _txt(_qbRescan['楼层']).trim();
+  const nf = Number(rf);
+  if (rf && Number.isFinite(nf) && _lastId >= 0) return _isRescanWindowDue(_lastId, nf);
+  return false;
+})();
+const _qbRescanHasBounds = !!(
+  (_txt(_qbRescan['消息数']).trim() && Number.isFinite(Number(_txt(_qbRescan['消息数']).trim())))
+  || (_txt(_qbRescan['楼层']).trim() && Number.isFinite(Number(_txt(_qbRescan['楼层']).trim())) && _lastId >= 0)
+);
+const _rawFocusFloorStr = _rawFocusObj ? _txt(_rawFocusObj['楼层'] ?? _rawFocusObj.floor).trim() : '';
+const _rawFocusFloor = _rawFocusFloorStr !== '' && Number.isFinite(Number(_rawFocusFloorStr))
+  ? Math.floor(Number(_rawFocusFloorStr))
+  : null;
+const _qbFocusExpired = _rawFocusMode === 'once' && (
+  _rawFocusCount !== null
+    ? !_isRescanWindowDue(_msgCount, _rawFocusCount)
+    : (_rawFocusFloor !== null && _lastId >= 0
+      ? !_isRescanWindowDue(_lastId, _rawFocusFloor)
+      : (_qbRescanHasBounds && !_qbRescanDue))
+);
+const _qbFocus = _qbFocusExpired ? '' : _qbFocusRawText;
+const _consumeEmptyOnceFocusInGen = !!(
+  _emitUpdate
+  && _hasQb
+  && _qbFocus
+  && _rawFocusMode === 'once'
+  && _rawFocusCount === null
+  && _rawFocusFloor === null
+  && !_qbRescanHasBounds
+);
+const _qbBaseKeys = ['区域键', '区域', '更新日', '列表'];
+const _qbExistKeys = _hasQb ? _qbBaseKeys.filter((k) => Object.prototype.hasOwnProperty.call(_qb, k)) : [];
+const _qbMissKeys = _hasQb ? _qbBaseKeys.filter((k) => !Object.prototype.hasOwnProperty.call(_qb, k)) : _qbBaseKeys;
+const _qbOpenCount = _qbItems.filter((it) => !it.accepted).length;
+const _unsafeHookKeys = new Set(['__proto__', 'constructor', 'prototype']);
+const _parseHooksObj = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+    } catch { return null; }
+  }
+  return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+};
+const _rawEventHooks = (() => {
+  try {
+    if (typeof getvar === 'function') {
+      const v = _parseHooksObj(getvar('qa_event_hooks', { noCache: true, scope: 'local' }));
+      if (v) return v;
+    }
+  } catch { /* 忽略宿主差异 */ }
+  try {
+    if (typeof getLocalVar === 'function') {
+      const v = _parseHooksObj(getLocalVar('qa_event_hooks'));
+      if (v) return v;
+    }
+  } catch { /* 忽略 */ }
+  if (_hasQb) {
+    const v = _parseHooksObj(_qb['事件链配置']);
+    if (v) return v;
+  }
+  return {};
+})();
+const _microMap = Object.assign(Object.create(null), Object.fromEntries(_microDefs.map((m) => [m.tag, m])));
+const _activeEventHooks = (() => {
+  const out = [];
+  const seenIds = new Set();
+  for (const [rawId, rawCfg] of Object.entries(_rawEventHooks)) {
+    if (out.length >= 8) break;
+    const id = _txt(rawId).trim();
+    if (!id || _unsafeHookKeys.has(id) || seenIds.has(id)) continue;
+    if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+    if (rawCfg.active !== true) continue;
+    const rawTitleClean = _txt(rawCfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim();
+    const title = _stripBackendTags(rawTitleClean) || rawTitleClean;
+    if (!title) continue;
+    seenIds.add(id);
+    const stage = _txt(rawCfg.stage).replace(/[\r\n]+/g, ' ').trim().slice(0, 40).trim();
+    const rng = _makeRng(`hook|${id}|${stage || title}`);
+    let skeleton = null;
+    const rawSk = _txt(rawCfg.skeleton).trim();
+    if (rawSk) {
+      if (rawSk.toLowerCase() === 'random') {
+        skeleton = _pickFrom(_skeletonDefs, 1, rng)[0] || null;
+      } else {
+        const cleanSk = rawSk.replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        skeleton = _skeletonMap[cleanSk] || null;
+      }
+    }
+    let micros = [];
+    const rawMicros = rawCfg.micros;
+    if (typeof rawMicros === 'string') {
+      const rm = rawMicros.trim().toLowerCase().match(/^random(?::([12]))?$/);
+      if (rm) {
+        const cnt = rm[1] ? Number(rm[1]) : 1;
+        const legal = _microDefs.filter((m) => !skeleton || !skeleton.incompatMicros.includes(m.tag));
+        const first = _pickFrom(legal, 1, rng)[0];
+        if (first) {
+          micros.push(first);
+          if (cnt >= 2) {
+            const legal2 = legal.filter((m) => m.tag !== first.tag && !first.mutex.includes(m.tag) && !m.mutex.includes(first.tag));
+            const second = _pickFrom(legal2, 1, rng)[0];
+            if (second) micros.push(second);
+          }
+        }
+      }
+    } else if (Array.isArray(rawMicros)) {
+      const seen = new Set();
+      for (const item of rawMicros) {
+        if (micros.length >= 2) break;
+        const cleanM = _txt(item).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        const def = _microMap[cleanM];
+        if (!def || seen.has(def.tag)) continue;
+        if (skeleton && skeleton.incompatMicros.includes(def.tag)) continue;
+        if (micros.some((prev) => prev.mutex.includes(def.tag) || def.mutex.includes(prev.tag))) continue;
+        seen.add(def.tag);
+        micros.push(def);
+      }
+    }
+    let deadline = null;
+    if (rawCfg.deadline && typeof rawCfg.deadline === 'object' && !Array.isArray(rawCfg.deadline) && rawCfg.deadline.enabled === true) {
+      const rawDays = Array.isArray(rawCfg.deadline.days) ? rawCfg.deadline.days : [];
+      const days = Array.from(new Set(
+        rawDays
+          .filter((d) => typeof d !== 'boolean')
+          .map((d) => Math.floor(Number(d)))
+          .filter((d) => Number.isFinite(d) && d > 0 && d <= 36500)
+      )).sort((a, b) => a - b).slice(0, 6);
+      if (days.length > 0) {
+        const startDay = _normalizeDay(rawCfg.deadline.startDay);
+        const lastActiveDay = _normalizeDay(rawCfg.deadline.lastActiveDay);
+        const startOrd = _dayOrdinal(startDay);
+        const activeOrd = _dayOrdinal(lastActiveDay);
+        const refOrd = (startOrd !== null && activeOrd !== null)
+          ? Math.max(startOrd, activeOrd)
+          : (activeOrd !== null ? activeOrd : startOrd);
+        const curOrd = _dayOrdinal(_day);
+        const elapsed = (refOrd !== null && curOrd !== null && curOrd >= refOrd) ? (curOrd - refOrd) : null;
+        let dueStep = 0;
+        let dueDay = 0;
+        if (elapsed !== null) {
+          for (let i = 0; i < days.length; i += 1) {
+            if (elapsed >= days[i]) {
+              dueStep = i + 1;
+              dueDay = days[i];
+            }
+          }
+        }
+        const stageNotes = Array.isArray(rawCfg.deadline.stageNotes)
+          ? rawCfg.deadline.stageNotes.map((s) => _txt(s).replace(/[\r\n]+/g, ' ').trim().slice(0, 80))
+          : [];
+        deadline = {
+          days,
+          elapsed,
+          dueStep,
+          dueDay,
+          totalSteps: days.length,
+          allowFail: rawCfg.deadline.allowFail === true,
+          note: dueStep > 0 ? (stageNotes[dueStep - 1] || '') : '',
+        };
+      }
+    }
+    const diaryRaw = _txt(rawCfg.diary).trim().toLowerCase();
+    const diary = (diaryRaw === 'force' || diaryRaw === 'off') ? diaryRaw : 'auto';
+    const afRaw = _txt(rawCfg.aftermath).trim().toLowerCase();
+    const aftermath = (afRaw === 'region' || afRaw === 'world' || afRaw === 'off') ? afRaw : 'auto';
+    let notes = null;
+    if (rawCfg.notes === true || (rawCfg.notes && typeof rawCfg.notes === 'object' && !Array.isArray(rawCfg.notes) && rawCfg.notes.enabled === true)) {
+      const presetArr = (rawCfg.notes && typeof rawCfg.notes === 'object' && Array.isArray(rawCfg.notes.preset))
+        ? rawCfg.notes.preset.filter(_isRawNoteRec).slice(0, 8)
+        : [];
+      const hHit = _findNotesBucket([id, title]);
+      const hParsed = _parseNotesBucketEjs(hHit ? hHit.bucket : null, presetArr);
+      notes = {
+        enabled: true,
+        notesKey: hHit ? hHit.key : id,
+        hasBucket: !!hHit,
+        rows: hParsed.rows,
+        nextKey: hParsed.nextKey,
+        nextKeys: hParsed.nextKeys,
+      };
+    }
+    out.push({
+      id,
+      title,
+      stage,
+      skeleton,
+      micros,
+      deadline,
+      diary,
+      aftermath,
+      notes,
+      yieldMainBoard: rawCfg.yieldMainBoard === true,
+    });
+  }
+  return out;
+})();
+const _hookYieldActive = _activeEventHooks.some((h) => h.yieldMainBoard);
+const _eventYieldActive = _mainEventActive || _hookYieldActive;
+const _hookForceDiary = _activeEventHooks.filter((h) => h.diary === 'force');
+const _hookOffDiary = _activeEventHooks.filter((h) => h.diary === 'off');
+const _storyDue = _eventYieldActive ? [] : _qbItems.filter((it) => !!it.advanceReason && !it.isEventChain);
+const _raceDue = _storyDue.filter((it) => it.isRace);
+const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
+const _hasRaceDue = _raceDue.length > 0;
+const _hasNonRaceDue = _nonRaceDue.length > 0;
+const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」「笔记」';
+const _qbMode = _qbRescanDue
+  ? 'rescan'
+  : (_qbOpenCount === 0 && _qbItems.length === 0
+    ? 'init'
+    : (_qbRegionChanged
+      ? 'relocate'
+      : (_qbOpenCount < 4
+        ? 'refill'
+        : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
+
+const _revisitDue = _qbMode === 'relocate'
+  && _localAftermathShown.length > 0
+  && _awayDays !== null
+  && _awayDays >= _regionRevisitDays;
+const _visitPatchHint = (() => {
+  if (!_day || !_hasQb) return '';
+  const needVisitPatch = _qbMode === 'init'
+    || _qbMode === 'relocate'
+    || _qbExistKeys.length === 0
+    || (_qbMode === 'rescan' && (!_hasVisitMap || _localAftermathShown.length === 0));
+  if (!needVisitPatch) return '';
+  let oldVisitKeyMatched = '';
+  let oldVisitKey = '';
+  if (_qbMode === 'relocate' && (_qbRegionName || _qbRegionKey) && !_sameRegion(_region, _qbRegionKey, _qbRegionName)) {
+    const oldRegion = _resolveRegionText(_qbRegionName || _qbRegionKey);
+    for (const k of Object.keys(_visitMap)) {
+      const kk = _txt(k).trim();
+      if (!kk) continue;
+      if (_sameRegion(oldRegion, kk, kk)) {
+        oldVisitKeyMatched = kk;
+        break;
+      }
+    }
+    const candidate = oldVisitKeyMatched || _qbRegionName || _qbRegionKey;
+    if (candidate && candidate !== _visitRegionKey) {
+      oldVisitKey = candidate;
+    }
+  }
+  if (!_hasVisitMap) {
+    const entries = oldVisitKey
+      ? `${JSON.stringify(oldVisitKey)}: ${JSON.stringify(_day)}, ${JSON.stringify(_visitRegionKey)}: ${JSON.stringify(_day)}`
+      : `${JSON.stringify(_visitRegionKey)}: ${JSON.stringify(_day)}`;
+    return `\`{ "op": "insert", "path": "/事件/任务情报板/区域访问日", "value": { ${entries} } }\``;
+  }
+  const curOp = _lastVisitKey ? 'replace' : 'insert';
+  const curPatch = `\`{ "op": "${curOp}", "path": ${JSON.stringify(`/事件/任务情报板/区域访问日/${_escPtr(_visitRegionKey)}`)}, "value": ${JSON.stringify(_day)} }\``;
+  if (oldVisitKey) {
+    const oldOp = oldVisitKeyMatched ? 'replace' : 'insert';
+    const oldPatch = `\`{ "op": "${oldOp}", "path": ${JSON.stringify(`/事件/任务情报板/区域访问日/${_escPtr(oldVisitKey)}`)}, "value": ${JSON.stringify(_day)} }\``;
+    return `${oldPatch} 与 ${curPatch}`;
+  }
+  return curPatch;
+})();
+const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
+const _qbNeedAdv = _storyDue.length > 0;
+const _qbTouchBoard = _qbNeedGen;
+const _keepInReset = (it) => it.category === '剧情任务' || it.accepted || it.intent;
+const _qbNeedResetList = _qbMode === 'relocate' || _qbMode === 'rescan';
+const _qbShownItems = _qbNeedResetList
+  ? _qbItems.filter(_keepInReset)
+  : (_qbNeedGen
+    ? _qbItems
+    : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned));
+const _qbHasTracked = _qbItems.some((it) => it.intent || it.accepted);
+const _qbMatchedFormalKeys = new Set(_qbItems.filter((it) => it.accepted).map((it) => it.formalTaskName));
+const _mainEventNormTitle = _mainEventTitle ? _stripTaskTitle(_mainEventTitle) : '';
+const _isMainEventFormalTask = (t) => {
+  if (!_mainEventActive || !_mainEventTitle) return false;
+  if (t.key === _mainEventTitle) return true;
+  const nt = _stripTaskTitle(t.key);
+  return !!(_mainEventNormTitle && nt && nt === _mainEventNormTitle);
+};
+const _qbHasFormalOnlyActive = _formalTasks.some(
+  (t) => (!t.status || !_closedTaskRe.test(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t)
+);
+const _qbHasEventChainActive = _qbItems.some(
+  (it) => it.isEventChain && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
+);
+const _qbHasNonChainActive = _qbItems.some(
+  (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned))
+) || _qbHasFormalOnlyActive;
+const _qbHasAnyActive = _qbHasTracked || _qbShownItems.length > 0 || _qbHasFormalOnlyActive;
+const _qbHasStoryOrLocalActive = _qbItems.some(
+  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned))
+) || _qbHasFormalOnlyActive;
+const _qbHasStoryItem = _qbItems.some((it) => it.category === '剧情任务');
+const _qbPlotItems = _qbNeedResetList
+  ? _qbItems.filter(_keepInReset)
+  : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
+const _qbBoardCatalogItems = _qbNeedResetList
+  ? []
+  : _qbItems.filter((it) => !it.accepted && !it.intent && !it.mentioned);
+const _qbNeedInitAftermathRule = (_qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'rescan') && _localAftermathShown.length === 0;
+const _qbNeedRevisitAftermathRule = _qbMode === 'relocate' && _localAftermathShown.length > 0;
+const _qbHasLocked = _qbItems.some((it) => it.intent);
+const _dueLead = (() => {
+  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || !_rawLeads.length) return null;
+  for (let i = 0; i < _rawLeads.length; i += 1) {
+    const ld = _obj(_rawLeads[i]);
+    const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();
+    if (!text) continue;
+    const rawTitle = _txt(ld['标题'] || ld['任务标题'] || ld['原标题']).trim();
+    const title = _stripBackendTags(rawTitle) || rawTitle || '原委托';
+    const kind = _txt(ld['类型']).trim() || '假象余震';
+    const region = _txt(ld['区域'] || ld['地点']).trim();
+    const sameRegion = !region || !_region.name || region === _region.name || region.includes(_region.name) || _region.name.includes(region);
+    const rawExp = _txt(ld['过期消息数']).trim();
+    if (rawExp !== '' && Number.isFinite(Number(rawExp)) && _msgCount > Number(rawExp)) continue;
+    const rawTrig = _txt(ld['触发后消息数']).trim();
+    let triggered = false;
+    if (rawTrig !== '' && Number.isFinite(Number(rawTrig))) {
+      triggered = _msgCount >= Number(rawTrig);
+    } else {
+      const trigDay = _txt(ld['触发日']).trim();
+      if (trigDay) {
+        const trigOrd = _dayOrdinal(trigDay);
+        if (_curDayOrd !== null && trigOrd !== null) {
+          triggered = _curDayOrd >= trigOrd;
+        } else if (_day) {
+          const normTrigDay = _normalizeDay(trigDay);
+          triggered = !!normTrigDay && normTrigDay === _day;
+        }
+      } else {
+        const leadDay = _txt(ld['写入日'] || ld['结案日'] || ld['日期'] || ld['更新日']).trim();
+        const leadOrd = _dayOrdinal(leadDay);
+        if (_curDayOrd !== null && leadOrd !== null) {
+          triggered = _curDayOrd > leadOrd;
+        } else if (_day && leadDay) {
+          const normLeadDay = _normalizeDay(leadDay);
+          triggered = !!normLeadDay && normLeadDay !== _day;
+        }
+      }
+    }
+    if (!triggered) continue;
+    return { idx: i, title, text, kind, region, sameRegion };
+  }
+  return null;
+})();
+const _usedSkeletonTags = new Set();
+const _usedMicroTags = new Set();
+if (_qbNeedGen) {
+  for (const it of _qbShownItems) {
+    if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) {
+      _usedSkeletonTags.add('悬疑反转');
+    }
+    for (const sk of _skeletonDefs) {
+      const tagToken = `【${sk.tag}】`;
+      if (it.truth.includes(tagToken)) {
+        _usedSkeletonTags.add(sk.tag);
+      }
+    }
+    for (const mc of (it.microTags || [])) {
+      _usedMicroTags.add(mc.tag);
+    }
+  }
+}
+const _rescanSalt = _qbMode === 'rescan'
+  ? (_txt(_qbRescan['消息数'] || _qbRescan['楼层']).trim() || String(_msgCount))
+  : '';
+const _genSeedTail = _rescanSalt ? `|rescan:${_rescanSalt}` : '';
+const _genRng = _qbNeedGen ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}`) : null;
+const _pickSkeletonsForScope = (scopeFilter, count, rng) => {
+  const pool = _skeletonDefs.filter(scopeFilter);
+  const unused = pool.filter((sk) => !_usedSkeletonTags.has(sk.tag));
+  const used = pool.filter((sk) => _usedSkeletonTags.has(sk.tag));
+  return [
+    ..._pickFrom(unused, unused.length, rng),
+    ..._pickFrom(used, used.length, rng),
+  ].slice(0, count);
+};
+const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken = new Set(), preferPhaseSplit = false) => {
+  const legal = _microDefs.filter(
+    (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
+  );
+  if (!legal.length || maxCount <= 0) return [];
+  const base1 = preferPhaseSplit && legal.some((m) => m.phase !== 'late')
+    ? legal.filter((m) => m.phase !== 'late')
+    : legal;
+  const unused1 = base1.filter((m) => !_usedMicroTags.has(m.tag) && !taken.has(m.tag));
+  const pool1 = unused1.length
+    ? unused1
+    : (base1.filter((m) => !taken.has(m.tag)).length ? base1.filter((m) => !taken.has(m.tag)) : base1);
+  const m1 = _pickFrom(pool1, 1, rng)[0];
+  if (!m1) return [];
+  taken.add(m1.tag);
+  if (maxCount < 2) return [m1];
+  const compat2 = legal.filter(
+    (m) => m.tag !== m1.tag && !m1.mutex.includes(m.tag) && !m.mutex.includes(m1.tag),
+  );
+  if (!compat2.length) return [m1];
+  const diffPhase2 = preferPhaseSplit
+    ? compat2.filter((m) => m.phase !== m1.phase)
+    : [];
+  const lateSplit2 = preferPhaseSplit
+    ? diffPhase2.filter((m) => m.phase === 'late')
+    : [];
+  const base2 = lateSplit2.length ? lateSplit2 : (diffPhase2.length ? diffPhase2 : compat2);
+  const unused2 = base2.filter((m) => !_usedMicroTags.has(m.tag) && !taken.has(m.tag));
+  const pool2 = unused2.length
+    ? unused2
+    : (base2.filter((m) => !taken.has(m.tag)).length ? base2.filter((m) => !taken.has(m.tag)) : base2);
+  const m2 = _pickFrom(pool2, 1, rng)[0];
+  if (m2) taken.add(m2.tag);
+  return m2 ? [m1, m2] : [m1];
+};
+const _genTakenMicros = new Set();
+const _storyRecCombos = _qbNeedGen
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng).map((sk) => ({
+    sk,
+    micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true),
+  }))
+  : [];
+const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
+const _localRecCombos = _qbNeedGen
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng).map((sk, idx) => ({
+    sk,
+    micros: _localMicroQuota[idx] > 0 ? _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false) : [],
+  }))
+  : [];
+const _hasBoardAftershock = _qbNeedGen && _qbShownItems.some(
+  (it) => (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
+    && !_hasAftershockSecondTag(it.truth)
+    && !_hasAftershockSecondTag(it.title),
+);
+const _allowAftershockSlot = _emitUpdate
+  && _qbNeedGen
+  && _aftershockCooldown <= 0
+  && _validLeadCount === 0
+  && !_hasBoardAftershock;
+const _aftershockHostCombo = _allowAftershockSlot
+  ? (() => {
+    const hosts = _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng);
+    if (!hosts.length) return null;
+    const sk = hosts[0];
+    const wantMicro = _genRng() < 0.5 ? 1 : 0;
+    return { sk, micros: wantMicro ? _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) : [] };
+  })()
+  : null;
+const _privateMicroChannelMap = {
+  隐蔽潜入: 'private',
+  派系制衡: 'private',
+  舆论声誉: 'private',
+  真伪查证: 'clue',
+};
+const _recChannelHint = (c) => {
+  let ch = c.sk.channel || 'public';
+  if (ch === 'public' || ch === 'either') {
+    for (const m of c.micros || []) {
+      if (_privateMicroChannelMap[m.tag]) {
+        ch = _privateMicroChannelMap[m.tag];
+        break;
+      }
+    }
+  }
+  if (ch === 'private') return '｜非公开·私下接洽（周旋/调查）';
+  if (ch === 'clue') return '｜非公开·传闻线索（调查/周旋）';
+  if (ch === 'field') return '｜非公开·实地异象（异象/危机）';
+  if (ch === 'either') return '｜公开或非公开（委托或周旋/调查）';
+  return '｜公开（委托/悬赏）';
+};
+const _recDeadlineHint = (c) => {
+  const mustDeadline = c.sk.deadlinePolicy === 'required'
+    || (c.micros || []).some((m) => m.tag === '择时取舍');
+  return mustDeadline ? '｜限时' : '';
+};
+const _fmtRecCombo = (c) => {
+  const mText = c.micros.length
+    ? `＋${c.micros.map((m) => `[${m.tag}]（${m.genDesc}）`).join('＋')}`
+    : '（纯骨架，不附加微词条）';
+  return `【${c.sk.tag}】${c.sk.genDesc}${mText}${_recChannelHint(c)}${_recDeadlineHint(c)}`;
+};
+const _activeSkeletonSet = new Set();
+let _hasPlainAftershock = false;
+let _hasLegacyNonAftershock = false;
+if (_qbHasStoryOrLocalActive) {
+  for (const it of _qbPlotItems) {
+    if (it.category === '支线任务') continue;
+    const isAftershockStage2 = _hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title);
+    const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
+      && !isAftershockStage2;
+    let matchedAny = false;
+    if (isAftershockStage2 && _skeletonMap['悬疑反转']) {
+      _activeSkeletonSet.add(_skeletonMap['悬疑反转']);
+      matchedAny = true;
+    }
+    for (const sk of _skeletonDefs) {
+      if (isAftershock && !sk.aftershockHost) continue;
+      const tagToken = `【${sk.tag}】`;
+      if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
+        _activeSkeletonSet.add(sk);
+        matchedAny = true;
+      }
+    }
+    if (!matchedAny) {
+      if (isAftershock) _hasPlainAftershock = true;
+      else _hasLegacyNonAftershock = true;
+    }
+  }
+}
+const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk));
+const _qbHasHookMicro = _activeEventHooks.some((h) => h.micros && h.micros.length > 0);
+const _qbHasActiveMicro = (_qbHasStoryOrLocalActive
+  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0))
+  || _qbHasHookMicro;

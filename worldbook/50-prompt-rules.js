@@ -1,0 +1,500 @@
+const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前向 <user> 呈现对应约定、迹象、破绽或现场状况后再判定结案';
+const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往现场时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证或揭开 `幕后真相`；没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证。只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围';
+const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问或求助旁人），各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
+const _twistBeatPositive = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法';
+const _twistBeatLine = _activeSkeletons.length > 0
+  ? `剧情任务围绕跨城多方动态博弈自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问或求助旁人，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏，禁止对外透出后台骨架或微词条标签；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；终局按达成度结算第 1 栏核心奖励，不临时引入缺乏铺垫的反派或万能解法`
+  : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatDefault);
+const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery)
+  || _hasLegacyNonAftershock
+  || _twistBeatLine === _twistBeatDefault;
+const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
+  ? '正面推进'
+  : (_hasMysteryActive ? '单城推进并含 1 次偏差或取舍' : '按所选骨架单城收束');
+const _evolveRuleLine = _hasMysteryActive
+  ? '按 <user> 介入顺序依据各方诉求与 `真相` 实时演化（直接介入暗线、站队或改变原有局势都会真实改写各方反应与跨地态势）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解或 `预期收益` 主要部分仍为 `[□]` 且 <user> 未提前解决核心矛盾时不草率完结，不合并多条主线一战收尾'
+  : (_twistBeatLine === _twistBeatPositive
+    ? '按 <user> 介入顺序围绕公开目标与实情正面演化；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解，线索与途径转入遗物、备选路径或第三方，改走高代价替代路径；既定目标未落实且 <user> 未提前解决核心矛盾时不草率完结，不合并多条主线一战收尾'
+    : '按 <user> 介入顺序围绕各方诉求、所选骨架与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实且 <user> 未提前解决核心矛盾时不草率完结，不合并多条主线一战收尾');
+const _showDirectorStateMeta = _hasDirector
+  && (_aftershockCooldown > 0 || _validLeadCount > 0)
+  && (_qbTouchBoard || _qbHasAnyActive || _qbNeedAdv || _qbClosedTitles.length > 0 || !!_dueLead);
+const _keptLeads = _rawLeads.filter((ld, i) => (!_dueLead || i !== _dueLead.idx) && _isLeadActive(ld));
+const _keptHasAftershock = _keptLeads.some((ld) => _txt(_obj(ld)['类型']).trim() === '假象余震');
+const _remainingLeadsAfterDue = _keptLeads.length;
+const _leadTitleSet = new Set(
+  _rawLeads
+    .filter(_isLeadActive)
+    .map((ld) => {
+      const raw = _txt(_obj(ld)['标题'] || _obj(ld)['任务标题'] || _obj(ld)['原标题']).trim();
+      return _stripBackendTags(raw) || raw;
+    })
+    .filter(Boolean),
+);
+const _canSeedFuse = (it) => {
+  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo) return false;
+  if (it.fuseInfo.isAftershock && it.lostCount > 0) return false;
+  if (_leadTitleSet.has(_stripBackendTags(it.title) || it.title)) return false;
+  if (_keptLeads.length >= 2) return false;
+  if (it.fuseInfo.isAftershock && _keptHasAftershock) return false;
+  return true;
+};
+const _seedCandidatesCount = _qbShownItems.filter(_canSeedFuse).length;
+const _hasSeedAftershockCandidate = _qbShownItems.some((it) => _canSeedFuse(it) && it.fuseInfo.isAftershock);
+const _canCooldownDec = (it) => {
+  if (!_emitUpdate || !_hasDirector || _aftershockCooldown <= 0 || !it.accepted) return false;
+  if (_canSeedFuse(it) || it.category === '支线任务') return false;
+  const isAs = _hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth);
+  return !(isAs && !_hasAftershockSecondTag(it.truth) && !_hasAftershockSecondTag(it.title));
+};
+const _cooldownDecCount = _qbShownItems.filter(_canCooldownDec).length;
+const _needDirectorMergeNote = _emitUpdate && (
+  (_seedCandidatesCount + _cooldownDecCount) >= 2
+  || (!!_dueLead && (_seedCandidatesCount >= 1 || _cooldownDecCount >= 1))
+  || (_seedCandidatesCount >= 1 && _keptLeads.length >= 1)
+);
+const _seedFuseMergeNote = _needDirectorMergeNote
+  ? `；同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch，不重复覆写或移除同一路径：如果已整体移除 \`/事件/任务情报板/导演状态\`，不再为它的子路径写 Patch；多条符合留种条件的带引信任务同轮结案时合并写入同一个 \`待引爆\` 数组（连同原有未引爆留存总上限 2 条且 \`假象余震\` 至多 1 条，满额不额外追加）；只要同轮包含一阶段 \`假象余震\` 圆满留种，\`余震冷却\` 统一设为 \`${_aftershockCdBase}\`；多条非余震主线同轮正常结案且没有一阶段 \`假象余震\` 留种时，冷却按实际结案条数累计扣减（最低 \`0\`），归零且没有剩余或新增 \`待引爆\` 时直接整块 \`remove\` \`/事件/任务情报板/导演状态\``
+  : '';
+const _seedFuseHint = (it) => {
+  if (!_canSeedFuse(it)) return '';
+  const cleanTitle = _stripBackendTags(it.title) || it.title;
+  const leadRegion = _txt(it.location || _region.name).trim();
+  const leadObj = {
+    '标题': cleanTitle,
+    '类型': it.fuseInfo.kind,
+    '引信': it.fuseInfo.text || '一阶段遗留物理矛盾',
+    '写入日': _day,
+    '触发后消息数': _msgCount + 3,
+    '过期消息数': _msgCount + 13,
+  };
+  if (leadRegion) leadObj['区域'] = leadRegion;
+  const cdVal = it.fuseInfo.isAftershock ? _aftershockCdBase : (_aftershockCooldown > 0 ? _aftershockCooldown - 1 : 0);
+  const seedTail = it.fuseInfo.isAftershock
+    ? '（仅一阶段圆满结案且没有失效栏位时写入，普通完成、彻底失败或放弃时不写；正文正面推进，不提前点破引信）'
+    : '（仅正常完结写入，彻底失败或放弃时不写；正文正面推进，不提前点破引信）';
+  if (!_hasDirector) {
+    const val = it.fuseInfo.isAftershock
+      ? { '余震冷却': cdVal, '待引爆': [leadObj] }
+      : { '待引爆': [leadObj] };
+    return `｜本轮结案留种：${JSON.stringify({ op: 'insert', path: '/事件/任务情报板/导演状态', value: val })}${seedTail}`;
+  }
+  const leadPatch = _hasPendingLeadsArr
+    ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/导演状态/待引爆/-', value: leadObj })
+    : JSON.stringify({ op: _hasPendingLeadsKey ? 'replace' : 'insert', path: '/事件/任务情报板/导演状态/待引爆', value: [leadObj] });
+  if (it.fuseInfo.isAftershock || _aftershockCooldown > 0) {
+    const cdPatch = JSON.stringify({
+      op: _hasCooldownKey ? 'replace' : 'insert',
+      path: '/事件/任务情报板/导演状态/余震冷却',
+      value: cdVal,
+    });
+    return `｜本轮结案留种：${leadPatch} 与 ${cdPatch}${seedTail}`;
+  }
+  return `｜本轮结案留种：${leadPatch}${seedTail}`;
+};
+const _cooldownDecHint = (it) => {
+  if (!_canCooldownDec(it)) return '';
+  if (_needDirectorMergeNote) {
+    return '｜非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）';
+  }
+  const nextCd = Math.max(0, _aftershockCooldown - 1);
+  const patch = nextCd === 0 && _remainingLeadsAfterDue === 0 && _seedCandidatesCount === 0
+    ? JSON.stringify({ op: 'remove', path: '/事件/任务情报板/导演状态' })
+    : JSON.stringify({ op: _hasCooldownKey ? 'replace' : 'insert', path: '/事件/任务情报板/导演状态/余震冷却', value: nextCd });
+  return `｜非余震主线正常结案同步降冷却：${patch}`;
+};
+const _fmtMicroHint = (it, isPlotSide) => {
+  if (!it.microTags || !it.microTags.length || it.category === '支线任务') return '';
+  if (isPlotSide) {
+    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+  }
+  return `｜结案核对（触发时按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+};
+const _batchClaimRule = '推进已锁定或已接取任务时，在中途与结算按客观节点分批兑现 `预期收益`（第 1 栏核心留到结案判定：圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏，其余未失效栏位照常发放且不以态度或常规擦伤额外克扣；禁止生成「唯一」品质及声望、经验、积分等虚构数值，品质与货币沿用<技能装备道具生成规则>与<经济价格指南>）';
+const _sideBatchClaimRule = '推进已锁定或已接取支线时，按客观节点兑现 `预期收益`（达成公开目标如实发放，不以态度或常规擦伤克扣；禁止生成「唯一」品质及声望、经验、积分等虚构数值，品质与货币沿用<技能装备道具生成规则>与<经济价格指南>）';
+const _ind = '';
+const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
+const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
+const _tierSequelRule = `${_tierGuardRule}。高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），任务推进或完结时可借他们留下的动向或线索，按「剧情追加」引出高一级的新任务，形成连续的后续线`;
+const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
+const _rhythmRule = `已接取的剧情任务跨城多线推进并错开骨架（跨区不触发恶化，连续未推进满 ${_storyAdvanceDays} 天对手或局势自行演进 1 步，有明确时限且剩余超过 14 天时放宽到 10 天，未过时限不直接判彻底失败；跨地进入新阶段时可动态刷新该条 \`时限\` 与 \`地点\`）；本地主线限本区${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救；支线限本区单点闭环直接推进，不设反转`;
+const _lossRuleBody = '剧情任务与本地主线（剧情 1 核心 / 2~3 中坚 / 4~6 基础，本地主线 1 / 2 / 3）在推进中发生失败或局势恶化时，仅从未兑现 `[□]` 栏位划除失效并按 `失效Patch` 写入 `/事件/任务情报板/已失效`（已标记 `[✓]` 不转为失效）：轻度折损划除剧情 2 栏（中坚 1 + 基础 1）或本地主线 1 栏（中坚优先）；中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）；重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给；彻底失败将剩余 `[□]` 全部视为失效，零新收益结案、直接移出 `/任务列表` 与任务情报板并写入 `[黄/红]` 词条，无需更新进展或写 `失效Patch`。标记 `[✕]` 的栏位本任务不再发放，剩余有效 `[□]` 照常兑现；如果 <user> 后续在剧情外另行设法追回对应物件，按正常剧情判定成败，不得因曾标记 `[✕]` 而强行判定失败';
+const _genHintRule = _qbMode === 'init' || _qbMode === 'relocate'
+  ? '；需要铺垫新地区情报时，通过当地传闻或情报渠道自然带出一句'
+  : (_qbMode === 'refill' ? '；需要铺垫新委托传闻时，通过当地传闻或情报渠道自然带出一句' : '');
+const _qbClaimRule = !_hasQb
+  ? ''
+  : '；实际发放某栏收益时，在 <UpdateVariable> 中按该条的 `兑现Patch` 写入累计已发栏号（从 1 开始，未发足额的金钱栏不标记），`[n✓]` 项不重复发放'
+    + (!_hasClaimed ? '（同轮首次记录多条任务时，合并写入同一个 `insert /事件/任务情报板/已兑现` 对象，不要重复 `insert` 同一路径）' : '');
+const _willEmitAdvLostPatch = (it) => {
+  const adv = it.advanceLoss;
+  if (!adv || adv.failClose || !adv.nextLost || !adv.nextLost.length) return false;
+  if (!it.isRace) return !adv.warningOnly;
+  const prevLostSet = new Set(it.rewardItems.filter((r) => r.lost).map((r) => r.slot));
+  const hasUnrevealedStaged = (adv.stagedLost || []).some((s) => !prevLostSet.has(s));
+  if (adv.warningOnly || adv.flushOnly) return hasUnrevealedStaged;
+  return true;
+};
+const _qbLostPatchCount = _qbShownItems.filter(
+  (it) => it.category !== '支线任务'
+    && (it.intent || it.accepted)
+    && it.rewardItems.length > 0
+    && (it.advanceLoss ? _willEmitAdvLostPatch(it) : true)
+).length;
+const _qbHasNonFailAdv = _storyDue.some(_willEmitAdvLostPatch);
+const _qbLostMergeNote = _hasQb && !_hasLost && _qbLostPatchCount >= 2
+  ? '（同轮首次记录多条任务时，合并写入同一个 `insert /事件/任务情报板/已失效` 对象，不要重复 `insert` 同一路径）'
+  : '';
+const _qbLostMergeInAdv = !!_qbLostMergeNote && _qbNeedAdv && _qbHasNonFailAdv;
+const _qbLostMergeInBody = !!_qbLostMergeNote && !_qbLostMergeInAdv;
+const _claimPatchHint = (it) => {
+  if (!_hasQb) return '';
+  const targetKey = it.claimedMapKey || it.id;
+  if (!_hasClaimed) {
+    return `{ "op": "insert", "path": "/事件/任务情报板/已兑现", "value": { ${JSON.stringify(targetKey)}: [栏号] } }`;
+  }
+  const op = it.hasClaimedKey ? 'replace' : 'insert';
+  return `{ "op": "${op}", "path": ${JSON.stringify(`/事件/任务情报板/已兑现/${_escPtr(targetKey)}`)}, "value": [累计栏号] }`;
+};
+const _lostPatchHint = (it, suggestedSlots) => {
+  if (!_hasQb) return '';
+  const targetKey = it.lostMapKey || it.id;
+  const hasArr = Array.isArray(suggestedSlots) && suggestedSlots.length > 0;
+  const valStr = hasArr ? JSON.stringify(suggestedSlots) : '[累计失效栏号]';
+  if (!_hasLost) {
+    return `{ "op": "insert", "path": "/事件/任务情报板/已失效", "value": { ${JSON.stringify(targetKey)}: ${valStr} } }`;
+  }
+  const op = it.hasLostKey ? 'replace' : 'insert';
+  return `{ "op": "${op}", "path": ${JSON.stringify(`/事件/任务情报板/已失效/${_escPtr(targetKey)}`)}, "value": ${valStr} }`;
+};
+const _raceStagePatchHint = (it, adv) => {
+  if (!_hasQb) return '';
+  const stageKey = it.stagedKey || it.id;
+  const nextStaged = Array.from(new Set([...(it.stagedLost || []), ...(adv.newlyLost || [])])).sort((a, b) => a - b);
+  const nextRumors = it.stagedRumors.length > 0
+    ? [...it.stagedRumors, '<25字以内新增环境侧面风声>']
+    : '<25字以内环境侧面风声>';
+  const stageVal = {
+    '标题': _stripBackendTags(it.title) || it.title,
+    '最近演化日': _day,
+    '待失效': nextStaged,
+    '待揭晓风声': nextRumors,
+  };
+  if (adv.failClose) stageVal['待失败结案'] = true;
+  if (!_hasRaceStage) {
+    return JSON.stringify({ op: 'insert', path: '/事件/任务情报板/竞速暂存', value: { [stageKey]: stageVal } });
+  }
+  const op = it.stagedKey ? 'replace' : 'insert';
+  return JSON.stringify({ op, path: `/事件/任务情报板/竞速暂存/${_escPtr(stageKey)}`, value: stageVal });
+};
+const _raceClearPatchHint = (it) => {
+  if (!_hasQb || !it.stagedKey) return '';
+  const clearPath = _raceStageKeyCount <= 1
+    ? '/事件/任务情报板/竞速暂存'
+    : `/事件/任务情报板/竞速暂存/${_escPtr(it.stagedKey)}`;
+  return JSON.stringify({ op: 'remove', path: clearPath });
+};
+const _fmtRewards = (it) => it.rewardItems
+  .map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`)
+  .join('、');
+const _fmtAdvLoss = (it) => {
+  const adv = it.advanceLoss;
+  if (!adv) return '';
+  const bySlot = new Map(it.rewardItems.map((r) => [r.slot, r.text]));
+  const labels = adv.newlyLost.map((s) => `[${s}]${bySlot.get(s) || ''}`).join('、');
+  if (it.isRace) {
+    const prevLostSet = new Set(it.rewardItems.filter((r) => r.lost).map((r) => r.slot));
+    const clearPatch = _raceClearPatchHint(it);
+    const clearBit = clearPatch ? `｜清暂存Patch：${clearPatch}` : '';
+    const rumorBit = it.stagedRumors.length ? `｜待揭晓风声：${it.stagedRumors.join('；')}` : '';
+    if (adv.warningOnly) {
+      const stagePatch = _raceStagePatchHint(it, adv);
+      const unrevealedStaged = (adv.stagedLost || []).filter((s) => !prevLostSet.has(s));
+      if (unrevealedStaged.length > 0) {
+        const unrevealedLabels = unrevealedStaged.map((s) => `[${s}]${bySlot.get(s) || ''}`).join('、');
+        const patch = adv.nextLost.length && _hasQb ? `｜失效Patch：${_lostPatchHint(it, adv.nextLost)}` : '';
+        return `｜本步竞速（${adv.stageLabel}）：对手逼近但暂不新增失效栏位（城镇揭晓时将暂存转入公开失效：${unrevealedLabels}）${rumorBit}${patch}${clearBit}${stagePatch ? `｜隔绝暂存Patch：${stagePatch}` : ''}`;
+      }
+      return `｜本步竞速（${adv.stageLabel}）：对手逼近但暂不新增失效栏位${rumorBit}${clearBit}${stagePatch ? `｜隔绝暂存Patch：${stagePatch}` : ''}`;
+    }
+    if (adv.flushOnly) {
+      const newPublicLost = (adv.stagedLost || []).filter((s) => !prevLostSet.has(s));
+      const stagedLabels = newPublicLost.map((s) => `[${s}]${bySlot.get(s) || ''}`).join('、');
+      if (adv.failClose) {
+        return `｜本步竞速揭晓：彻底失败（${stagedLabels || '没有剩余可兑现栏位'}，城镇揭晓后零新收益结案并移出 /任务列表 与任务情报板）${rumorBit}${clearBit}`;
+      }
+      if (newPublicLost.length === 0) {
+        return `｜本步竞速揭晓（${adv.stageLabel}）：仅揭晓风声（没有新增失效栏位）${rumorBit}${clearBit}`;
+      }
+      const patch = adv.nextLost.length && _hasQb ? `｜失效Patch：${_lostPatchHint(it, adv.nextLost)}` : '';
+      return `｜本步竞速揭晓（${adv.stageLabel}）：转入公开失效 ${stagedLabels}${rumorBit}${patch}${clearBit}`;
+    }
+    const stagePatch = _raceStagePatchHint(it, adv);
+    const unrevealedStaged = (adv.stagedLost || []).filter((s) => !prevLostSet.has(s) && !adv.newlyLost.includes(s));
+    const stagedFlushNote = unrevealedStaged.length > 0
+      ? `（含暂存转公开：${unrevealedStaged.map((s) => `[${s}]${bySlot.get(s) || ''}`).join('、')}）`
+      : '';
+    if (adv.failClose) {
+      const detail = labels
+        ? `彻底失败（剩余全失效：${labels}${stagedFlushNote}，城镇揭晓后直接移出 /任务列表 并执行完结移出，无需再写兑现Patch或失效Patch；隔绝环境暂不公开）`
+        : `彻底失败（没有剩余可兑现栏位${stagedFlushNote}，城镇揭晓后直接移出 /任务列表 并执行完结移出，无需再写兑现Patch或失效Patch；隔绝环境暂不公开）`;
+      return `｜本步演进：${detail}${rumorBit}${clearBit}${stagePatch ? `｜隔绝暂存Patch：${stagePatch}` : ''}`;
+    }
+    const patch = adv.nextLost.length && _hasQb ? `｜失效Patch：${_lostPatchHint(it, adv.nextLost)}` : '';
+    return `｜本步失效（${adv.stageLabel}）：${labels}${stagedFlushNote}${rumorBit}${patch}${clearBit}${stagePatch ? `｜隔绝暂存Patch：${stagePatch}` : ''}`;
+  }
+  if (adv.warningOnly) {
+    return `｜本步演进（${adv.stageLabel}）：局势已到止损边缘但未过时限，暂不新增失效栏位，不触发彻底失败`;
+  }
+  if (adv.failClose) {
+    const detail = labels
+      ? `彻底失败（剩余全失效：${labels}，确认搁置且不在等待回信或交割阶段时直接移出 /任务列表 并执行完结移出，无需再写兑现Patch或失效Patch）`
+      : '彻底失败（没有剩余可兑现栏位，确认搁置且不在等待回信或交割阶段时直接移出 /任务列表 并执行完结移出，无需再写兑现Patch或失效Patch）';
+    return `｜本步演进：${detail}`;
+  }
+  const patch = adv.nextLost.length && _hasQb ? `｜失效Patch：${_lostPatchHint(it, adv.nextLost)}` : '';
+  return `｜本步失效（${adv.stageLabel}）：${labels}${patch}`;
+};
+const _diaryContinueHint = (it) => {
+  if (!_emitUpdate || !it.diaryMeta) return '';
+  const idx = it.diaryMeta.idx;
+  const sequelItem = { '日期': _day, '标签': '后续', '心情': '<心情>', '正文': '<续篇正文>' };
+  const patch = it.diaryMeta.hasSequelArr
+    ? JSON.stringify({ op: 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇/-`, value: sequelItem })
+    : JSON.stringify({ op: it.diaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });
+  const nodeHint = it.diaryMeta.lastNode ? `最近已记：${it.diaryMeta.lastNode}；` : '';
+  return `｜日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
+};
+const _mainEventDiaryOff = _mainEventActive && !!_mainEventTitle && _hookOffDiary.some((h) => {
+  if (h.title === _mainEventTitle) return true;
+  const nt = _stripTaskTitle(h.title);
+  return !!(_mainEventNormTitle && nt && nt === _mainEventNormTitle);
+});
+const _qbShowDiaryRule = _emitUpdate && (
+  _qbHasTracked
+  || _qbHasFormalOnlyActive
+  || (_mainEventActive && !_mainEventDiaryOff)
+  || _hookForceDiary.length > 0
+  || _qbItems.some((it) => it.mentioned)
+);
+const _advTargetLabel = _hasNonRaceDue && _hasRaceDue
+  ? '标注 `待演进` 的任务'
+  : (_hasRaceDue ? '标注 `待演进` 的竞速任务' : '标注 `待演进` 的剧情任务');
+const _advModeLead = _hasNonRaceDue && _hasRaceDue
+  ? '任务搁置与竞速演进'
+  : (_hasRaceDue ? '竞速任务演进' : '剧情任务搁置演进');
+const _raceMultiStageNote = !_hasRaceStage && _raceDue.length >= 2
+  ? '（同轮首次暂存多条竞速任务时，合并写入同一个 `insert /事件/任务情报板/竞速暂存` 对象，不要重复 `insert` 同一路径）'
+  : '';
+const _raceAllClearNote = _raceStageKeyCount >= 2
+  ? '（同轮清空 `竞速暂存` 全部记录时，直接执行 `{ "op": "remove", "path": "/事件/任务情报板/竞速暂存" }`，不留空对象）'
+  : '';
+const _trackedRaceTitles = _emitPlot && !_isIsolatedLoc
+  ? _qbPlotItems
+    .filter((it) => it.isRace && !it.advanceReason && !it.stagedKey)
+    .map((it) => `「${_stripBackendTags(it.title) || it.title}」`)
+  : [];
+const _raceWindowLine = _trackedRaceTitles.length
+  ? `当前跟踪或点名的${_trackedRaceTitles.join('、')}已有他方争夺先机；交接或起步时通过委托人转述或告示内容给出大致宽限期（例如一两日内动身或持续推进还算稳妥，长期搁置会逐步错失先机并折损报酬，甚至作废），不写出具体天数上限或失效栏号`
+  : '';
+const _loreAllCategories = ['风貌', '食宿', '民风', '奇闻', '人情'];
+const _loreUsedCatSet = new Set(_localLoreContemporary.map((x) => (_loreAllCategories.includes(x.category) ? x.category : '风貌')));
+const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.has(c));
+const _qbShowLoreRule = _emitUpdate
+  && _hasQb
+  && !_qbNeedGen
+  && !_isIsolatedLoc
+  && !!_loreRegionKey
+  && !!_curEraYmd
+  && _localLoreContemporary.length < _maxLorePerRegion
+  && _loreAvailCategories.length > 0
+  && _hookForceDiary.length === 0
+  && !_localLoreWroteToday;
+const _lorePatchHint = (() => {
+  if (!_qbShowLoreRule) return '';
+  if (!_hasLoreRoot) {
+    return `\`insert /事件/任务情报板/见闻\` 写入 \`{ ${JSON.stringify(_loreRegionKey)}: [{...}] }\``;
+  }
+  if (!_localLoreKey || !_localLoreKeyIsArr) {
+    return `\`${_localLoreKey ? 'replace' : 'insert'} /事件/任务情报板/见闻/${_escPtr(_loreRegionKey)}\` 写入 \`[{...}]\``;
+  }
+  return `\`insert /事件/任务情报板/见闻/${_escPtr(_loreRegionKey)}/-\` 写入 \`{...}\``;
+})();
+const _loreDupTitles = _localLoreContemporary.map((x) => x.title).filter(Boolean);
+const _loreFlashEntries = (() => {
+  if (!_emitPlot || !_localLoreEntries.length || !_curEraYmd) return [];
+  const flashPool = _localLoreEntries.filter((x) => x.cls.layer !== 'undated');
+  if (!flashPool.length) return [];
+  const isCrossEraOrGap = (refYmd) => {
+    if (!refYmd) return false;
+    if (refYmd.era && _curEraYmd.era && refYmd.era !== _curEraYmd.era) return true;
+    return Math.abs(_curEraYmd.ord - refYmd.ord) >= _loreEraDays;
+  };
+  const isCrossRegionRevisit = _qbMode === 'relocate' && (
+    !_lastVisitEraYmd
+    || (_lastVisitEraYmd.era && _curEraYmd.era && _lastVisitEraYmd.era !== _curEraYmd.era)
+    || _lastVisitEraYmd.ord !== _curEraYmd.ord
+  );
+  const sameRegionRefYmd = _boardUpdatedEraYmd || _lastVisitEraYmd;
+  const isSameRegionEraJump = !_qbRegionChanged && isCrossEraOrGap(sameRegionRefYmd);
+  if (!isCrossRegionRevisit && !isSameRegionEraJump) return [];
+  const contemp = flashPool.filter((x) => x.cls.layer === 'contemporary');
+  const crossEraList = flashPool.filter((x) => x.cls.layer === 'past' || x.cls.layer === 'future');
+  const primary = isSameRegionEraJump
+    ? (crossEraList.length ? crossEraList : contemp)
+    : (contemp.length ? contemp : crossEraList);
+  const secondary = primary === contemp ? crossEraList : contemp;
+  const picked = primary.slice(-2);
+  if (picked.length < 2 && secondary.length) {
+    const need = 2 - picked.length;
+    picked.unshift(...secondary.slice(-need));
+  }
+  return picked.map((it) => {
+    const c = it.cls;
+    let label = '';
+    if (c.layer === 'contemporary') {
+      if (c.shortFuture) {
+        const span = c.yearsAbs >= 1 ? `${c.yearsAbs}年` : `${Math.max(1, Math.abs(c.deltaDays || 0))}天`;
+        label = `近期见闻（日期晚于当前约${span}，仅作参考）`;
+      } else {
+        const span = c.yearsAbs >= 1 ? `${c.yearsAbs}年` : `${Math.max(1, c.deltaDays || 0)}天`;
+        label = `此前见闻（距今约${span}，不是当前现状）`;
+      }
+    } else if (c.layer === 'past') {
+      const span = c.crossEra ? '已跨纪元' : `距今已过${c.yearsAbs}年`;
+      label = `历史见闻（${span}，当年人物与店铺大多已变迁，禁止当作现在依然存在，仅作对照）`;
+    } else {
+      label = `未来见闻（来自当前时间${c.yearsAbs}年之后，当前尚未发生，仅作 <user> 个人回忆，禁止当作当地人已知往事）`;
+    }
+    return {
+      label,
+      title: it.title || it.category,
+      clip: _firstSentenceClip(it.body) || it.title,
+    };
+  });
+})();
+const _dueLeadDiaryIdx = _dueLead ? _findDiaryIdx('', _dueLead.title) : -1;
+const _removePatchHint = (it) => {
+  if (!_hasQb || !_qb['列表']) return '';
+  const listRm = _qbListIsArr
+    ? `{ "op": "remove", "path": "/事件/任务情报板/列表/${it.rawIdx}" }`
+    : `{ "op": "remove", "path": ${JSON.stringify(`/事件/任务情报板/列表/${_escPtr(it.rawKey)}`)} }`;
+  if (it.hasNotesBucket && it.notesKey) {
+    return `${listRm} 并同步移除笔记 { "op": "remove", "path": ${JSON.stringify(`/事件/任务情报板/笔记/${_escPtr(it.notesKey)}`)} }`;
+  }
+  return listRm;
+};
+const _qbNoteTargets = [];
+const _seenNoteKeys = new Set();
+const _seenNoteTitles = new Set();
+for (const it of _qbItems) {
+  const canTakeNow = !it.accepted && (it.intent || (it.mentioned && (!_qbNeedResetList || it.category === '剧情任务')));
+  if ((!it.accepted && !canTakeNow) || it.isEventChain || (it.category !== '剧情任务' && it.category !== '本地主线')) continue;
+  const dispTitle = _stripBackendTags(it.title) || it.title;
+  const normT = _stripTaskTitle(dispTitle);
+  if (!it.notesKey || _seenNoteKeys.has(it.notesKey) || (normT && _seenNoteTitles.has(normT))) continue;
+  _seenNoteKeys.add(it.notesKey);
+  if (normT) _seenNoteTitles.add(normT);
+  _qbNoteTargets.push({
+    title: dispTitle,
+    notesKey: it.notesKey,
+    hasBucket: it.hasNotesBucket,
+    rows: it.notesRows,
+    nextKey: it.nextNoteKey,
+    nextKeys: it.nextNoteKeys,
+    pendingAccept: canTakeNow,
+  });
+}
+for (const hk of _activeEventHooks) {
+  if (!hk.notes || !hk.notes.enabled) continue;
+  const normT = _stripTaskTitle(hk.title);
+  if (!hk.notes.notesKey || _seenNoteKeys.has(hk.notes.notesKey) || (normT && _seenNoteTitles.has(normT))) continue;
+  _seenNoteKeys.add(hk.notes.notesKey);
+  if (normT) _seenNoteTitles.add(normT);
+  _qbNoteTargets.push({
+    title: hk.title,
+    notesKey: hk.notes.notesKey,
+    hasBucket: hk.notes.hasBucket,
+    rows: hk.notes.rows,
+    nextKey: hk.notes.nextKey,
+    nextKeys: hk.notes.nextKeys,
+    pendingAccept: false,
+  });
+}
+const _qbNotesEligible = _qbNoteTargets.length > 0;
+const _qbNoteFeedTargets = _qbNoteTargets.filter((t) => !t.pendingAccept && t.rows.length > 0);
+const _qbHasAnyNotes = _qbNoteFeedTargets.length > 0;
+const _qbHasPendingNoteTarget = _qbNoteTargets.some((t) => t.pendingAccept);
+const _qbHasPendingEmptyNoteTarget = _qbNoteTargets.some((t) => t.pendingAccept && !t.hasBucket);
+const _qbHasAcceptedEmptyNoteTarget = _qbNoteTargets.some((t) => !t.pendingAccept && !t.hasBucket);
+const _notesTargetScope = _qbHasPendingNoteTarget
+  ? '仅面向下方列出的已接取主线/剧情、本轮同步接取项或启用笔记的事件链'
+  : '仅面向下方列出的已接取主线/剧情或启用笔记的事件链';
+const _notesBootstrapClause = (() => {
+  if (_qbHasAcceptedEmptyNoteTarget && _qbHasPendingEmptyNoteTarget) {
+    return '；未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）';
+  }
+  if (_qbHasAcceptedEmptyNoteTarget) {
+    return '；未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象';
+  }
+  if (_qbHasPendingEmptyNoteTarget) {
+    return '；待接取项仅当本轮同步接取并写入 `/任务列表` 时新建笔记，从 `c1` 起顺延并入同一 `insert` 对象';
+  }
+  return '';
+})();
+const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进并结算，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格、立场与依据强弱自然回应，带出可推进的局面变化，不强行让对方失态或原地僵持）；未准备不设道具门槛：备忘里记录的听闻或障碍不构成前置条件，通过现场魔法、替代办法、自身能力或直接解决源头同样有效且不影响圆满；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假，笔记状态不参与成败、奖励与微词条判定。';
+const _showCommissionRule = _emitPlot && (!_qbNeedGen || _qbHasNonChainActive) && _qbItems.some((it) => !it.isEventChain && (it.accepted || it.intent || it.mentioned));
+const _commissionResourceRule = '个人装备、常规药水、干粮与随身工具由 <user> 自备（悬赏讨伐与采集耗费默认计入报酬）；随行护卫伙食、雇佣人手、载具、工事材料与大宗专用物资，由委托方或相关各方提供现有有限资源、指定赊账、调拨凭证或按实际花费结算（仅限任务使用、不可折现，放弃委托时作废），约定报酬单独结算，不要求 <user> 自费垫付公用开销；如果委托方资金紧张、吝啬或另有目的，<user> 可以议价、改用替代办法或拒接。委托方只交代实际知晓的情况，不凭空补充未知细节；缺少目击者或情况不明时，危险、弱点与禁忌改由现场痕迹、异常环境或先行者遗物显现，允许 <user> 先探明再筹备';
+const _notesWritePathRule = (() => {
+  if (!_hasQb) {
+    return '首次初始化整板时，把初始笔记并入 `insert /事件/任务情报板` 的 `笔记` 字段，不单独 `insert /事件/任务情报板/笔记`';
+  }
+  if (!_hasNotesMap) {
+    return '`/事件/任务情报板/笔记` 未建立，本轮需要新建笔记的任务合并为一条 `{ "op": "insert", "path": "/事件/任务情报板/笔记", "value": { "<笔记键>": { "c1": { ... } } } }`（禁止分多条 insert 或同轮混写子路径）';
+  }
+  return '`/事件/任务情报板/笔记/<笔记键>` 未建立任务键时 `insert` 写入 `{ "c1": { ... } }`；已有任务键时禁止整块 `replace`，新增只按下方可用键顺序逐条 `insert /事件/任务情报板/笔记/<笔记键>/<可用键>`（不复用键名、禁止 `/-`），改判只用 `replace /事件/任务情报板/笔记/<笔记键>/<短键>`，同轮不混写父子路径';
+})();
+const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文已发生事件定性，不看后台 \`真相\`。每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论；必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议按用途合并为 1 条实情备忘，不限定单件道具、不预拆成采购清单；\`标签\` 与 \`内容\` 用亲历实情与听闻口吻记录，不出现骨架名、微词条名、机制原话或指令式口吻）${_notesBootstrapClause}；结案当轮或单回合完结的任务不新建笔记，已有笔记随 \`完结移出\` 同步移除。状态四选一：(1) \`备忘\`：默认状态，记录未查证见闻、疑点与障碍（委托人说法、各方证词、传闻、准备提醒、环境障碍、敌人弱点或路线禁忌），无论真假都先标 \`备忘\`；利益相关 NPC 即使口径一致，在取得客观物证或实地查看前也保持 \`备忘\`，不提前标 \`已核实\`；<user> 临时主观猜测不记入。(2) \`已核实\`：仅当正文写出取得可指认物证，或经无关第三方、实地查看确认属实才可标记；后续出现反证仍可改判 \`已推翻\`。(3) \`已准备\`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时，对应单条改判 \`已准备\`；如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 \`已准备\` 记录并写明实际来源与办法（保留原合并备忘；标记 \`已准备\` 不代表来源一定可靠）；实际用完后标注 \`用完: true\`。(4) \`已推翻\`：当面对质承认撒谎、取得反证、证词前后矛盾或证人改口；填写 \`原说法\` 与 \`推翻理由\` 字段。路径：${_notesWritePathRule}。`;
+const _privateWayRe = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
+const _publicWayRe = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
+const _explicitPublicGuideRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
+const _privateGuideStrongRe = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
+const _privateGuideWeakRe = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
+const _privateSummaryCueRe = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
+const _classifyQuestChannel = (it) => {
+  const way = String(it.way || '').trim() || '委托';
+  const guide = String(it.guide || '');
+  const summary = String(it.summary || '');
+  const isPublicWay = _publicWayRe.test(way) && !_privateWayRe.test(way);
+  const hasStrongPrivate = _privateGuideStrongRe.test(guide) || _privateSummaryCueRe.test(summary);
+  const hasWeakPrivate = _privateGuideWeakRe.test(guide) && !_explicitPublicGuideRe.test(guide);
+  const isPublic = isPublicWay && !hasStrongPrivate && !hasWeakPrivate;
+  return {
+    isPublic,
+    tag: isPublic ? '公开' : (guide ? '非公开' : `非公开·${way}`),
+  };
+};
+const _renderBoardCatalog = (indent) => {
+  if (!_qbBoardCatalogItems.length) return '';
+  const head = `${indent}在板可接（本地任务沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
+  const rows = _qbBoardCatalogItems.map((it) => {
+    const t = _stripBackendTags(it.title) || it.title;
+    const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
+    const ch = _classifyQuestChannel(it);
+    const loc = it.location && it.location !== _region.name ? it.location : '';
+    const meta = [catShort, it.rank, ch.tag, loc, it.deadline ? `时限${it.deadline}` : ''].filter(Boolean).join('|');
+    const summary = it.summary || it.guide || '';
+    const guide = it.guide && it.summary && it.guide !== it.summary ? `｜引导：${it.guide}` : '';
+    return `${indent}- [${meta}] ${t}${summary ? `：${summary}` : ''}${guide}`;
+  });
+  return `${[head, ...rows].join('\n')}\n`;
+};
+const _renderUpdatePendingCatalog = (indent) => {
+  if (!_qbBoardCatalogItems.length) return '';
+  const items = _qbBoardCatalogItems.map((it) => {
+    const t = _stripBackendTags(it.title) || it.title;
+    const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
+    return `[${catShort}|${it.rank}]${t}`;
+  });
+  return `${indent}在板待接（仅作原标题对照，未达「接取」条件不写入 \`/任务列表\`）: ${items.join('、')}\n`;
+};
