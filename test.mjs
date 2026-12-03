@@ -9651,10 +9651,10 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(selectPcBody, /mountRightPage\(targetItem,\s*\{\s*resetScroll:\s*true\s*\}\);/, 'selectPcQuest 内部须仅重建右侧卷宗并归零滚动');
     assert.match(panelCssSrc, /\.qh-qbadge--deadline,\s*\r?\n\.qh-qbadge--deadline\.is-urgent\s*\{[^}]*color:\s*var\(--qh-crimson\);/, 'urgent 时限徽章须采用绯红警戒色');
     assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-soon\s*\{[^}]*color:\s*#854e0a;/, 'soon 时限徽章须采用暖琥珀提醒色');
-    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*var\(--qh-ink-sub\);/, 'calm 时限徽章须采用柔和灰棕色');
+    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*#255382;/, 'calm 时限徽章须采用钢青蓝区分普通灰棕徽章');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-urgent\s*\{[^}]*color:\s*#f59c90;/, '暗色主题须覆盖 urgent 时限徽章');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-soon\s*\{[^}]*color:\s*#f0c47a;/, '暗色主题须覆盖 soon 时限徽章');
-    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*#d0c0aa;/, '暗色主题须覆盖 calm 时限徽章');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*#9ac6f5;/, '暗色主题须覆盖 calm 钢青蓝时限徽章');
 
     // formatQuestDeadline 六档分界真值表断言（无时限 / 逾期 / 今日 / 剩1天 / 2~3天 / >3天 / 纯文本）
     assert.equal(formatQuestDeadline({ deadline: '', deadlineDaysLeft: null }), null);

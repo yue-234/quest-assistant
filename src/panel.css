@@ -1541,9 +1541,9 @@ body {
 }
 
 .qh-meta-slip.is-deadline.is-calm {
-  background: rgba(139, 96, 36, 0.1);
-  border-color: rgba(139, 96, 36, 0.28);
-  color: var(--qh-ink-sub);
+  background: rgba(48, 98, 148, 0.12);
+  border-color: rgba(48, 98, 148, 0.36);
+  color: #255382;
 }
 
 .qh-meta-slip.is-channel-public {
@@ -4195,9 +4195,9 @@ html[data-qh-theme="dark"] {
 }
 
 .qh[data-theme="dark"] .qh-meta-slip.is-deadline.is-calm {
-  background: rgba(186, 162, 130, 0.14);
-  border-color: rgba(186, 162, 130, 0.32);
-  color: #d0c0aa;
+  background: rgba(108, 162, 224, 0.16);
+  border-color: rgba(108, 162, 224, 0.42);
+  color: #9ac6f5;
 }
 
 .qh[data-theme="dark"] .qh-meta-slip.is-channel-public {
@@ -5799,9 +5799,9 @@ html[data-qh-theme="dark"] {
 }
 
 .qh-qbadge--deadline.is-calm {
-  background: rgba(139, 96, 36, 0.11);
-  color: var(--qh-ink-sub);
-  border-color: rgba(139, 96, 36, 0.28);
+  background: rgba(48, 98, 148, 0.13);
+  color: #255382;
+  border-color: rgba(48, 98, 148, 0.38);
 }
 
 .qh[data-theme="dark"] .qh-qbadge--deadline,
@@ -5818,9 +5818,9 @@ html[data-qh-theme="dark"] {
 }
 
 .qh[data-theme="dark"] .qh-qbadge--deadline.is-calm {
-  background: rgba(186, 162, 130, 0.16);
-  color: #d0c0aa;
-  border-color: rgba(186, 162, 130, 0.32);
+  background: rgba(108, 162, 224, 0.18);
+  color: #9ac6f5;
+  border-color: rgba(108, 162, 224, 0.44);
 }
 
 /* 3. 右页卷宗头 + PC 固定尺寸回形针叠放「行动笔记」入口按钮 + 紧凑分隔线 + 切入指引基线对齐 */
