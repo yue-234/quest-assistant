@@ -359,17 +359,19 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-clue-btn {
   flex: 1 1 auto;
   min-width: 0;
-  height: 38px;
-  padding: 0 6px;
+  height: 42px;
+  padding: 0 7px;
   margin: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: #f6e7c4;
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  gap: 5px;
+  gap: 2px;
+  text-align: left;
   cursor: pointer;
   touch-action: none;
   -webkit-touch-callout: none;
@@ -382,32 +384,44 @@ const FAB_CSS = `
   background: rgba(236, 208, 139, 0.22);
 }
 #${FAB_ID} .qh-fab-clue-title {
-  flex: 0 1 auto;
+  width: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: 0.02em;
-  color: #f8ebd0;
+  color: #faf0d8;
   text-shadow: 0 1px 1px rgba(10, 5, 2, 0.72);
 }
-#${FAB_ID} .qh-fab-clue-count {
-  flex: 0 0 auto;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: rgba(226, 179, 92, 0.24);
-  border: 1px solid rgba(236, 208, 139, 0.45);
-  color: #f7de9f;
+#${FAB_ID} .qh-fab-clue-sub {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10.5px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: #e9c278;
+  transition: color 180ms ease;
+}
+#${FAB_ID} .qh-fab-clue-sub.is-ready {
+  color: #8fd9c8;
+}
+#${FAB_ID} .qh-fab-clue-sub.is-flash {
+  color: #fff3c4;
+  text-shadow: 0 0 8px rgba(246, 206, 114, 0.55);
+}
+#${FAB_ID}.is-bar-flash .qh-fab-drawer {
+  border-color: rgba(246, 208, 122, 0.9);
+  box-shadow:
+    0 6px 18px rgba(14, 8, 4, 0.54),
+    0 0 12px rgba(238, 194, 102, 0.32),
+    0 1px 0 rgba(255, 240, 198, 0.34) inset;
 }
 
 /* 远端多任务下拉菜单触发钮（仅存在 >= 2 个有线索任务时显示） */
@@ -547,7 +561,13 @@ const FAB_CSS = `
   text-align: center;
 }
 
-/* ==================== 3. 轻量线索提示气泡（数秒自动淡出，无红点） ==================== */
+#${FAB_ID} .qh-fab-menu-item-count.is-ready {
+  background: rgba(74, 168, 148, 0.24);
+  border-color: rgba(134, 214, 196, 0.48);
+  color: #9de2d2;
+}
+
+/* ==================== 3. 带小尖角的漫画对话气泡（仅收起/极简书本态弹出，数秒自动淡出） ==================== */
 #${FAB_ID} .qh-fab-bubble {
   position: absolute;
   z-index: 5;
@@ -555,25 +575,36 @@ const FAB_CSS = `
   align-items: center;
   gap: 6px;
   max-width: var(--qh-bubble-max-w, min(230px, calc(100vw - 24px)));
-  padding: 6px 11px;
+  padding: 7px 12px;
   margin: 0;
-  border-radius: 9px;
-  background: linear-gradient(160deg, #fbf3df 0%, #f1e2be 100%);
-  border: 1px solid rgba(168, 122, 52, 0.62);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #fcf5e3 0%, #f1e1bc 100%);
+  border: 1.5px solid rgba(154, 108, 42, 0.78);
   box-shadow:
-    0 6px 18px rgba(18, 10, 4, 0.34),
-    0 1px 3px rgba(18, 10, 4, 0.24),
-    0 1px 0 rgba(255, 252, 240, 0.82) inset;
-  color: #3d2411;
+    0 7px 20px rgba(18, 10, 4, 0.38),
+    0 2px 4px rgba(18, 10, 4, 0.24),
+    0 1px 0 rgba(255, 253, 244, 0.88) inset;
+  color: #3a210f;
   font-family: "PingFang SC", "Microsoft YaHei", "Songti SC", sans-serif;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
   cursor: pointer;
+  overflow: visible;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#${FAB_ID} .qh-fab-bubble::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  background: #f4e6c6;
+  border: 1.5px solid rgba(154, 108, 42, 0.78);
+  pointer-events: none;
 }
 #${FAB_ID} .qh-fab-bubble[hidden] {
   display: none !important;
@@ -583,7 +614,7 @@ const FAB_CSS = `
   pointer-events: auto;
 }
 #${FAB_ID} .qh-fab-bubble:hover {
-  border-color: rgba(188, 136, 52, 0.88);
+  border-color: rgba(182, 128, 46, 0.94);
   filter: brightness(1.02);
 }
 #${FAB_ID} .qh-fab-bubble-icon {
@@ -598,50 +629,40 @@ const FAB_CSS = `
   white-space: nowrap;
 }
 
-/* 收起书本态气泡定位：向屏幕内侧水平探出（有耳标时自动避开耳标） */
-#${FAB_ID}:not(.is-bar-mode).is-dock-right .qh-fab-bubble {
-  right: calc(100% + 10px);
+/* 对话气泡贴在书本内侧，小尖角尾巴稳稳指向书本 */
+#${FAB_ID}.is-dock-right .qh-fab-bubble {
+  right: calc(100% + 13px);
   top: 50%;
-  transform: translate(6px, -50%);
+  transform: translate(6px, -50%) scale(0.95);
 }
-#${FAB_ID}:not(.is-bar-mode).has-clues.is-dock-right .qh-fab-bubble {
-  right: calc(100% + 28px);
+#${FAB_ID}.has-drawer.is-dock-right .qh-fab-bubble {
+  right: calc(100% + 31px);
 }
-#${FAB_ID}:not(.is-bar-mode).is-dock-right .qh-fab-bubble.is-visible {
-  transform: translate(0, -50%);
+#${FAB_ID}.is-dock-right .qh-fab-bubble::after {
+  right: -5.5px;
+  border-left: 0;
+  border-bottom: 0;
+  transform: translateY(-50%) rotate(45deg);
 }
-#${FAB_ID}:not(.is-bar-mode).is-dock-left .qh-fab-bubble {
-  left: calc(100% + 10px);
+#${FAB_ID}.is-dock-right .qh-fab-bubble.is-visible {
+  transform: translate(0, -50%) scale(1);
+}
+#${FAB_ID}.is-dock-left .qh-fab-bubble {
+  left: calc(100% + 13px);
   top: 50%;
-  transform: translate(-6px, -50%);
+  transform: translate(-6px, -50%) scale(0.95);
 }
-#${FAB_ID}:not(.is-bar-mode).has-clues.is-dock-left .qh-fab-bubble {
-  left: calc(100% + 28px);
+#${FAB_ID}.has-drawer.is-dock-left .qh-fab-bubble {
+  left: calc(100% + 31px);
 }
-#${FAB_ID}:not(.is-bar-mode).is-dock-left .qh-fab-bubble.is-visible {
-  transform: translate(0, -50%);
+#${FAB_ID}.is-dock-left .qh-fab-bubble::after {
+  left: -5.5px;
+  border-top: 0;
+  border-right: 0;
+  transform: translateY(-50%) rotate(45deg);
 }
-
-/* 展开抽屉态气泡定位：默认正上方浮现，靠顶则自动翻至正下方 */
-#${FAB_ID}.is-bar-mode:not(.is-dock-top) .qh-fab-bubble {
-  bottom: calc(100% + 8px);
-  transform: translateY(6px);
-}
-#${FAB_ID}.is-bar-mode:not(.is-dock-top) .qh-fab-bubble.is-visible {
-  transform: translateY(0);
-}
-#${FAB_ID}.is-bar-mode.is-dock-top .qh-fab-bubble {
-  top: calc(100% + 8px);
-  transform: translateY(-6px);
-}
-#${FAB_ID}.is-bar-mode.is-dock-top .qh-fab-bubble.is-visible {
-  transform: translateY(0);
-}
-#${FAB_ID}.is-bar-mode.is-dock-right .qh-fab-bubble {
-  right: 0;
-}
-#${FAB_ID}.is-bar-mode.is-dock-left .qh-fab-bubble {
-  left: 0;
+#${FAB_ID}.is-dock-left .qh-fab-bubble.is-visible {
+  transform: translate(0, -50%) scale(1);
 }
 
 /* ==================== 4. 非线索通用未读点与暗色/降动效适配 ==================== */
@@ -698,12 +719,16 @@ const FAB_CSS = `
   );
 }
 #${FAB_ID}.is-theme-dark .qh-fab-bubble {
-  background: linear-gradient(160deg, #2c2219 0%, #1d1610 100%);
-  border-color: rgba(212, 168, 92, 0.62);
-  color: #f4e2bc;
+  background: linear-gradient(160deg, #2e231a 0%, #1d1610 100%);
+  border-color: rgba(218, 174, 96, 0.72);
+  color: #f6e6c2;
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.68),
-    0 1px 0 rgba(240, 208, 142, 0.16) inset;
+    0 8px 22px rgba(0, 0, 0, 0.7),
+    0 1px 0 rgba(240, 208, 142, 0.18) inset;
+}
+#${FAB_ID}.is-theme-dark .qh-fab-bubble::after {
+  background: #241b14;
+  border-color: rgba(218, 174, 96, 0.72);
 }
 #${FAB_ID}.is-theme-dark .qh-fab-bubble-icon {
   color: #e6ba65;
@@ -865,13 +890,36 @@ function setCssVar(node, name, value) {
   }
 }
 
-export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
+/** 按行动笔记状态计数生成第二行极简副标题（优先突出待核实/待准备，全清后显示已备妥）。 */
+function formatClueStatusSummary(q) {
+  const total = Number(q?.noteCount) || 0;
+  const c = q?.noteCounts && typeof q.noteCounts === 'object' ? q.noteCounts : null;
+  if (!c) {
+    return { text: `共 ${total} 条线索`, ready: false };
+  }
+  const pv = Number(c.pendingVerify) || 0;
+  const pp = Number(c.pendingPrep) || 0;
+  if (pv > 0 && pp > 0) {
+    return { text: `待核实 ${pv} · 待准备 ${pp}`, ready: false };
+  }
+  if (pv > 0) {
+    return { text: total > pv ? `待核实 ${pv} · 共 ${total} 条` : `待核实 ${pv}`, ready: false };
+  }
+  if (pp > 0) {
+    return { text: total > pp ? `待准备 ${pp} · 共 ${total} 条` : `待准备 ${pp}`, ready: false };
+  }
+  return { text: `✓ 已备妥 · 共 ${total} 条`, ready: true };
+}
+
+export function mountFab(doc, win, { onOpen, onOpenNotes, quickBarEnabled: initQuickBar = true, clueNotifyEnabled: initClueNotify = true } = {}) {
   if (!doc || !doc.body || !doc.head) {
     return {
       setHidden() {},
       setUnread() {},
       setMotionEnabled() {},
       setTheme() {},
+      setQuickBarEnabled() {},
+      setClueNotifyEnabled() {},
       setClueQuests() {},
       showClueBubble() {},
       clearClueBubble() {},
@@ -949,9 +997,9 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
 
   const clueTitleEl = doc.createElement('span');
   clueTitleEl.className = 'qh-fab-clue-title';
-  const clueCountEl = doc.createElement('span');
-  clueCountEl.className = 'qh-fab-clue-count';
-  clueBtn.append(clueTitleEl, clueCountEl);
+  const clueSubEl = doc.createElement('span');
+  clueSubEl.className = 'qh-fab-clue-sub';
+  clueBtn.append(clueTitleEl, clueSubEl);
 
   const menuBtn = doc.createElement('button');
   menuBtn.type = 'button';
@@ -978,12 +1026,16 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
 
   let saved = loadSavedPos(win);
   let userCollapsed = loadCollapsedPref(win);
+  let quickBarEnabled = initQuickBar !== false;
+  let clueNotifyEnabled = initClueNotify !== false;
   let clueQuests = [];
   let selectedIdx = 0;
   let menuOpen = false;
   let bubbleTarget = { questKey: '', notesKey: '' };
   let bubbleHideTimer = 0;
   let bubbleFadeTimer = 0;
+  let barFlashText = '';
+  let barFlashTimer = 0;
   let isHidden = false;
   let curX = 0;
   let curY = 0;
@@ -991,7 +1043,8 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const setTimer = typeof win.setTimeout === 'function' ? win.setTimeout.bind(win) : setTimeout;
   const clearTimer = typeof win.clearTimeout === 'function' ? win.clearTimeout.bind(win) : clearTimeout;
 
-  const isBarVisible = () => clueQuests.length > 0 && !userCollapsed;
+  const hasDrawer = () => quickBarEnabled && clueQuests.length > 0;
+  const isBarVisible = () => hasDrawer() && !userCollapsed;
 
   const bounds = () => {
     const vv = win.visualViewport;
@@ -1030,17 +1083,14 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     btn.classList.toggle('is-dock-top', dockTop);
     btn.classList.toggle('is-dock-bottom', dockBottom);
 
-    const hasClues = clueQuests.length > 0;
-    const barMode = isBarVisible();
+    const drawerShown = hasDrawer();
     const spaceInward = dockLeft
       ? Math.max(0, b.offX + b.vw - (x + FAB_W) - EDGE_MARGIN)
       : Math.max(0, (x - b.offX) - EDGE_MARGIN);
     const defaultTrayW = b.vw <= 480 ? TRAY_W_MOBILE : TRAY_W_DESKTOP;
     const trayMaxW = Math.max(92, Math.min(defaultTrayW, Math.floor(spaceInward - 22)));
     const menuMaxW = Math.max(128, Math.min(208, Math.floor(spaceInward)));
-    const bubbleAvail = barMode
-      ? (dockLeft ? (b.offX + b.vw - x - EDGE_MARGIN) : (x + FAB_W - b.offX - EDGE_MARGIN))
-      : (spaceInward - (hasClues ? 28 : 10));
+    const bubbleAvail = spaceInward - (drawerShown ? 31 : 13);
     const bubbleMaxW = Math.max(108, Math.min(230, Math.floor(bubbleAvail)));
 
     setCssVar(btn, '--qh-tray-max-w', `${trayMaxW}px`);
@@ -1099,9 +1149,10 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       titleSpan.className = 'qh-fab-menu-item-title';
       titleSpan.textContent = q.title;
 
+      const summary = formatClueStatusSummary(q);
       const countSpan = doc.createElement('span');
-      countSpan.className = 'qh-fab-menu-item-count';
-      countSpan.textContent = String(q.noteCount);
+      countSpan.className = 'qh-fab-menu-item-count' + (summary.ready ? ' is-ready' : '');
+      countSpan.textContent = summary.ready ? '✓' : String(q.noteCount);
 
       itemBtn.append(dot, titleSpan, countSpan);
       itemBtn.addEventListener('click', (e) => {
@@ -1114,15 +1165,37 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     });
   };
 
+  const renderSubLine = (active) => {
+    if (!active) {
+      clueSubEl.textContent = '';
+      clueSubEl.classList.remove('is-ready', 'is-flash');
+      btn.classList.remove('is-bar-flash');
+      return;
+    }
+    if (barFlashText) {
+      clueSubEl.textContent = `✦ ${barFlashText}`;
+      clueSubEl.classList.remove('is-ready');
+      clueSubEl.classList.add('is-flash');
+      btn.classList.add('is-bar-flash');
+      return;
+    }
+    const summary = formatClueStatusSummary(active);
+    clueSubEl.textContent = summary.text;
+    clueSubEl.classList.toggle('is-ready', summary.ready);
+    clueSubEl.classList.remove('is-flash');
+    btn.classList.remove('is-bar-flash');
+  };
+
   const renderModeAndSelection = () => {
-    const hasClues = clueQuests.length > 0;
+    const drawerShown = hasDrawer();
     const barMode = isBarVisible();
     const multi = clueQuests.length > 1;
     if (!barMode || !multi) closeMenu();
 
     btn.classList.toggle('is-bar-mode', barMode);
-    btn.classList.toggle('has-clues', hasClues);
-    setNodeHidden(drawerWrap, !hasClues);
+    btn.classList.toggle('has-clues', clueQuests.length > 0);
+    btn.classList.toggle('has-drawer', drawerShown);
+    setNodeHidden(drawerWrap, !drawerShown);
     trayWrap.setAttribute('aria-hidden', barMode ? 'false' : 'true');
     trayWrap.inert = !barMode;
     clueBtn.tabIndex = barMode ? 0 : -1;
@@ -1131,20 +1204,20 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     toggleBtn.setAttribute('aria-label', barMode ? '收回任务线索快捷栏' : '展开任务线索快捷栏');
     toggleBtn.setAttribute('title', barMode ? '收回线索栏' : '展开线索栏');
 
-    if (hasClues) {
+    if (drawerShown) {
       if (selectedIdx < 0 || selectedIdx >= clueQuests.length) selectedIdx = 0;
       const active = clueQuests[selectedIdx];
       const title = active.title || '任务线索';
       const count = active.noteCount || 0;
       clueTitleEl.textContent = title;
-      clueCountEl.textContent = String(count);
+      renderSubLine(active);
       clueBtn.setAttribute('title', `打开「${title}」的行动笔记（${count} 条）`);
       clueBtn.setAttribute('aria-label', `打开${title}的行动笔记，共${count}条`);
       setNodeHidden(menuBtn, !multi);
       if (menuOpen) renderMenuItems();
     } else {
       clueTitleEl.textContent = '';
-      clueCountEl.textContent = '';
+      renderSubLine(null);
       setNodeHidden(menuBtn, true);
     }
 
@@ -1160,20 +1233,48 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       clearTimer(bubbleFadeTimer);
       bubbleFadeTimer = 0;
     }
+    if (barFlashTimer) {
+      clearTimer(barFlashTimer);
+      barFlashTimer = 0;
+    }
   };
 
   const clearClueBubble = () => {
     clearBubbleTimers();
     bubbleTarget = { questKey: '', notesKey: '' };
+    barFlashText = '';
     bubbleBtn.classList.remove('is-visible');
     setNodeHidden(bubbleBtn, true);
     bubbleText.textContent = '';
+    renderSubLine(hasDrawer() ? clueQuests[selectedIdx] : null);
   };
 
   const showClueBubble = ({ text = '', questKey = '', notesKey = '', durationMs = DEFAULT_BUBBLE_MS } = {}) => {
     const msg = String(text || '').trim();
-    if (!msg || destroyed || isHidden) return;
+    if (!msg || destroyed || isHidden || !clueNotifyEnabled) return;
     clearBubbleTimers();
+    const ttl = typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs > 0
+      ? durationMs
+      : DEFAULT_BUBBLE_MS;
+
+    // 抽屉处于展开态时，直接在第二行原位暖金闪字数秒后切回状态摘要，不额外弹出独立气泡
+    if (isBarVisible()) {
+      bubbleBtn.classList.remove('is-visible');
+      setNodeHidden(bubbleBtn, true);
+      bubbleText.textContent = '';
+      barFlashText = msg;
+      renderSubLine(clueQuests[selectedIdx] || null);
+      barFlashTimer = setTimer(() => {
+        barFlashTimer = 0;
+        if (destroyed) return;
+        barFlashText = '';
+        renderSubLine(hasDrawer() ? clueQuests[selectedIdx] : null);
+      }, ttl);
+      return;
+    }
+
+    // 抽屉收起态或极简书本态：在书本内侧弹出带小尖角的漫画对话气泡
+    barFlashText = '';
     bubbleTarget = {
       questKey: String(questKey || '').trim(),
       notesKey: String(notesKey || '').trim(),
@@ -1184,9 +1285,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     void bubbleBtn.offsetWidth;
     bubbleBtn.classList.add('is-visible');
 
-    const ttl = typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs > 0
-      ? durationMs
-      : DEFAULT_BUBBLE_MS;
     bubbleHideTimer = setTimer(() => {
       bubbleHideTimer = 0;
       if (destroyed) return;
@@ -1210,8 +1308,9 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       return;
     }
     if (action === 'toggle') {
-      if (clueQuests.length === 0) return;
+      if (!hasDrawer()) return;
       closeMenu();
+      clearClueBubble();
       userCollapsed = !userCollapsed;
       saveCollapsedPref(win, userCollapsed);
       renderModeAndSelection();
@@ -1468,6 +1567,15 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     setTheme(theme) {
       btn.classList.toggle('is-theme-dark', theme === 'dark');
     },
+    setQuickBarEnabled(enabled) {
+      quickBarEnabled = !!enabled;
+      if (!quickBarEnabled) closeMenu();
+      renderModeAndSelection();
+    },
+    setClueNotifyEnabled(enabled) {
+      clueNotifyEnabled = !!enabled;
+      if (!clueNotifyEnabled) clearClueBubble();
+    },
     setClueQuests(quests = [], { preferredQuestKey = '', preferredNotesKey = '' } = {}) {
       const prevActive = clueQuests[selectedIdx] || null;
       const list = Array.isArray(quests)
@@ -1478,6 +1586,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
               notesKey: String(q.notesKey || '').trim(),
               title: String(q.title || '').trim() || '未命名委托',
               noteCount: Number(q.noteCount) || 0,
+              noteCounts: q.noteCounts && typeof q.noteCounts === 'object' ? { ...q.noteCounts } : null,
               accepted: !!q.accepted,
             }))
         : [];

@@ -20,7 +20,7 @@ import { SCRIPT_VERSION, WORLDBOOK_VERSION } from './data.js';
 import * as host from './host.js';
 import { mountFab } from './fab.js';
 import { mountWand } from './wand.js';
-import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from './entryMode.js';
+import { ENTRY_MODES, normalizeEntryMode, readClueNotifyEnabled, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesSeen } from './notesSeen.js';
@@ -93,6 +93,7 @@ export function start() {
   let lastNotesSnapshot = null;
   let lastNotesChatId = '';
   let entryMode = readEntryMode(host.readStorage);
+  let clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
   let motionEnabled = readMotionEnabled(host.readStorage);
   let themePref = readThemePref(host.readStorage);
   let entryControl = null;
@@ -231,6 +232,10 @@ export function start() {
       if (!panel) throw new Error('任务情报面板未初始化');
       panel.onClose = hide;
       panel.onEntryModeChange = (nextMode) => mountActiveEntry(nextMode);
+      panel.onClueNotifyChange = (enabled) => {
+        clueNotifyEnabled = !!enabled;
+        entryControl?.setClueNotifyEnabled?.(clueNotifyEnabled);
+      };
       panel.onMotionChange = (enabled) => {
         motionEnabled = !!enabled;
         entryControl?.setMotionEnabled?.(motionEnabled);
@@ -335,9 +340,19 @@ export function start() {
   };
 
   const mountActiveEntry = (mode = entryMode) => {
+    const prevMode = entryMode;
+    const nextMode = normalizeEntryMode(mode);
+    const wasFab = entryControl && prevMode !== ENTRY_MODES.WAND;
+    const isFab = nextMode !== ENTRY_MODES.WAND;
+    entryMode = nextMode;
+    if (wasFab && isFab) {
+      // 在「手记+线索栏」与「极简手记」间热切，无需销毁重建 DOM
+      entryControl.setQuickBarEnabled?.(nextMode === ENTRY_MODES.FAB);
+      entryControl.setClueNotifyEnabled?.(clueNotifyEnabled);
+      return entryMode;
+    }
     entryControl?.destroy();
     entryControl = null;
-    entryMode = normalizeEntryMode(mode);
     entryControl = entryMode === ENTRY_MODES.WAND
       ? mountWand(doc, win, { onOpen: () => void open() })
       : mountFab(doc, win, {
@@ -347,6 +362,8 @@ export function start() {
             const notesKey = typeof target === 'object' && target ? String(target.notesKey || '').trim() : '';
             void open({ tab: 'board', questKey, notesKey, subTab: 'notes' });
           },
+          quickBarEnabled: entryMode === ENTRY_MODES.FAB,
+          clueNotifyEnabled,
         });
     entryControl.setHidden(panelOpened);
     entryControl.setUnread(lastUnread);
@@ -379,6 +396,7 @@ export function start() {
         notesKey: String(it.notesKey || it.stableNoteId || it.id || '').trim(),
         title: String(it.displayTitle || it.title || '').trim() || '未命名委托',
         noteCount: it.notes.length,
+        noteCounts: it.noteCounts && typeof it.noteCounts === 'object' ? { ...it.noteCounts } : null,
         accepted: !!(it.accepted || it.fromFormalOnly),
         order: i,
       });
@@ -462,7 +480,7 @@ export function start() {
           preferredQuestKey: diff.primaryQuestKey,
           preferredNotesKey: diff.primaryNotesKey,
         });
-        if (!panelOpened) {
+        if (!panelOpened && clueNotifyEnabled) {
           entryControl?.showClueBubble?.({
             text: diff.text,
             questKey: diff.primaryQuestKey,
@@ -796,7 +814,8 @@ export function start() {
   listen(stEvents && stEvents.MESSAGE_SWIPED ? stEvents.MESSAGE_SWIPED : 'message_swiped', onSwipeRefresh);
   listen(stEvents && stEvents.MESSAGE_EDITED ? stEvents.MESSAGE_EDITED : 'message_edited', () => onPassiveRefresh(false));
   listen(stEvents && stEvents.MESSAGE_DELETED ? stEvents.MESSAGE_DELETED : 'message_deleted', () => onPassiveRefresh(true));
-  // 手动停止或生成结束时立即并延后 80ms 补刷（等宿主 finally 复位 is_send_press/#mes_stop），避免「重扫生成中…」残留禁用态
+  // 手动停止或生成结束时立即并延后 80ms 补刷已开面板（等宿主 finally 复位 is_send_press/#mes_stop），
+  // 注意此处严禁抢跑调用 syncEntryUnread({ allowBubble: false })，以免提前吞掉随后 MVU/MESSAGE_RECEIVED 链路的新线索气泡差分
   const onGenerationDone = () => {
     refreshOpenPanel();
     clearTimeout(genDoneTimer);
@@ -804,7 +823,6 @@ export function start() {
       genDoneTimer = 0;
       if (stopped) return;
       if (applyPendingSelfBoot()) return;
-      syncEntryUnread(null, { allowBubble: false });
       refreshOpenPanel();
     }, 80);
   };

@@ -20,7 +20,13 @@ import {
 } from './actions.js';
 import { commit, generating, replySettleRemainingMs } from './commit.js';
 import * as host from './host.js';
-import { ENTRY_MODES, readEntryMode, writeEntryMode } from './entryMode.js';
+import {
+  ENTRY_MODES,
+  readClueNotifyEnabled,
+  readEntryMode,
+  writeClueNotifyEnabled,
+  writeEntryMode,
+} from './entryMode.js';
 import { readMotionEnabled, writeMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import {
@@ -104,6 +110,7 @@ const ui = {
   confirmDeleteTrait: '',
   confirmDeleteLore: '',
   entryMode: ENTRY_MODES.FAB,
+  clueNotifyEnabled: true,
   motionEnabled: true,
   themePref: THEME_PREFS.LIGHT,
   rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY,
@@ -2153,12 +2160,25 @@ function switchEntryMode(nextMode) {
   }
   render();
   if (changed) {
-    toast(
-      normalized === ENTRY_MODES.WAND
-        ? '已切换为「魔法棒（扩展程序）」入口，可在左下角魔法棒菜单中打开'
-        : '已切换为「牛皮手记悬浮本」入口',
-      'ok',
-    );
+    const msg = normalized === ENTRY_MODES.WAND
+      ? '已切换为「魔法棒（扩展程序）」入口，可在左下角魔法棒菜单中打开'
+      : (normalized === ENTRY_MODES.FAB_MIN
+        ? '已切换为「极简手记」入口（隐藏侧边线索快捷栏）'
+        : '已切换为「手记 + 线索快捷栏」入口');
+    toast(msg, 'ok');
+  }
+}
+
+function switchClueNotify(enabled) {
+  const next = writeClueNotifyEnabled(host.writeStorage, enabled);
+  const changed = next !== ui.clueNotifyEnabled;
+  ui.clueNotifyEnabled = next;
+  if (changed && typeof app?.onClueNotifyChange === 'function') {
+    app.onClueNotifyChange(next);
+  }
+  render();
+  if (changed) {
+    toast(next ? '已开启外部线索动态提示' : '已关闭外部线索动态提示', 'ok');
   }
 }
 
@@ -2310,16 +2330,16 @@ function renderSettingsView({ compact }) {
     ]),
     el('div', 'qh-setting-divider'),
     el('div', 'qh-setting-label', '面板入口位置'),
-    el('div', 'qh-setting-choices', [
+    el('div', 'qh-setting-choices qh-setting-choices--3', [
       el(
         'button',
         'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.FAB ? ' is-active' : ''),
         [
           el('div', 'qh-setting-choice-top', [
-            el('span', 'qh-setting-choice-name', '牛皮手记悬浮入口'),
+            el('span', 'qh-setting-choice-name', '手记 + 线索栏'),
             el('span', 'qh-setting-choice-badge', '默认'),
           ]),
-          el('div', 'qh-setting-choice-desc', '在屏幕边缘显示可拖动的微缩手记，有线索时展开单行快跳条并支持折叠与轻量气泡提醒'),
+          el('div', 'qh-setting-choice-desc', '边缘悬浮小书本，有线索时可抽出双行快捷栏'),
         ],
         {
           type: 'button',
@@ -2331,12 +2351,29 @@ function renderSettingsView({ compact }) {
       ),
       el(
         'button',
+        'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.FAB_MIN ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '极简手记'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '只保留纯净悬浮小书本，关闭侧边线索快捷栏'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.entryMode === ENTRY_MODES.FAB_MIN ? 'true' : 'false',
+          'data-mode': ENTRY_MODES.FAB_MIN,
+        },
+        { click: () => switchEntryMode(ENTRY_MODES.FAB_MIN) },
+      ),
+      el(
+        'button',
         'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.WAND ? ' is-active' : ''),
         [
           el('div', 'qh-setting-choice-top', [
-            el('span', 'qh-setting-choice-name', '魔法棒（扩展程序）'),
+            el('span', 'qh-setting-choice-name', '魔法棒菜单'),
           ]),
-          el('div', 'qh-setting-choice-desc', '隐藏悬浮本，改由左下角魔法棒扩展菜单打开'),
+          el('div', 'qh-setting-choice-desc', '隐藏悬浮本，由左下角魔法棒菜单打开'),
         ],
         {
           type: 'button',
@@ -2347,11 +2384,54 @@ function renderSettingsView({ compact }) {
         { click: () => switchEntryMode(ENTRY_MODES.WAND) },
       ),
     ]),
-    el(
-      'div',
-      'qh-setting-hint',
-      '切换为「魔法棒」后不再显示悬浮本；点击聊天输入框左下角魔法棒图标中的「任务情报」即可重新打开手记。',
-    ),
+    ...(ui.entryMode !== ENTRY_MODES.WAND
+      ? [
+          el('div', 'qh-setting-label', '外部线索动态提示'),
+          el('div', 'qh-setting-choices', [
+            el(
+              'button',
+              'qh-setting-choice' + (ui.clueNotifyEnabled ? ' is-active' : ''),
+              [
+                el('div', 'qh-setting-choice-top', [
+                  el('span', 'qh-setting-choice-name', '开启 4 秒提示'),
+                  el('span', 'qh-setting-choice-badge', '默认'),
+                ]),
+                el('div', 'qh-setting-choice-desc', '展开栏第二行闪字，收起/极简书本冒对话气泡'),
+              ],
+              {
+                type: 'button',
+                role: 'radio',
+                'aria-checked': ui.clueNotifyEnabled ? 'true' : 'false',
+                'data-clue-notify': 'on',
+              },
+              { click: () => switchClueNotify(true) },
+            ),
+            el(
+              'button',
+              'qh-setting-choice' + (!ui.clueNotifyEnabled ? ' is-active' : ''),
+              [
+                el('div', 'qh-setting-choice-top', [
+                  el('span', 'qh-setting-choice-name', '关闭提示'),
+                ]),
+                el('div', 'qh-setting-choice-desc', '获得或更新线索时不弹气泡、不闪字'),
+              ],
+              {
+                type: 'button',
+                role: 'radio',
+                'aria-checked': !ui.clueNotifyEnabled ? 'true' : 'false',
+                'data-clue-notify': 'off',
+              },
+              { click: () => switchClueNotify(false) },
+            ),
+          ]),
+        ]
+      : [
+          el(
+            'div',
+            'qh-setting-hint',
+            '切换为「魔法棒」后不再显示悬浮本；点击聊天输入框左下角魔法棒图标中的「任务情报」即可重新打开手记。',
+          ),
+        ]),
     el('div', 'qh-setting-divider'),
     el('div', 'qh-setting-label', '手记开合动画'),
     el('div', 'qh-setting-choices', [
@@ -3152,6 +3232,7 @@ app = {
     ui.mobileLoreView = 'overview';
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
+    ui.clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
