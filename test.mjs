@@ -5466,7 +5466,8 @@ test('前端手记配置与牛皮书悬浮入口：motionPref、mountFab 丝带�
   const styleEl = doc.getElementById('quest-helper-fab-style');
   assert.ok(btn, '应挂载 #quest-helper-fab');
   assert.ok(styleEl, '应挂载 #quest-helper-fab-style');
-  assert.match(btn.innerHTML || '', /qh-fab-ribbon/);
+  assert.match(btn.innerHTML || '', /qh-fab-unread-dot/, '应渲染右上角未读红点');
+  assert.doesNotMatch(btn.innerHTML || '', /qh-fab-ribbon/, '已移除常驻红色书签避免与未读红点混淆');
 
   fab.setUnread(true);
   assert.equal(btn.classList.contains('has-unread'), true);

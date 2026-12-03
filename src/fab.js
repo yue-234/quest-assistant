@@ -1,5 +1,5 @@
 // 独立任务助手悬浮本（48×58 微缩立式牛皮冒险手记）
-// 纯内联 SVG + CSS 绘制缝线书脊、暖米书页厚度、黄铜指南针星芒扣与可指示未读的绯红丝带书签。
+// 纯内联 SVG + CSS 绘制缝线书脊、暖米书页厚度、黄铜指南针星芒扣与仅在未读时点亮的醒目红点脉冲。
 // 支持自由拖拽、弱磁吸（SNAP_DISTANCE = 28）、按 xRatio/yRatio 记忆位置、visualViewport 安全边界与省电休眠。
 
 const FAB_ID = 'quest-helper-fab';
@@ -176,104 +176,94 @@ const FAB_CSS = `
   color: #f3d99c;
   text-shadow: 0 1px 1px rgba(12, 6, 3, 0.9);
 }
-#${FAB_ID} .qh-fab-ribbon {
+#${FAB_ID} .qh-fab-unread-dot {
   position: absolute;
-  top: -5px;
-  right: 7px;
-  z-index: 2;
-  width: 11px;
-  height: 15px;
-  pointer-events: none;
-  transform-origin: bottom center;
-  transform: translateY(2px);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
-}
-#${FAB_ID} .qh-fab-ribbon-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-#${FAB_ID} .qh-fab-ribbon-bead {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 7px;
-  height: 7px;
+  top: -4px;
+  right: -4px;
+  z-index: 3;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffdf9a 0%, #e04632 58%, #8f1d14 100%);
-  border: 1px solid #2b170d;
+  background: radial-gradient(circle at 35% 32%, #ff8a75 0%, #ef3b2d 52%, #b51b12 100%);
+  border: 1.5px solid #fff3d6;
+  box-shadow:
+    0 0 0 1px rgba(42, 16, 10, 0.55),
+    0 0 8px rgba(244, 72, 54, 0.82);
+  pointer-events: none;
   opacity: 0;
   transform: scale(0.4);
   transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-#${FAB_ID}.has-unread .qh-fab-ribbon {
-  transform: translateY(-4px) scale(1.06);
-  filter: drop-shadow(0 0 6px rgba(236, 170, 74, 0.85));
+#${FAB_ID} .qh-fab-unread-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 72, 54, 0.78);
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
 }
-#${FAB_ID}.has-unread .qh-fab-ribbon-bead {
+#${FAB_ID}.has-unread .qh-fab-unread-dot {
   opacity: 1;
   transform: scale(1);
 }
-#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-ribbon {
-  animation: qh-fab-ribbon-glow 2.2s ease-in-out infinite;
+#${FAB_ID}.has-unread .qh-fab-book {
+  border-color: rgba(242, 152, 108, 0.8);
+  box-shadow:
+    0 7px 18px rgba(14, 8, 4, 0.56),
+    0 0 10px rgba(239, 59, 45, 0.28),
+    1px 1px 0 rgba(244, 214, 152, 0.26) inset,
+    -2px 0 3px rgba(12, 6, 3, 0.45) inset;
 }
-#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-ribbon-bead {
-  animation: qh-fab-bead-pulse 2.2s ease-in-out infinite;
+#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-unread-dot {
+  animation: qh-fab-dot-breathe 2s ease-in-out infinite;
 }
-@keyframes qh-fab-ribbon-glow {
+#${FAB_ID}.has-unread:not(.is-paused):not(.is-hidden) .qh-fab-unread-dot::after {
+  animation: qh-fab-dot-ping 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes qh-fab-dot-breathe {
   0%, 100% {
-    transform: translateY(-4px) scale(1.06);
-    filter: drop-shadow(0 0 5px rgba(236, 170, 74, 0.72));
+    transform: scale(1);
+    box-shadow:
+      0 0 0 1px rgba(42, 16, 10, 0.55),
+      0 0 7px rgba(244, 72, 54, 0.75);
   }
   50% {
-    transform: translateY(-6px) scale(1.1);
-    filter: drop-shadow(0 0 9px rgba(255, 198, 98, 0.96));
+    transform: scale(1.12);
+    box-shadow:
+      0 0 0 1px rgba(42, 16, 10, 0.55),
+      0 0 12px rgba(255, 112, 86, 0.96);
   }
 }
-@keyframes qh-fab-bead-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.72; transform: scale(1.22); }
+@keyframes qh-fab-dot-ping {
+  0% { opacity: 0.85; transform: scale(0.9); }
+  75%, 100% { opacity: 0; transform: scale(2.15); }
 }
 @media (prefers-reduced-motion: reduce) {
   #${FAB_ID},
   #${FAB_ID} .qh-fab-book,
-  #${FAB_ID} .qh-fab-ribbon,
-  #${FAB_ID} .qh-fab-ribbon-bead {
+  #${FAB_ID} .qh-fab-unread-dot {
     transition: none;
   }
-  #${FAB_ID}.has-unread .qh-fab-ribbon,
-  #${FAB_ID}.has-unread .qh-fab-ribbon-bead {
+  #${FAB_ID}.has-unread .qh-fab-unread-dot,
+  #${FAB_ID}.has-unread .qh-fab-unread-dot::after {
     animation: none;
   }
 }
 #${FAB_ID}.is-no-motion,
 #${FAB_ID}.is-no-motion .qh-fab-book,
-#${FAB_ID}.is-no-motion .qh-fab-ribbon,
-#${FAB_ID}.is-no-motion .qh-fab-ribbon-bead {
+#${FAB_ID}.is-no-motion .qh-fab-unread-dot {
   transition: none !important;
 }
-#${FAB_ID}.is-no-motion .qh-fab-ribbon,
-#${FAB_ID}.is-no-motion .qh-fab-ribbon-bead {
+#${FAB_ID}.is-no-motion .qh-fab-unread-dot,
+#${FAB_ID}.is-no-motion .qh-fab-unread-dot::after {
   animation: none !important;
 }
 `;
 
 const FAB_INNER_HTML = `
-<span class="qh-fab-ribbon" aria-hidden="true">
-  <svg class="qh-fab-ribbon-svg" viewBox="0 0 12 16" width="11" height="15" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="qh-fab-rib-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#c94032" />
-        <stop offset="60%" stop-color="#a1291e" />
-        <stop offset="100%" stop-color="#761a12" />
-      </linearGradient>
-    </defs>
-    <path d="M1 1.5 C1 0.7 1.7 0.5 2.5 0.5 L9.5 0.5 C10.3 0.5 11 0.7 11 1.5 L11 15 L6 11.4 L1 15 Z"
-      fill="url(#qh-fab-rib-grad)" stroke="#ecd08b" stroke-width="0.9" />
-    <line x1="6" y1="1.5" x2="6" y2="9.8" stroke="rgba(246, 217, 149, 0.55)" stroke-width="0.7" />
-  </svg>
-  <span class="qh-fab-ribbon-bead"></span>
-</span>
+<span class="qh-fab-unread-dot" aria-hidden="true"></span>
 <span class="qh-fab-book" aria-hidden="true">
   <span class="qh-fab-spine"></span>
   <span class="qh-fab-cover">
