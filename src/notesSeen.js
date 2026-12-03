@@ -177,6 +177,15 @@ export function markQuestNotesSeen(readStorage, writeStorage, chatId, questKey, 
   return { changed, seenMap: nextMap };
 }
 
+/** 内存快照专用完整指纹（含完整正文，避免等长替换漏报「线索已更新」）。 */
+function noteSnapshotFingerprint(note) {
+  if (!note || typeof note !== 'object') return '||';
+  const tag = safeStr(note.tag ?? note['标签']).trim();
+  const status = safeStr(note.status ?? note['状态']).trim();
+  const content = safeStr(note.content ?? note['内容']).trim();
+  return `${tag}|${status}|${content}`;
+}
+
 /**
  * 构建当前任务板行动笔记的内存快照，供运行时做回合间精确差分（识别“新增线索”与“已有线索更新”）。
  * 按稳定 notesKey 索引，同时保留 questKey（item.id || item.title）用于点击气泡直达定位。
@@ -197,7 +206,7 @@ export function buildNotesSnapshot(items = []) {
       const note = it.notes[j];
       const nKey = safeStr(note?.key ?? note?.noteKey).trim();
       if (!nKey || UNSAFE_KEYS.has(nKey)) continue;
-      notes[nKey] = noteFingerprint(note);
+      notes[nKey] = noteSnapshotFingerprint(note);
       count += 1;
     }
     if (count > 0) {

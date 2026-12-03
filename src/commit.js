@@ -80,7 +80,16 @@ export function generating() {
       if (ctx.isGenerating === true || ctx.generating === true) return true;
       if (ctx.is_send_press === true) return true;
     }
-    if (parentWindow.is_send_press === true || parentWindow.streamingProcessor?.isFinished === false) {
+    if (parentWindow.is_send_press === true) return true;
+    // 流式处理器兜底：同时兼容 ctx 与 window 挂载点；排除已停止(isStopped)与宿主已明确复位空闲态的残留对象，防止报错/手动停流死锁写锁
+    const sp = ctx?.streamingProcessor || parentWindow.streamingProcessor;
+    const hostExplicitIdle = Boolean(
+      ctx
+      && (ctx.isGenerating === false || ctx.generating === false)
+      && ctx.is_send_press === false
+      && parentWindow.is_send_press !== true,
+    );
+    if (sp && sp.isFinished === false && sp.isStopped !== true && !hostExplicitIdle) {
       return true;
     }
   } catch {

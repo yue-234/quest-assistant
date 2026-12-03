@@ -1,7 +1,8 @@
 // 独立任务助手外部悬浮入口：
-// - 始终保留 48×58 微缩立式牛皮冒险手记，点击书本本体打开完整手记，按住任意区域可拖动位置
-// - 有行动笔记（线索）时，在书页内侧浮现一枚标准三角抽拉耳标；点击后线索导航条从书页边缘丝滑抽出，
-//   原耳标留在鼠标原地并旋转 180° 变为收回三角（误点可原地再点秒收回，不用 `×`）
+// - 始终保留 48×58 微缩立式牛皮冒险手记，点击书本本体打开完整手记，按住拖动可自由停靠
+// - 有行动笔记（线索）时，在书页内侧浮现标准实心三角抽拉耳标；点击后单行线索条从书页边缘丝滑抽出，
+//   原三角钮留在鼠标原地并旋转 180° 变为收回三角（误点可原位再点秒收回）
+// - 多任务时在抽屉远端提供下拉箭头 ▾，点开迷你清单快速切换关注的有线索任务（标题单行省略，绝不拉伸）
 // - 轻量线索提示气泡：新增或更新线索时弹出约 4.2 秒自动淡出（收起/展开态通用，点击直达目标任务线索）
 
 const FAB_ID = 'quest-helper-fab';
@@ -11,8 +12,8 @@ const COLLAPSED_KEY = 'quest_helper_fab_collapsed_v1';
 
 const FAB_W = 48;
 const FAB_H = 58;
-const TRAY_W_DESKTOP = 166;
-const TRAY_W_MOBILE = 148;
+const TRAY_W_DESKTOP = 176;
+const TRAY_W_MOBILE = 154;
 const EDGE_MARGIN = 10;
 const SNAP_DISTANCE = 28;
 const TOP_SAFE = 56;
@@ -264,22 +265,18 @@ const FAB_CSS = `
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
   filter: drop-shadow(0 1px 1px rgba(10, 5, 2, 0.65));
 }
-/* 贴左：收起朝右(抽出 ▶)，展开朝左(收回 ◀) */
 #${FAB_ID}.is-dock-left .qh-fab-tri {
   transform: rotate(0deg);
 }
 #${FAB_ID}.is-dock-left.is-bar-mode .qh-fab-tri {
   transform: rotate(180deg);
 }
-/* 贴右：收起朝左(抽出 ◀)，展开朝右(收回 ▶) */
 #${FAB_ID}.is-dock-right .qh-fab-tri {
   transform: rotate(180deg);
 }
 #${FAB_ID}.is-dock-right.is-bar-mode .qh-fab-tri {
   transform: rotate(0deg);
 }
-
-/* 展开后在三角钮与线索内容之间显露极淡金线分隔 */
 #${FAB_ID} .qh-fab-toggle::after {
   content: "";
   position: absolute;
@@ -301,7 +298,7 @@ const FAB_CSS = `
   opacity: 1;
 }
 
-/* 从书页内侧丝滑抽出的线索轨道 */
+/* 从书页内侧丝滑抽出的线索轨道（定宽裁剪防拉伸，并按当前视口剩余空间夹紧） */
 #${FAB_ID} .qh-fab-tray {
   flex: 0 0 auto;
   width: 0;
@@ -317,32 +314,31 @@ const FAB_CSS = `
     opacity 180ms ease;
 }
 #${FAB_ID}.is-bar-mode .qh-fab-tray {
-  width: ${TRAY_W_DESKTOP}px;
-  max-width: min(${TRAY_W_DESKTOP}px, calc(100vw - 92px));
+  width: min(${TRAY_W_DESKTOP}px, var(--qh-tray-max-w, ${TRAY_W_DESKTOP}px));
+  max-width: min(${TRAY_W_DESKTOP}px, var(--qh-tray-max-w, ${TRAY_W_DESKTOP}px));
   opacity: 1;
   pointer-events: auto;
 }
 @media (max-width: 480px) {
   #${FAB_ID}.is-bar-mode .qh-fab-tray {
-    width: ${TRAY_W_MOBILE}px;
-    max-width: min(${TRAY_W_MOBILE}px, calc(100vw - 88px));
+    width: min(${TRAY_W_MOBILE}px, var(--qh-tray-max-w, ${TRAY_W_MOBILE}px));
+    max-width: min(${TRAY_W_MOBILE}px, var(--qh-tray-max-w, ${TRAY_W_MOBILE}px));
   }
 }
 #${FAB_ID} .qh-fab-tray-inner {
   display: flex;
   align-items: center;
-  width: ${TRAY_W_DESKTOP}px;
-  max-width: calc(100vw - 92px);
+  width: 100%;
+  min-width: 0;
   height: 100%;
-  padding: 0 4px;
+  padding: 0 3px 0 4px;
   box-sizing: border-box;
+  gap: 2px;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-@media (max-width: 480px) {
-  #${FAB_ID} .qh-fab-tray-inner {
-    width: ${TRAY_W_MOBILE}px;
-    max-width: calc(100vw - 88px);
-  }
+#${FAB_ID}.is-dock-right .qh-fab-tray-inner {
+  flex-direction: row-reverse;
+  padding: 0 4px 0 3px;
 }
 #${FAB_ID}.is-dock-left:not(.is-bar-mode) .qh-fab-tray-inner {
   transform: translateX(-18px);
@@ -354,38 +350,12 @@ const FAB_CSS = `
   transform: translateX(0);
 }
 
-#${FAB_ID} .qh-fab-nav-btn {
-  flex: 0 0 20px;
-  width: 20px;
-  height: 30px;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: rgba(243, 217, 156, 0.82);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 130ms ease, color 130ms ease;
-}
-#${FAB_ID} .qh-fab-nav-btn[hidden] {
-  display: none !important;
-}
-#${FAB_ID} .qh-fab-nav-btn:hover {
-  background: rgba(236, 208, 139, 0.16);
-  color: #fff2cc;
-}
 #${FAB_ID} .qh-fab-clue-btn {
   flex: 1 1 auto;
   min-width: 0;
   height: 30px;
-  padding: 0 5px;
-  margin: 0 1px;
+  padding: 0 6px;
+  margin: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -432,14 +402,148 @@ const FAB_CSS = `
   text-align: center;
 }
 
+/* 远端多任务下拉菜单触发钮（仅存在 >= 2 个有线索任务时显示） */
+#${FAB_ID} .qh-fab-menu-btn {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(243, 217, 156, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+#${FAB_ID} .qh-fab-menu-btn[hidden] {
+  display: none !important;
+}
+#${FAB_ID} .qh-fab-menu-btn:hover,
+#${FAB_ID}.is-menu-open .qh-fab-menu-btn {
+  background: rgba(236, 208, 139, 0.18);
+  color: #fff3d2;
+}
+#${FAB_ID} .qh-fab-menu-caret {
+  display: block;
+  width: 9px;
+  height: 7px;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#${FAB_ID}.is-menu-open .qh-fab-menu-caret {
+  transform: rotate(180deg);
+}
+
+/* 多任务下拉菜单浮层 */
+#${FAB_ID} .qh-fab-menu {
+  position: absolute;
+  z-index: 6;
+  width: min(204px, var(--qh-menu-max-w, 204px));
+  max-height: 216px;
+  overflow-y: auto;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: linear-gradient(162deg, #432a1b 0%, #2b190f 100%);
+  border: 1px solid rgba(207, 161, 84, 0.62);
+  box-shadow:
+    0 10px 26px rgba(10, 5, 2, 0.62),
+    0 2px 6px rgba(10, 5, 2, 0.44),
+    0 1px 0 rgba(244, 214, 152, 0.2) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#${FAB_ID} .qh-fab-menu[hidden] {
+  display: none !important;
+}
+#${FAB_ID}:not(.is-dock-bottom) .qh-fab-menu {
+  top: calc(100% + 6px);
+}
+#${FAB_ID}.is-dock-bottom .qh-fab-menu {
+  bottom: calc(100% + 6px);
+}
+#${FAB_ID}.is-dock-left .qh-fab-menu {
+  left: 0;
+}
+#${FAB_ID}.is-dock-right .qh-fab-menu {
+  right: 0;
+}
+#${FAB_ID} .qh-fab-menu-item {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #f3e2be;
+  font-family: "PingFang SC", "Microsoft YaHei", "Songti SC", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+#${FAB_ID} .qh-fab-menu-item:hover {
+  background: rgba(236, 208, 139, 0.14);
+}
+#${FAB_ID} .qh-fab-menu-item.is-active {
+  background: rgba(236, 208, 139, 0.2);
+  border-color: rgba(236, 208, 139, 0.44);
+  color: #fff4d6;
+  font-weight: 700;
+}
+#${FAB_ID} .qh-fab-menu-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(236, 208, 139, 0.28);
+}
+#${FAB_ID} .qh-fab-menu-item.is-active .qh-fab-menu-dot {
+  background: #f0c975;
+  box-shadow: 0 0 6px rgba(240, 201, 117, 0.65);
+}
+#${FAB_ID} .qh-fab-menu-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#${FAB_ID} .qh-fab-menu-item-count {
+  flex: 0 0 auto;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(226, 179, 92, 0.2);
+  border: 1px solid rgba(236, 208, 139, 0.36);
+  color: #f4d898;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
 /* ==================== 3. 轻量线索提示气泡（数秒自动淡出，无红点） ==================== */
 #${FAB_ID} .qh-fab-bubble {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: min(230px, calc(100vw - 24px));
+  max-width: var(--qh-bubble-max-w, min(230px, calc(100vw - 24px)));
   padding: 6px 11px;
   margin: 0;
   border-radius: 9px;
@@ -562,7 +666,8 @@ const FAB_CSS = `
 }
 
 #${FAB_ID}.is-theme-dark .qh-fab-book,
-#${FAB_ID}.is-theme-dark .qh-fab-drawer {
+#${FAB_ID}.is-theme-dark .qh-fab-drawer,
+#${FAB_ID}.is-theme-dark .qh-fab-menu {
   background: linear-gradient(155deg, #27201a 0%, #181310 54%, #0c0907 100%);
   border-color: rgba(201, 157, 86, 0.48);
   box-shadow:
@@ -600,6 +705,7 @@ const FAB_CSS = `
   #${FAB_ID} .qh-fab-tray,
   #${FAB_ID} .qh-fab-tray-inner,
   #${FAB_ID} .qh-fab-tri,
+  #${FAB_ID} .qh-fab-menu-caret,
   #${FAB_ID} .qh-fab-unread-dot,
   #${FAB_ID} .qh-fab-bubble {
     transition: none;
@@ -611,6 +717,7 @@ const FAB_CSS = `
 #${FAB_ID}.is-no-motion .qh-fab-tray,
 #${FAB_ID}.is-no-motion .qh-fab-tray-inner,
 #${FAB_ID}.is-no-motion .qh-fab-tri,
+#${FAB_ID}.is-no-motion .qh-fab-menu-caret,
 #${FAB_ID}.is-no-motion .qh-fab-unread-dot,
 #${FAB_ID}.is-no-motion .qh-fab-bubble {
   transition: none !important;
@@ -657,6 +764,12 @@ const BOOK_TRIGGER_HTML =
 const TRIANGLE_SVG_HTML =
   `<svg class="qh-fab-tri" viewBox="0 0 10 12" width="8" height="10" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">` +
   `<path d="M2.2 1.6 L8.4 6 L2.2 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />` +
+  `</svg>`;
+
+/** 下拉切换小箭头 SVG。 */
+const MENU_CARET_SVG_HTML =
+  `<svg class="qh-fab-menu-caret" viewBox="0 0 10 7" width="9" height="7" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">` +
+  `<path d="M1.4 1.5 L5 5.4 L8.6 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />` +
   `</svg>`;
 
 function clamp(n, min, max) {
@@ -714,12 +827,30 @@ function findActionFromNode(node, stopNode) {
   return '';
 }
 
+function isInsideNode(node, ancestor) {
+  let cur = node;
+  while (cur) {
+    if (cur === ancestor) return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
 function setNodeHidden(node, hidden) {
   if (!node) return;
   node.hidden = !!hidden;
   if (typeof node.setAttribute === 'function' && typeof node.removeAttribute === 'function') {
     if (hidden) node.setAttribute('hidden', '');
     else node.removeAttribute('hidden');
+  }
+}
+
+function setCssVar(node, name, value) {
+  if (!node || !node.style) return;
+  if (typeof node.style.setProperty === 'function') {
+    node.style.setProperty(name, value);
+  } else {
+    node.style[name] = value;
   }
 }
 
@@ -778,7 +909,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   bookBtn.setAttribute('title', '冒险手记 · 任务情报（点击打开，按住可拖动）');
   bookBtn.innerHTML = BOOK_TRIGGER_HTML;
 
-  // 2. 书页内侧抽拉条：紧贴书本边缘的三角开关钮（原地不动）+ 从书页滑出的线索区
+  // 2. 书页内侧抽拉条：紧贴书本边缘的三角开关钮（原地不动）+ 从书页滑出的线索区 + 远端多任务下拉菜单
   const drawerWrap = doc.createElement('div');
   drawerWrap.className = 'qh-fab-drawer';
   setNodeHidden(drawerWrap, true);
@@ -799,14 +930,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const trayInner = doc.createElement('div');
   trayInner.className = 'qh-fab-tray-inner';
 
-  const prevBtn = doc.createElement('button');
-  prevBtn.type = 'button';
-  prevBtn.className = 'qh-fab-nav-btn qh-fab-prev';
-  prevBtn.setAttribute('data-qh-action', 'prev');
-  prevBtn.setAttribute('aria-label', '上一个有线索的任务');
-  prevBtn.setAttribute('title', '上一个任务');
-  prevBtn.textContent = '‹';
-
   const clueBtn = doc.createElement('button');
   clueBtn.type = 'button';
   clueBtn.className = 'qh-fab-clue-btn';
@@ -819,17 +942,26 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   clueCountEl.className = 'qh-fab-clue-count';
   clueBtn.append(clueTitleEl, clueCountEl);
 
-  const nextBtn = doc.createElement('button');
-  nextBtn.type = 'button';
-  nextBtn.className = 'qh-fab-nav-btn qh-fab-next';
-  nextBtn.setAttribute('data-qh-action', 'next');
-  nextBtn.setAttribute('aria-label', '下一个有线索的任务');
-  nextBtn.setAttribute('title', '下一个任务');
-  nextBtn.textContent = '›';
+  const menuBtn = doc.createElement('button');
+  menuBtn.type = 'button';
+  menuBtn.className = 'qh-fab-menu-btn';
+  menuBtn.setAttribute('data-qh-action', 'menu');
+  menuBtn.setAttribute('aria-haspopup', 'listbox');
+  menuBtn.setAttribute('aria-expanded', 'false');
+  menuBtn.setAttribute('aria-label', '选择其他有线索的任务');
+  menuBtn.setAttribute('title', '切换有线索的任务');
+  menuBtn.innerHTML = MENU_CARET_SVG_HTML;
+  setNodeHidden(menuBtn, true);
 
-  trayInner.append(prevBtn, clueBtn, nextBtn);
+  const menuEl = doc.createElement('div');
+  menuEl.className = 'qh-fab-menu';
+  menuEl.setAttribute('role', 'listbox');
+  menuEl.setAttribute('aria-label', '有线索的任务列表');
+  setNodeHidden(menuEl, true);
+
+  trayInner.append(clueBtn, menuBtn);
   trayWrap.append(trayInner);
-  drawerWrap.append(toggleBtn, trayWrap);
+  drawerWrap.append(toggleBtn, trayWrap, menuEl);
 
   btn.append(bubbleBtn, bookBtn, drawerWrap);
 
@@ -837,6 +969,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   let userCollapsed = loadCollapsedPref(win);
   let clueQuests = [];
   let selectedIdx = 0;
+  let menuOpen = false;
   let bubbleTarget = { questKey: '', notesKey: '' };
   let bubbleHideTimer = 0;
   let bubbleFadeTimer = 0;
@@ -876,12 +1009,32 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     return { offX, offY, vw, vh, minX, maxX, minY, maxY };
   };
 
-  const syncDockClasses = (x, y, b) => {
+  /** 按当前坐标与可见视口剩余空间动态夹紧抽屉、下拉菜单与气泡的最大宽度，防止中段停靠或窄屏裁切。 */
+  const syncDockAndSpace = (x, y, b) => {
     const dockLeft = (x - b.offX) + FAB_W / 2 <= b.vw / 2;
     const dockTop = (y - b.offY) < 92;
+    const dockBottom = (b.offY + b.vh - (y + FAB_H)) < 190;
     btn.classList.toggle('is-dock-left', dockLeft);
     btn.classList.toggle('is-dock-right', !dockLeft);
     btn.classList.toggle('is-dock-top', dockTop);
+    btn.classList.toggle('is-dock-bottom', dockBottom);
+
+    const hasClues = clueQuests.length > 0;
+    const barMode = isBarVisible();
+    const spaceInward = dockLeft
+      ? Math.max(0, b.offX + b.vw - (x + FAB_W) - EDGE_MARGIN)
+      : Math.max(0, (x - b.offX) - EDGE_MARGIN);
+    const defaultTrayW = b.vw <= 480 ? TRAY_W_MOBILE : TRAY_W_DESKTOP;
+    const trayMaxW = Math.max(92, Math.min(defaultTrayW, Math.floor(spaceInward - 22)));
+    const menuMaxW = Math.max(128, Math.min(208, Math.floor(spaceInward)));
+    const bubbleAvail = barMode
+      ? (dockLeft ? (b.offX + b.vw - x - EDGE_MARGIN) : (x + FAB_W - b.offX - EDGE_MARGIN))
+      : (spaceInward - (hasClues ? 28 : 10));
+    const bubbleMaxW = Math.max(108, Math.min(230, Math.floor(bubbleAvail)));
+
+    setCssVar(btn, '--qh-tray-max-w', `${trayMaxW}px`);
+    setCssVar(btn, '--qh-menu-max-w', `${menuMaxW}px`);
+    setCssVar(btn, '--qh-bubble-max-w', `${bubbleMaxW}px`);
   };
 
   const applyPos = (x, y) => {
@@ -889,7 +1042,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     curX = Math.round(x);
     curY = Math.round(y);
     btn.style.transform = `translate3d(${curX}px, ${curY}px, 0)`;
-    syncDockClasses(curX, curY, b);
+    syncDockAndSpace(curX, curY, b);
   };
 
   const placeFromSaved = () => {
@@ -899,13 +1052,70 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     applyPos(clamp(x, b.minX, b.maxX), clamp(y, b.minY, b.maxY));
   };
 
+  const closeMenu = () => {
+    if (!menuOpen) return;
+    menuOpen = false;
+    btn.classList.remove('is-menu-open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    setNodeHidden(menuEl, true);
+  };
+
+  const renderMenuItems = () => {
+    if (Array.isArray(menuEl.children)) {
+      while (menuEl.children.length > 0) {
+        menuEl.children[0].remove();
+      }
+    }
+    menuEl.innerHTML = '';
+    if (clueQuests.length <= 1) return;
+
+    clueQuests.forEach((q, idx) => {
+      const active = idx === selectedIdx;
+      const itemBtn = doc.createElement('button');
+      itemBtn.type = 'button';
+      itemBtn.className = 'qh-fab-menu-item' + (active ? ' is-active' : '');
+      itemBtn.setAttribute('role', 'option');
+      itemBtn.setAttribute('aria-selected', active ? 'true' : 'false');
+      itemBtn.setAttribute('data-qh-action', 'menu-item');
+      itemBtn.setAttribute('data-qh-idx', String(idx));
+      itemBtn.setAttribute('title', `${q.title}（${q.noteCount} 条行动笔记）`);
+
+      const dot = doc.createElement('span');
+      dot.className = 'qh-fab-menu-dot';
+      dot.setAttribute('aria-hidden', 'true');
+
+      const titleSpan = doc.createElement('span');
+      titleSpan.className = 'qh-fab-menu-item-title';
+      titleSpan.textContent = q.title;
+
+      const countSpan = doc.createElement('span');
+      countSpan.className = 'qh-fab-menu-item-count';
+      countSpan.textContent = String(q.noteCount);
+
+      itemBtn.append(dot, titleSpan, countSpan);
+      itemBtn.addEventListener('click', (e) => {
+        e.stopPropagation?.();
+        selectedIdx = idx;
+        closeMenu();
+        renderModeAndSelection();
+      });
+      menuEl.append(itemBtn);
+    });
+  };
+
   const renderModeAndSelection = () => {
     const hasClues = clueQuests.length > 0;
     const barMode = isBarVisible();
+    const multi = clueQuests.length > 1;
+    if (!barMode || !multi) closeMenu();
+
     btn.classList.toggle('is-bar-mode', barMode);
     btn.classList.toggle('has-clues', hasClues);
     setNodeHidden(drawerWrap, !hasClues);
     trayWrap.setAttribute('aria-hidden', barMode ? 'false' : 'true');
+    trayWrap.inert = !barMode;
+    clueBtn.tabIndex = barMode ? 0 : -1;
+    menuBtn.tabIndex = barMode && multi ? 0 : -1;
     toggleBtn.setAttribute('aria-expanded', barMode ? 'true' : 'false');
     toggleBtn.setAttribute('aria-label', barMode ? '收回任务线索快捷栏' : '展开任务线索快捷栏');
     toggleBtn.setAttribute('title', barMode ? '收回线索栏' : '展开线索栏');
@@ -919,15 +1129,15 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       clueCountEl.textContent = String(count);
       clueBtn.setAttribute('title', `打开「${title}」的行动笔记（${count} 条）`);
       clueBtn.setAttribute('aria-label', `打开${title}的行动笔记，共${count}条`);
-      const showNav = clueQuests.length > 1;
-      setNodeHidden(prevBtn, !showNav);
-      setNodeHidden(nextBtn, !showNav);
+      setNodeHidden(menuBtn, !multi);
+      if (menuOpen) renderMenuItems();
     } else {
       clueTitleEl.textContent = '';
       clueCountEl.textContent = '';
-      setNodeHidden(prevBtn, true);
-      setNodeHidden(nextBtn, true);
+      setNodeHidden(menuBtn, true);
     }
+
+    syncDockAndSpace(curX, curY, bounds());
   };
 
   const clearBubbleTimers = () => {
@@ -958,6 +1168,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       notesKey: String(notesKey || '').trim(),
     };
     bubbleText.textContent = msg;
+    syncDockAndSpace(curX, curY, bounds());
     setNodeHidden(bubbleBtn, false);
     void bubbleBtn.offsetWidth;
     bubbleBtn.classList.add('is-visible');
@@ -983,32 +1194,35 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const triggerAction = (action) => {
     if (destroyed) return;
     if (action === 'book' || !action) {
+      closeMenu();
       if (typeof onOpen === 'function') onOpen();
       return;
     }
     if (action === 'toggle') {
       if (clueQuests.length === 0) return;
+      closeMenu();
       userCollapsed = !userCollapsed;
       saveCollapsedPref(win, userCollapsed);
       renderModeAndSelection();
       return;
     }
-    if (action === 'prev') {
-      if (clueQuests.length > 1) {
-        selectedIdx = (selectedIdx - 1 + clueQuests.length) % clueQuests.length;
-        renderModeAndSelection();
-      }
-      return;
-    }
-    if (action === 'next') {
-      if (clueQuests.length > 1) {
-        selectedIdx = (selectedIdx + 1) % clueQuests.length;
-        renderModeAndSelection();
+    if (action === 'menu') {
+      if (clueQuests.length <= 1 || !isBarVisible()) return;
+      if (menuOpen) {
+        closeMenu();
+      } else {
+        menuOpen = true;
+        renderMenuItems();
+        syncDockAndSpace(curX, curY, bounds());
+        btn.classList.add('is-menu-open');
+        menuBtn.setAttribute('aria-expanded', 'true');
+        setNodeHidden(menuEl, false);
       }
       return;
     }
     if (action === 'clue') {
       const active = clueQuests[selectedIdx];
+      closeMenu();
       clearClueBubble();
       if (active && typeof onOpenNotes === 'function') {
         onOpenNotes({ questKey: active.questKey, notesKey: active.notesKey });
@@ -1019,6 +1233,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     }
     if (action === 'bubble') {
       const target = { ...bubbleTarget };
+      closeMenu();
       clearClueBubble();
       if ((target.questKey || target.notesKey) && typeof onOpenNotes === 'function') {
         onOpenNotes(target);
@@ -1055,8 +1270,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   let originX = 0;
   let originY = 0;
   let dragged = false;
-  let downAction = '';
-  let suppressClickUntil = 0;
+  let suppressDragClickUntil = 0;
 
   const onPointerMove = (e) => {
     if (e.pointerId !== pointerId) return;
@@ -1064,7 +1278,14 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     const dy = e.clientY - startClientY;
     if (!dragged && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
       dragged = true;
+      closeMenu();
       btn.classList.add('is-dragging');
+      // 确认进入拖拽后才捕获指针，避免短按时重定向子按钮原生 click 导致失灵
+      try {
+        btn.setPointerCapture(pointerId);
+      } catch {
+        /* 忽略 */
+      }
     }
     if (!dragged) return;
     const b = bounds();
@@ -1075,24 +1296,24 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   };
 
   const finishDrag = (e, cancelled = false) => {
-    if (e.pointerId !== pointerId) return;
+    if (pointerId === null) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+    const capturedId = pointerId;
     win.removeEventListener('pointermove', onPointerMove);
     win.removeEventListener('pointerup', onPointerUp);
     win.removeEventListener('pointercancel', onPointerCancel);
     try {
-      btn.releasePointerCapture(pointerId);
+      btn.releasePointerCapture(capturedId);
     } catch {
       /* 忽略 */
     }
     const wasDragged = dragged;
-    const action = downAction;
     pointerId = null;
     dragged = false;
-    downAction = '';
     btn.classList.remove('is-dragging');
 
-    if (wasDragged) {
-      suppressClickUntil = Date.now() + 400;
+    if (wasDragged && !cancelled) {
+      suppressDragClickUntil = Date.now() + 260;
       const b = bounds();
       let finalX = clamp(curX, b.minX, b.maxX);
       if (finalX - b.minX <= SNAP_DISTANCE) finalX = b.minX;
@@ -1106,19 +1327,22 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       };
       savePos(win, saved);
       applyPos(finalX, finalY);
-    } else if (!cancelled) {
-      suppressClickUntil = Date.now() + 400;
-      triggerAction(action);
+    } else if (wasDragged && cancelled) {
+      suppressDragClickUntil = Date.now() + 260;
     }
   };
 
   const onPointerUp = (e) => finishDrag(e, false);
   const onPointerCancel = (e) => finishDrag(e, true);
+  const onLostPointerCapture = (e) => {
+    if (dragged) finishDrag(e, true);
+  };
 
   const onPointerDown = (e) => {
+    if (pointerId !== null) return;
     if (e.button !== undefined && e.button !== 0) return;
-    downAction = findActionFromNode(e.target, btn);
-    if (downAction === 'bubble') {
+    const act = findActionFromNode(e.target, btn);
+    if (act === 'bubble' || act === 'menu' || act === 'menu-item') {
       return;
     }
     pointerId = e.pointerId;
@@ -1127,20 +1351,16 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     originX = curX;
     originY = curY;
     dragged = false;
-    try {
-      btn.setPointerCapture(pointerId);
-    } catch {
-      /* 忽略 */
-    }
     win.addEventListener('pointermove', onPointerMove);
     win.addEventListener('pointerup', onPointerUp);
     win.addEventListener('pointercancel', onPointerCancel);
   };
 
-  const bindFallbackClick = (node, action) => {
+  // 普通点击统一走标准 click，仅在刚刚完成拖拽时拦截关联误触发，气泡与菜单绝不被拖拽窗口吞掉
+  const bindButtonClick = (node, action, { ignoreDragSuppress = false } = {}) => {
     node.addEventListener('click', (e) => {
-      if (Date.now() < suppressClickUntil) {
-        suppressClickUntil = 0;
+      if (!ignoreDragSuppress && Date.now() < suppressDragClickUntil) {
+        suppressDragClickUntil = 0;
         e.preventDefault?.();
         return;
       }
@@ -1148,14 +1368,18 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       triggerAction(action);
     });
   };
-  bindFallbackClick(bookBtn, 'book');
-  bindFallbackClick(toggleBtn, 'toggle');
-  bindFallbackClick(prevBtn, 'prev');
-  bindFallbackClick(nextBtn, 'next');
-  bindFallbackClick(clueBtn, 'clue');
-  bindFallbackClick(bubbleBtn, 'bubble');
+  bindButtonClick(bookBtn, 'book');
+  bindButtonClick(toggleBtn, 'toggle');
+  bindButtonClick(clueBtn, 'clue');
+  bindButtonClick(menuBtn, 'menu', { ignoreDragSuppress: true });
+  bindButtonClick(bubbleBtn, 'bubble', { ignoreDragSuppress: true });
 
   const onKeyDown = (e) => {
+    if (e.key === 'Escape' && menuOpen) {
+      e.preventDefault?.();
+      closeMenu();
+      return;
+    }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const act = findActionFromNode(e.target, btn);
     if (act && e.target && e.target !== btn) return;
@@ -1163,28 +1387,41 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     triggerAction('book');
   };
 
+  const onDocPointerDown = (e) => {
+    if (!menuOpen) return;
+    if (!isInsideNode(e.target, drawerWrap)) {
+      closeMenu();
+    }
+  };
+
+  const onDocKeyDown = (e) => {
+    if (menuOpen && e.key === 'Escape') {
+      closeMenu();
+    }
+  };
+
   const onResize = () => {
     if (dragged) return;
     placeFromSaved();
   };
 
-  const onVisibility = () => {
-    btn.classList.toggle('is-paused', !!doc.hidden);
-  };
-
   btn.addEventListener('pointerdown', onPointerDown);
+  btn.addEventListener('lostpointercapture', onLostPointerCapture);
   btn.addEventListener('keydown', onKeyDown);
+  doc.addEventListener('pointerdown', onDocPointerDown, true);
+  doc.addEventListener('keydown', onDocKeyDown);
   win.addEventListener('resize', onResize);
   win.visualViewport?.addEventListener('resize', onResize);
   win.visualViewport?.addEventListener('scroll', onResize);
-  doc.addEventListener('visibilitychange', onVisibility);
-  onVisibility();
 
   return {
     setHidden(hidden) {
       isHidden = !!hidden;
       btn.classList.toggle('is-hidden', isHidden);
-      if (isHidden) clearClueBubble();
+      if (isHidden) {
+        closeMenu();
+        clearClueBubble();
+      }
     },
     setUnread(unread) {
       btn.classList.toggle('has-unread', !!unread);
@@ -1229,6 +1466,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     clearClueBubble,
     destroy() {
       destroyed = true;
+      closeMenu();
       clearBubbleTimers();
       if (restoreRaf && typeof win.cancelAnimationFrame === 'function') {
         win.cancelAnimationFrame(restoreRaf);
@@ -1239,14 +1477,16 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
         restoreTimer = 0;
       }
       btn.removeEventListener('pointerdown', onPointerDown);
+      btn.removeEventListener('lostpointercapture', onLostPointerCapture);
       btn.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('pointerdown', onDocPointerDown, true);
+      doc.removeEventListener('keydown', onDocKeyDown);
       win.removeEventListener('pointermove', onPointerMove);
       win.removeEventListener('pointerup', onPointerUp);
       win.removeEventListener('pointercancel', onPointerCancel);
       win.removeEventListener('resize', onResize);
       win.visualViewport?.removeEventListener('resize', onResize);
       win.visualViewport?.removeEventListener('scroll', onResize);
-      doc.removeEventListener('visibilitychange', onVisibility);
       btn.remove();
       style.remove();
     },

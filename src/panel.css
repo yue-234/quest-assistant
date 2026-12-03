@@ -6239,6 +6239,21 @@ button.qh-qbadge--notes.is-clickable:active {
   white-space: nowrap;
 }
 
+.qh-quest-foot.is-confirming {
+  gap: 7px;
+}
+
+@media (max-width: 960px) {
+  .qh-quest-foot.is-confirming .qh-btn--quest-lock {
+    display: none;
+  }
+  .qh-quest-foot.is-confirming .qh-btn--quest-ignore-confirm,
+  .qh-quest-foot.is-confirming .qh-btn--quest-ignore-cancel {
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}
+
 @media (max-width: 920px) and (min-width: 769px) {
   .qh-quest-foot {
     gap: 6px;
@@ -7084,6 +7099,12 @@ button.qh-qbadge--notes.is-clickable:active {
     width: 32px;
     height: 32px;
     font-size: 15px;
+  }
+
+  .qh-pocket-card .qh-trait-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 12px;
   }
 
   .qh-pocket-head-top {

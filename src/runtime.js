@@ -23,7 +23,7 @@ import { mountWand } from './wand.js';
 import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
-import { buildNotesSnapshot, diffNotesSnapshots } from './notesSeen.js';
+import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesSeen } from './notesSeen.js';
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
@@ -187,7 +187,7 @@ export function start() {
     panelOpened = false;
     setFrameVisible(frame, false);
     entryControl?.setHidden(false);
-    syncEntryUnread();
+    syncEntryUnread(null, { allowBubble: false, preferredQuest: closeOpts?.lastClueQuest || null });
     try {
       frame.contentWindow.questHelperPanel?.hide();
     } catch {
@@ -353,6 +353,8 @@ export function start() {
     entryControl.setMotionEnabled?.(motionEnabled);
     entryControl.setTheme?.(resolvedTheme());
     entryControl.setClueQuests?.(lastClueQuests);
+    // 切换入口模式后即时按新模式口径重算红点（如魔法棒模式需纳入行动笔记未读）
+    if (lastNotesSnapshot !== null) syncEntryUnread(null, { allowBubble: false });
     return entryMode;
   };
 
@@ -385,7 +387,7 @@ export function start() {
     return list;
   };
 
-  const syncEntryUnread = (statOverride) => {
+  const syncEntryUnread = (statOverride = null, { allowBubble = false, preferredQuest = null } = {}) => {
     try {
       const stat = statOverride || host.readStat();
       if (!stat || typeof stat !== 'object') {
@@ -393,6 +395,13 @@ export function start() {
         lastClueQuests = [];
         entryControl?.setUnread(false);
         entryControl?.setClueQuests?.([]);
+        return;
+      }
+      // 切聊天或无变量楼层瞬间读到空对象 {} 时视为变量未就绪，不覆盖已有线索基线以免后续全量误弹旧线索气泡
+      const isUninitializedEmptyStat = !('事件' in stat) && !('主角' in stat) && Object.keys(stat).length === 0;
+      if (isUninitializedEmptyStat) {
+        lastUnread = false;
+        entryControl?.setUnread(false);
         return;
       }
       const chat = readHostChat();
@@ -412,8 +421,12 @@ export function start() {
       const diarySig = qb ? (qb.diarySignature || '') : '';
       const seenDiary = host.readStorage(seenDiaryKey());
       const diaryUnread = !!(diarySig && diarySig !== seenDiary);
-      // 线索提醒改由数秒自动淡出的轻量气泡承担，不再点亮外部常驻红点
-      lastUnread = progressUnread || receiptUnread || diaryUnread;
+      // 悬浮入口由数秒自动淡出的轻量气泡提示新线索，不再点亮常驻红点；
+      // 魔法棒入口无外部气泡通道，保留其菜单内线索未读提示避免失联
+      const notesUnread = entryMode === ENTRY_MODES.WAND && qb
+        ? countAllUnreadNotes(readNotesSeen(host.readStorage, host.readChatId()), qb.items) > 0
+        : false;
+      lastUnread = progressUnread || receiptUnread || diaryUnread || notesUnread;
       entryControl?.setUnread(lastUnread);
 
       const items = Array.isArray(qb?.items) ? qb.items : [];
@@ -422,16 +435,23 @@ export function start() {
       const clueQuests = buildClueQuestsList(items);
       lastClueQuests = clueQuests;
 
+      const prefOpts = preferredQuest && (preferredQuest.questKey || preferredQuest.notesKey)
+        ? {
+            preferredQuestKey: String(preferredQuest.questKey || '').trim(),
+            preferredNotesKey: String(preferredQuest.notesKey || '').trim(),
+          }
+        : undefined;
+
       if (lastNotesSnapshot === null || curChatId !== lastNotesChatId) {
         lastNotesChatId = curChatId;
         lastNotesSnapshot = nextSnapshot;
-        entryControl?.setClueQuests?.(clueQuests);
+        entryControl?.setClueQuests?.(clueQuests, prefOpts);
         return;
       }
 
       const diff = diffNotesSnapshots(lastNotesSnapshot, nextSnapshot);
       lastNotesSnapshot = nextSnapshot;
-      if (diff.hasChange) {
+      if (allowBubble && diff.hasChange) {
         entryControl?.setClueQuests?.(clueQuests, {
           preferredQuestKey: diff.primaryQuestKey,
           preferredNotesKey: diff.primaryNotesKey,
@@ -444,7 +464,7 @@ export function start() {
           });
         }
       } else {
-        entryControl?.setClueQuests?.(clueQuests);
+        entryControl?.setClueQuests?.(clueQuests, prefOpts);
       }
     } catch {
       lastUnread = false;
@@ -562,7 +582,10 @@ export function start() {
     }
   };
 
-  const runQuestBoardMaintenance = async () => {
+  let pendingAllowBubble = false;
+
+  const runQuestBoardMaintenance = async ({ allowBubble = false } = {}) => {
+    if (allowBubble) pendingAllowBubble = true;
     if (generating()) {
       if (graceRetry < 60) {
         graceRetry += 1;
@@ -589,6 +612,8 @@ export function start() {
       return;
     }
     graceRetry = 0;
+    const bubbleAllowed = pendingAllowBubble;
+    pendingAllowBubble = false;
     let stat;
     try {
       stat = host.readStat();
@@ -596,7 +621,7 @@ export function start() {
       return;
     }
     if (!stat || typeof stat !== 'object') return;
-    syncEntryUnread(stat);
+    syncEntryUnread(stat, { allowBubble: bubbleAllowed });
 
     const board = stat['事件'] && stat['事件'][BOARD_KEY];
     if (!board || typeof board !== 'object') {
@@ -610,6 +635,7 @@ export function start() {
     const curChatId = host.readChatId();
     const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
     if (settleWaitMs > 0) {
+      if (bubbleAllowed) pendingAllowBubble = true;
       clearTimeout(bgTimer);
       bgTimer = setTimeout(() => {
         void runQuestBoardMaintenance();
@@ -648,6 +674,7 @@ export function start() {
       );
       if (stopped || (curChatId && host.readChatId() !== curChatId)) return;
       if (result && result.error && result.error.includes('生成')) {
+        if (bubbleAllowed) pendingAllowBubble = true;
         if (graceRetry < 60) {
           graceRetry += 1;
           clearTimeout(bgTimer);
@@ -658,7 +685,7 @@ export function start() {
         return;
       }
       if (result && !result.error && !result.skipped) {
-        syncEntryUnread();
+        syncEntryUnread(null, { allowBubble: bubbleAllowed });
         refreshOpenPanel();
       }
       bgCooldownUntil = Date.now() + 1500;
@@ -682,7 +709,7 @@ export function start() {
     const delay = bgSweeping ? 500 : Math.max(fromMvuEnd ? 150 : 400, bgCooldownUntil - Date.now() + 50);
     clearTimeout(bgTimer);
     bgTimer = setTimeout(() => {
-      void runQuestBoardMaintenance();
+      void runQuestBoardMaintenance({ allowBubble: true });
     }, delay);
   };
 
@@ -690,6 +717,7 @@ export function start() {
     clearTimeout(bgTimer);
     clearReplySettle();
     graceRetry = 0;
+    pendingAllowBubble = false;
     lastNotesSnapshot = null;
     lastNotesChatId = '';
     entryControl?.clearClueBubble?.();
@@ -754,6 +782,10 @@ export function start() {
   listen(stEvents && stEvents.MESSAGE_SWIPED ? stEvents.MESSAGE_SWIPED : 'message_swiped', onSwipeRefresh);
   listen(stEvents && stEvents.MESSAGE_EDITED ? stEvents.MESSAGE_EDITED : 'message_edited', () => onPassiveRefresh(false));
   listen(stEvents && stEvents.MESSAGE_DELETED ? stEvents.MESSAGE_DELETED : 'message_deleted', () => onPassiveRefresh(true));
+  // 手动停止或生成结束时刷新已打开面板，避免「重扫生成中…」停留在禁用态
+  const onGenerationDone = () => refreshOpenPanel();
+  listen(stEvents && stEvents.GENERATION_STOPPED ? stEvents.GENERATION_STOPPED : 'generation_stopped', onGenerationDone);
+  listen(stEvents && stEvents.GENERATION_ENDED ? stEvents.GENERATION_ENDED : 'generation_ended', onGenerationDone);
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     const onPageHide = () => stop();

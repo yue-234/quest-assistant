@@ -83,6 +83,7 @@ const ui = {
   selectedQuestKey: '',
   mobileExpandedQuestKey: '',
   pendingOpenTarget: null,
+  lastViewedClueQuest: null,
   questSubTab: {},
   noteSel: [],
   noteSelQuestKey: '',
@@ -858,12 +859,24 @@ async function handleNoteCopyAction() {
   }
 }
 
+function rememberViewedClueQuest(item) {
+  if (!item || !(item.noteCount > 0)) return;
+  const qKey = questKeyOf(item);
+  const nKey = String(item.notesKey || item.stableNoteId || item.id || '').trim();
+  if (!qKey && !nKey) return;
+  ui.lastViewedClueQuest = { questKey: qKey, notesKey: nKey };
+}
+
 function executeIgnoreQuest(item) {
-  ui.confirmIgnoreQuest = '';
   return run(
     '已忽略',
     (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }),
-    { redraw: false },
+    {
+      redraw: false,
+      after: () => {
+        ui.confirmIgnoreQuest = '';
+      },
+    },
   );
 }
 
@@ -1146,8 +1159,9 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
     const draftHint = item.wayKind === 'crisis'
       ? '将现场介入草稿追加到输入框末尾'
       : (item.wayKind === 'clue' ? '将线索行动草稿追加到输入框末尾' : '将寻人接取草稿追加到输入框末尾');
+    const detailConfirming = ui.confirmIgnoreQuest === `detail:${qKey}`;
     detailFooter.append(
-      el('div', 'qh-quest-foot', [
+      el('div', 'qh-quest-foot' + (detailConfirming ? ' is-confirming' : ''), [
         el(
           'button',
           'qh-btn qh-btn--sm qh-btn--teal qh-btn--quest-accept',
@@ -1178,15 +1192,18 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
               item.intent ? '★ 取消锁定' : '☆ 锁定委托',
               { type: 'button', title: '锁定后不会被换区或重扫刷掉；若为限时委托，到期仍会自动清除' },
               {
-                click: () => run(
-                  item.intent ? '已取消锁定' : '已锁定任务',
-                  (s) => toggleQuestIntent(s, item.id, item.title),
-                  { redraw: false },
-                ),
+                click: () => {
+                  ui.confirmIgnoreQuest = '';
+                  void run(
+                    item.intent ? '已取消锁定' : '已锁定任务',
+                    (s) => toggleQuestIntent(s, item.id, item.title),
+                    { redraw: false },
+                  );
+                },
               },
             )
           : null,
-        ...(ui.confirmIgnoreQuest === `detail:${qKey}`
+        ...(detailConfirming
           ? [
               el(
                 'button',
@@ -1345,7 +1362,10 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
     }
   };
 
-  notesEntryBtn?.addEventListener('click', () => switchSubTab('notes'));
+  notesEntryBtn?.addEventListener('click', () => {
+    rememberViewedClueQuest(item);
+    switchSubTab('notes');
+  });
   backDetailBtn.addEventListener('click', () => switchSubTab('detail'));
 
   dossier.append(detailPane, notesPane);
@@ -1617,6 +1637,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
             el('div', 'qh-pocket-head-top', [
               el('div', 'qh-index-tags', buildCardPriorityBadges(item, catCls, unreadNoteCnt, {
                 onOpenNotes: () => {
+                  rememberViewedClueQuest(item);
                   ui.mobileExpandedQuestKey = key;
                   ui.selectedQuestKey = key;
                   ui.questSubTab[key] = 'notes';
@@ -1635,6 +1656,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           { role: 'button', tabindex: '0' },
           {
             click: () => {
+              rememberViewedClueQuest(item);
               ui.mobileExpandedQuestKey = key;
               ui.selectedQuestKey = key;
               ui.questSubTab[key] = 'detail';
@@ -1646,6 +1668,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
               if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('button')) return;
               if (ev.key === 'Enter' || ev.key === ' ') {
                 ev.preventDefault();
+                rememberViewedClueQuest(item);
                 ui.mobileExpandedQuestKey = key;
                 ui.selectedQuestKey = key;
                 ui.questSubTab[key] = 'detail';
@@ -1710,11 +1733,18 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
   const rowEntries = [];
   const selectPcQuest = (targetItem) => {
     const nextKey = questKeyOf(targetItem);
-    if (!nextKey || ui.selectedQuestKey === nextKey) return;
+    if (!nextKey) return;
+    rememberViewedClueQuest(targetItem);
+    const hadCardConfirm = ui.confirmIgnoreQuest.startsWith('card:');
+    if (ui.selectedQuestKey === nextKey && !hadCardConfirm) return;
     cancelOpen();
     ui.selectedQuestKey = nextKey;
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    if (hadCardConfirm) {
+      render({ resetScroll: false });
+      return;
+    }
     for (const entry of rowEntries) {
       const active = entry.key === nextKey;
       entry.row.classList.toggle('is-selected', active);
@@ -1726,10 +1756,18 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
   const openPcQuestNotes = (targetItem) => {
     const nextKey = questKeyOf(targetItem);
     if (!nextKey) return;
+    rememberViewedClueQuest(targetItem);
+    const hadCardConfirm = ui.confirmIgnoreQuest.startsWith('card:');
     ui.questSubTab[nextKey] = 'notes';
+    ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
+    if (hadCardConfirm) {
+      ui.selectedQuestKey = nextKey;
+      render({ resetScroll: false });
+      return;
+    }
     if (ui.selectedQuestKey === nextKey) {
       cancelOpen();
-      ui.confirmDeleteNote = '';
       mountRightPage(targetItem, { resetScroll: true });
       return;
     }
@@ -3110,6 +3148,7 @@ app = {
     ui.confirmIgnoreQuest = '';
     ui.mobileExpandedQuestKey = '';
     ui.pendingOpenTarget = null;
+    ui.lastViewedClueQuest = null;
     ui.mobileLoreView = 'overview';
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
@@ -3189,7 +3228,11 @@ app = {
       pendingDeferredRefresh = false;
       clearReceiptRetry();
       root.classList.remove('qh-open');
-      if (typeof app.onClose === 'function') app.onClose(closeOpts);
+      const lastClueQuest = ui.lastViewedClueQuest;
+      ui.lastViewedClueQuest = null;
+      if (typeof app.onClose === 'function') {
+        app.onClose(lastClueQuest ? { ...closeOpts, lastClueQuest } : closeOpts);
+      }
     };
     if (!shouldAnimateMotion()) {
       finish();
@@ -3257,6 +3300,7 @@ app = {
     ui.selectedQuestKey = '';
     ui.mobileExpandedQuestKey = '';
     ui.pendingOpenTarget = null;
+    ui.lastViewedClueQuest = null;
     ui.questSubTab = {};
     ui.noteSel = [];
     ui.noteSelQuestKey = '';

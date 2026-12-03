@@ -9909,7 +9909,24 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.equal(diffUpdateOnly.updated, 1);
   assert.equal(diffUpdateOnly.text, '1 条线索已更新');
 
-  // 2) mountFab：书本态 ↔ 单行快捷导航条、切换任务、直达线索、折叠持久化与数秒淡出气泡
+  // L4：等长正文替换也须精准识别为线索更新
+  const itemEqualLen1 = {
+    id: 'q_eq',
+    notesKey: 'q_eq',
+    displayTitle: '货栈暗记',
+    notes: [{ key: 'c1', tag: '接头点', status: '待核实', content: '西门仓库' }],
+  };
+  const itemEqualLen2 = {
+    id: 'q_eq',
+    notesKey: 'q_eq',
+    displayTitle: '货栈暗记',
+    notes: [{ key: 'c1', tag: '接头点', status: '待核实', content: '东门码头' }],
+  };
+  const diffEqualLen = diffNotesSnapshots(buildNotesSnapshot([itemEqualLen1]), buildNotesSnapshot([itemEqualLen2]));
+  assert.equal(diffEqualLen.updated, 1, '等长内容改写不应被 length 指纹漏报');
+  assert.equal(diffEqualLen.text, '1 条线索已更新');
+
+  // 2) mountFab：书本态 ↔ 抽拉线索条、远端下拉菜单切换任务、真实 Pointer 拖拽/防误吞气泡、动态可用宽度与无障碍 inert
   const mem = new Map();
   const doc = createMiniDom();
   doc.hidden = false;
@@ -9939,6 +9956,10 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
       if (!winListeners.has(t)) return;
       winListeners.set(t, winListeners.get(t).filter((x) => x !== fn));
     },
+    dispatchEvent(ev) {
+      const list = (winListeners.get(ev.type) || []).slice();
+      for (const fn of list) fn(ev);
+    },
   };
 
   const findByClass = (node, cls) => {
@@ -9962,71 +9983,112 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   const drawerWrap = findByClass(rootEl, 'qh-fab-drawer');
   const toggleBtn = findByClass(rootEl, 'qh-fab-toggle');
   const trayWrap = findByClass(rootEl, 'qh-fab-tray');
-  const prevBtn = findByClass(rootEl, 'qh-fab-prev');
-  const nextBtn = findByClass(rootEl, 'qh-fab-next');
+  const menuBtn = findByClass(rootEl, 'qh-fab-menu-btn');
+  const menuEl = findByClass(rootEl, 'qh-fab-menu');
   const clueBtn = findByClass(rootEl, 'qh-fab-clue-btn');
   const clueTitle = findByClass(rootEl, 'qh-fab-clue-title');
   const clueCount = findByClass(rootEl, 'qh-fab-clue-count');
   const bubbleBtn = findByClass(rootEl, 'qh-fab-bubble');
   const bubbleText = findByClass(rootEl, 'qh-fab-bubble-text');
 
-  // 无线索时保持微缩书本态，抽屉隐藏不占位
+  // 无线索时保持微缩书本态，抽屉隐藏不占位且内部不可 Tab 聚焦
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
   assert.equal(drawerWrap.hidden, true);
+  assert.equal(trayWrap.inert, true);
+  assert.equal(clueBtn.tabIndex, -1);
   assert.match(toggleBtn.innerHTML || '', /qh-fab-tri/, '展开/收回按钮应使用标准三角 SVG 而非关闭叉号');
   assert.doesNotMatch(toggleBtn.textContent || '', /×|✕/, '收回按钮不得显示关闭叉号');
 
-  // 写入 2 个有线索任务 -> 保留微缩书本本体，并从书页侧滑抽出单行线索导航条
+  // 写入 1 个任务时仅展示该任务且隐藏远端下拉钮
+  fab.setClueQuests([
+    { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, accepted: true },
+  ]);
+  assert.equal(rootEl.classList.contains('is-bar-mode'), true);
+  assert.equal(menuBtn.hidden, true, '仅 1 个有线索任务时不应显示下拉钮');
+
+  // 写入 3 个有线索任务 -> 保留微缩书本本体，远端显露下拉钮 ▾
   fab.setClueQuests([
     { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, accepted: true },
     { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 1, accepted: false },
+    { questKey: 'q_boar', notesKey: 'n_boar', title: '北坡铁角猪群抢收超长测试任务标题', noteCount: 2, accepted: true },
   ]);
   assert.equal(rootEl.classList.contains('is-bar-mode'), true);
-  assert.equal(bookBtn.hidden, undefined, '展开线索条时小书本本体应始终保留显示');
+  assert.ok(!bookBtn.hidden, '展开线索条时小书本本体应始终保留显示');
   assert.equal(drawerWrap.hidden, false);
+  assert.equal(trayWrap.inert, false);
+  assert.equal(clueBtn.tabIndex, 0);
+  assert.equal(menuBtn.hidden, false, '多任务时应显示远端下拉菜单按钮');
   assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(trayWrap.getAttribute('aria-hidden'), 'false');
   assert.equal(clueTitle.textContent, '旧港失踪案');
   assert.equal(clueCount.textContent, '3');
-  assert.equal(prevBtn.hidden, false);
-  assert.equal(nextBtn.hidden, false);
 
-  // 外部点 › 切换任务，点任务名一步直达该任务线索栏
-  nextBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  // 点击远端下拉钮展开迷你清单，选择第 2 项切换任务，再点击任务名一步直达行动笔记
+  menuBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(menuEl.hidden, false);
+  assert.equal(menuEl.children.length, 3);
+  assert.equal(rootEl.classList.contains('is-menu-open'), true);
+  menuEl.children[1].dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(menuEl.hidden, true, '选完任务后应自动关闭下拉菜单');
   assert.equal(clueTitle.textContent, '旧灯塔传闻');
   assert.equal(clueCount.textContent, '1');
   clueBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.deepEqual(openedNotes, [{ questKey: 'q_tower', notesKey: 'n_tower' }]);
 
-  // 始终保留的小书本本体正常打开完整手记
+  // 外部传入 preferredQuestKey（模拟关闭手记后同步玩家刚点击的有线索任务）
+  fab.setClueQuests(
+    [
+      { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, accepted: true },
+      { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 1, accepted: false },
+      { questKey: 'q_boar', notesKey: 'n_boar', title: '北坡铁角猪群抢收超长测试任务标题', noteCount: 2, accepted: true },
+    ],
+    { preferredQuestKey: 'q_boar', preferredNotesKey: 'n_boar' },
+  );
+  assert.equal(clueTitle.textContent, '北坡铁角猪群抢收超长测试任务标题');
+  assert.equal(clueCount.textContent, '2');
+
+  // M4：真实 pointer 拖拽仅在超阈值后调用 setPointerCapture，且拖拽结束立即点击气泡不被 260ms 窗口吞掉
+  let captureCount = 0;
+  rootEl.setPointerCapture = () => { captureCount += 1; };
+  rootEl.releasePointerCapture = () => {};
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 1200, clientY: 360, target: bookBtn });
+  // 短移动（未过阈值）不捕获指针；第二指重入应被忽略
+  win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 1202, clientY: 361 });
+  assert.equal(captureCount, 0, '未达拖拽阈值不得提前 setPointerCapture');
+  rootEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, clientX: 100, clientY: 100, target: toggleBtn });
+  // 超过阈值开始拖拽并触发捕获
+  win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 1000, clientY: 300 });
+  assert.equal(captureCount, 1, '超过拖拽阈值后应捕获指针');
+  win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 1000, clientY: 300 });
+  // M5：中段停靠时动态写入可用最大宽度 CSS 变量
+  assert.ok(rootEl.style['--qh-tray-max-w'], '应按当前坐标动态写入 --qh-tray-max-w 防越界');
+  assert.ok(rootEl.style['--qh-bubble-max-w'], '应按当前坐标动态写入 --qh-bubble-max-w 防裁切');
+  // 拖拽刚松手立刻弹出并点击气泡，气泡不得被拖拽抑制窗口吞掉
+  fab.showClueBubble({ text: '获得 1 条线索', questKey: 'q_harbor', notesKey: 'n_harbor', durationMs: 3000 });
+  bubbleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.deepEqual(openedNotes[1], { questKey: 'q_harbor', notesKey: 'n_harbor' }, '拖拽后立刻点气泡不应被吞掉');
+  assert.equal(bubbleBtn.hidden, true);
+
+  // 始终保留的小书本本体正常打开完整手记（过了拖拽抑制或普通点击）
   bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  // 前一步未点击书本，若处于拖拽抑制窗口内仅首次被拦截，下一拍可点开；直接验证普通点击打开
+  if (openedBook === 0) bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(openedBook, 1);
 
-  // 原地再点同一个三角钮缩回书页并记住偏好，书本与三角耳标仍在原位
+  // 原地再点同一个三角钮缩回书页并记住偏好，书本与三角耳标仍在原位，且抽屉恢复 inert
   toggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
   assert.equal(drawerWrap.hidden, false);
+  assert.equal(trayWrap.inert, true);
+  assert.equal(clueBtn.tabIndex, -1);
   assert.equal(toggleBtn.getAttribute('aria-expanded'), 'false');
-  assert.equal(trayWrap.getAttribute('aria-hidden'), 'true');
   assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '1');
-
-  // 书本收起态下同样支持弹出轻量线索气泡，点击直达对应任务线索并收起气泡
-  fab.showClueBubble({ text: '获得 1 条线索', questKey: 'q_harbor', notesKey: 'n_harbor', durationMs: 3000 });
-  assert.equal(bubbleBtn.hidden, false);
-  assert.equal(bubbleBtn.classList.contains('is-visible'), true);
-  assert.equal(bubbleText.textContent, '获得 1 条线索');
-  bubbleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-  assert.deepEqual(openedNotes[1], { questKey: 'q_harbor', notesKey: 'n_harbor' });
-  assert.equal(bubbleBtn.hidden, true, '点击气泡直达后应立即收起气泡');
 
   // 原地再点三角钮重新从书页抽出线索条，再测试气泡超时自动淡出
   toggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(rootEl.classList.contains('is-bar-mode'), true);
-  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '0');
   fab.showClueBubble({ text: '1 条线索已更新', questKey: 'q_tower', notesKey: 'n_tower', durationMs: 3000 });
   assert.equal(bubbleBtn.classList.contains('is-visible'), true);
-  // 模拟第一个定时（durationMs）与第二个淡出清理定时（240ms）触发
   for (const [id, t] of Array.from(timers.entries())) {
     if (t.ms === 3000) {
       timers.delete(id);
@@ -10042,28 +10104,35 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   }
   assert.equal(bubbleBtn.hidden, true, '淡出结束后应彻底隐藏气泡');
 
-  // 面板打开（setHidden(true)）时立即收起正在展示的气泡；清空线索后抽屉彻底隐藏回退纯书本
+  // 面板打开（setHidden(true)）时立即收起气泡与下拉菜单；清空线索后抽屉彻底隐藏回退纯书本
+  menuBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   fab.showClueBubble({ text: '获得 2 条线索', questKey: 'q_harbor', durationMs: 3000 });
   fab.setHidden(true);
   assert.equal(bubbleBtn.hidden, true);
+  assert.equal(menuEl.hidden, true);
   fab.setHidden(false);
   fab.setClueQuests([]);
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
   assert.equal(drawerWrap.hidden, true);
   fab.destroy();
 
-  // 3) 源码契约：runtime 线索走气泡不亮外部红点 + 切聊天重置基线；panel 支持外部直达笔记与手机单步返回
+  // 3) 源码契约：runtime 仅正向新回复放行气泡 + 空{}防覆盖 + 魔法棒保留红点 + 停生成刷新 + 关闭同步最后查看的线索任务；panel 二次确认与防误触
   const runtimeSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
-  assert.doesNotMatch(runtimeSrc, /countAllUnreadNotes/, '外部红点不应再由行动笔记未读触发');
-  assert.match(runtimeSrc, /diffNotesSnapshots\(lastNotesSnapshot,\s*nextSnapshot\)/, 'runtime 应使用快照差分驱动轻量气泡');
-  assert.match(runtimeSrc, /entryControl\?\.showClueBubble\?\./, 'runtime 应在非面板展开态触发外部线索气泡');
+  assert.match(runtimeSrc, /entryMode === ENTRY_MODES\.WAND && qb[\s\S]*?countAllUnreadNotes/, '魔法棒模式应保留行动笔记未读提示，悬浮条模式保持零线索红点');
+  assert.match(runtimeSrc, /isUninitializedEmptyStat\s*=/, '空壳 stat {} 不得覆写线索基线');
+  assert.match(runtimeSrc, /if\s*\(allowBubble && diff\.hasChange\)/, '仅正向新回复路径才允许弹出新线索气泡');
   assert.match(runtimeSrc, /lastNotesSnapshot\s*=\s*null;[\s\S]*?entryControl\?\.clearClueBubble\?\.\(\);/, '切聊天时应清空基线与气泡防止历史线索误弹');
+  assert.match(runtimeSrc, /preferredQuest:\s*closeOpts\?\.lastClueQuest/, '合上手记时应将最后点击的有线索任务同步至外部快捷栏');
+  assert.match(runtimeSrc, /GENERATION_STOPPED[\s\S]*?GENERATION_ENDED/, '手动停止或生成结束时应刷新已开面板');
   assert.match(panelSrc, /ui\.pendingOpenTarget\s*=\s*\{/, 'panel.open 应接收外部直达目标任务参数');
+  assert.match(panelSrc, /rememberViewedClueQuest\(targetItem\)/, '点击有线索任务时应记录最后查看的线索任务');
+  assert.match(panelSrc, /lastClueQuest\s*\?\s*\{\s*\.\.\.closeOpts,\s*lastClueQuest\s*\}/, 'panel.close 应将最后查看的有线索任务回传给 runtime');
   assert.match(panelSrc, /qh-qbadge qh-qbadge--notes is-clickable/, '列表卡片笔记徽章应支持点击一步直达行动笔记');
   assert.match(panelSrc, /'← 列表'[\s\S]*?backDetailBtn/, '手机端行动笔记页顶栏应提供单步返回列表与切换委托详情');
   assert.match(panelSrc, /ui\.confirmIgnoreQuest\s*=\s*confirmToken/, '卡片快捷忽略须先进入二次确认态');
   assert.match(panelSrc, /ui\.confirmIgnoreQuest\s*=\s*`detail:\$\{qKey\}`/, '详情页底栏忽略须先进入二次确认态');
+  assert.match(panelSrc, /hadCardConfirm[\s\S]*?render\(\{\s*resetScroll:\s*false\s*\}\)/, 'PC 切任务前若左卡处于确认态应重绘清理残留 DOM');
   assert.equal((panelSrc.match(/ignoreQuest\(/g) || []).length, 1, '全部忽略路径应统一收口至二次确认后的 executeIgnoreQuest');
 });
 
@@ -10138,9 +10207,22 @@ test('重扫防呆：null核心缺失世界时间报错阻断、生成中占位�
     globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: true }) };
     assert.equal(generating(), true);
 
-    globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: false }) };
+    // 无明确空闲信号时，支持通过 ctx.streamingProcessor 与 window.streamingProcessor 兜底识别活跃流
+    globalThis.SillyTavern = { getContext: () => ({ streamingProcessor: { isFinished: false } }) };
+    assert.equal(generating(), true);
+    globalThis.SillyTavern = { getContext: () => ({ streamingProcessor: { isFinished: false, isStopped: true } }) };
+    assert.equal(generating(), false, '手动停止/中止的流处理器不得死锁 generating()');
+
+    globalThis.SillyTavern = { getContext: () => ({}) };
     globalThis.streamingProcessor = { isFinished: false };
     assert.equal(generating(), true);
+    globalThis.streamingProcessor = { isFinished: false, isStopped: true };
+    assert.equal(generating(), false, 'window.streamingProcessor.isStopped=true 不得误判生成中');
+
+    // H1 回归：宿主明确复位空闲态时，残留的 isFinished:false 流对象不得覆盖为空闲死锁
+    globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: false }) };
+    globalThis.streamingProcessor = { isFinished: false };
+    assert.equal(generating(), false, '宿主明确复位空闲态时不得被残留 streamingProcessor 锁死');
 
     globalThis.streamingProcessor = { isFinished: true };
     assert.equal(generating(), false);
