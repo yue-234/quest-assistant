@@ -5821,7 +5821,13 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.match(diaryUpd, /普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手/);
   assert.match(diaryUpd, /失败或折损时必填复盘短句，点明本次问题所在/);
   assert.doesNotMatch(diaryUpd, /请勿重复新建|揭破|推进至|隐藏隐情|尚未建过|赶路|打听|跑腿|因何|讲明/);
-  assert.match(returnUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
+  const relocateUpd = renderEjs(
+    makeRaceStat('银帆城-广场', '复兴纪元488年-6月-12日', {
+      竞速暂存: { q_race: { 标题: '秘银争锋', 最近演化日: '复兴纪元488年-6月-12日', 待失效: [2], 待揭晓风声: ['昨夜北门有人急租快船'] } },
+    }),
+    { chat: chat2, lastUserMessageId: 1, source: updateSrc },
+  );
+  assert.match(relocateUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
 });
 
 test('待阅结案回执（双路截获、同楼层收起防重抓墓碑、先看后删、diaryIndex 原始索引与对象型列表别名清理）', () => {
@@ -6224,12 +6230,31 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   );
   assert.doesNotMatch(silverStay, /跨区域迁移|白石修道院/, '白石高架街不得因 keywords 短词子串或子场所误判成白石修道院');
 
+  // 校验 state.js SUB_PLACE_SUFFIX 与世界书 _subPlaceRe 字面严格同步，并覆盖常见城内建筑/农作/机构/坡岸后缀
+  const stateSubMatch = fs.readFileSync(path.join(__dirname, 'src/state.js'), 'utf8').match(/const SUB_PLACE_SUFFIX =\s*(\/\(\?:[^;]+\$\/);/);
+  const ejsSubMatch = ejsSource.match(/const _subPlaceRe =\s*(\/\(\?:[^;]+\$\/);/);
+  assert.ok(stateSubMatch && ejsSubMatch, '应能提取两端 _subPlaceRe / SUB_PLACE_SUFFIX');
+  assert.equal(stateSubMatch[1], ejsSubMatch[1], 'src/state.js 与任务助手-世界书.ejs 的子地点后缀正则必须保持完全同步');
+
   for (const [loc, expectRegion] of [
     ['阿斯塔利亚大陆-雾晶港-学院下水道-古代地牢', '雾晶港'],
     ['铁炉堡-旧城区-地牢', '铁炉堡'],
     ['艾尔登大陆-黑石地下城', '黑石地下城'],
+    ['艾尔登大陆-黑石矿洞', '黑石矿洞'],
     ['霜语城-港口', '港口'],
+    ['风车镇·北坡一号谷仓', '风车镇'],
+    ['风车镇·酒馆与镇长宅', '风车镇'],
+    ['风车镇·南巷黑帆货栈', '风车镇'],
+    ['风车镇·北坡麦田', '风车镇'],
+    ['风车镇·北坡', '风车镇'],
+    ['风车镇·冒险者公会', '风车镇'],
+    ['风车镇·冒险者公会分部', '风车镇'],
+    ['风车镇·老水车磨坊', '风车镇'],
+    ['风车镇·市政厅', '风车镇'],
+    ['风车镇·东郊驿站', '风车镇'],
+    ['黑帆货栈', '黑帆货栈'],
   ]) {
+    assert.equal(resolveRegionText(loc).name, expectRegion, `resolveRegionText(${loc}) 应解析为 ${expectRegion}`);
     const upInit = renderEjs(
       { 世界: { 地点: loc, 时间: '6月-12日' }, 事件: {} },
       { chat: chat2, lastUserMessageId: 1, source: updateSrc },
