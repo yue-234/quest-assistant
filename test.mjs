@@ -419,6 +419,9 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留剧情/已接取/
   assert.match(out, /保持原 `id`\/等级\/内容\/更新日不变，不重编、不新增 `进展`/);
   assert.match(out, /未列出的旧未接取未锁定本地任务不保留，整个列表用 `replace` 写入 `列表`/);
   assert.match(out, /未接取时不写 `进展` 字段/);
+  assert.match(out, /同步附 `更新日`（填 `复兴纪元488年-3月-11日`，不留空，支线不写）/);
+  const noDayInitOut = renderEjs({ 世界: { 地点: '铁炉堡-东区' }, 事件: {} });
+  assert.match(noDayInitOut, /同步附 `更新日`（填当前世界日期，不留空，支线不写）/);
   assert.doesNotMatch(out, /进展（接取后演进填写）/);
   assert.match(out, /OTHER SPECIFIC REQUIREMENTS/);
 
