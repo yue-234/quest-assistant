@@ -2332,11 +2332,13 @@ function trimTaskNotesBucket(bucket, category = '本地主线') {
       return candidates[0];
     };
 
-    // 固定安全淘汰顺序：1) 已用完的[已准备] → 2) [已推翻] → 3) 同来源多余的[待核实] → 4) 最早的[待核实]；绝不删 [已核实]
+    // 固定安全淘汰顺序：1) 已用完的[已准备] → 2) [已推翻] → 3) 同来源多余的[待核实] → 4) 最早的[待核实] → 5) 最早的[待准备] → 6) 最早的未用完[已准备]；绝不删 [已核实]
     const victim = pickFrom(list.filter((c) => c.status === '已准备' && c.used))
       || pickFrom(list.filter((c) => c.status === '已推翻'))
       || pickFrom(list.filter((c) => c.status === '待核实' && c.source && (sourceCounts.get(c.source) || 0) >= 2))
-      || pickFrom(list.filter((c) => c.status === '待核实'));
+      || pickFrom(list.filter((c) => c.status === '待核实'))
+      || pickFrom(list.filter((c) => c.status === '待准备'))
+      || pickFrom(list.filter((c) => c.status === '已准备'));
 
     if (!victim) break;
     delete bucket[victim.key];

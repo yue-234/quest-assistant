@@ -550,8 +550,8 @@ const _microDefs = [
     publicSummary: false,
     aftershockBanned: false,
     mutex: ['善后稳控', '择时取舍'],
-    genDesc: '人手、载具与补给有限，需要多线调配，断供失衡时第 1 栏失效',
-    plotDesc: '出发或交涉前明确列出有限的人手、载具、药品或渠道缺口，需要在侦察、护卫与交涉间合理调配，强行透支导致关键环节断供不圆满',
+    genDesc: '委托方提供的有限人手、载具或调拨额度需要多线调配，断供失衡时第 1 栏失效',
+    plotDesc: '出发或交涉前由委托方交代可动用的有限人手、载具、补给或调拨额度，重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付），强行透支导致关键环节断供不圆满',
     updDesc: '关键资源断供失衡',
   },
   {
@@ -1604,6 +1604,7 @@ const _parseNotesBucketEjs = (rawBucket, presetArr = []) => {
   return {
     rows,
     nextKey: `c${maxN + 1}`,
+    nextKeys: [`c${maxN + 1}`, `c${maxN + 2}`],
   };
 };
 const _findNotesBucket = (candidates = []) => {
@@ -1624,9 +1625,10 @@ const _findNotesBucket = (candidates = []) => {
 };
 const _fmtNoteLine = (n, brief = false) => {
   if (n.status === '已推翻') return `${n.key}｜已推翻｜【${n.tag}】`;
+  if (n.status === '已准备' && n.used) return `${n.key}｜已准备(已用)｜【${n.tag}】`;
   const parts = [n.key];
   if (n.source) parts.push(n.source);
-  parts.push(n.status === '已准备' && n.used ? '已准备(已用)' : n.status);
+  parts.push(n.status);
   parts.push(brief === true ? `【${n.tag}】` : `【${n.tag}】${n.body}`);
   return parts.join('｜');
 };
@@ -1808,7 +1810,7 @@ const _qbItems = _qbRawList
     const explicitId = _txt(rawKey).trim() || innerId;
     const stableNoteId = _stableQuestNoteId(explicitId, title);
     const notesHit = _findNotesBucket([rawKey, _txt(rawKey).trim(), rawIdField, rawNumField, stableNoteId, title, cleanTitle]);
-    const notesParsed = notesHit ? _parseNotesBucketEjs(notesHit.bucket) : { rows: [], nextKey: 'c1' };
+    const notesParsed = notesHit ? _parseNotesBucketEjs(notesHit.bucket) : { rows: [], nextKey: 'c1', nextKeys: ['c1', 'c2'] };
     const isEventChain = _hasEventChainTag(truth) || _hasEventChainTag(title) || _txt(r['来源']).trim() === '事件链';
     const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
     const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
@@ -1857,6 +1859,7 @@ const _qbItems = _qbRawList
       hasNotesBucket: !!notesHit,
       notesRows: notesParsed.rows,
       nextNoteKey: notesParsed.nextKey,
+      nextNoteKeys: notesParsed.nextKeys,
       intent: _qbIntentSet.has(id)
         || (!!rawIdField && _qbIntentSet.has(rawIdField))
         || (!!rawNumField && _qbIntentSet.has(rawNumField))
@@ -2063,6 +2066,7 @@ const _activeEventHooks = (() => {
         hasBucket: !!hHit,
         rows: hParsed.rows,
         nextKey: hParsed.nextKey,
+        nextKeys: hParsed.nextKeys,
       };
     }
     out.push({
@@ -2796,6 +2800,7 @@ for (const it of _qbItems) {
     hasBucket: it.hasNotesBucket,
     rows: it.notesRows,
     nextKey: it.nextNoteKey,
+    nextKeys: it.nextNoteKeys,
     pendingAccept: canTakeNow,
   });
 }
@@ -2811,6 +2816,7 @@ for (const hk of _activeEventHooks) {
     hasBucket: hk.notes.hasBucket,
     rows: hk.notes.rows,
     nextKey: hk.notes.nextKey,
+    nextKeys: hk.notes.nextKeys,
     pendingAccept: false,
   });
 }
@@ -2825,17 +2831,19 @@ const _notesTargetScope = _qbHasPendingNoteTarget
   : '仅面向下方列出的已接取主线/剧情或启用笔记的事件链';
 const _notesBootstrapClause = (() => {
   if (_qbHasAcceptedEmptyNoteTarget && _qbHasPendingEmptyNoteTarget) {
-    return '；首轮例外：未建笔记的刚接取任务（结合上一轮接取简报与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）';
+    return '；首轮例外：未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象；未接取项不写）';
   }
   if (_qbHasAcceptedEmptyNoteTarget) {
-    return '；首轮例外：未建笔记的刚接取任务可结合上一轮接取简报与本轮正文，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象）';
+    return '；首轮例外：未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）';
   }
   if (_qbHasPendingEmptyNoteTarget) {
-    return '；首轮例外：仅当本轮同步接取并写入 `/任务列表` 时，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）';
+    return '；首轮例外：仅当本轮同步接取并写入 `/任务列表` 时，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）';
   }
   return '';
 })();
-const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的线索与准备，不是待办清单或推进门槛。未核实不阻止推进：<user> 凭推理说中关键或直接解决时正常推进并结算，只体现剧情反应差异（`[已核实]` 物证让对方难以辩解；未核实质问按角色性格、立场与依据强弱自然回应，带出可推进的局面变化，不强行让对方失态或原地僵持）；未准备不设道具门槛，现场魔法、替代办法或自身能力同样有效；已有的 `[已准备]` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假，笔记状态不参与成败与奖励判定，也不按后台 `真相` 判定状态。';
+const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的线索与随身备忘，不是待办清单或推进门槛。未核实不阻止推进：<user> 凭推理说中关键或直接解决时正常推进并结算，只体现剧情反应差异（`[已核实]` 物证让对方难以辩解；未核实质问按角色性格、立场与依据强弱自然回应，带出可推进的局面变化，不强行让对方失态或原地僵持）；`[待准备]` 仅记录当前听闻或已知障碍，未准备不设道具门槛，未逐项筹备而靠现场魔法、替代办法、自身能力或直接解决源头时同样有效且不影响圆满；已有的 `[已准备]` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假，笔记状态不参与成败、奖励与微词条判定。';
+const _showCommissionRule = _emitPlot && (!_qbNeedGen || _qbHasNonChainActive) && _qbItems.some((it) => !it.isEventChain && (it.accepted || it.intent || it.mentioned));
+const _commissionResourceRule = '委托涉及人手、载具、大宗物资或工事时，由委托方提供现有有限资源、指定赊账、调拨凭证或按实际开销报销（仅限任务使用、不可折现，放弃委托时作废），约定报酬另行结算，不要求 <user> 自费垫付或承担高于报酬的开销；如果委托方确实窘迫或吝啬，<user> 可以议价、改用替代手段或拒接';
 const _notesWritePathRule = (() => {
   if (!_hasQb) {
     return '首次初始化整板时，把初始笔记并入 `insert /事件/任务情报板` 的 `笔记` 字段，不单独 `insert /事件/任务情报板/笔记`';
@@ -2843,9 +2851,9 @@ const _notesWritePathRule = (() => {
   if (!_hasNotesMap) {
     return '`/事件/任务情报板/笔记` 未建立，本轮需要新建笔记的任务合并为一条 `{ "op": "insert", "path": "/事件/任务情报板/笔记", "value": { "<笔记键>": { "c1": { ... } } } }`（禁止分多条 insert 或同轮混写子路径）';
   }
-  return '`/事件/任务情报板/笔记/<笔记键>` 未建任务键时 `insert` 写入 `{ "c1": { ... } }`；已有任务键时禁止整块 `replace`，新增只发叶子 `insert /事件/任务情报板/笔记/<笔记键>/<可用键>`（禁止 `/-`），改判只发 `replace /事件/任务情报板/笔记/<笔记键>/<短键>`，同轮不混写父子路径';
+  return '`/事件/任务情报板/笔记/<笔记键>` 未建立任务键时 `insert` 写入 `{ "c1": { ... } }`；已有任务键时禁止整块 `replace`，新增只按下方可用键顺序逐条 `insert /事件/任务情报板/笔记/<笔记键>/<可用键>`（不复用键名、禁止 `/-`），改判只用 `replace /事件/任务情报板/笔记/<笔记键>/<短键>`，同轮不混写父子路径';
 })();
-const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文已发生事件定性，不看后台 \`真相\`。每轮每任务最多新增 1 条、同来源最多 1 条（必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；\`标签\` 与 \`内容\` 只写游戏内亲历事实，不出现骨架名、微词条名或机制原话）${_notesBootstrapClause}；结案当轮或单回合完结的任务不新建笔记，已有笔记随 \`完结移出\` 同步 remove。五态规则：(1) \`待核实\`：委托人说法、各方证词、传闻与未核实疑点无论真假都先标 \`待核实\`；利益相关 NPC 证词一致时，在取得客观物证或实地查看前维持 \`待核实\`；<user> 临时主观猜测不记入。(2) \`已核实\`：取得可指认物证，或经无关第三方、实地查看确认属实；后续出现反证仍可改判 \`已推翻\`。(3) \`已推翻\`：当面对质认谎、取得反证、证词前后矛盾或证人改口；填写 \`原说法\` 与 \`推翻理由\` 字段。(4) \`待准备\`：NPC 提醒的准备、目击的环境障碍、敌人弱点或路线禁忌，按用途记录且不限定单件道具、不主动罗列采购清单。(5) \`已准备\`：用任意可行办法（道具、法术、装备、天赋等）完成准备就算达成（不代表来源一定可靠）；实际用掉后可标 \`用完: true\`。路径：${_notesWritePathRule}。`;
+const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文已发生事件定性，不看后台 \`真相\`。每轮每任务最多新增 2 条（必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议合并记为 1 条实情备忘；\`标签\` 与 \`内容\` 用亲历实情与听闻口吻记录，不出现骨架名、微词条名、机制原话或指令式口吻）${_notesBootstrapClause}；结案当轮或单回合完结的任务不新建笔记，已有笔记随 \`完结移出\` 同步移除。五态规则：(1) \`待核实\`：委托人说法、各方证词、传闻与未核实疑点无论真假都先标 \`待核实\`；利益相关 NPC 证词一致时，在取得客观物证或实地查看前维持 \`待核实\`；<user> 临时主观猜测不记入。(2) \`已核实\`：取得可指认物证，或经无关第三方、实地查看确认属实；后续出现反证仍可改判 \`已推翻\`。(3) \`已推翻\`：当面对质承认撒谎、取得反证、证词前后矛盾或证人改口；填写 \`原说法\` 与 \`推翻理由\` 字段。(4) \`待准备\`：NPC 提醒的准备、目击的环境障碍、敌人弱点或路线禁忌，按实情与用途合并记录，不限定单件道具，不预拆成多项采购清单。(5) \`已准备\`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时，对应单条改判 \`已准备\`；如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 \`已准备\` 记录并写明实际来源与办法（保留原合并备忘；标记 \`已准备\` 不代表来源一定可靠）；实际用完后标注 \`用完: true\`。路径：${_notesWritePathRule}。`;
 const _privateWayRe = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
 const _publicWayRe = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
 const _explicitPublicGuideRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
@@ -2896,6 +2904,9 @@ _%>
   当前环境: <%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %><% if (_qbMode === 'relocate') { %>（刚迁入新区域）<% } else if (_qbMode === 'rescan') { %>（已启动地区情报重扫，本轮生成新本地情报前正文不提前展开尚未写入的新任务）<% } %>
   推进规则:
     通用: 正文不打印任务情报板清单、不提前宣称接取；未接取任务不演进（按 `<任务与委托规则>` 输出 `<task_info>` 时不受影响，接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品）；正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话；存在 `<event>` 时原事件的剧情、敌对层级与专属奖励优先，不受任务情报板限制<%- _genHintRule %>
+<% if (_showCommissionRule) { _%>
+    委托筹备: <%- _commissionResourceRule %>
+<% } _%>
 <% if (_mainEventActive) { _%>
     主线事件优先: 当前正在进行世界书主线事件<% if (_mainEventTitle) { %>「<%- _mainEventTitle %>」<% } %><% if (_mainEventStage) { %>（当前阶段：<%- _mainEventStage %>）<% } %>；以 `<event>` 推进与规则为准，不主动引入无关板上任务干扰主线
 <% } _%>
@@ -3090,6 +3101,9 @@ _%>
 <%- _ind %>  推进与兑现:
 <%- _ind %>    层级护栏: <%- _tierGuardRule %>
 <% } _%>
+<% if (_showCommissionRule) { _%>
+<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
+<% } _%>
 <% } else if (!_qbHasStoryOrLocalActive) { _%>
 <%- _ind %>  推进与兑现:
 <% if (_qbHasEventChainActive) { _%>
@@ -3097,6 +3111,9 @@ _%>
 <% } _%>
 <%- _ind %>    节奏: 支线任务限本区单点闭环直接推进，不设反转
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>
+<% if (_showCommissionRule) { _%>
+<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
+<% } _%>
 <% if (!_qbNeedGen) { _%>
 <%- _ind %>    分批兑现: <%- _sideBatchClaimRule %><% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
@@ -3109,6 +3126,9 @@ _%>
 <%- _ind %>    波折节拍: <%- _twistBeatLine %>
 <% if (_qbHasActiveMicro) { _%>
 <%- _ind %>    门槛前置告知: <%- _microFairPlayRule %>
+<% } _%>
+<% if (_showCommissionRule) { _%>
+<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
 <% } _%>
 <%- _ind %>    演化与完结: <%- _evolveRuleLine %>
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>
@@ -3217,7 +3237,7 @@ _%>
 <% if (_qbNotesEligible) { _%>
 <%- _ind %>  行动笔记对象（路径 `/事件/任务情报板/笔记/<笔记键>`，不改写其他任务键<% if (!_emitPlot && _qbHasAnyNotes) { %>；原文见上文剧情引导<% } %>）:
 <% _qbNoteTargets.forEach((nt) => { _%>
-<%- _ind %>    - <%- nt.title %>｜笔记键:`<%- nt.notesKey %>`（<%- nt.pendingAccept ? (nt.hasBucket ? `仅本轮接取时追加，下一可用键:${nt.nextKey}` : '仅本轮接取时新建，首条用c1') : (nt.hasBucket ? `已存在，下一可用键:${nt.nextKey}` : '待新建，首条用c1') %>）<% if (!nt.pendingAccept && nt.rows.length) { %>：<%- nt.rows.map((n) => _fmtNoteLine(n, !_emitPlot)).join('；') %><% } %>
+<%- _ind %>    - <%- nt.title %>｜笔记键:`<%- nt.notesKey %>`（<%- nt.pendingAccept ? (nt.hasBucket ? `仅本轮接取时追加，可用键:${nt.nextKeys.join('、')}` : '仅本轮接取时新建，首条用c1') : (nt.hasBucket ? `已存在，可用键:${nt.nextKeys.join('、')}` : '待新建，首条用c1') %>）<% if (!nt.pendingAccept && nt.rows.length) { %>：<%- nt.rows.map((n) => _fmtNoteLine(n, !_emitPlot)).join('；') %><% } %>
 <% }) _%>
 <% } _%>
 <% if (_emitPlot && !_qbNeedGen && _qbBoardCatalogItems.length) { _%><%- _renderBoardCatalog(`${_ind}  `) %><% } else if (!_emitPlot && _emitUpdate && !_qbNeedGen && _qbBoardCatalogItems.length) { _%><%- _renderUpdatePendingCatalog(`${_ind}  `) %><% } _%>

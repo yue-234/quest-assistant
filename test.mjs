@@ -9005,14 +9005,15 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   assert.match(plotActive, /未核实不阻止推进/, '剧情引导条必须包含自由度红线');
   assert.match(plotActive, /未准备不设道具门槛/, '剧情引导条必须包含未准备不设道具门槛');
   assert.match(plotActive, /c3｜守井人｜已核实｜【绳索断口】井绳被利刃齐根割断/, '活跃条目应输出完整一档回喂');
-  assert.match(plotActive, /c4｜矿工｜已准备\(已用\)｜【井下照明】备好油灯与火折/, '已用完的已准备条目应标 (已用)');
+  assert.match(plotActive, /c4｜已准备\(已用\)｜【井下照明】/, '已用完的已准备条目应折叠为短键｜状态｜【短标签】');
+  assert.doesNotMatch(plotActive, /备好油灯与火折/, '已用完的已准备条目不应回喂冗长正文浪费 Token');
   assert.match(plotActive, /c1｜已推翻｜【夜间封井】/, '已推翻条目只回喂短键｜状态｜【短标签】');
   assert.doesNotMatch(plotActive, /巡夜簿登记有两名家丁值班/, '已推翻条目不得回喂冗长推翻理由浪费 Token');
   assert.doesNotMatch(plotActive, /\*\*/, 'plot 角色输出不得包含加粗标记');
 
   assert.match(updActive, /已有任务键时禁止整块 `replace`/, '已有笔记节点时应提示禁止整块 replace 任务键');
   assert.match(updActive, /禁止 `\/-`/, '必须明确禁止在笔记对象上使用 /-');
-  assert.match(updActive, /笔记键:`q_well`（已存在，下一可用键:c5）/, '已存在 c1/c3/c4 时下一可用键应跳到 c5 不复用 c2');
+  assert.match(updActive, /笔记键:`q_well`（已存在，可用键:c5、c6）/, '已存在 c1/c3/c4 时可用键应从 c5 起顺延两槽不复用 c2');
   assert.match(updActive, /并同步移除笔记 \{ "op": "remove", "path": "\/事件\/任务情报板\/笔记\/q_well" \}/, '完结移出应附带对应笔记的 remove');
   assert.match(updActive, /原文见上文剧情引导/, '双条目变量更新条已有笔记时应做精简去重回喂');
   assert.doesNotMatch(updActive, /井绳被利刃齐根割断/, '双条目变量更新条不应重复回喂笔记正文');
@@ -9048,7 +9049,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const antiArchaicRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单/;
   assert.doesNotMatch(updActive, /首轮例外|本轮同步接取项/, '常态已有笔记轮不得输出首轮例外或待接取规则');
 
-  assert.match(updEmptyNotes, /首轮例外：未建笔记的刚接取任务可结合上一轮接取简报与本轮正文，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象）/, '刚接取空笔记轮应允许结合接取简报首轮最多新建 2 条');
+  assert.match(updEmptyNotes, /首轮例外：未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）/, '刚接取空笔记轮应允许结合接取经过首轮最多新建 3 条');
   assert.doesNotMatch(updEmptyNotes, antiArchaicRe, '刚接取空笔记轮不得含反回潮词与内部黑话');
 
   const intentOnlyStat = {
@@ -9074,7 +9075,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const updIntent = renderEjs(intentOnlyStat, { source: updTpl });
   assert.doesNotMatch(plotIntent, /行动笔记|笔记键/, '仅待接取主线时剧情引导条必须保持 +0 Token');
   assert.match(updIntent, /仅面向下方列出的已接取主线\/剧情、本轮同步接取项或启用笔记的事件链/, '存在待接取主线时应扩展作用域');
-  assert.match(updIntent, /首轮例外：仅当本轮同步接取并写入 `\/任务列表` 时，最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）/, '纯待接取轮应提示仅同步写入任务列表时新建');
+  assert.match(updIntent, /首轮例外：仅当本轮同步接取并写入 `\/任务列表` 时，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）/, '纯待接取轮应提示仅同步写入任务列表时新建');
   assert.match(updIntent, /古井失踪案｜笔记键:`q_m0`（仅本轮接取时新建，首条用c1）/, '待接取对象应标明仅本轮接取时新建');
   assert.doesNotMatch(updIntent, antiArchaicRe, '纯待接取轮不得含反回潮词与内部黑话');
 
@@ -9109,7 +9110,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
     },
   };
   const updMixed = renderEjs(mixedNotesStat, { source: updTpl });
-  assert.match(updMixed, /首轮例外：未建笔记的刚接取任务（结合上一轮接取简报与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各最多新建 2 条核心初始线索或准备（按 `c1`、`c2` 并入同一 `insert` 对象；未接取不写）/, '混合轮应同时覆盖刚接取空笔记与待接取任务');
+  assert.match(updMixed, /首轮例外：未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象；未接取项不写）/, '混合轮应同时覆盖未建笔记已接取与待接取任务');
   assert.doesNotMatch(updMixed, antiArchaicRe, '混合轮不得含反回潮词与内部黑话');
 });
 
@@ -9351,7 +9352,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     },
   };
   const updStaleBucket = renderEjs(staleBucketStat, { source: updTpl });
-  assert.match(updStaleBucket, /东郊浅林酒糟抢运｜笔记键:`q_m1`（仅本轮接取时追加，下一可用键:c1）/, '未接取但残留空笔记桶时应提示追加而非新建');
+  assert.match(updStaleBucket, /东郊浅林酒糟抢运｜笔记键:`q_m1`（仅本轮接取时追加，可用键:c1、c2）/, '未接取但残留空笔记桶时应提示追加并提供双可用键而非新建');
   assert.doesNotMatch(updStaleBucket, /首轮例外：仅当本轮同步接取/, '仅有已存在桶的待接取项时不得混入并入同一 insert 的首轮例外提示');
   const relocateStoryChat = [{ is_user: true, mes: '我去查一下老磨坊铜轴短缺。' }];
   const updRelocateStory = renderEjs(
@@ -10352,4 +10353,119 @@ test('重扫防呆：null核心缺失世界时间报错阻断、生成中占位�
   assert.match(panelSrc, /generating:\s*generating\(\)/);
   assert.match(panelSrc, /if\s*\(qb\.rescanInFlight\)[\s\S]*?重扫生成中…/);
   assert.match(panelSrc, /地区情报重扫正在随当前 AI 回复生成中/);
+});
+
+test('生长式行动笔记、委托筹备公费常识、资源调度重塑与裁剪末位兜底回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const antiWordingRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单|简报|弃单|按实核销|叶子/;
+
+  // 1) 0 接取、0 锁定、0 提及的纯日常闲逛轮：委托筹备必须严格 +0 Token
+  const idleStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q_boar', 类别: '本地主线', 等级: 'C', 标题: '北坡铁角猪群抢收', 方式: '委托', 真相: '【多方竞速】[资源调度]测试真相', 预期收益: ['2800Z', '药水 ×1', '护腕 ×1'] },
+          { id: 'q_s1', 类别: '支线任务', 等级: 'D', 标题: '蓝苔草采集', 方式: '委托', 预期收益: ['80Z', '干粮 ×1'] },
+          { id: 'q_s2', 类别: '支线任务', 等级: 'D', 标题: '风车轴油护送', 方式: '委托', 预期收益: ['100Z', '绳索 ×1'] },
+          { id: 'q_s3', 类别: '支线任务', 等级: 'C', 标题: '矿道蝙蝠驱离', 方式: '委托', 预期收益: ['200Z', '火把 ×2'] },
+        ],
+      },
+    },
+  };
+  const plotIdle = renderEjs(idleStat, { source: plotTpl, chat: [{ is_user: true, mes: '今天天气不错，去酒馆喝一杯。' }], lastUserMessageId: 0 });
+  const allIdle = renderEjs(idleStat, { source: ejsSource, chat: [{ is_user: true, mes: '今天天气不错，去酒馆喝一杯。' }], lastUserMessageId: 0 });
+  assert.doesNotMatch(plotIdle, /委托筹备:/, '0 接取且未提及板上任务时 plot 角色不得注入委托筹备');
+  assert.doesNotMatch(allIdle, /委托筹备:/, '0 接取且未提及板上任务时 all 模式不得注入委托筹备');
+
+  // 2) 洽谈接取轮（用户提及板上任务）：plot/all 精准注入委托筹备公费规则，update 不重复输出
+  const talkChat = [{ is_user: true, mes: '我去找霍尔特聊聊北坡铁角猪群抢收的条件。' }];
+  const plotTalk = renderEjs(idleStat, { source: plotTpl, chat: talkChat, lastUserMessageId: 0 });
+  const updTalk = renderEjs(idleStat, { source: updTpl, chat: talkChat, lastUserMessageId: 0 });
+  const allTalk = renderEjs(idleStat, { source: ejsSource, chat: talkChat, lastUserMessageId: 0 });
+  assert.match(plotTalk, /委托筹备:[\s\S]*指定赊账、调拨凭证或按实际开销报销[\s\S]*不要求 <user> 自费垫付/, '洽谈接取轮 plot 必须注入委托筹备公费规则');
+  assert.match(allTalk, /委托筹备:[\s\S]*指定赊账、调拨凭证或按实际开销报销/, '洽谈接取轮 all 模式必须注入委托筹备公费规则');
+  assert.doesNotMatch(updTalk, /委托筹备:/, 'update 变量更新条不得重复注入剧情侧委托筹备规则');
+  assert.doesNotMatch(plotTalk, antiWordingRe, '洽谈轮 plot 输出不得含反回潮词与黑话');
+  assert.doesNotMatch(updTalk, antiWordingRe, '洽谈轮 update 输出不得含反回潮词与黑话');
+
+  // 3) 已接取含 [资源调度] 与行动笔记的活跃轮：生长式记事 + 资源调度新口径 + 非必做防滑坡 + 双可用键
+  const activeBoarStat = {
+    ...idleStat,
+    任务列表: {
+      北坡铁角猪群抢收: { 状态: '进行中', 进展: '已向霍尔特了解北坡情况' },
+    },
+    事件: {
+      任务情报板: {
+        ...idleStat.事件.任务情报板,
+        笔记: {
+          q_boar: {
+            c1: { 来源: '霍尔特', 标签: '北坡抢收难处', 状态: '待准备', 内容: '霍尔特称北坡缺放哨人手、骡车、尖木桩猎网与止血药。' },
+            c2: { 来源: '磨坊老约恩', 标签: '借到拉粮骡车', 状态: '已准备', 内容: '凭木牌借来两辆骡车，够撑两天拉粮。', 用完: true },
+          },
+        },
+      },
+    },
+  };
+  const plotActiveBoar = renderEjs(activeBoarStat, { source: plotTpl });
+  const updActiveBoar = renderEjs(activeBoarStat, { source: updTpl });
+  assert.match(plotActiveBoar, /重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付）/, '资源调度微词条应强调有限资源调配而非自费包办');
+  assert.match(plotActiveBoar, /`\[待准备\]` 仅记录当前听闻或已知障碍，未准备不设道具门槛/, '剧情引导必须明确待准备不构成前置或圆满门槛');
+  assert.match(plotActiveBoar, /c2｜已准备\(已用\)｜【借到拉粮骡车】/, '已用完准备项应折叠为短标签回喂');
+  assert.doesNotMatch(plotActiveBoar, /够撑两天拉粮/, '已用完准备项不应继续回喂正文');
+  assert.doesNotMatch(updActiveBoar, /同来源最多 1 条/, '应取消同来源最多 1 条死限制');
+  assert.match(updActiveBoar, /每轮每任务最多新增 2 条/, '常规轮应允许每任务最多新增 2 条');
+  assert.match(updActiveBoar, /同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议合并记为 1 条实情备忘/, '应明确并列缺口合并备忘、不预拆采购清单');
+  assert.match(updActiveBoar, /如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 `已准备` 记录并写明实际来源与办法/, '应落地生长式记事闭环规则');
+  assert.match(updActiveBoar, /笔记键:`q_boar`（已存在，可用键:c3、c4）/, '已有桶应预供给双可用键 c3、c4');
+  assert.doesNotMatch(plotActiveBoar, antiWordingRe, '活跃轮 plot 输出不得含反回潮词与黑话');
+  assert.doesNotMatch(updActiveBoar, antiWordingRe, '活跃轮 update 输出不得含反回潮词与黑话');
+
+  // 4) 裁剪末位兜底：全是 [已核实] + [待准备]/[已准备] 且超过本地主线 10 条上限时，先删最早 [待准备]、再删最早未用完 [已准备]，绝不删 [已核实]
+  const prepOverflowStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    任务列表: { 北坡铁角猪群抢收: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q_boar', 类别: '本地主线', 等级: 'C', 标题: '北坡铁角猪群抢收', 方式: '委托', 预期收益: ['2800Z', '药水 ×1', '护腕 ×1'] },
+        ],
+        笔记: {
+          q_boar: {
+            c1: { 来源: '甲', 标签: '铁证1', 状态: '已核实', 内容: '核心铁证1' },
+            c2: { 来源: '甲', 标签: '铁证2', 状态: '已核实', 内容: '核心铁证2' },
+            c3: { 来源: '甲', 标签: '铁证3', 状态: '已核实', 内容: '核心铁证3' },
+            c4: { 来源: '甲', 标签: '铁证4', 状态: '已核实', 内容: '核心铁证4' },
+            c5: { 来源: '乙', 标签: '铁证5', 状态: '已核实', 内容: '核心铁证5' },
+            c6: { 来源: '乙', 标签: '铁证6', 状态: '已核实', 内容: '核心铁证6' },
+            c7: { 来源: '乙', 标签: '铁证7', 状态: '已核实', 内容: '核心铁证7' },
+            c8: { 来源: '丙', 标签: '铁证8', 状态: '已核实', 内容: '核心铁证8' },
+            c9: { 来源: '丙', 标签: '旧待准备', 状态: '待准备', 内容: '最早的待准备项' },
+            c10: { 来源: '丙', 标签: '旧已准备', 状态: '已准备', 内容: '最早的未标用完已准备项' },
+            c11: { 来源: '丁', 标签: '新已准备1', 状态: '已准备', 内容: '较新的已准备项1' },
+            c12: { 来源: '丁', 标签: '新已准备2', 状态: '已准备', 内容: '较新的已准备项2' },
+          },
+        },
+      },
+    },
+  };
+  const trimmedRes = normalizeNotesContainer(prepOverflowStat);
+  assert.ok(trimmedRes.stat);
+  const trimmedBucket = trimmedRes.stat['事件']['任务情报板']['笔记']['q_boar'];
+  assert.equal(Object.keys(trimmedBucket).length, 10, '超限准备卡应通过末位兜底裁剪回 10 条上限');
+  assert.equal(trimmedBucket.c9, undefined, '应先于未用完已准备淘汰最早的 [待准备]');
+  assert.equal(trimmedBucket.c10, undefined, '仍超限时应兜底淘汰最早的未用完 [已准备]');
+  assert.ok(trimmedBucket.c11 && trimmedBucket.c12, '较新的 [已准备] 应保留');
+  for (const k of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']) {
+    assert.ok(trimmedBucket[k], `核心 [已核实] ${k} 绝不可被淘汰`);
+  }
 });
