@@ -42,6 +42,7 @@ import {
 import {
   el,
   renderNoteCallout,
+  formatQuestDeadline,
   createCrestIcon,
   createShellSvgDefs,
   createMetalCornerSvg,
@@ -844,55 +845,6 @@ async function handleNoteCopyAction() {
   } else {
     toast('复制失败，请手动选中预览句式复制', 'err');
   }
-}
-
-/** 格式化任务时限显示（结合剩余天数划分 urgent / soon / calm 三档紧迫度）。 */
-function formatQuestDeadline(item) {
-  const raw = item && item.deadline ? String(item.deadline).trim() : '';
-  if (!raw) return null;
-  const daysLeft = typeof item.deadlineDaysLeft === 'number' && Number.isFinite(item.deadlineDaysLeft)
-    ? item.deadlineDaysLeft
-    : null;
-  if (daysLeft !== null) {
-    if (daysLeft < 0) {
-      return {
-        urgency: 'urgent',
-        badgeText: '已逾期',
-        slipText: `时限 · ${raw}（已逾期 ${Math.abs(daysLeft)} 天）`,
-      };
-    }
-    if (daysLeft === 0) {
-      return {
-        urgency: 'urgent',
-        badgeText: '今日截止',
-        slipText: `时限 · ${raw}（今日截止）`,
-      };
-    }
-    if (daysLeft === 1) {
-      return {
-        urgency: 'urgent',
-        badgeText: '剩 1 天',
-        slipText: `时限 · ${raw}（剩 1 天）`,
-      };
-    }
-    if (daysLeft <= 3) {
-      return {
-        urgency: 'soon',
-        badgeText: `剩 ${daysLeft} 天`,
-        slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
-      };
-    }
-    return {
-      urgency: 'calm',
-      badgeText: `剩 ${daysLeft} 天`,
-      slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
-    };
-  }
-  return {
-    urgency: 'calm',
-    badgeText: '限时',
-    slipText: `时限 · ${raw}`,
-  };
 }
 
 /** 按优先级筛选任务卡片左上角标签（最多 5 枚；已接取「进行中」已挪至右上角专属角标，笔记优先级高于已锁定 ★ 防截断未读红点）。 */

@@ -6178,6 +6178,24 @@ html[data-qh-theme="dark"] {
   height: 40px;
   padding: 0 15px;
   justify-content: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 920px) and (min-width: 769px) {
+  .qh-quest-foot {
+    gap: 6px;
+  }
+
+  .qh-btn--quest-accept {
+    padding: 0 12px 0 42px;
+    font-size: 13px;
+  }
+
+  .qh-btn--quest-lock,
+  .qh-btn--quest-ignore {
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }
 
 .qh-accept-seal {

@@ -1058,6 +1058,7 @@ const _parseUntilOrd = (untilRaw) => {
     if (!_validMD(m, d)) return null;
     let ord = _ymdOrd(_curYear, m, d);
     if (_curDayOrd !== null && ord < _curDayOrd - 180) ord = _ymdOrd(_curYear + 1, m, d);
+    else if (_curDayOrd !== null && ord > _curDayOrd + 180) ord = _ymdOrd(Math.max(0, _curYear - 1), m, d);
     return ord;
   }
   return null;

@@ -106,6 +106,7 @@ import {
   buildNoteActionText,
   defaultNoteActionKind,
   MAX_NOTE_SELECTION,
+  formatQuestDeadline,
 } from './src/panelViews.js';
 import { appendInput, undoAppend } from './src/host.js';
 import {
@@ -9638,11 +9639,59 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.doesNotMatch(panelViewsSrc, /qh-parchment-grain|feTurbulence/, '已移除的实时噪点 SVG filter 不得残留在外壳 defs 中');
     assert.doesNotMatch(panelCssSrc, /\.qh\s*\{[^}]*perspective:/, '根容器 .qh 不得常驻 3D perspective');
     assert.doesNotMatch(panelCssSrc, /\.qh-spread\s*\{[^}]*perspective:/, '双页容器 .qh-spread 不得常驻 3D perspective');
-    assert.match(panelJsSrc, /const selectPcQuest = \(targetItem\) => \{[\s\S]*?cancelOpen\(\);[\s\S]*?mountRightPage\(targetItem, \{ resetScroll: true \}\);/, 'PC 点击左页卡片应原地切换高亮并仅刷新右页且归零滚动');
-    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-soon[\s\S]*?\.qh-qbadge--deadline\.is-calm/, '时限徽章须提供 urgent / soon / calm 三档色阶');
-    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-soon/, '暗色主题须覆盖三档时限徽章色阶');
+    const selectPcMatch = panelJsSrc.match(/const selectPcQuest = \(targetItem\) => \{([\s\S]*?)\r?\n  \};/);
+    assert.ok(selectPcMatch, '应定义 PC 端原地切换函数 selectPcQuest');
+    const selectPcBody = selectPcMatch[1];
+    assert.match(selectPcBody, /cancelOpen\(\);/, 'selectPcQuest 内部须先取消残留开合动画');
+    assert.match(selectPcBody, /entry\.row\.classList\.toggle\('is-selected',\s*active\);/, 'selectPcQuest 内部须原地更新左侧卡片高亮');
+    assert.match(selectPcBody, /entry\.row\.setAttribute\('aria-current',\s*active \? 'true' : 'false'\);/, 'selectPcQuest 内部须同步 aria-current');
+    assert.match(selectPcBody, /mountRightPage\(targetItem,\s*\{\s*resetScroll:\s*true\s*\}\);/, 'selectPcQuest 内部须仅重建右侧卷宗并归零滚动');
+    assert.match(panelCssSrc, /\.qh-qbadge--deadline,\s*\r?\n\.qh-qbadge--deadline\.is-urgent\s*\{[^}]*color:\s*var\(--qh-crimson\);/, 'urgent 时限徽章须采用绯红警戒色');
+    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-soon\s*\{[^}]*color:\s*#854e0a;/, 'soon 时限徽章须采用暖琥珀提醒色');
+    assert.match(panelCssSrc, /\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*var\(--qh-ink-sub\);/, 'calm 时限徽章须采用柔和灰棕色');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-urgent\s*\{[^}]*color:\s*#f59c90;/, '暗色主题须覆盖 urgent 时限徽章');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-soon\s*\{[^}]*color:\s*#f0c47a;/, '暗色主题须覆盖 soon 时限徽章');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*#d0c0aa;/, '暗色主题须覆盖 calm 时限徽章');
 
-    // 时限占位词清洗与剩余天数计算
+    // formatQuestDeadline 六档分界真值表断言（无时限 / 逾期 / 今日 / 剩1天 / 2~3天 / >3天 / 纯文本）
+    assert.equal(formatQuestDeadline({ deadline: '', deadlineDaysLeft: null }), null);
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-10日', deadlineDaysLeft: -2 }), {
+      urgency: 'urgent',
+      badgeText: '已逾期',
+      slipText: '时限 · 488年-4月-10日（已逾期 2 天）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-12日', deadlineDaysLeft: 0 }), {
+      urgency: 'urgent',
+      badgeText: '今日截止',
+      slipText: '时限 · 488年-4月-12日（今日截止）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-13日', deadlineDaysLeft: 1 }), {
+      urgency: 'urgent',
+      badgeText: '剩 1 天',
+      slipText: '时限 · 488年-4月-13日（剩 1 天）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-14日', deadlineDaysLeft: 2 }), {
+      urgency: 'soon',
+      badgeText: '剩 2 天',
+      slipText: '时限 · 488年-4月-14日（剩 2 天）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-15日', deadlineDaysLeft: 3 }), {
+      urgency: 'soon',
+      badgeText: '剩 3 天',
+      slipText: '时限 · 488年-4月-15日（剩 3 天）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '488年-4月-16日', deadlineDaysLeft: 4 }), {
+      urgency: 'calm',
+      badgeText: '剩 4 天',
+      slipText: '时限 · 488年-4月-16日（剩 4 天）',
+    });
+    assert.deepEqual(formatQuestDeadline({ deadline: '发车前', deadlineDaysLeft: null }), {
+      urgency: 'calm',
+      badgeText: '限时',
+      slipText: '时限 · 发车前',
+    });
+
+    // 时限占位词清洗、剩余天数计算与双向跨年无年份对称回退（±180 天）
     assert.deepEqual(normalizeQuestDeadline('无', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
     assert.deepEqual(normalizeQuestDeadline('长期有效', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
     assert.deepEqual(normalizeQuestDeadline('不限', '复兴纪元488年-4月-12日'), { deadline: '', daysLeft: null });
@@ -9651,9 +9700,15 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.deepEqual(normalizeQuestDeadline('复兴纪元488年-04月-12日', '复兴纪元488年-4月-12日'), { deadline: '复兴纪元488年-04月-12日', daysLeft: 0 });
     assert.deepEqual(normalizeQuestDeadline('至复兴纪元488年-4月-16日', '复兴纪元488年-4月-12日'), { deadline: '至复兴纪元488年-4月-16日', daysLeft: 4 });
     assert.deepEqual(normalizeQuestDeadline('发车前', '复兴纪元488年-4月-12日'), { deadline: '发车前', daysLeft: null });
+    assert.deepEqual(normalizeQuestDeadline('12月-25日', '复兴纪元489年-1月-5日'), { deadline: '12月-25日', daysLeft: -11 }, '年初遇到无年份去年底日期应回退上年判为已逾期 -11 天');
+    assert.deepEqual(normalizeQuestDeadline('1月-5日', '复兴纪元488年-12月-25日'), { deadline: '1月-5日', daysLeft: 11 }, '年底遇到无年份次年初日期应前推次年判为剩 11 天');
 
     const dlState = readState({
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+      任务列表: {
+        '商队护送': { 状态: '进行中', 进展: '[4月-12日] 刚出发。', 时限: '复兴纪元488年-4月-15日' },
+        '紧急城防支援': { 状态: '进行中', 详情: '原版紧急防线任务', 时限: '复兴纪元488年-4月-13日' },
+      },
       事件: {
         任务情报板: {
           区域键: '风车镇',
@@ -9667,10 +9722,38 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     }).questBoard;
     const herbItem = dlState.items.find((x) => x.id === 'q_herb');
     const escortItem = dlState.items.find((x) => x.id === 'q_escort');
+    const formalDlItem = dlState.items.find((x) => x.title === '紧急城防支援');
     assert.equal(herbItem.deadline, '', '占位词时限应清洗为空字符串');
     assert.equal(herbItem.deadlineDaysLeft, null);
-    assert.equal(escortItem.deadline, '复兴纪元488年-4月-14日');
-    assert.equal(escortItem.deadlineDaysLeft, 2);
+    assert.equal(escortItem.deadline, '复兴纪元488年-4月-15日', '已接取任务若在 /任务列表 刷新了时限应能同步读到最新值');
+    assert.equal(escortItem.deadlineDaysLeft, 3);
+    assert.equal(formalDlItem.deadline, '复兴纪元488年-4月-13日', '纯 /任务列表 同步任务带时限时前端也应正确解析');
+    assert.equal(formalDlItem.deadlineDaysLeft, 1);
+
+    // EJS 跨年无年份时限对称回退：年初遇去年底无年份时限须触发已过时限演进，不得误判剩 354 天
+    const crossYearOverdueOut = renderEjs({
+      世界: { 地点: '风车镇', 时间: '复兴纪元489年-1月-5日' },
+      任务列表: { '跨年抢运': { 状态: '进行中', 进展: '[489年-1月-4日] 筹备人手。' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-12月-20日',
+          列表: [
+            {
+              id: 'q_cy1',
+              类别: '本地主线',
+              等级: 'C',
+              标题: '跨年抢运',
+              时限: '12月-25日',
+              真相: '【多方竞速】两家商行争夺节前运输窗口。',
+              预期收益: ['优良核心 ×1', '材料 ×2', '银币 ×60'],
+            },
+          ],
+        },
+      },
+    });
+    assert.match(crossYearOverdueOut, /竞速已过时限/, 'EJS 年初解析去年底无年份时限须正确回退上年并触发竞速已过时限');
 
     // 9) 世界书任务时限分级与 EJS 预计算契约校验
     const wbSrc = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');

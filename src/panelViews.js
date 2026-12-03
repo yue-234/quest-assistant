@@ -57,6 +57,55 @@ export function formatTraitCountdown(entry, compact = false) {
   return '';
 }
 
+/** 格式化任务时限显示（结合剩余天数划分 urgent / soon / calm 三档紧迫度）。 */
+export function formatQuestDeadline(item) {
+  const raw = item && item.deadline ? String(item.deadline).trim() : '';
+  if (!raw) return null;
+  const daysLeft = typeof item.deadlineDaysLeft === 'number' && Number.isFinite(item.deadlineDaysLeft)
+    ? item.deadlineDaysLeft
+    : null;
+  if (daysLeft !== null) {
+    if (daysLeft < 0) {
+      return {
+        urgency: 'urgent',
+        badgeText: '已逾期',
+        slipText: `时限 · ${raw}（已逾期 ${Math.abs(daysLeft)} 天）`,
+      };
+    }
+    if (daysLeft === 0) {
+      return {
+        urgency: 'urgent',
+        badgeText: '今日截止',
+        slipText: `时限 · ${raw}（今日截止）`,
+      };
+    }
+    if (daysLeft === 1) {
+      return {
+        urgency: 'urgent',
+        badgeText: '剩 1 天',
+        slipText: `时限 · ${raw}（剩 1 天）`,
+      };
+    }
+    if (daysLeft <= 3) {
+      return {
+        urgency: 'soon',
+        badgeText: `剩 ${daysLeft} 天`,
+        slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
+      };
+    }
+    return {
+      urgency: 'calm',
+      badgeText: `剩 ${daysLeft} 天`,
+      slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
+    };
+  }
+  return {
+    urgency: 'calm',
+    badgeText: '限时',
+    slipText: `时限 · ${raw}`,
+  };
+}
+
 export function createCrestIcon() {
   const wrap = document.createElement('span');
   wrap.className = 'qh-crest-icon';

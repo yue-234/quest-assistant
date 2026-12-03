@@ -1506,6 +1506,7 @@ function parseUntilOrdinal(untilRaw, curInfo) {
     if (!validMD(mo, d)) return null;
     let ord = ymdOrd(curInfo.y, mo, d);
     if (ord < curInfo.ord - 180) ord = ymdOrd(curInfo.y + 1, mo, d);
+    else if (ord > curInfo.ord + 180) ord = ymdOrd(Math.max(0, curInfo.y - 1), mo, d);
     return ord;
   }
   return null;
@@ -1598,6 +1599,7 @@ export function formalEntriesOf(stat) {
         progress: text(f['进展'] || f['行动记录'] || f['最新进展'] || f['记录']).trim(),
         detail: text(f['详情'] || f['描述'] || f['说明'] || f['简介']).trim(),
         goal: text(f['目标'] || f['当前目标']).trim(),
+        deadline: text(f['时限'] || f['截止日期'] || f['截止时间']).trim(),
         reward: f['奖励'] ?? f['报酬'] ?? f['预期收益'] ?? '',
       };
     })
@@ -1742,7 +1744,9 @@ export function questBoardState(stat, current = {}) {
       const wayInfo = normalizeQuestWay(r['方式']);
       const location = safeStr(r['地点'] || boardRegionName || region.name).trim();
       const guide = safeStr(r['引导'] || r['切入'] || r['接取方式']).trim();
-      const deadlineInfo = normalizeQuestDeadline(r['时限'], currentDay);
+      const boardDlInfo = normalizeQuestDeadline(r['时限'], currentDay);
+      const formalDlInfo = formal && formal.deadline ? normalizeQuestDeadline(formal.deadline, currentDay) : { deadline: '', daysLeft: null };
+      const deadlineInfo = formalDlInfo.deadline ? formalDlInfo : boardDlInfo;
       const deadline = deadlineInfo.deadline;
       const deadlineDaysLeft = deadlineInfo.daysLeft;
       const summary = safeStr(r['摘要']).trim();
@@ -1878,6 +1882,7 @@ export function questBoardState(stat, current = {}) {
       const lostCount = rewardItems.filter((x) => x.lost).length;
       const cfg = DATA.questBoard.categories[category] || DATA.questBoard.categories['支线任务'];
       const diaryIndex = findDiaryIndex(diaryEntries, '', f.key);
+      const formalDl = normalizeQuestDeadline(f.deadline, currentDay);
       return {
         id: `formal:${f.key}`,
         hasExplicitId: false,
@@ -1896,8 +1901,8 @@ export function questBoardState(stat, current = {}) {
         guideLabel: '任务目标',
         guide: f.goal,
         location: '',
-        deadline: '',
-        deadlineDaysLeft: null,
+        deadline: formalDl.deadline,
+        deadlineDaysLeft: formalDl.daysLeft,
         summary: f.detail,
         progress: f.progress,
         updatedDay: '',
