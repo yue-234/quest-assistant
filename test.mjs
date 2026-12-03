@@ -8604,10 +8604,15 @@ test('行动笔记第 1 步：安全末尾追加 appendInput/undoAppend 与本�
 });
 
 test('行动笔记第 2 步：状态解析、禁用位置号、三处清理防漏、容器自愈裁剪与精确删除', () => {
-  assert.deepEqual(NOTE_STATUS_LIST, ['待核实', '待准备', '已核实', '已准备', '已推翻']);
-  assert.equal(normalizeNoteStatus('[待核实]'), '待核实');
+  assert.deepEqual(NOTE_STATUS_LIST, ['备忘', '已核实', '已准备', '已推翻']);
+  assert.equal(normalizeNoteStatus('[待核实]'), '备忘', '老存档 [待核实] 应无痛归一为素纸备忘');
+  assert.equal(normalizeNoteStatus('需准备'), '备忘', '老存档需准备应无痛归一为素纸备忘');
+  assert.equal(normalizeNoteStatus('待确认'), '备忘', '待/未前缀不得误升格为已核实');
+  assert.equal(normalizeNoteStatus('未证实'), '备忘', '未证实不得误升格为已核实');
+  assert.equal(normalizeNoteStatus('尚未备齐'), '备忘', '尚未备齐不得误升格为已准备');
   assert.equal(normalizeNoteStatus('已证伪'), '已推翻');
-  assert.equal(normalizeNoteStatus('需准备'), '待准备');
+  assert.equal(normalizeNoteStatus('已查实'), '已核实');
+  assert.equal(normalizeNoteStatus('已备妥'), '已准备');
 
   // 1) 状态解析：按来源分组排序、已推翻原说法/推翻理由、无来源独立、禁用数组位置号
   const legacyHashId = stableQuestNoteId('', '矿道幽光');
@@ -8650,8 +8655,7 @@ test('行动笔记第 2 步：状态解析、禁用位置号、三处清理防�
   const mine = qb.items.find((x) => x.title === '矿道幽光');
   assert.ok(well && mine);
   assert.equal(well.noteCount, 6);
-  assert.equal(well.noteCounts.pendingVerify, 2);
-  assert.equal(well.noteCounts.pendingPrep, 1);
+  assert.equal(well.noteCounts.memo, 3);
   assert.equal(well.noteCounts.verified, 1);
   assert.equal(well.noteCounts.prepared, 1);
   assert.equal(well.noteCounts.refuted, 1);
@@ -8775,9 +8779,10 @@ test('行动笔记第 3 步：4 种固定句式、来源便签 DOM、已推翻�
   assert.equal(buildNoteActionText('prep', ['洞窟照明', '防毒面巾']), '我已经按「洞窟照明」「防毒面巾」做好准备，现在出发。');
   assert.equal(buildNoteActionText('raw', ['一', '二', '三', '四', '五', '六']), '「一」「二」「三」「四」「五」');
   assert.equal(MAX_NOTE_SELECTION, 5);
-  assert.equal(defaultNoteActionKind([{ status: '待准备' }]), 'prep');
+  assert.equal(defaultNoteActionKind([{ status: '备忘' }]), 'raw', '点选素纸备忘默认只插入词条');
+  assert.equal(defaultNoteActionKind([{ status: '已准备' }]), 'prep');
   assert.equal(defaultNoteActionKind([{ status: '已核实' }]), 'show');
-  assert.equal(defaultNoteActionKind([{ status: '待核实' }]), 'verify');
+  assert.equal(defaultNoteActionKind([{ status: '已推翻' }]), 'raw');
 
   // 2) 真实 DOM 桩验证来源便签渲染、已推翻仅旧说法删除线、PC/Mobile 摘要隔离、修改模式两步确认与粘底栏原地同步
   const prevDoc = globalThis.document;
@@ -8862,6 +8867,8 @@ test('行动笔记第 3 步：4 种固定句式、来源便签 DOM、已推翻�
       isNoteUnreadFn: isNoteUnread,
     });
     assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-notes-mini-counts')).length, 1);
+    assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-note-row') && n.classList.contains('is-memo')).length, 2, '旧待核实/待准备均渲染为素纸备忘卡');
+    assert.equal(findAll(pcPane, (n) => n.classList.contains('qh-note-status')).length, 1, '仅落章成果卡显示右上角印章，素纸备忘不显示状态徽章');
     const delTags = findAll(pcPane, (n) => n.tagName === 'DEL' && n.classList.contains('qh-note-old-claim'));
     assert.equal(delTags.length, 1, '已推翻必须且仅给原说法加 <del> 删除线');
     assert.equal(textOf(delTags[0]), '案发夜无人值守');
@@ -9002,7 +9009,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   };
   const plotActive = renderEjs(activeNotesStat, { source: plotTpl });
   const updActive = renderEjs(activeNotesStat, { source: updTpl });
-  assert.match(plotActive, /未核实不阻止推进/, '剧情引导条必须包含自由度红线');
+  assert.match(plotActive, /未核实的备忘不阻止推进/, '剧情引导条必须包含自由度红线');
   assert.match(plotActive, /未准备不设道具门槛/, '剧情引导条必须包含未准备不设道具门槛');
   assert.match(plotActive, /c3｜守井人｜已核实｜【绳索断口】井绳被利刃齐根割断/, '活跃条目应输出完整一档回喂');
   assert.match(plotActive, /c4｜已准备\(已用\)｜【井下照明】/, '已用完的已准备条目应折叠为短键｜状态｜【短标签】');
@@ -9042,7 +9049,8 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
 
   const plotHookNotes = renderEjs(sideOnlyStat, { source: plotTpl, eventHooks: hookNoteCfg });
   const updHookNotes = renderEjs(sideOnlyStat, { source: updTpl, eventHooks: hookNoteCfg });
-  assert.match(plotHookNotes, /钟楼停摆调查：p1｜值班学徒｜待核实｜【反锁塔门】学徒坚称昨晚塔门一直从内部反锁/);
+  assert.match(plotHookNotes, /钟楼停摆调查：p1｜值班学徒｜【反锁塔门】学徒坚称昨晚塔门一直从内部反锁/, '素纸备忘回喂应直接省略状态词');
+  assert.doesNotMatch(plotHookNotes, /待核实|待准备/, '四态素纸备忘输出不得出现待核实或待准备催促词');
   assert.match(updHookNotes, /钟楼停摆调查｜笔记键:`clocktower_case`（待新建，首条用c1）/);
 
   // 6) 接取当轮放行（intent / mentioned）+ 刚接取空笔记首轮补录 + 常态不增耗 + relocate 换区护栏 + 全分支反回潮
@@ -10018,20 +10026,20 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.match(toggleBtn.innerHTML || '', /qh-fab-tri/, '展开/收回按钮应使用标准三角 SVG 而非关闭叉号');
   assert.doesNotMatch(toggleBtn.textContent || '', /×|✕/, '收回按钮不得显示关闭叉号');
 
-  // 写入 1 个任务时仅展示该任务双行状态摘要且隐藏远端下拉钮
+  // 写入 1 个任务时仅展示该任务双行状态摘要且隐藏远端下拉钮（纯素纸只报备忘条数，无待办催促词）
   fab.setClueQuests([
     {
       questKey: 'q_harbor',
       notesKey: 'n_harbor',
       title: '旧港失踪案',
       noteCount: 3,
-      noteCounts: { total: 3, pendingVerify: 2, pendingPrep: 1, verified: 0, prepared: 0, refuted: 0 },
+      noteCounts: { total: 3, memo: 3, verified: 0, prepared: 0, refuted: 0 },
       accepted: true,
     },
   ]);
   assert.equal(rootEl.classList.contains('is-bar-mode'), true);
   assert.equal(menuBtn.hidden, true, '仅 1 个有线索任务时不应显示下拉钮');
-  assert.equal(clueSub.textContent, '待核实 2 · 待准备 1');
+  assert.equal(clueSub.textContent, '共 3 条备忘');
 
   // 写入 3 个有线索任务 -> 保留微缩书本本体，远端显露下拉钮 ▾
   fab.setClueQuests([
@@ -10040,7 +10048,7 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
       notesKey: 'n_harbor',
       title: '旧港失踪案',
       noteCount: 3,
-      noteCounts: { total: 3, pendingVerify: 2, pendingPrep: 1, verified: 0, prepared: 0, refuted: 0 },
+      noteCounts: { total: 3, memo: 3, verified: 0, prepared: 0, refuted: 0 },
       accepted: true,
     },
     {
@@ -10048,7 +10056,7 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
       notesKey: 'n_tower',
       title: '旧灯塔传闻',
       noteCount: 2,
-      noteCounts: { total: 2, pendingVerify: 0, pendingPrep: 0, verified: 1, prepared: 1, refuted: 0 },
+      noteCounts: { total: 2, memo: 0, verified: 1, prepared: 1, refuted: 0 },
       accepted: false,
     },
     {
@@ -10056,7 +10064,7 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
       notesKey: 'n_boar',
       title: '北坡铁角猪群抢收超长测试任务标题',
       noteCount: 2,
-      noteCounts: { total: 2, pendingVerify: 1, pendingPrep: 0, verified: 1, prepared: 0, refuted: 0 },
+      noteCounts: { total: 2, memo: 1, verified: 1, prepared: 0, refuted: 0 },
       accepted: true,
     },
   ]);
@@ -10068,9 +10076,9 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.equal(menuBtn.hidden, false, '多任务时应显示远端下拉菜单按钮');
   assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(clueTitle.textContent, '旧港失踪案');
-  assert.equal(clueSub.textContent, '待核实 2 · 待准备 1');
+  assert.equal(clueSub.textContent, '共 3 条备忘');
 
-  // 点击远端下拉钮展开迷你清单，选择第 2 项（全备妥状态），第二行应切换为青绿「✓ 已备妥」
+  // 点击远端下拉钮展开迷你清单，选择第 2 项（全落章成果态），第二行应切换为青绿「✓ 已核实 1 · 已准备 1」
   menuBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(menuEl.hidden, false);
   assert.equal(menuEl.children.length, 3);
@@ -10078,7 +10086,7 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   menuEl.children[1].dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(menuEl.hidden, true, '选完任务后应自动关闭下拉菜单');
   assert.equal(clueTitle.textContent, '旧灯塔传闻');
-  assert.equal(clueSub.textContent, '✓ 已备妥 · 共 2 条');
+  assert.equal(clueSub.textContent, '✓ 已核实 1 · 已准备 1');
   assert.equal(clueSub.classList.contains('is-ready'), true);
   clueBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.deepEqual(openedNotes, [{ questKey: 'q_tower', notesKey: 'n_tower' }]);
@@ -10086,14 +10094,14 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   // 外部传入 preferredQuestKey（模拟关闭手记后同步玩家刚点击的有线索任务）
   fab.setClueQuests(
     [
-      { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, noteCounts: { total: 3, pendingVerify: 2, pendingPrep: 1 }, accepted: true },
-      { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 2, noteCounts: { total: 2, pendingVerify: 0, pendingPrep: 0 }, accepted: false },
-      { questKey: 'q_boar', notesKey: 'n_boar', title: '北坡铁角猪群抢收超长测试任务标题', noteCount: 2, noteCounts: { total: 2, pendingVerify: 1, pendingPrep: 0 }, accepted: true },
+      { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, noteCounts: { total: 3, memo: 3 }, accepted: true },
+      { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 2, noteCounts: { total: 2, memo: 0, verified: 1, prepared: 1 }, accepted: false },
+      { questKey: 'q_boar', notesKey: 'n_boar', title: '北坡铁角猪群抢收超长测试任务标题', noteCount: 2, noteCounts: { total: 2, memo: 1, verified: 1 }, accepted: true },
     ],
     { preferredQuestKey: 'q_boar', preferredNotesKey: 'n_boar' },
   );
   assert.equal(clueTitle.textContent, '北坡铁角猪群抢收超长测试任务标题');
-  assert.equal(clueSub.textContent, '待核实 1 · 共 2 条');
+  assert.equal(clueSub.textContent, '已核实 1 · 共 2 条');
 
   // 展开态下收到线索提示：直接在第二行原位暖金闪字，不叠外部对话气泡，超时后自动恢复状态摘要
   fab.showClueBubble({ text: '获得 1 条线索', questKey: 'q_boar', notesKey: 'n_boar', durationMs: 3000 });
@@ -10106,7 +10114,7 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
       t.fn();
     }
   }
-  assert.equal(clueSub.textContent, '待核实 1 · 共 2 条', '闪字结束后应自动恢复第二行状态摘要');
+  assert.equal(clueSub.textContent, '已核实 1 · 共 2 条', '闪字结束后应自动恢复第二行状态摘要');
   assert.equal(clueSub.classList.contains('is-flash'), false);
 
   // M4 + 手机端触屏拖拽专项回归：
@@ -10416,18 +10424,24 @@ test('生长式行动笔记、委托筹备公费常识、资源调度重塑与�
   const plotActiveBoar = renderEjs(activeBoarStat, { source: plotTpl });
   const updActiveBoar = renderEjs(activeBoarStat, { source: updTpl });
   assert.match(plotActiveBoar, /重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付）/, '资源调度微词条应强调有限资源调配而非自费包办');
-  assert.match(plotActiveBoar, /`\[待准备\]` 仅记录当前听闻或已知障碍，未准备不设道具门槛/, '剧情引导必须明确待准备不构成前置或圆满门槛');
+  assert.match(plotActiveBoar, /未准备不设道具门槛：备忘里记录的听闻或障碍不构成前置条件/, '剧情引导必须明确备忘不构成前置或圆满门槛');
+  assert.match(plotActiveBoar, /c1｜霍尔特｜【北坡抢收难处】霍尔特称北坡缺放哨人手、骡车、尖木桩猎网与止血药。/, '素纸备忘回喂应直接省略状态词');
+  assert.doesNotMatch(plotActiveBoar, /待核实|待准备/, '活跃轮剧情引导不得残留待核实或待准备');
   assert.match(plotActiveBoar, /c2｜已准备\(已用\)｜【借到拉粮骡车】/, '已用完准备项应折叠为短标签回喂');
   assert.doesNotMatch(plotActiveBoar, /够撑两天拉粮/, '已用完准备项不应继续回喂正文');
-  assert.doesNotMatch(updActiveBoar, /同来源最多 1 条/, '应取消同来源最多 1 条死限制');
+  const updNotesSection = updActiveBoar.match(/^\s*行动笔记:.*$/m)?.[0] || '';
+  const updNotesTarget = updActiveBoar.match(/行动笔记对象[\s\S]*$/)?.[0] || '';
+  assert.ok(updNotesSection.length > 0 && updNotesTarget.length > 0, '活跃轮变量更新条必须包含行动笔记规则与对象段');
+  assert.doesNotMatch(`${updNotesSection}\n${updNotesTarget}`, /同来源最多 1 条|待核实|待准备/, '行动笔记规则与对象段应取消同来源最多 1 条且清除待核实/待准备状态词');
   assert.match(updActiveBoar, /每轮每任务最多新增 2 条/, '常规轮应允许每任务最多新增 2 条');
-  assert.match(updActiveBoar, /同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议合并记为 1 条实情备忘/, '应明确并列缺口合并备忘、不预拆采购清单');
+  assert.match(updActiveBoar, /同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议按用途合并为 1 条实情备忘/, '应明确并列缺口合并备忘、不预拆采购清单');
+  assert.match(updActiveBoar, /状态四选一：\(1\) `备忘`[\s\S]*无论真假都先标 `备忘`/, '应采用四态模型并保留无论真假先标备忘防剧透锚点');
   assert.match(updActiveBoar, /如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 `已准备` 记录并写明实际来源与办法/, '应落地生长式记事闭环规则');
   assert.match(updActiveBoar, /笔记键:`q_boar`（已存在，可用键:c3、c4）/, '已有桶应预供给双可用键 c3、c4');
   assert.doesNotMatch(plotActiveBoar, antiWordingRe, '活跃轮 plot 输出不得含反回潮词与黑话');
   assert.doesNotMatch(updActiveBoar, antiWordingRe, '活跃轮 update 输出不得含反回潮词与黑话');
 
-  // 4) 裁剪末位兜底：全是 [已核实] + [待准备]/[已准备] 且超过本地主线 10 条上限时，先删最早 [待准备]、再删最早未用完 [已准备]，绝不删 [已核实]
+  // 4) 裁剪末位兜底：全是 [已核实] + [备忘]/[已准备] 且超过本地主线 10 条上限时，先删最早 [备忘]、再删最早未用完 [已准备]，绝不删 [已核实]
   const prepOverflowStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
     任务列表: { 北坡铁角猪群抢收: { 状态: '进行中' } },

@@ -898,25 +898,29 @@ function setCssVar(node, name, value) {
   }
 }
 
-/** 按行动笔记状态计数生成第二行极简副标题（优先突出待核实/待准备，全清后显示已备妥）。 */
+/** 按行动笔记成果与条数生成第二行极简副标题（素纸只报备忘条数，落章后突出成果，去催促感）。 */
 function formatClueStatusSummary(q) {
   const total = Number(q?.noteCount) || 0;
   const c = q?.noteCounts && typeof q.noteCounts === 'object' ? q.noteCounts : null;
   if (!c) {
-    return { text: `共 ${total} 条线索`, ready: false };
+    return { text: `共 ${total} 条备忘`, ready: false };
   }
-  const pv = Number(c.pendingVerify) || 0;
-  const pp = Number(c.pendingPrep) || 0;
-  if (pv > 0 && pp > 0) {
-    return { text: `待核实 ${pv} · 待准备 ${pp}`, ready: false };
+  const memo = Number(c.memo ?? c.pending ?? ((Number(c.pendingVerify) || 0) + (Number(c.pendingPrep) || 0))) || 0;
+  const verified = Number(c.verified) || 0;
+  const prepared = Number(c.prepared) || 0;
+  const refuted = Number(c.refuted) || 0;
+  const stamped = verified + prepared + refuted;
+  if (stamped === 0) {
+    return { text: `共 ${total} 条备忘`, ready: false };
   }
-  if (pv > 0) {
-    return { text: total > pv ? `待核实 ${pv} · 共 ${total} 条` : `待核实 ${pv}`, ready: false };
+  const parts = [];
+  if (verified > 0) parts.push(`已核实 ${verified}`);
+  if (prepared > 0) parts.push(`已准备 ${prepared}`);
+  if (refuted > 0 && parts.length < 2) parts.push(`已推翻 ${refuted}`);
+  if (memo > 0) {
+    return { text: `${parts.join(' · ')} · 共 ${total} 条`, ready: false };
   }
-  if (pp > 0) {
-    return { text: total > pp ? `待准备 ${pp} · 共 ${total} 条` : `待准备 ${pp}`, ready: false };
-  }
-  return { text: `✓ 已备妥 · 共 ${total} 条`, ready: true };
+  return { text: `✓ ${parts.join(' · ')}`, ready: true };
 }
 
 export function mountFab(doc, win, { onOpen, onOpenNotes, quickBarEnabled: initQuickBar = true, clueNotifyEnabled: initClueNotify = true } = {}) {

@@ -1480,8 +1480,7 @@ export const NOTE_ACTION_MODES = [
 ];
 
 const NOTE_STATUS_META = {
-  待核实: { cls: 'is-pending-verify', label: '待核实' },
-  待准备: { cls: 'is-pending-prep', label: '待准备' },
+  备忘: { cls: 'is-memo', label: '' },
   已核实: { cls: 'is-verified', label: '已核实' },
   已准备: { cls: 'is-prepared', label: '已准备' },
   已推翻: { cls: 'is-refuted', label: '已推翻' },
@@ -1503,16 +1502,16 @@ export function buildNoteActionText(actionKind, tags = []) {
     : `我想核实${quoted}这几条线索。`;
 }
 
-/** 按首个选中条目的状态给出默认动作类型。 */
+/** 按首个选中条目的状态给出默认动作类型（素纸备忘默认只插入词条，不预设动作）。 */
 export function defaultNoteActionKind(selectedNotes = []) {
   const first = Array.isArray(selectedNotes) && selectedNotes.length ? selectedNotes[0] : null;
-  if (!first) return 'verify';
-  if (first.status === '待准备' || first.status === '已准备') return 'prep';
+  if (!first) return 'raw';
+  if (first.status === '已准备') return 'prep';
   if (first.status === '已核实') return 'show';
-  return 'verify';
+  return 'raw';
 }
 
-/** 渲染单个任务的「行动笔记」便签墙（彩色便利贴：常驻完整展示，整张卡片可点勾选，修改模式支持两步确认删除）。 */
+/** 渲染单个任务的「行动笔记」便签墙（素纸备忘 + 成果印章：常驻完整展示，整张卡片可点勾选，修改模式支持两步确认删除）。 */
 export function renderQuestNotesPane(
   item,
   {
@@ -1529,15 +1528,15 @@ export function renderQuestNotesPane(
 ) {
   const pane = el('div', 'qh-notes-pane' + (compact ? ' is-compact' : ''));
   const notes = Array.isArray(item?.notes) ? item.notes : [];
-  const counts = item?.noteCounts || { total: 0, pendingVerify: 0, pendingPrep: 0, verified: 0, prepared: 0, refuted: 0 };
+  const counts = item?.noteCounts || { total: 0, memo: 0, verified: 0, prepared: 0, refuted: 0 };
   const questKey = item?.notesKey || item?.stableNoteId || item?.id || '';
   const selSet = selectedUids instanceof Set ? selectedUids : new Set(Array.isArray(selectedUids) ? selectedUids : []);
 
   // PC 端迷你状态计数行（手机端 <=768px 隐藏且 compact 下不渲染多余 1 行摘要）
   if (!compact) {
     const bits = [];
-    if (counts.pendingVerify > 0) bits.push(`${counts.pendingVerify} 待核实`);
-    if (counts.pendingPrep > 0) bits.push(`${counts.pendingPrep} 待准备`);
+    const memoCount = Number(counts.memo ?? counts.pending) || 0;
+    if (memoCount > 0) bits.push(`${memoCount} 条备忘`);
     if (counts.verified > 0) bits.push(`${counts.verified} 已核实`);
     if (counts.prepared > 0) bits.push(`${counts.prepared} 已准备`);
     if (counts.refuted > 0) bits.push(`${counts.refuted} 已推翻`);
@@ -1562,7 +1561,7 @@ export function renderQuestNotesPane(
     const noteUid = `${questKey}:${note.key}`;
     const isSelected = selSet.has(noteUid);
     const isUnread = typeof isNoteUnreadFn === 'function' ? Boolean(isNoteUnreadFn(seenSnapshot, questKey, note)) : false;
-    const meta = NOTE_STATUS_META[note.status] || NOTE_STATUS_META['待核实'];
+    const meta = NOTE_STATUS_META[note.status] || NOTE_STATUS_META['备忘'];
     const confirming = Boolean(editMode && !note.preset && confirmDeleteNote === noteUid);
 
     const row = el(
@@ -1575,7 +1574,7 @@ export function renderQuestNotesPane(
         role: 'checkbox',
         tabindex: '0',
         'aria-checked': isSelected ? 'true' : 'false',
-        'aria-label': `${note.status}：${note.tag}`,
+        'aria-label': meta.label ? `${meta.label}：${note.tag}` : note.tag,
       },
       {
         click: (ev) => {
@@ -1602,10 +1601,14 @@ export function renderQuestNotesPane(
       note.status === '已准备' && note.used ? el('span', 'qh-note-used-pill', '已用') : null,
       isUnread ? el('span', 'qh-note-unread-dot', null, { title: '新线索 / 状态更新', 'aria-label': '未读' }) : null,
     ]);
-    const rightMeta = el('div', 'qh-note-row-right', [
-      el('span', `qh-note-status ${meta.cls}`, meta.label),
-    ]);
-    topBar.append(leftMeta, rightMeta);
+    if (meta.label) {
+      const rightMeta = el('div', 'qh-note-row-right', [
+        el('span', `qh-note-status ${meta.cls}`, meta.label),
+      ]);
+      topBar.append(leftMeta, rightMeta);
+    } else {
+      topBar.append(leftMeta);
+    }
 
     const detailWrap = el('div', 'qh-note-detail');
 

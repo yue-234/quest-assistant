@@ -70,21 +70,21 @@ const MONTH_PREFIX_STD = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
 
 export const LORE_CATEGORIES = ['风貌', '食宿', '民风', '奇闻', '人情'];
 
-export const NOTE_STATUS_LIST = ['待核实', '待准备', '已核实', '已准备', '已推翻'];
-export const NOTE_STATUS_ORDER = { 待核实: 0, 待准备: 1, 已核实: 2, 已准备: 3, 已推翻: 4 };
-export const NOTE_STATUS_TIER = { 待核实: 0, 待准备: 0, 已核实: 1, 已准备: 1, 已推翻: 2 };
+export const NOTE_STATUS_LIST = ['备忘', '已核实', '已准备', '已推翻'];
+export const NOTE_STATUS_ORDER = { 备忘: 0, 已核实: 1, 已准备: 2, 已推翻: 3 };
+export const NOTE_STATUS_TIER = { 备忘: 0, 已核实: 1, 已准备: 1, 已推翻: 2 };
 
 const UNSAFE_OBJ_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** 归一化行动笔记五种状态标签，兼容方括号与常见近义写法。 */
+/** 归一化行动笔记四种状态标签（兼容老存档待核实/待准备与近义写法，默认归入中性备忘）。 */
 export function normalizeNoteStatus(raw) {
   const s = safeStr(raw).trim().replace(/^[\[【(（]+|[\]】)）]+$/g, '').trim();
   if (NOTE_STATUS_LIST.includes(s)) return s;
   if (/推翻|证伪|否认|说谎|不实|造假/.test(s)) return '已推翻';
+  if (/^(?:未|待|尚未|暂未)/.test(s)) return '备忘';
   if (/已核实|证实|查实|确认/.test(s)) return '已核实';
   if (/已准备|备妥|就绪|备齐/.test(s)) return '已准备';
-  if (/待准备|需准备|准备|弱点|禁忌|障碍|情报/.test(s)) return '待准备';
-  return '待核实';
+  return '备忘';
 }
 
 /** 计算稳定任务笔记 ID：优先使用显式 ID，老存档缺失显式 ID 时基于规范化标题生成确定性 q_<hash>（禁用数组位置号）。 */
@@ -104,12 +104,10 @@ export function stableQuestNoteId(rawId, title = '') {
 function emptyNoteCounts() {
   return {
     total: 0,
-    pendingVerify: 0,
-    pendingPrep: 0,
+    memo: 0,
     verified: 0,
     prepared: 0,
     refuted: 0,
-    pending: 0,
   };
 }
 
@@ -250,14 +248,12 @@ export function parseTaskNotesBucket(rawBucket, questKey = '') {
     for (const n of g.notes) {
       notes.push(n);
       counts.total += 1;
-      if (n.status === '待核实') counts.pendingVerify += 1;
-      else if (n.status === '待准备') counts.pendingPrep += 1;
-      else if (n.status === '已核实') counts.verified += 1;
+      if (n.status === '已核实') counts.verified += 1;
       else if (n.status === '已准备') counts.prepared += 1;
       else if (n.status === '已推翻') counts.refuted += 1;
+      else counts.memo += 1;
     }
   }
-  counts.pending = counts.pendingVerify + counts.pendingPrep;
   return { notes, groups, counts };
 }
 
