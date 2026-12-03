@@ -359,7 +359,7 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-clue-btn {
   flex: 1 1 auto;
   min-width: 0;
-  height: 42px;
+  height: 44px;
   padding: 0 7px;
   margin: 0;
   border: 0;
@@ -370,7 +370,7 @@ const FAB_CSS = `
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
   text-align: left;
   cursor: pointer;
   touch-action: none;
@@ -395,6 +395,14 @@ const FAB_CSS = `
   letter-spacing: 0.02em;
   color: #faf0d8;
   text-shadow: 0 1px 1px rgba(10, 5, 2, 0.72);
+}
+#${FAB_ID} .qh-fab-clue-divider {
+  width: 100%;
+  height: 1px;
+  margin: 3px 0;
+  background: linear-gradient(90deg, rgba(224, 180, 102, 0.48) 0%, rgba(224, 180, 102, 0.2) 72%, transparent 100%);
+  pointer-events: none;
+  flex-shrink: 0;
 }
 #${FAB_ID} .qh-fab-clue-sub {
   width: 100%;
@@ -997,9 +1005,12 @@ export function mountFab(doc, win, { onOpen, onOpenNotes, quickBarEnabled: initQ
 
   const clueTitleEl = doc.createElement('span');
   clueTitleEl.className = 'qh-fab-clue-title';
+  const clueDividerEl = doc.createElement('span');
+  clueDividerEl.className = 'qh-fab-clue-divider';
+  clueDividerEl.setAttribute('aria-hidden', 'true');
   const clueSubEl = doc.createElement('span');
   clueSubEl.className = 'qh-fab-clue-sub';
-  clueBtn.append(clueTitleEl, clueSubEl);
+  clueBtn.append(clueTitleEl, clueDividerEl, clueSubEl);
 
   const menuBtn = doc.createElement('button');
   menuBtn.type = 'button';
