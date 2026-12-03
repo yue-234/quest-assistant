@@ -9296,13 +9296,14 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   assert.match(updIdle, /保持未接取、不写入 `\/任务列表`/);
   assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名或机制规则原话/);
   assert.match(updIdle, /默认保持未接取（未达上方「接取」条件时不写入 `\/任务列表`）/);
+  assert.match(updIdle, /补全基础字段与 `预期收益`（标题按单个可见表象命名，与摘要都不泄露真相）/);
   assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
   assert.match(updIdle, /在板待接（仅作原标题对照，未达「接取」条件不写入 `\/任务列表`）: \[剧情\|C\]老磨坊铜轴短缺、\[主线\|C\]东郊浅林酒糟抢运、\[支线\|D\]缓丘草药采集、\[支线\|D\]南边麦田夜巡/);
   assert.doesNotMatch(plotIdle, antiArchaicRe);
   assert.doesNotMatch(updIdle, antiArchaicRe);
 
   const initUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' }, 事件: {} }, { source: updTpl });
-  assert.match(initUpd, /只按公开委托表象、地点或可见异常命名，禁止泄露后台 `真相` 内幕、幕后主使、骨架名或隐秘定性词/);
+  assert.match(initUpd, /以单个可见表象、核心物件或地点异常命名，避免套用「A与B」并列结构，禁止泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋/);
   assert.doesNotMatch(initUpd, antiArchaicRe);
 
   // 1b) 单条目 all 模式不重复输出「在板待接」；未接取任务存在残留笔记桶时提示「追加」而非「新建」；换区轮仍放行被提及的跨区剧情任务
