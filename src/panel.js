@@ -2371,10 +2371,12 @@ function renderSettingsView({ compact }) {
   }
 
   return el('div', 'qh-spread qh-spread--settings', [
-    el('section', 'qh-page-sheet qh-page-left', [el('div', 'qh-setting-stack', [entryGroup, editGroup])]),
+    el('section', 'qh-page-sheet qh-page-left', [
+      el('div', 'qh-setting-stack', [entryGroup]),
+    ]),
     el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
     el('section', 'qh-page-sheet qh-page-right', [
-      el('div', 'qh-setting-stack', [verGroup]),
+      el('div', 'qh-setting-stack', [verGroup, el('div', 'qh-setting-divider'), editGroup]),
     ]),
   ]);
 }

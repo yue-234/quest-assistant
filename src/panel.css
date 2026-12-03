@@ -2952,21 +2952,30 @@ body {
  * 嵌入式设置页
  * ------------------------------------------------------------------------- */
 
+.qh-spread--settings .qh-page-sheet {
+  padding: 12px 14px 12px 16px;
+}
+
+.qh-spread--settings .qh-sheet-title {
+  font-size: 16px;
+  margin-bottom: 0;
+}
+
 .qh-setting-group {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
 }
 
 .qh-setting-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .qh-setting-divider {
   height: 1px;
-  margin: 6px 0 2px;
+  margin: 2px 0;
   background: rgba(139, 96, 36, 0.2);
 }
 
@@ -3018,7 +3027,7 @@ body {
 
 .qh-setting-choice {
   text-align: left;
-  padding: 10px 11px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid rgba(139, 96, 36, 0.3);
   background: var(--qh-paper-card);
@@ -3043,7 +3052,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .qh-setting-choice-name {
@@ -3064,17 +3073,17 @@ body {
 .qh-setting-choice-desc {
   font-size: 11.5px;
   color: var(--qh-ink-sub);
-  line-height: 1.45;
+  line-height: 1.38;
 }
 
 .qh-setting-hint {
   font-size: 11.5px;
   color: var(--qh-ink-muted);
-  line-height: 1.55;
+  line-height: 1.42;
 }
 
 .qh-setting-wb-box {
-  padding: 10px 12px;
+  padding: 8px 11px;
   border-radius: 8px;
   background: var(--qh-paper-card);
   border: 1px solid rgba(139, 96, 36, 0.28);

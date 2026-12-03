@@ -9658,6 +9658,8 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-urgent\s*\{[^}]*color:\s*#f59c90;/, '暗色主题须覆盖 urgent 时限徽章');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-soon\s*\{[^}]*color:\s*#f0c47a;/, '暗色主题须覆盖 soon 时限徽章');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--deadline\.is-calm\s*\{[^}]*color:\s*#9ac6f5;/, '暗色主题须覆盖 calm 钢青蓝时限徽章');
+    assert.match(panelJsSrc, /qh-page-left',\s*\[\s*el\('div',\s*'qh-setting-stack',\s*\[entryGroup\]\)/, '设置页左页仅放外观与入口偏好以保证标准 PC 一屏展示');
+    assert.match(panelJsSrc, /qh-page-right',\s*\[\s*el\('div',\s*'qh-setting-stack',\s*\[verGroup,\s*el\('div',\s*'qh-setting-divider'\),\s*editGroup\]\)/, '设置页右页应并排承接版本兼容与修改模式，消除左页溢出与右页大块留白');
 
     // formatQuestDeadline 六档分界真值表断言（无时限 / 逾期 / 今日 / 剩1天 / 2~3天 / >3天 / 纯文本）
     assert.equal(formatQuestDeadline({ deadline: '', deadlineDaysLeft: null }), null);
