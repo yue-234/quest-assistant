@@ -483,14 +483,14 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
   assert.match(frozenOut, /白石暗潮：远方商路异动/);
   assert.match(frozenOut, /商队失联/);
   assert.doesNotMatch(frozenOut, /教团跨城筹备仪式|史诗护符|金币 ×300/);
-  assert.doesNotMatch(frozenOut, /板上任务:/);
+  assert.doesNotMatch(frozenOut, /板上任务(?:（[^）]+）)?:/);
 
   const mentionedOut = renderEjs(stat, {
     chat: [{ mes: '根据手头的地区情报，我顺着线索动身前往「白石暗潮」。' }],
     lastUserMessageId: 0,
   });
   assertCleanOutput(mentionedOut, 'mentioned');
-  assert.match(mentionedOut, /板上任务:/);
+  assert.match(mentionedOut, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
   assert.match(mentionedOut, /白石暗潮/);
   assert.match(mentionedOut, /教团跨城筹备仪式/);
   assert.match(mentionedOut, /史诗护符/);
@@ -1550,9 +1550,10 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assertCleanOutput(out, 'twist-maintain');
   assert.doesNotMatch(out, /生成规格/);
   assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
+  assert.match(out, /单轮步幅:/);
+  assert.match(out, /没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证/);
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
-  assert.match(out, /NPC 不首轮揭示 `真相`/);
   assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
   assert.match(out, /动态刷新该条 `时限` 与 `地点`/);
   assert.match(out, /终局按达成度结算第 1 栏核心奖励并承担不可逆后果/);
@@ -1896,7 +1897,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）及职场黑话（如排期\/窗口期\/统筹交付）/);
-  assert.match(initOut, /委托\/悬赏保持可公开张贴的直白措辞，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露/);
+  assert.match(initOut, /委托\/悬赏保持可公开张贴的直白措辞，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
@@ -9080,9 +9081,11 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
 
   // 6) 接取当轮放行（intent / mentioned）+ 刚接取空笔记首轮补录 + 常态不增耗 + relocate 换区护栏 + 全分支反回潮
   const antiArchaicRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单/;
-  assert.doesNotMatch(updActive, /首轮例外|本轮同步接取项/, '常态已有笔记轮不得输出首轮例外或待接取规则');
+  assert.doesNotMatch(updActive, /未建立笔记的已接取任务|本轮同步接取项|首轮例外/, '常态已有笔记轮不得输出未建笔记或待接取规则');
 
-  assert.match(updEmptyNotes, /首轮例外：未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）/, '刚接取空笔记轮应允许结合接取经过首轮最多新建 3 条');
+  assert.match(updEmptyNotes, /未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象/, '刚接取空笔记轮应允许结合接取经过从 c1 起补建并沿用最多 2 条上限');
+  assert.match(updEmptyNotes, /每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论/, '笔记规则应统一 2 条上限并防止凑数与代记推论');
+  assert.doesNotMatch(updEmptyNotes, /最多新建 3 条/, '不得残留 3 条数字锚点');
   assert.doesNotMatch(updEmptyNotes, antiArchaicRe, '刚接取空笔记轮不得含反回潮词与内部黑话');
 
   const intentOnlyStat = {
@@ -9108,7 +9111,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const updIntent = renderEjs(intentOnlyStat, { source: updTpl });
   assert.doesNotMatch(plotIntent, /行动笔记|笔记键/, '仅待接取主线时剧情引导条必须保持 +0 Token');
   assert.match(updIntent, /仅面向下方列出的已接取主线\/剧情、本轮同步接取项或启用笔记的事件链/, '存在待接取主线时应扩展作用域');
-  assert.match(updIntent, /首轮例外：仅当本轮同步接取并写入 `\/任务列表` 时，最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象）/, '纯待接取轮应提示仅同步写入任务列表时新建');
+  assert.match(updIntent, /待接取项仅当本轮同步接取并写入 `\/任务列表` 时新建笔记，从 `c1` 起顺延并入同一 `insert` 对象/, '纯待接取轮应提示仅同步写入任务列表时新建');
   assert.match(updIntent, /古井失踪案｜笔记键:`q_m0`（仅本轮接取时新建，首条用c1）/, '待接取对象应标明仅本轮接取时新建');
   assert.doesNotMatch(updIntent, antiArchaicRe, '纯待接取轮不得含反回潮词与内部黑话');
 
@@ -9143,8 +9146,24 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
     },
   };
   const updMixed = renderEjs(mixedNotesStat, { source: updTpl });
-  assert.match(updMixed, /首轮例外：未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各最多新建 3 条初始线索或实情备忘（从 `c1` 起顺延并入同一 `insert` 对象；未接取项不写）/, '混合轮应同时覆盖未建笔记已接取与待接取任务');
+  assert.match(updMixed, /未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）/, '混合轮应同时覆盖未建笔记已接取与待接取任务并统一限最多 2 条');
   assert.doesNotMatch(updMixed, antiArchaicRe, '混合轮不得含反回潮词与内部黑话');
+
+  // 已有笔记的已接取任务 + 待接取空桶：分支 3 必须明确主语「待接取项」
+  const mixedExistingNotesStat = {
+    ...mixedNotesStat,
+    事件: {
+      任务情报板: {
+        ...mixedNotesStat.事件.任务情报板,
+        笔记: {
+          q_mine: { c1: { 来源: '矿工老李', 标签: '矿道渗水', 状态: '备忘', 内容: '老李说矿道深处昨晚开始往外渗冷水。' } },
+        },
+      },
+    },
+  };
+  const updMixedExisting = renderEjs(mixedExistingNotesStat, { source: updTpl });
+  assert.match(updMixedExisting, /待接取项仅当本轮同步接取并写入 `\/任务列表` 时新建笔记，从 `c1` 起顺延并入同一 `insert` 对象/, '已有笔记叠加待接取项时必须明确主语为待接取项');
+  assert.doesNotMatch(updMixedExisting, antiArchaicRe, '混合已有笔记轮不得含反回潮词');
 });
 
 test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁剪、跨端哈希对齐、跨 realm 写入与冒泡保护', async () => {
@@ -9355,10 +9374,10 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   };
   const plotIdle = renderEjs(idleStat, { source: plotTpl });
   const updIdle = renderEjs(idleStat, { source: updTpl });
-  assert.match(plotIdle, /正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话/);
+  assert.match(plotIdle, /正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
   assert.match(updIdle, /明确应承、谈妥条件，或已在正文中针对板上目标实质投入行动/);
   assert.match(updIdle, /保持未接取、不写入 `\/任务列表`/);
-  assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名或机制规则原话/);
+  assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制规则原话，以及未查实的作案定性或未出现的特定证据形态/);
   assert.match(updIdle, /默认保持未接取（未达上方「接取」条件时不写入 `\/任务列表`）/);
   assert.match(updIdle, /补全基础字段与 `预期收益`（标题按单个可见表象命名，与摘要都不泄露真相）/);
   assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
@@ -10507,4 +10526,182 @@ test('生长式行动笔记、委托筹备公费常识、资源调度重塑与�
   for (const k of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']) {
     assert.ok(trimmedBucket[k], `核心 [已核实] ${k} 绝不可被淘汰`);
   }
+});
+
+test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const baseStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-12日-09:40' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: 'windmill_town',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-3月-12日',
+        列表: [
+          {
+            id: 'main_windmill_02',
+            类别: '本地主线',
+            等级: 'D',
+            标题: '酒馆地下室的漏水阀',
+            方式: '调查',
+            引导: '风味酒馆后巷杂货商抱怨地窖麦酒发酸。',
+            摘要: '冷泉引水渠水量忽大忽小，新酿黑麦酒接连发酸。',
+            真相: '【骗局反制】[真伪查证] 冰窖新合伙人趁夜加装抽水铜管并掺入井水。',
+            预期收益: ['试纸 ×2', '麦芽糖 ×3', '450Z 帝冕币'],
+          },
+          {
+            id: 'side_windmill_01',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '采集晨露白屈菜',
+            方式: '委托',
+            摘要: '炼金铺收购清晨新鲜白屈菜。',
+            预期收益: ['400Z 帝冕币', '九折券 ×1'],
+          },
+          {
+            id: 'side_windmill_02',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '林务哨站的野猪驱赶',
+            方式: '悬赏',
+            摘要: '清理赤叶林带南缘游荡的野猪。',
+            预期收益: ['500Z 帝冕币', '肉干面包券 ×1'],
+          },
+          {
+            id: 'main_windmill_01',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '麦仓夜盗与焦痕',
+            方式: '委托',
+            摘要: '西郊备用麦仓夜间频频丢粮。',
+            真相: '【多方竞速】误食矿渣的巨獾夜间钻管偷吃。',
+            预期收益: ['行囊挂件 ×1', '兽皮料 ×2', '2000Z 帝冕币'],
+          },
+          {
+            id: 'plot_windmill_01',
+            类别: '剧情任务',
+            等级: 'C',
+            标题: '焦黑的封蜡麦车',
+            方式: '委托',
+            摘要: '补发车队八日内送往金谷城哨站。',
+            真相: '【护送破局】赤红封蜡箱内实为未登记不稳定火油结晶。',
+            预期收益: ['护身饰品 ×1', '素材 ×2', '草药包 ×1', '1500Z 帝冕币', '通行凭证 ×1', '商会人情 ×1'],
+          },
+        ],
+      },
+    },
+  };
+
+  // 1) 日常闲逛（未提及任务）严格 +0 Token：plot / all / update 均不注入单轮步幅或幕后真相锚点
+  const idlePlot = renderEjs(baseStat, { source: plotTpl });
+  const idleAll = renderEjs(baseStat, { source: ejsSource });
+  const idleUpd = renderEjs(baseStat, { source: updTpl });
+  for (const out of [idlePlot, idleAll, idleUpd]) {
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+  }
+
+  // 2) 纯支线活跃（含叠加【事件链】与 qa_event_hooks）且无主线/剧情时严格 +0 Token
+  const sideStat = {
+    ...baseStat,
+    任务列表: {
+      采集晨露白屈菜: { 状态: '进行中', 进展: '刚出东门' },
+      铁钟密谈: { 状态: '进行中', 进展: '已约定夜探' },
+    },
+    事件: {
+      任务情报板: {
+        ...baseStat.事件.任务情报板,
+        列表: [
+          ...baseStat.事件.任务情报板.列表,
+          { id: 'ec_bell', 类别: '剧情任务', 等级: 'B', 标题: '【事件链】铁钟密谈', 方式: '委托', 摘要: '钟楼密会', 预期收益: [] },
+        ],
+      },
+    },
+  };
+  const sideHooks = { bell_arc: { title: '铁钟密谈', stage: '初遇', active: true } };
+  const sidePlot = renderEjs(sideStat, { source: plotTpl, eventHooks: sideHooks });
+  const sideAll = renderEjs(sideStat, { source: ejsSource, eventHooks: sideHooks });
+  for (const out of [sidePlot, sideAll]) {
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+  }
+
+  // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入单轮步幅、轻锚点与防代演精明规则，update 不重复输出
+  const mentionedChat = [{ is_user: true, mes: '艾登查看了酒馆地下室的漏水阀线索，动身前往风味酒馆后巷看看情况。' }];
+  const mentionPlot = renderEjs(baseStat, { source: plotTpl, chat: mentionedChat, lastUserMessageId: 0 });
+  const mentionAll = renderEjs(baseStat, { source: ejsSource, chat: mentionedChat, lastUserMessageId: 0 });
+  const mentionUpd = renderEjs(baseStat, { source: updTpl, chat: mentionedChat, lastUserMessageId: 0 });
+
+  for (const out of [mentionPlot, mentionAll]) {
+    assert.match(out, /单轮步幅:/);
+    assert.match(out, /没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证/);
+    assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
+    assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
+    assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
+    assert.match(out, /\[真伪查证\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 追问、查证或求助旁人核验/);
+  }
+  assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
+  assert.match(mentionUpd, /以及未查实的作案定性或未出现的特定证据形态/);
+  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(mentionAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅作演绎/, '变量更新条不得重复注入单轮步幅与锚点');
+
+  // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活单轮步幅、波折节拍与委托权责
+  const relocateStoryMentionStat = {
+    ...baseStat,
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-3月-14日-10:00' },
+  };
+  const storyMentionChat = [{ is_user: true, mes: '我在暮林城门口问了问焦黑的封蜡麦车那批货的去向。' }];
+  const relPlot = renderEjs(relocateStoryMentionStat, { source: plotTpl, chat: storyMentionChat, lastUserMessageId: 0 });
+  const relAll = renderEjs(relocateStoryMentionStat, { source: ejsSource, chat: storyMentionChat, lastUserMessageId: 0 });
+  for (const out of [relPlot, relAll]) {
+    assert.match(out, /单轮步幅:/, 'relocate 提及保留剧情任务时必须激活单轮步幅');
+    assert.match(out, /波折节拍:/, 'relocate 提及保留剧情任务时必须激活波折节拍');
+    assert.match(out, /委托权责:/, 'relocate 提及保留剧情任务时必须激活委托权责');
+  }
+  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(relAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+
+  // 4) 验证其余修改的骨架与微词条（阵营调停、契约追索、护送破局、防线共建、派系制衡、契约漏洞）
+  const multiComboStat = {
+    ...baseStat,
+    任务列表: {
+      三镇契约与押运纠纷: { 状态: '进行中' },
+      抵押账目与哨墙防线: { 状态: '进行中' },
+    },
+    事件: {
+      任务情报板: {
+        ...baseStat.事件.任务情报板,
+        列表: [
+          {
+            id: 'q_s1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '三镇契约与押运纠纷',
+            方式: '周旋',
+            真相: '【阵营调停】【护送破局】[契约漏洞][派系制衡] 各方互相牵制。',
+            预期收益: ['1', '2', '3', '4', '5', '6'],
+          },
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '抵押账目与哨墙防线',
+            方式: '调查',
+            真相: '【契约追索】【防线共建】需要追回抵押线索并守住防线。',
+            预期收益: ['1', '2', '3'],
+          },
+        ],
+      },
+    },
+  };
+  const multiPlot = renderEjs(multiComboStat, { source: plotTpl });
+  assert.match(multiPlot, /【阵营调停】初段先说明委托方公开诉求/);
+  assert.match(multiPlot, /【护送破局】[\s\S]*进入途中行进节点时再遭遇截击或接应变故/);
+  assert.match(multiPlot, /【契约追索】接取时提供争议条款原文、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
+  assert.match(multiPlot, /【防线共建】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
+  assert.match(multiPlot, /\[派系制衡\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
+  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不替 <user> 当场点破，后续由 <user> 自行核对、追问或求助旁人查验/);
+  assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底/);
 });
