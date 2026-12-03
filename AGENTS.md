@@ -18,4 +18,4 @@
   - **版本号约定**：**更新了世界书**时升次版本（MINOR，如 `v2.0.3` → `v2.1.0`，`SCRIPT_VERSION` / `WORLDBOOK_VERSION` / [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 同步更新）；**仅更新前端**（未改世界书）时升修订号（PATCH，如 `v2.0.3` → `v2.0.4`，`WORLDBOOK_VERSION` 保持不变）。
   - 日常开发不直接手工修补构建生成物及 [任务助手-世界书.ejs](任务助手-世界书.ejs) 整编产物，修改 `worldbook/` 或 `src/` 后通过 `node build.mjs` 同步拼装构建并通过单元测试确认逻辑与一致性正确。
 - **世界书交付命名约定**：`build.mjs` 会按当前 `WORLDBOOK_VERSION` 动态生成 `命定任务助手世界书v*.json`（如 `命定任务助手世界书v3.2.0.json`），并在生成前自动清理旧版 `⭐导入这个-命定任务助手世界书.json` 及历史 `命定任务助手世界书v*.json`；每次发版同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与本文档。
-- **日志与提交**：重要功能、规则调整或问题修复按 [更新日志模版](docs/changelog-template.md) 同步记录到 [CHANGELOG.md](CHANGELOG.md)；Git 提交信息默认使用中文，阶段性修改验证通过后默认提交并推送至 `main`（不自动打 Tag）。
+- **日志与提交**：重要功能、规则调整或问题修复按 [更新日志模版](docs/changelog-template.md) 同步记录到 [CHANGELOG.md](CHANGELOG.md)；对外撰写玩家向版本更新公告（含标准公告与 QQ 群小公告双风格）时，同步遵循 [更新日志模版](docs/changelog-template.md) 中的对外公告格式约定。Git 提交信息默认使用中文，阶段性修改验证通过后默认提交并推送至 `main`（不自动打 Tag）。
