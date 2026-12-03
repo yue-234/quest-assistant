@@ -82,6 +82,7 @@ const ui = {
   questCategory: '全部',
   selectedQuestKey: '',
   mobileExpandedQuestKey: '',
+  pendingOpenTarget: null,
   questSubTab: {},
   noteSel: [],
   noteSelQuestKey: '',
@@ -848,7 +849,7 @@ async function handleNoteCopyAction() {
 }
 
 /** 按优先级筛选任务卡片左上角标签（最多 5 枚；已接取「进行中」已挪至右上角专属角标，笔记优先级高于已锁定 ★ 防截断未读红点）。 */
-function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0) {
+function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0, { onOpenNotes = null } = {}) {
   const badges = [el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category)];
   if (item.isEventChain) badges.push(el('span', 'qh-qbadge qh-qbadge--chain', '事件链'));
   if (item.rank && item.rank !== '事件链') {
@@ -858,19 +859,35 @@ function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0) {
   const dlInfo = formatQuestDeadline(item);
   if (dlInfo) badges.push(el('span', `qh-qbadge qh-qbadge--deadline is-${dlInfo.urgency}`, dlInfo.badgeText));
   if (item.noteCount > 0) {
-    badges.push(
-      el('span', 'qh-qbadge qh-qbadge--notes', [
-        `笔记 ${item.noteCount}`,
-        unreadNoteCnt > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': '未读笔记' }) : null,
-      ]),
-    );
+    const noteChildren = [
+      `笔记 ${item.noteCount}`,
+      unreadNoteCnt > 0 ? el('span', 'qh-note-unread-dot', null, { 'aria-label': '未读笔记' }) : null,
+    ];
+    if (typeof onOpenNotes === 'function') {
+      badges.push(
+        el(
+          'button',
+          'qh-qbadge qh-qbadge--notes is-clickable',
+          noteChildren,
+          { type: 'button', title: '点击直接打开本任务的行动笔记' },
+          {
+            click: (ev) => {
+              ev.stopPropagation();
+              onOpenNotes(item);
+            },
+          },
+        ),
+      );
+    } else {
+      badges.push(el('span', 'qh-qbadge qh-qbadge--notes', noteChildren));
+    }
   }
   if (item.intent && !item.accepted) badges.push(el('span', 'qh-qbadge qh-qbadge--intent', '★'));
   return badges.slice(0, 5);
 }
 
 /** 渲染选中任务的完整卷宗内容（PC 右页与手机独立二级详情页共用）。 */
-function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, onSubTabChange = null } = {}) {
+function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, onSubTabChange = null, onBackToList = null } = {}) {
   const catCls = questCatClass(item.category);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
   const qKey = questKeyOf(item);
@@ -1166,15 +1183,29 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
   const backDetailBtn = el(
     'button',
     'qh-btn qh-btn--sm qh-btn--paper qh-notes-back-btn',
-    '← 返回委托详情',
+    compact && typeof onBackToList === 'function' ? '委托详情' : '← 返回委托详情',
     { type: 'button', 'data-dossier-tab': 'detail' },
   );
 
+  const notesHeadChildren = compact && typeof onBackToList === 'function'
+    ? [
+        el(
+          'button',
+          'qh-mobile-back-btn qh-notes-list-btn',
+          '← 列表',
+          { type: 'button', title: '直接返回委托列表' },
+          { click: () => onBackToList() },
+        ),
+        el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+        backDetailBtn,
+      ]
+    : [
+        backDetailBtn,
+        el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+      ];
+
   const notesPane = el('div', 'qh-dossier-pane qh-dossier-pane--notes', [
-    el('div', 'qh-notes-board-head', [
-      backDetailBtn,
-      el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
-    ]),
+    el('div', 'qh-notes-board-head', notesHeadChildren),
     el('div', 'qh-notes-scroll', [
       !inPocket ? el('h3', 'qh-quest-title qh-notes-quest-title', item.displayTitle || item.title) : null,
       notesPaneContent,
@@ -1212,6 +1243,37 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
 
 /** 渲染「委托板」视图（PC 双页手记 / Mobile 随身便签本）。 */
 function renderBoardView(state, qb, { regionDisplay, compact }) {
+  // 处理来自外部悬浮导航条/线索气泡的直达定位请求
+  if (ui.pendingOpenTarget) {
+    const target = ui.pendingOpenTarget;
+    ui.pendingOpenTarget = null;
+    const tQKey = String(target.questKey || '').trim();
+    const tNKey = String(target.notesKey || '').trim();
+    let matched = null;
+    if (tQKey) {
+      matched = qb.items.find((it) => questKeyOf(it) === tQKey) || null;
+    }
+    if (!matched && tNKey) {
+      matched = qb.items.find(
+        (it) => (it.notesKey && it.notesKey === tNKey) || (it.stableNoteId && it.stableNoteId === tNKey),
+      ) || null;
+    }
+    if (!matched && target.subTab === 'notes') {
+      matched = qb.items.find((it) => it.noteCount > 0) || null;
+    }
+    if (matched) {
+      const mKey = questKeyOf(matched);
+      ui.questCategory = '全部';
+      ui.selectedQuestKey = mKey;
+      ui.mobileExpandedQuestKey = compact ? mKey : '';
+      if (target.subTab === 'notes' && matched.noteCount > 0) {
+        ui.questSubTab[mKey] = 'notes';
+      } else if (target.subTab === 'detail') {
+        ui.questSubTab[mKey] = 'detail';
+      }
+    }
+  }
+
   const activeCategory = ['全部', '剧情任务', '本地主线', '支线任务'].includes(ui.questCategory)
     ? ui.questCategory
     : '全部';
@@ -1381,11 +1443,18 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       ]);
       detailBar.hidden = mobileInNotes;
       const detailScroll = el('div', 'qh-mobile-scroll qh-mobile-detail-scroll' + (mobileInNotes ? ' is-notes-mode' : ''));
+      const exitMobileDetail = () => {
+        ui.mobileExpandedQuestKey = '';
+        ui.questSubTab[mobileQKey] = 'detail';
+        ui.confirmDeleteNote = '';
+        render({ resetScroll: true });
+      };
       detailScroll.append(
         renderQuestDossier(mobileDetailItem, {
           inPocket: false,
           compact: true,
           stickyBar: mobileStickyBar,
+          onBackToList: exitMobileDetail,
           onSubTabChange: (nextTab) => {
             const isNotes = nextTab === 'notes';
             detailBar.hidden = isNotes;
@@ -1452,7 +1521,15 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           'qh-pocket-card-head',
           [
             el('div', 'qh-pocket-head-top', [
-              el('div', 'qh-index-tags', buildCardPriorityBadges(item, catCls, unreadNoteCnt)),
+              el('div', 'qh-index-tags', buildCardPriorityBadges(item, catCls, unreadNoteCnt, {
+                onOpenNotes: () => {
+                  ui.mobileExpandedQuestKey = key;
+                  ui.selectedQuestKey = key;
+                  ui.questSubTab[key] = 'notes';
+                  ui.confirmDeleteNote = '';
+                  render({ resetScroll: true });
+                },
+              })),
               rightOps,
             ]),
             el('h3', 'qh-quest-title', item.displayTitle || item.title),
@@ -1548,6 +1625,19 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     mountRightPage(targetItem, { resetScroll: true });
   };
 
+  const openPcQuestNotes = (targetItem) => {
+    const nextKey = questKeyOf(targetItem);
+    if (!nextKey) return;
+    ui.questSubTab[nextKey] = 'notes';
+    if (ui.selectedQuestKey === nextKey) {
+      cancelOpen();
+      ui.confirmDeleteNote = '';
+      mountRightPage(targetItem, { resetScroll: true });
+      return;
+    }
+    selectPcQuest(targetItem);
+  };
+
   if (filtered.length === 0) {
     indexList.append(buildEmptyQuestNote());
   } else {
@@ -1580,7 +1670,9 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       rowEntries.push({ key, row });
 
       const rowTop = el('div', 'qh-index-top', [
-        el('div', 'qh-index-tags', buildCardPriorityBadges(item, catCls, unreadNoteCnt)),
+        el('div', 'qh-index-tags', buildCardPriorityBadges(item, catCls, unreadNoteCnt, {
+          onOpenNotes: () => openPcQuestNotes(item),
+        })),
       ]);
 
       // 已接取任务不显示 ☆ / ✕，改显示高辨识度青金「进行中」角标；未接取保留快捷锁定与忽略按钮
@@ -2122,10 +2214,10 @@ function renderSettingsView({ compact }) {
         'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.FAB ? ' is-active' : ''),
         [
           el('div', 'qh-setting-choice-top', [
-            el('span', 'qh-setting-choice-name', '牛皮手记悬浮本'),
+            el('span', 'qh-setting-choice-name', '牛皮手记悬浮入口'),
             el('span', 'qh-setting-choice-badge', '默认'),
           ]),
-          el('div', 'qh-setting-choice-desc', '在屏幕边缘显示可拖动的微缩牛皮手记图标'),
+          el('div', 'qh-setting-choice-desc', '在屏幕边缘显示可拖动的微缩手记，有线索时展开单行快跳条并支持折叠与轻量气泡提醒'),
         ],
         {
           type: 'button',
@@ -2934,7 +3026,7 @@ function shouldAnimateMotion() {
 }
 
 app = {
-  open() {
+  open(openOpts = {}) {
     if (!root) {
       try {
         mount();
@@ -2950,6 +3042,7 @@ app = {
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
     ui.mobileExpandedQuestKey = '';
+    ui.pendingOpenTarget = null;
     ui.mobileLoreView = 'overview';
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
@@ -2957,6 +3050,21 @@ app = {
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.verDraftText = null;
+    if (openOpts && typeof openOpts === 'object') {
+      const reqTab = typeof openOpts.tab === 'string' ? openOpts.tab : '';
+      const hasQuestJump = Boolean(openOpts.questKey || openOpts.notesKey || openOpts.subTab === 'notes');
+      if (hasQuestJump) {
+        ui.activeTab = 'board';
+        ui.questCategory = '全部';
+        ui.pendingOpenTarget = {
+          questKey: String(openOpts.questKey || '').trim(),
+          notesKey: String(openOpts.notesKey || '').trim(),
+          subTab: openOpts.subTab === 'notes' ? 'notes' : (openOpts.subTab === 'detail' ? 'detail' : ''),
+        };
+      } else if (reqTab && TABS.some((t) => t.id === reqTab)) {
+        ui.activeTab = reqTab;
+      }
+    }
     if (ui.activeTab === 'settings') {
       ui.activeTab = ui.prevTab || 'board';
     }
@@ -3078,6 +3186,7 @@ app = {
     ui.questCategory = '全部';
     ui.selectedQuestKey = '';
     ui.mobileExpandedQuestKey = '';
+    ui.pendingOpenTarget = null;
     ui.questSubTab = {};
     ui.noteSel = [];
     ui.noteSelQuestKey = '';

@@ -23,7 +23,7 @@ import { mountWand } from './wand.js';
 import { ENTRY_MODES, normalizeEntryMode, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
-import { countAllUnreadNotes, readNotesSeen } from './notesSeen.js';
+import { buildNotesSnapshot, diffNotesSnapshots } from './notesSeen.js';
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
@@ -89,6 +89,9 @@ export function start() {
   let stopped = false;
   let panelOpened = false;
   let lastUnread = false;
+  let lastClueQuests = [];
+  let lastNotesSnapshot = null;
+  let lastNotesChatId = '';
   let entryMode = readEntryMode(host.readStorage);
   let motionEnabled = readMotionEnabled(host.readStorage);
   let themePref = readThemePref(host.readStorage);
@@ -208,7 +211,7 @@ export function start() {
     }
   };
 
-  const open = async () => {
+  const open = async (openOpts = null) => {
     const mySeq = ++openSeq;
     const el = ensureFrame();
     if (!el) {
@@ -258,7 +261,7 @@ export function start() {
       } catch {
         /* 忽略 */
       }
-      panel.open();
+      panel.open(openOpts || undefined);
     } catch (error) {
       if (!stopped && frame === el && !panelOpened) {
         el.remove();
@@ -337,11 +340,19 @@ export function start() {
     entryMode = normalizeEntryMode(mode);
     entryControl = entryMode === ENTRY_MODES.WAND
       ? mountWand(doc, win, { onOpen: () => void open() })
-      : mountFab(doc, win, { onOpen: () => void open() });
+      : mountFab(doc, win, {
+          onOpen: () => void open(),
+          onOpenNotes: (target) => {
+            const questKey = typeof target === 'string' ? target : String(target?.questKey || '').trim();
+            const notesKey = typeof target === 'object' && target ? String(target.notesKey || '').trim() : '';
+            void open({ tab: 'board', questKey, notesKey, subTab: 'notes' });
+          },
+        });
     entryControl.setHidden(panelOpened);
     entryControl.setUnread(lastUnread);
     entryControl.setMotionEnabled?.(motionEnabled);
     entryControl.setTheme?.(resolvedTheme());
+    entryControl.setClueQuests?.(lastClueQuests);
     return entryMode;
   };
 
@@ -355,12 +366,33 @@ export function start() {
     return cid ? `${DIARY_SEEN_KEY}:${cid}` : DIARY_SEEN_KEY;
   };
 
+  const buildClueQuestsList = (items = []) => {
+    if (!Array.isArray(items) || !items.length) return [];
+    const list = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (!it || !Array.isArray(it.notes) || it.notes.length === 0) continue;
+      list.push({
+        questKey: String(it.id || it.title || '').trim(),
+        notesKey: String(it.notesKey || it.stableNoteId || it.id || '').trim(),
+        title: String(it.displayTitle || it.title || '').trim() || '未命名委托',
+        noteCount: it.notes.length,
+        accepted: !!(it.accepted || it.fromFormalOnly),
+        order: i,
+      });
+    }
+    list.sort((a, b) => Number(b.accepted) - Number(a.accepted) || a.order - b.order);
+    return list;
+  };
+
   const syncEntryUnread = (statOverride) => {
     try {
       const stat = statOverride || host.readStat();
       if (!stat || typeof stat !== 'object') {
         lastUnread = false;
+        lastClueQuests = [];
         entryControl?.setUnread(false);
+        entryControl?.setClueQuests?.([]);
         return;
       }
       const chat = readHostChat();
@@ -380,13 +412,45 @@ export function start() {
       const diarySig = qb ? (qb.diarySignature || '') : '';
       const seenDiary = host.readStorage(seenDiaryKey());
       const diaryUnread = !!(diarySig && diarySig !== seenDiary);
-      const seenNotes = readNotesSeen(host.readStorage, host.readChatId());
-      const notesUnread = !!(qb && countAllUnreadNotes(seenNotes, qb.items) > 0);
-      lastUnread = progressUnread || receiptUnread || diaryUnread || notesUnread;
+      // 线索提醒改由数秒自动淡出的轻量气泡承担，不再点亮外部常驻红点
+      lastUnread = progressUnread || receiptUnread || diaryUnread;
       entryControl?.setUnread(lastUnread);
+
+      const items = Array.isArray(qb?.items) ? qb.items : [];
+      const curChatId = String(host.readChatId?.() || '');
+      const nextSnapshot = buildNotesSnapshot(items);
+      const clueQuests = buildClueQuestsList(items);
+      lastClueQuests = clueQuests;
+
+      if (lastNotesSnapshot === null || curChatId !== lastNotesChatId) {
+        lastNotesChatId = curChatId;
+        lastNotesSnapshot = nextSnapshot;
+        entryControl?.setClueQuests?.(clueQuests);
+        return;
+      }
+
+      const diff = diffNotesSnapshots(lastNotesSnapshot, nextSnapshot);
+      lastNotesSnapshot = nextSnapshot;
+      if (diff.hasChange) {
+        entryControl?.setClueQuests?.(clueQuests, {
+          preferredQuestKey: diff.primaryQuestKey,
+          preferredNotesKey: diff.primaryNotesKey,
+        });
+        if (!panelOpened) {
+          entryControl?.showClueBubble?.({
+            text: diff.text,
+            questKey: diff.primaryQuestKey,
+            notesKey: diff.primaryNotesKey,
+          });
+        }
+      } else {
+        entryControl?.setClueQuests?.(clueQuests);
+      }
     } catch {
       lastUnread = false;
+      lastClueQuests = [];
       entryControl?.setUnread(false);
+      entryControl?.setClueQuests?.([]);
     }
   };
 
@@ -626,6 +690,9 @@ export function start() {
     clearTimeout(bgTimer);
     clearReplySettle();
     graceRetry = 0;
+    lastNotesSnapshot = null;
+    lastNotesChatId = '';
+    entryControl?.clearClueBubble?.();
     try {
       frame?.contentWindow?.questHelperPanel?.resetForChatChange?.();
     } catch {

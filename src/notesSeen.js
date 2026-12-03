@@ -176,3 +176,96 @@ export function markQuestNotesSeen(readStorage, writeStorage, chatId, questKey, 
   }
   return { changed, seenMap: nextMap };
 }
+
+/**
+ * 构建当前任务板行动笔记的内存快照，供运行时做回合间精确差分（识别“新增线索”与“已有线索更新”）。
+ * 按稳定 notesKey 索引，同时保留 questKey（item.id || item.title）用于点击气泡直达定位。
+ */
+export function buildNotesSnapshot(items = []) {
+  const snapshot = Object.create(null);
+  if (!Array.isArray(items) || !items.length) return snapshot;
+  for (let i = 0; i < items.length; i += 1) {
+    const it = items[i];
+    if (!it || !Array.isArray(it.notes) || !it.notes.length) continue;
+    const notesKey = safeStr(it.notesKey || it.stableNoteId || it.id).trim();
+    if (!notesKey || UNSAFE_KEYS.has(notesKey)) continue;
+    const questKey = safeStr(it.id || it.title).trim();
+    const title = safeStr(it.displayTitle || it.title).trim();
+    const notes = Object.create(null);
+    let count = 0;
+    for (let j = 0; j < it.notes.length; j += 1) {
+      const note = it.notes[j];
+      const nKey = safeStr(note?.key ?? note?.noteKey).trim();
+      if (!nKey || UNSAFE_KEYS.has(nKey)) continue;
+      notes[nKey] = noteFingerprint(note);
+      count += 1;
+    }
+    if (count > 0) {
+      snapshot[notesKey] = { notesKey, questKey, title, notes };
+    }
+  }
+  return snapshot;
+}
+
+/**
+ * 比较前后两份行动笔记快照，返回本次新增与更新条数、受影响任务列表及精简提示气泡文案。
+ * 删除线索不会触发新增或更新提示。
+ */
+export function diffNotesSnapshots(prevSnapshot, nextSnapshot) {
+  const prev = prevSnapshot && typeof prevSnapshot === 'object' ? prevSnapshot : Object.create(null);
+  const next = nextSnapshot && typeof nextSnapshot === 'object' ? nextSnapshot : Object.create(null);
+  let added = 0;
+  let updated = 0;
+  const changedQuests = [];
+
+  for (const [notesKey, nextBucket] of Object.entries(next)) {
+    if (!notesKey || UNSAFE_KEYS.has(notesKey)) continue;
+    const nextNotes = nextBucket?.notes;
+    if (!nextNotes || typeof nextNotes !== 'object') continue;
+    const prevNotes = prev[notesKey]?.notes || Object.create(null);
+    let qAdded = 0;
+    let qUpdated = 0;
+    for (const [nKey, nextFp] of Object.entries(nextNotes)) {
+      if (!nKey || UNSAFE_KEYS.has(nKey) || !nextFp) continue;
+      const prevFp = prevNotes[nKey];
+      if (!prevFp) {
+        qAdded += 1;
+      } else if (prevFp !== nextFp) {
+        qUpdated += 1;
+      }
+    }
+    if (qAdded > 0 || qUpdated > 0) {
+      added += qAdded;
+      updated += qUpdated;
+      changedQuests.push({
+        notesKey,
+        questKey: safeStr(nextBucket.questKey).trim(),
+        title: safeStr(nextBucket.title).trim(),
+        added: qAdded,
+        updated: qUpdated,
+      });
+    }
+  }
+
+  changedQuests.sort((a, b) => (b.added + b.updated) - (a.added + a.updated) || b.added - a.added);
+
+  let text = '';
+  if (added > 0 && updated > 0) {
+    text = `获得 ${added} 条线索 · ${updated} 条已更新`;
+  } else if (added > 0) {
+    text = `获得 ${added} 条线索`;
+  } else if (updated > 0) {
+    text = `${updated} 条线索已更新`;
+  }
+
+  const primary = changedQuests[0] || null;
+  return {
+    added,
+    updated,
+    hasChange: added > 0 || updated > 0,
+    text,
+    primaryQuestKey: primary ? primary.questKey : '',
+    primaryNotesKey: primary ? primary.notesKey : '',
+    changedQuests,
+  };
+}

@@ -119,6 +119,8 @@ import {
   countUnreadNotes,
   countAllUnreadNotes,
   markQuestNotesSeen,
+  buildNotesSnapshot,
+  diffNotesSnapshots,
 } from './src/notesSeen.js';
 import {
   REWARD_DISPLAY_KEY,
@@ -2897,6 +2899,21 @@ function createMiniDom() {
       parentElement: null,
       style: {},
       textContent: '',
+      _innerHTML: '',
+      set innerHTML(v) {
+        this._innerHTML = String(v ?? '');
+      },
+      get innerHTML() {
+        if (this._innerHTML) return this._innerHTML;
+        if (!this.children.length) return this.textContent || '';
+        return this.children
+          .map((c) => {
+            const cls = c.className ? ` class="${c.className}"` : '';
+            const tagLower = String(c.tagName || 'div').toLowerCase();
+            return `<${tagLower}${cls}>${c.innerHTML}</${tagLower}>`;
+          })
+          .join('');
+      },
       set id(v) {
         if (this._id && byId.get(this._id) === this) byId.delete(this._id);
         this._id = String(v || '');
@@ -2924,6 +2941,9 @@ function createMiniDom() {
       },
       getAttribute(k) {
         return this._attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        this._attrs.delete(k);
       },
       append(...nodes) {
         for (const n of nodes) {
@@ -9823,4 +9843,218 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与一步直达行动笔记', async () => {
+  // 1) buildNotesSnapshot & diffNotesSnapshots：新增 / 更新 / 混合 / 删除不误报
+  const snap0 = buildNotesSnapshot([]);
+  assert.deepEqual(snap0, Object.create(null));
+
+  const itemA1 = {
+    id: 'q_harbor',
+    notesKey: 'q_harbor',
+    displayTitle: '旧港失踪案',
+    notes: [{ key: 'c1', tag: '码头脚印', status: '待核实', content: '深夜有拖行痕迹' }],
+  };
+  const snap1 = buildNotesSnapshot([itemA1]);
+  const diffAdd1 = diffNotesSnapshots(snap0, snap1);
+  assert.equal(diffAdd1.hasChange, true);
+  assert.equal(diffAdd1.added, 1);
+  assert.equal(diffAdd1.updated, 0);
+  assert.equal(diffAdd1.text, '获得 1 条线索');
+  assert.equal(diffAdd1.primaryQuestKey, 'q_harbor');
+  assert.equal(diffAdd1.primaryNotesKey, 'q_harbor');
+
+  const itemA2 = {
+    id: 'q_harbor',
+    notesKey: 'q_harbor',
+    displayTitle: '旧港失踪案',
+    notes: [
+      { key: 'c1', tag: '码头脚印', status: '已核实', content: '确认是运盐推车所留' },
+      { key: 'c2', tag: '盐仓钥匙', status: '待准备', content: '需向仓管借取备用钥匙' },
+    ],
+  };
+  const itemB1 = {
+    id: 'q_tower',
+    notesKey: 'q_tower',
+    displayTitle: '旧灯塔传闻',
+    notes: [{ key: 'c1', tag: '潮汐表', status: '待核实', content: '退潮可进暗门' }],
+  };
+  const snap2 = buildNotesSnapshot([itemA2, itemB1]);
+  const diffMix = diffNotesSnapshots(snap1, snap2);
+  assert.equal(diffMix.added, 2);
+  assert.equal(diffMix.updated, 1);
+  assert.equal(diffMix.text, '获得 2 条线索 · 1 条已更新');
+  assert.equal(diffMix.primaryQuestKey, 'q_harbor', '变化数最多的任务应成为直达主目标');
+
+  const itemA3 = {
+    id: 'q_harbor',
+    notesKey: 'q_harbor',
+    displayTitle: '旧港失踪案',
+    notes: [{ key: 'c1', tag: '码头脚印', status: '已核实', content: '确认是运盐推车所留' }],
+  };
+  const diffDeleteOnly = diffNotesSnapshots(snap2, buildNotesSnapshot([itemA3, itemB1]));
+  assert.equal(diffDeleteOnly.hasChange, false, '删除线索不得触发新增或更新气泡');
+  assert.equal(diffDeleteOnly.text, '');
+
+  const itemA4 = {
+    id: 'q_harbor',
+    notesKey: 'q_harbor',
+    displayTitle: '旧港失踪案',
+    notes: [{ key: 'c1', tag: '码头脚印', status: '已推翻', content: '其实是伪造痕迹' }],
+  };
+  const diffUpdateOnly = diffNotesSnapshots(buildNotesSnapshot([itemA3]), buildNotesSnapshot([itemA4]));
+  assert.equal(diffUpdateOnly.added, 0);
+  assert.equal(diffUpdateOnly.updated, 1);
+  assert.equal(diffUpdateOnly.text, '1 条线索已更新');
+
+  // 2) mountFab：书本态 ↔ 单行快捷导航条、切换任务、直达线索、折叠持久化与数秒淡出气泡
+  const mem = new Map();
+  const doc = createMiniDom();
+  doc.hidden = false;
+  const winListeners = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    localStorage: {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+    },
+    setTimeout(fn, ms) {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    addEventListener(t, fn) {
+      if (!winListeners.has(t)) winListeners.set(t, []);
+      winListeners.get(t).push(fn);
+    },
+    removeEventListener(t, fn) {
+      if (!winListeners.has(t)) return;
+      winListeners.set(t, winListeners.get(t).filter((x) => x !== fn));
+    },
+  };
+
+  const findByClass = (node, cls) => {
+    if (!node) return null;
+    if (node.classList?.contains(cls)) return node;
+    for (const c of node.children || []) {
+      const hit = findByClass(c, cls);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  let openedBook = 0;
+  const openedNotes = [];
+  const fab = mountFab(doc, win, {
+    onOpen: () => { openedBook += 1; },
+    onOpenNotes: (target) => { openedNotes.push(target); },
+  });
+  const rootEl = doc.getElementById('quest-helper-fab');
+  const compactWrap = findByClass(rootEl, 'qh-fab-compact');
+  const barWrap = findByClass(rootEl, 'qh-fab-bar');
+  const expandBtn = findByClass(rootEl, 'qh-fab-expand-tab');
+  const collapseBtn = findByClass(rootEl, 'qh-fab-collapse');
+  const prevBtn = findByClass(rootEl, 'qh-fab-prev');
+  const nextBtn = findByClass(rootEl, 'qh-fab-next');
+  const clueBtn = findByClass(rootEl, 'qh-fab-clue-btn');
+  const clueTitle = findByClass(rootEl, 'qh-fab-clue-title');
+  const clueCount = findByClass(rootEl, 'qh-fab-clue-count');
+  const barBookBtn = findByClass(rootEl, 'qh-fab-bar-book');
+  const bubbleBtn = findByClass(rootEl, 'qh-fab-bubble');
+  const bubbleText = findByClass(rootEl, 'qh-fab-bubble-text');
+
+  // 无线索时保持微缩书本态，不占位
+  assert.equal(rootEl.classList.contains('is-bar-mode'), false);
+  assert.equal(barWrap.hidden, true);
+  assert.equal(expandBtn.hidden, true);
+
+  // 写入 2 个有线索任务 -> 自动展开单行快捷导航条
+  fab.setClueQuests([
+    { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, accepted: true },
+    { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 1, accepted: false },
+  ]);
+  assert.equal(rootEl.classList.contains('is-bar-mode'), true);
+  assert.equal(compactWrap.hidden, true);
+  assert.equal(barWrap.hidden, false);
+  assert.equal(clueTitle.textContent, '旧港失踪案');
+  assert.equal(clueCount.textContent, '3');
+  assert.equal(prevBtn.hidden, false);
+  assert.equal(nextBtn.hidden, false);
+
+  // 外部点 › 切换任务，点任务名一步直达该任务线索栏
+  nextBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(clueTitle.textContent, '旧灯塔传闻');
+  assert.equal(clueCount.textContent, '1');
+  clueBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.deepEqual(openedNotes, [{ questKey: 'q_tower', notesKey: 'n_tower' }]);
+
+  // 导航条左侧书本钮正常打开完整手记
+  barBookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(openedBook, 1);
+
+  // 点折叠钮缩回书本态并记住折叠偏好，同时露出内侧小展开耳标
+  collapseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(rootEl.classList.contains('is-bar-mode'), false);
+  assert.equal(compactWrap.hidden, false);
+  assert.equal(expandBtn.hidden, false);
+  assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '1');
+
+  // 书本折叠态下同样支持弹出轻量线索气泡，点击直达对应任务线索并收起气泡
+  fab.showClueBubble({ text: '获得 1 条线索', questKey: 'q_harbor', notesKey: 'n_harbor', durationMs: 3000 });
+  assert.equal(bubbleBtn.hidden, false);
+  assert.equal(bubbleBtn.classList.contains('is-visible'), true);
+  assert.equal(bubbleText.textContent, '获得 1 条线索');
+  bubbleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.deepEqual(openedNotes[1], { questKey: 'q_harbor', notesKey: 'n_harbor' });
+  assert.equal(bubbleBtn.hidden, true, '点击气泡直达后应立即收起气泡');
+
+  // 点展开耳标重新展开导航条，再测试气泡超时自动淡出
+  expandBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(rootEl.classList.contains('is-bar-mode'), true);
+  assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '0');
+  fab.showClueBubble({ text: '1 条线索已更新', questKey: 'q_tower', notesKey: 'n_tower', durationMs: 3000 });
+  assert.equal(bubbleBtn.classList.contains('is-visible'), true);
+  // 模拟第一个定时（durationMs）与第二个淡出清理定时（240ms）触发
+  for (const [id, t] of Array.from(timers.entries())) {
+    if (t.ms === 3000) {
+      timers.delete(id);
+      t.fn();
+    }
+  }
+  assert.equal(bubbleBtn.classList.contains('is-visible'), false, '超时后应进入淡出态');
+  for (const [id, t] of Array.from(timers.entries())) {
+    if (t.ms === 240) {
+      timers.delete(id);
+      t.fn();
+    }
+  }
+  assert.equal(bubbleBtn.hidden, true, '淡出结束后应彻底隐藏气泡');
+
+  // 面板打开（setHidden(true)）时立即收起正在展示的气泡；清空线索后自动退回极简小书本
+  fab.showClueBubble({ text: '获得 2 条线索', questKey: 'q_harbor', durationMs: 3000 });
+  fab.setHidden(true);
+  assert.equal(bubbleBtn.hidden, true);
+  fab.setHidden(false);
+  fab.setClueQuests([]);
+  assert.equal(rootEl.classList.contains('is-bar-mode'), false);
+  assert.equal(expandBtn.hidden, true);
+  fab.destroy();
+
+  // 3) 源码契约：runtime 线索走气泡不亮外部红点 + 切聊天重置基线；panel 支持外部直达笔记与手机单步返回
+  const runtimeSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
+  const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.doesNotMatch(runtimeSrc, /countAllUnreadNotes/, '外部红点不应再由行动笔记未读触发');
+  assert.match(runtimeSrc, /diffNotesSnapshots\(lastNotesSnapshot,\s*nextSnapshot\)/, 'runtime 应使用快照差分驱动轻量气泡');
+  assert.match(runtimeSrc, /entryControl\?\.showClueBubble\?\./, 'runtime 应在非面板展开态触发外部线索气泡');
+  assert.match(runtimeSrc, /lastNotesSnapshot\s*=\s*null;[\s\S]*?entryControl\?\.clearClueBubble\?\.\(\);/, '切聊天时应清空基线与气泡防止历史线索误弹');
+  assert.match(panelSrc, /ui\.pendingOpenTarget\s*=\s*\{/, 'panel.open 应接收外部直达目标任务参数');
+  assert.match(panelSrc, /qh-qbadge qh-qbadge--notes is-clickable/, '列表卡片笔记徽章应支持点击一步直达行动笔记');
+  assert.match(panelSrc, /'← 列表'[\s\S]*?backDetailBtn/, '手机端行动笔记页顶栏应提供单步返回列表与切换委托详情');
 });
