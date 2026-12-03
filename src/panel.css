@@ -791,6 +791,18 @@ body {
   color: var(--qh-crimson);
 }
 
+.qh-btn--danger {
+  background: var(--qh-crimson);
+  border-color: #841e15;
+  color: #fff6e8;
+}
+
+.qh-btn--danger:hover:not(:disabled) {
+  background: #87261c;
+  border-color: #6b1710;
+  color: #fffaf0;
+}
+
 .qh-link-btn {
   padding: 2px 6px;
   border: 0;
@@ -3924,6 +3936,17 @@ html[data-qh-theme="dark"] {
   color: #f39589;
 }
 
+.qh[data-theme="dark"] .qh-btn--danger {
+  background: #a53429;
+  border-color: rgba(242, 162, 148, 0.48);
+  color: #fff6e8;
+}
+
+.qh[data-theme="dark"] .qh-btn--danger:hover:not(:disabled) {
+  background: #be3d30;
+  border-color: rgba(248, 184, 172, 0.62);
+}
+
 .qh[data-theme="dark"] .qh-focus-mode.is-active,
 .qh[data-theme="dark"] .qh-quest-pill.is-active,
 .qh[data-theme="dark"] .qh-diary-sequel-stamp {
@@ -6206,7 +6229,9 @@ button.qh-qbadge--notes.is-clickable:active {
 }
 
 .qh-btn--quest-lock,
-.qh-btn--quest-ignore {
+.qh-btn--quest-ignore,
+.qh-btn--quest-ignore-confirm,
+.qh-btn--quest-ignore-cancel {
   flex: 0 0 auto;
   height: 40px;
   padding: 0 15px;
@@ -6225,7 +6250,9 @@ button.qh-qbadge--notes.is-clickable:active {
   }
 
   .qh-btn--quest-lock,
-  .qh-btn--quest-ignore {
+  .qh-btn--quest-ignore,
+  .qh-btn--quest-ignore-confirm,
+  .qh-btn--quest-ignore-cancel {
     padding: 0 10px;
     font-size: 12px;
   }

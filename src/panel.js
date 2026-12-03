@@ -89,6 +89,7 @@ const ui = {
   noteActionKind: '',
   insertedPiece: '',
   confirmDeleteNote: '',
+  confirmIgnoreQuest: '',
   notesSeenSnapshot: null,
   selectedDiaryIndex: -1,
   mobileDiaryIndexOpen: false,
@@ -422,6 +423,7 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmDeleteTrait = '';
   ui.confirmDeleteLore = '';
   ui.confirmDeleteNote = '';
+  ui.confirmIgnoreQuest = '';
   if (valid !== 'board' && ui.focusExpanded) {
     ui.focusExpanded = false;
     ui.focusDraftText = null;
@@ -856,6 +858,85 @@ async function handleNoteCopyAction() {
   }
 }
 
+function executeIgnoreQuest(item) {
+  ui.confirmIgnoreQuest = '';
+  return run(
+    '已忽略',
+    (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }),
+    { redraw: false },
+  );
+}
+
+/** 渲染未接取任务卡片右上角快捷操作（锁定 + 两步确认忽略，PC 左页与手机列表共用）。 */
+function renderCardQuickActions(item, key) {
+  const confirmToken = `card:${key}`;
+  if (ui.confirmIgnoreQuest === confirmToken) {
+    return el('div', 'qh-index-quick is-confirming', [
+      el(
+        'button',
+        'qh-trait-btn is-confirm qh-ignore-confirm-btn',
+        '确认忽略',
+        { type: 'button', title: '确认忽略并移出当前委托板' },
+        {
+          click: (ev) => {
+            ev.stopPropagation();
+            void executeIgnoreQuest(item);
+          },
+        },
+      ),
+      el(
+        'button',
+        'qh-trait-btn is-cancel qh-ignore-cancel-btn',
+        '取消',
+        { type: 'button', title: '取消忽略' },
+        {
+          click: (ev) => {
+            ev.stopPropagation();
+            ui.confirmIgnoreQuest = '';
+            render();
+          },
+        },
+      ),
+    ]);
+  }
+  return el('div', 'qh-index-quick', [
+    el(
+      'button',
+      'qh-icon-mini' + (item.intent ? ' is-on' : ''),
+      item.intent ? '★' : '☆',
+      {
+        type: 'button',
+        title: item.intent ? '取消锁定' : '锁定委托（防换区或重扫清除；限时委托到期仍会清除）',
+        'aria-label': item.intent ? '取消锁定' : '锁定委托',
+      },
+      {
+        click: (ev) => {
+          ev.stopPropagation();
+          ui.confirmIgnoreQuest = '';
+          void run(
+            item.intent ? '已取消锁定' : '已锁定任务',
+            (s) => toggleQuestIntent(s, item.id, item.title),
+            { redraw: false },
+          );
+        },
+      },
+    ),
+    el(
+      'button',
+      'qh-icon-mini is-danger',
+      '✕',
+      { type: 'button', title: '忽略该委托（需二次确认）', 'aria-label': '忽略该委托' },
+      {
+        click: (ev) => {
+          ev.stopPropagation();
+          ui.confirmIgnoreQuest = confirmToken;
+          render();
+        },
+      },
+    ),
+  ]);
+}
+
 /** 按优先级筛选任务卡片左上角标签（最多 5 枚；已接取「进行中」已挪至右上角专属角标，笔记优先级高于已锁定 ★ 防截断未读红点）。 */
 function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0, { onOpenNotes = null } = {}) {
   const badges = [el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category)];
@@ -1105,15 +1186,42 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
               },
             )
           : null,
-        el(
-          'button',
-          'qh-btn qh-btn--sm qh-btn--ghost-ink qh-btn--quest-ignore',
-          '✕ 忽略',
-          { type: 'button' },
-          {
-            click: () => run('已忽略', (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }), { redraw: false }),
-          },
-        ),
+        ...(ui.confirmIgnoreQuest === `detail:${qKey}`
+          ? [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--danger qh-btn--quest-ignore-confirm',
+                '确认忽略',
+                { type: 'button', title: '确认忽略并移出当前委托板' },
+                { click: () => { void executeIgnoreQuest(item); } },
+              ),
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--paper qh-btn--quest-ignore-cancel',
+                '取消',
+                { type: 'button', title: '取消忽略' },
+                {
+                  click: () => {
+                    ui.confirmIgnoreQuest = '';
+                    render();
+                  },
+                },
+              ),
+            ]
+          : [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--ghost-ink qh-btn--quest-ignore',
+                '✕ 忽略',
+                { type: 'button', title: '忽略该委托（需二次确认）' },
+                {
+                  click: () => {
+                    ui.confirmIgnoreQuest = `detail:${qKey}`;
+                    render();
+                  },
+                },
+              ),
+            ]),
       ]),
     );
   }
@@ -1341,6 +1449,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           click: () => {
             ui.questCategory = opt.value;
             ui.confirmDeleteTrait = '';
+            ui.confirmIgnoreQuest = '';
             render();
           },
         },
@@ -1447,6 +1556,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
               ui.mobileExpandedQuestKey = '';
               ui.questSubTab[mobileQKey] = 'detail';
               ui.confirmDeleteNote = '';
+              ui.confirmIgnoreQuest = '';
               render({ resetScroll: true });
             },
           },
@@ -1459,6 +1569,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         ui.mobileExpandedQuestKey = '';
         ui.questSubTab[mobileQKey] = 'detail';
         ui.confirmDeleteNote = '';
+        ui.confirmIgnoreQuest = '';
         render({ resetScroll: true });
       };
       detailScroll.append(
@@ -1497,36 +1608,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
 
         const rightOps = item.accepted || item.fromFormalOnly
           ? el('span', 'qh-accepted-pill', '进行中')
-          : el('div', 'qh-index-quick', [
-              el(
-                'button',
-                'qh-icon-mini' + (item.intent ? ' is-on' : ''),
-                item.intent ? '★' : '☆',
-                { type: 'button', title: item.intent ? '取消锁定' : '锁定委托', 'aria-label': item.intent ? '取消锁定' : '锁定委托' },
-                {
-                  click: (ev) => {
-                    ev.stopPropagation();
-                    void run(
-                      item.intent ? '已取消锁定' : '已锁定任务',
-                      (s) => toggleQuestIntent(s, item.id, item.title),
-                      { redraw: false },
-                    );
-                  },
-                },
-              ),
-              el(
-                'button',
-                'qh-icon-mini is-danger',
-                '✕',
-                { type: 'button', title: '忽略该委托', 'aria-label': '忽略该委托' },
-                {
-                  click: (ev) => {
-                    ev.stopPropagation();
-                    void run('已忽略', (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }), { redraw: false });
-                  },
-                },
-              ),
-            ]);
+          : renderCardQuickActions(item, key);
 
         const headerBtn = el(
           'div',
@@ -1539,6 +1621,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
                   ui.selectedQuestKey = key;
                   ui.questSubTab[key] = 'notes';
                   ui.confirmDeleteNote = '';
+                  ui.confirmIgnoreQuest = '';
                   render({ resetScroll: true });
                 },
               })),
@@ -1556,6 +1639,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
               ui.selectedQuestKey = key;
               ui.questSubTab[key] = 'detail';
               ui.confirmDeleteNote = '';
+              ui.confirmIgnoreQuest = '';
               render({ resetScroll: true });
             },
             keydown: (ev) => {
@@ -1566,6 +1650,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
                 ui.selectedQuestKey = key;
                 ui.questSubTab[key] = 'detail';
                 ui.confirmDeleteNote = '';
+                ui.confirmIgnoreQuest = '';
                 render({ resetScroll: true });
               }
             },
@@ -1629,6 +1714,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     cancelOpen();
     ui.selectedQuestKey = nextKey;
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
     for (const entry of rowEntries) {
       const active = entry.key === nextKey;
       entry.row.classList.toggle('is-selected', active);
@@ -1687,46 +1773,11 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         })),
       ]);
 
-      // 已接取任务不显示 ☆ / ✕，改显示高辨识度青金「进行中」角标；未接取保留快捷锁定与忽略按钮
+      // 已接取任务不显示 ☆ / ✕，改显示高辨识度青金「进行中」角标；未接取保留快捷锁定与两步确认忽略按钮
       if (item.accepted || item.fromFormalOnly) {
         rowTop.append(el('span', 'qh-accepted-pill', '进行中'));
       } else {
-        const quickActs = el('div', 'qh-index-quick');
-        quickActs.append(
-          el(
-            'button',
-            'qh-icon-mini' + (item.intent ? ' is-on' : ''),
-            item.intent ? '★' : '☆',
-            {
-              type: 'button',
-              title: item.intent ? '取消锁定' : '锁定委托（防换区或重扫清除；限时委托到期仍会清除）',
-              'aria-label': item.intent ? '取消锁定' : '锁定委托',
-            },
-            {
-              click: (ev) => {
-                ev.stopPropagation();
-                void run(
-                  item.intent ? '已取消锁定' : '已锁定任务',
-                  (s) => toggleQuestIntent(s, item.id, item.title),
-                  { redraw: false },
-                );
-              },
-            },
-          ),
-          el(
-            'button',
-            'qh-icon-mini is-danger',
-            '✕',
-            { type: 'button', title: '忽略该委托', 'aria-label': '忽略该委托' },
-            {
-              click: (ev) => {
-                ev.stopPropagation();
-                void run('已忽略', (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }), { redraw: false });
-              },
-            },
-          ),
-        );
-        rowTop.append(quickActs);
+        rowTop.append(renderCardQuickActions(item, key));
       }
 
       row.append(rowTop);
@@ -2139,6 +2190,7 @@ function switchEditMode(enabled) {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
   }
   render();
   if (changed) {
@@ -3055,6 +3107,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
     ui.mobileExpandedQuestKey = '';
     ui.pendingOpenTarget = null;
     ui.mobileLoreView = 'overview';
@@ -3117,6 +3170,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     const finish = () => {
@@ -3125,6 +3179,7 @@ app = {
       ui.confirmDeleteTrait = '';
       ui.confirmDeleteLore = '';
       ui.confirmDeleteNote = '';
+      ui.confirmIgnoreQuest = '';
       ui.focusExpanded = false;
       ui.focusDraftText = null;
       ui.focusDraftMode = null;
@@ -3180,6 +3235,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     ui.focusExpanded = false;
@@ -3207,6 +3263,7 @@ app = {
     ui.noteActionKind = '';
     ui.insertedPiece = '';
     ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
     ui.notesSeenSnapshot = null;
     ui.selectedDiaryIndex = -1;
     ui.mobileDiaryIndexOpen = false;
@@ -3286,10 +3343,11 @@ export function mount(options = {}) {
           }
           return;
         }
-        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote) {
+        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote || ui.confirmIgnoreQuest) {
           ui.confirmDeleteTrait = '';
           ui.confirmDeleteLore = '';
           ui.confirmDeleteNote = '';
+          ui.confirmIgnoreQuest = '';
           render();
           return;
         }

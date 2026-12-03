@@ -10062,6 +10062,9 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.match(panelSrc, /ui\.pendingOpenTarget\s*=\s*\{/, 'panel.open 应接收外部直达目标任务参数');
   assert.match(panelSrc, /qh-qbadge qh-qbadge--notes is-clickable/, '列表卡片笔记徽章应支持点击一步直达行动笔记');
   assert.match(panelSrc, /'← 列表'[\s\S]*?backDetailBtn/, '手机端行动笔记页顶栏应提供单步返回列表与切换委托详情');
+  assert.match(panelSrc, /ui\.confirmIgnoreQuest\s*=\s*confirmToken/, '卡片快捷忽略须先进入二次确认态');
+  assert.match(panelSrc, /ui\.confirmIgnoreQuest\s*=\s*`detail:\$\{qKey\}`/, '详情页底栏忽略须先进入二次确认态');
+  assert.equal((panelSrc.match(/ignoreQuest\(/g) || []).length, 1, '全部忽略路径应统一收口至二次确认后的 executeIgnoreQuest');
 });
 
 test('重扫防呆：null核心缺失世界时间报错阻断、生成中占位楼保持重扫进行态且 generating() 支持宿主信号兜底', () => {
