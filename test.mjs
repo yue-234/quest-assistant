@@ -1882,7 +1882,8 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限，至多 1 条限时｜全栏原等级｜收益 2 栏）/);
-  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心仅 B 级及以上圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
+  assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务禁止成品武器与防具（仅团队 C 级主线或 C 级剧情核心可放至多 1 件饰品或实用工具）/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
@@ -6985,10 +6986,11 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.notEqual(stripTaskTitle('[残卷] 密信'), stripTaskTitle('[密匙] 密信'), '非白名单方括号前缀不得被通配剥除导致撞名');
   assert.equal(stripTaskTitle('【错案翻查】[活捉问讯] 旧港旧案（团队）'), '旧港旧案');
 
-  // 2) rewardDisplay 经济降档与估值括号防污染：C 级剧情不升档、中坚降 1 档、括号内 (估值: 400Z) 不漏显且不误判货币
+  // 2) rewardDisplay 经济降档与估值括号防污染：C~S 级剧情第 1 栏可+1档、本地主线不升档、中坚降 1 档、括号内 (估值: 400Z) 不漏显且不误判货币
   assert.equal(cleanRewardDisplayText('优良秘银短匕（估值: 400Z） ×1'), '优良秘银短匕 ×1');
   assert.equal(classifyRewardSlot('优良秘银短匕（估值: 400Z） ×1').tier, 'uncommon');
-  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'uncommon', 'C 级剧情第 1 栏不升档');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'rare', 'C 级剧情第 1 栏可+1档至稀有');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'uncommon', 'C 级本地主线第 1 栏不升档');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'epic', 'B 级剧情第 1 栏可+1档');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级中坚降 1 档为稀有');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');

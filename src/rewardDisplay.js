@@ -76,8 +76,8 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
     return { tier: 'common', label: '普通' };
   }
   if (band === 'core') {
-    // 仅 B 级及以上剧情任务核心层允许 +1 档（S 级顶到神话），C 级及以下与本地主线按任务原等级封顶
-    const allowShift = cat === '剧情任务' && (r === 'S' || r === 'A' || r === 'B');
+    // C~S 级剧情任务核心层允许 +1 档（C→稀有、B→史诗、A→传说、S→神话），D 级、本地主线与支线按任务原等级封顶
+    const allowShift = cat === '剧情任务' && (r === 'S' || r === 'A' || r === 'B' || r === 'C');
     if (r === 'S') return allowShift ? { tier: 'mythic', label: '神话' } : { tier: 'legendary', label: '传说' };
     if (r === 'A') return allowShift ? { tier: 'legendary', label: '传说' } : { tier: 'epic', label: '史诗' };
     if (r === 'B') return allowShift ? { tier: 'epic', label: '史诗' } : { tier: 'rare', label: '稀有' };
