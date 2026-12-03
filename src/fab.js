@@ -197,7 +197,7 @@ const FAB_CSS = `
   transform: translateY(-50%);
   display: inline-flex;
   align-items: stretch;
-  height: 40px;
+  height: 50px;
   box-sizing: border-box;
   background: linear-gradient(158deg, #4b301f 0%, #341f13 56%, #21120a 100%);
   border: 1px solid rgba(207, 161, 84, 0.56);
@@ -215,7 +215,7 @@ const FAB_CSS = `
   display: none !important;
 }
 #${FAB_ID}:not(.is-bar-mode) .qh-fab-drawer {
-  height: 32px;
+  height: 38px;
 }
 #${FAB_ID}.is-dock-left .qh-fab-drawer {
   left: calc(100% - 3px);
@@ -286,8 +286,8 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-toggle::after {
   content: "";
   position: absolute;
-  top: 9px;
-  bottom: 9px;
+  top: 11px;
+  bottom: 11px;
   width: 1px;
   background: linear-gradient(180deg, transparent 0%, rgba(215, 168, 86, 0.45) 50%, transparent 100%);
   opacity: 0;
@@ -359,7 +359,7 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-clue-btn {
   flex: 1 1 auto;
   min-width: 0;
-  height: 30px;
+  height: 38px;
   padding: 0 6px;
   margin: 0;
   border: 0;
@@ -415,7 +415,7 @@ const FAB_CSS = `
   position: relative;
   flex: 0 0 24px;
   width: 24px;
-  height: 28px;
+  height: 36px;
   padding: 0;
   margin: 0;
   border: 0;
