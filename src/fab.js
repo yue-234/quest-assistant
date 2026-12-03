@@ -1,7 +1,8 @@
 // 独立任务助手外部悬浮入口：
-// - 默认/无线索/折叠态：48×58 微缩立式牛皮冒险手记
-// - 有线索展开态：单行紧凑暗金快跳导航条（左书本开完整手记，中 ‹ 任务名·N › 原地切任务并一键直达线索栏，右一键收起）
-// - 轻量线索提示气泡：新增或更新线索时弹出约 4.2 秒自动淡出（书本态与导航条态通用，点击直达对应任务线索，避免红点疲劳）
+// - 始终保留 48×58 微缩立式牛皮冒险手记，点击书本本体打开完整手记，按住任意区域可拖动位置
+// - 有行动笔记（线索）时，在书页内侧浮现一枚标准三角抽拉耳标；点击后线索导航条从书页边缘丝滑抽出，
+//   原耳标留在鼠标原地并旋转 180° 变为收回三角（误点可原地再点秒收回，不用 `×`）
+// - 轻量线索提示气泡：新增或更新线索时弹出约 4.2 秒自动淡出（收起/展开态通用，点击直达目标任务线索）
 
 const FAB_ID = 'quest-helper-fab';
 const FAB_STYLE_ID = 'quest-helper-fab-style';
@@ -10,10 +11,8 @@ const COLLAPSED_KEY = 'quest_helper_fab_collapsed_v1';
 
 const FAB_W = 48;
 const FAB_H = 58;
-const BAR_W_DESKTOP = 216;
-const BAR_H_DESKTOP = 44;
-const BAR_W_MOBILE = 192;
-const BAR_H_MOBILE = 42;
+const TRAY_W_DESKTOP = 166;
+const TRAY_W_MOBILE = 148;
 const EDGE_MARGIN = 10;
 const SNAP_DISTANCE = 28;
 const TOP_SAFE = 56;
@@ -46,16 +45,6 @@ const FAB_CSS = `
   will-change: transform;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
 }
-#${FAB_ID}.is-bar-mode {
-  width: ${BAR_W_DESKTOP}px;
-  height: ${BAR_H_DESKTOP}px;
-}
-@media (max-width: 480px) {
-  #${FAB_ID}.is-bar-mode {
-    width: ${BAR_W_MOBILE}px;
-    height: ${BAR_H_MOBILE}px;
-  }
-}
 #${FAB_ID}.is-dragging {
   cursor: grabbing;
   transition: none !important;
@@ -69,25 +58,15 @@ const FAB_CSS = `
   outline-offset: 3px;
 }
 
-/* ==================== 1. 微缩牛皮书本态 ==================== */
-#${FAB_ID} .qh-fab-compact {
+/* ==================== 1. 常驻微缩牛皮书本本体（始终原地不动，z-index 居上） ==================== */
+#${FAB_ID} .qh-fab-book-trigger {
   position: relative;
+  z-index: 3;
   display: inline-flex;
   align-items: stretch;
   justify-content: stretch;
   width: ${FAB_W}px;
   height: ${FAB_H}px;
-}
-#${FAB_ID} .qh-fab-compact[hidden] {
-  display: none !important;
-}
-#${FAB_ID} .qh-fab-book-trigger {
-  position: relative;
-  display: inline-flex;
-  align-items: stretch;
-  justify-content: stretch;
-  width: 100%;
-  height: 100%;
   padding: 0;
   margin: 0;
   border: 0;
@@ -109,10 +88,10 @@ const FAB_CSS = `
   height: 100%;
   border-radius: 5px 9px 9px 5px;
   background: linear-gradient(155deg, #4b301f 0%, #362013 54%, #22130b 100%);
-  border: 1px solid rgba(207, 161, 84, 0.52);
+  border: 1px solid rgba(207, 161, 84, 0.54);
   box-shadow:
-    0 7px 18px rgba(14, 8, 4, 0.56),
-    0 2px 5px rgba(14, 8, 4, 0.4),
+    0 7px 18px rgba(14, 8, 4, 0.58),
+    0 2px 5px rgba(14, 8, 4, 0.42),
     1px 1px 0 rgba(244, 214, 152, 0.22) inset,
     -2px 0 3px rgba(12, 6, 3, 0.45) inset;
   pointer-events: none;
@@ -121,8 +100,8 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-book-trigger:hover .qh-fab-book {
   transform: translateY(-1px) scale(1.03);
   box-shadow:
-    0 10px 22px rgba(14, 8, 4, 0.62),
-    0 0 0 1px rgba(236, 208, 139, 0.35),
+    0 10px 22px rgba(14, 8, 4, 0.64),
+    0 0 0 1px rgba(236, 208, 139, 0.36),
     1px 1px 0 rgba(255, 232, 178, 0.3) inset;
 }
 #${FAB_ID}:not(.is-dragging) .qh-fab-book-trigger:active .qh-fab-book {
@@ -207,111 +186,178 @@ const FAB_CSS = `
   text-shadow: 0 1px 1px rgba(12, 6, 3, 0.9);
 }
 
-/* 折叠书本态内侧极简展开小耳标（仅在存在有线索任务时出现） */
-#${FAB_ID} .qh-fab-expand-tab {
+/* ==================== 2. 书页抽拉线索条（紧贴书本内侧抽出，三角钮原地不动） ==================== */
+#${FAB_ID} .qh-fab-drawer {
   position: absolute;
   top: 50%;
+  z-index: 2;
   transform: translateY(-50%);
-  width: 17px;
-  height: 28px;
-  padding: 0;
-  margin: 0;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(160deg, #4a2f1e 0%, #2b180e 100%);
-  border: 1px solid rgba(207, 161, 84, 0.56);
-  color: #f3d99c;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 3px 8px rgba(14, 8, 4, 0.45);
-  transition: background 150ms ease, transform 150ms ease, border-color 150ms ease;
-}
-#${FAB_ID} .qh-fab-expand-tab[hidden] {
-  display: none !important;
-}
-#${FAB_ID}.is-dock-right .qh-fab-expand-tab {
-  left: -15px;
-  border-right: 0;
-  border-radius: 7px 0 0 7px;
-}
-#${FAB_ID}.is-dock-left .qh-fab-expand-tab {
-  right: -15px;
-  border-left: 0;
-  border-radius: 0 7px 7px 0;
-}
-#${FAB_ID} .qh-fab-expand-tab:hover {
-  background: linear-gradient(160deg, #5d3b26 0%, #382012 100%);
-  border-color: rgba(236, 208, 139, 0.8);
-}
-
-/* ==================== 2. 单行快捷导航条态 ==================== */
-#${FAB_ID} .qh-fab-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 0 4px 0 3px;
+  align-items: stretch;
+  height: 40px;
   box-sizing: border-box;
-  border-radius: 10px;
   background: linear-gradient(158deg, #4b301f 0%, #341f13 56%, #21120a 100%);
   border: 1px solid rgba(207, 161, 84, 0.56);
   box-shadow:
-    0 8px 20px rgba(14, 8, 4, 0.56),
-    0 2px 6px rgba(14, 8, 4, 0.42),
-    1px 1px 0 rgba(244, 214, 152, 0.22) inset;
+    0 6px 16px rgba(14, 8, 4, 0.5),
+    0 2px 5px rgba(14, 8, 4, 0.36),
+    0 1px 0 rgba(244, 214, 152, 0.2) inset;
   color: #f6e7c4;
   font-family: "PingFang SC", "Microsoft YaHei", "Songti SC", sans-serif;
-  transition: box-shadow 180ms ease, border-color 180ms ease;
+  transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
 }
-#${FAB_ID} .qh-fab-bar[hidden] {
+#${FAB_ID} .qh-fab-drawer[hidden] {
   display: none !important;
 }
-#${FAB_ID} .qh-fab-bar:hover {
-  border-color: rgba(236, 208, 139, 0.72);
+#${FAB_ID}:not(.is-bar-mode) .qh-fab-drawer {
+  height: 32px;
 }
-#${FAB_ID} .qh-fab-bar-book {
+#${FAB_ID}.is-dock-left .qh-fab-drawer {
+  left: calc(100% - 3px);
+  flex-direction: row;
+  padding-left: 3px;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+}
+#${FAB_ID}.is-dock-right .qh-fab-drawer {
+  right: calc(100% - 3px);
+  flex-direction: row-reverse;
+  padding-right: 3px;
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+}
+#${FAB_ID} .qh-fab-drawer:hover {
+  border-color: rgba(236, 208, 139, 0.78);
+}
+
+/* 原地展开/收回三角钮：始终紧贴小书本边缘，点开后鼠标不动即可立刻再点收回 */
+#${FAB_ID} .qh-fab-toggle {
   position: relative;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 100%;
   padding: 0;
   margin: 0;
   border: 0;
-  border-radius: 7px;
-  background: rgba(255, 236, 190, 0.06);
+  background: transparent;
+  color: #f3d99c;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: inherit;
-  color: #f3d99c;
-  transition: background 140ms ease, transform 120ms ease;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
 }
-#${FAB_ID} .qh-fab-bar-book:hover {
+#${FAB_ID} .qh-fab-toggle:hover {
   background: rgba(236, 208, 139, 0.16);
+  color: #fff3d2;
 }
-#${FAB_ID} .qh-fab-bar-book:active {
-  transform: scale(0.94);
+#${FAB_ID} .qh-fab-toggle:focus-visible {
+  outline: 2px solid #ecd08b;
+  outline-offset: -2px;
 }
-#${FAB_ID} .qh-fab-bar-book .qh-fab-clasp {
-  width: 22px;
-  height: 22px;
+#${FAB_ID} .qh-fab-tri {
+  display: block;
+  width: 8px;
+  height: 10px;
+  flex-shrink: 0;
+  transform-origin: center;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 1px 1px rgba(10, 5, 2, 0.65));
 }
-#${FAB_ID} .qh-fab-bar-sep {
-  flex: 0 0 1px;
+/* 贴左：收起朝右(抽出 ▶)，展开朝左(收回 ◀) */
+#${FAB_ID}.is-dock-left .qh-fab-tri {
+  transform: rotate(0deg);
+}
+#${FAB_ID}.is-dock-left.is-bar-mode .qh-fab-tri {
+  transform: rotate(180deg);
+}
+/* 贴右：收起朝左(抽出 ◀)，展开朝右(收回 ▶) */
+#${FAB_ID}.is-dock-right .qh-fab-tri {
+  transform: rotate(180deg);
+}
+#${FAB_ID}.is-dock-right.is-bar-mode .qh-fab-tri {
+  transform: rotate(0deg);
+}
+
+/* 展开后在三角钮与线索内容之间显露极淡金线分隔 */
+#${FAB_ID} .qh-fab-toggle::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
   width: 1px;
-  height: 22px;
-  margin: 0 2px 0 3px;
-  background: linear-gradient(180deg, transparent 0%, rgba(215, 168, 86, 0.5) 50%, transparent 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(215, 168, 86, 0.45) 50%, transparent 100%);
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 200ms ease;
 }
+#${FAB_ID}.is-dock-left .qh-fab-toggle::after {
+  right: 0;
+}
+#${FAB_ID}.is-dock-right .qh-fab-toggle::after {
+  left: 0;
+}
+#${FAB_ID}.is-bar-mode .qh-fab-toggle::after {
+  opacity: 1;
+}
+
+/* 从书页内侧丝滑抽出的线索轨道 */
+#${FAB_ID} .qh-fab-tray {
+  flex: 0 0 auto;
+  width: 0;
+  max-width: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+#${FAB_ID}.is-bar-mode .qh-fab-tray {
+  width: ${TRAY_W_DESKTOP}px;
+  max-width: min(${TRAY_W_DESKTOP}px, calc(100vw - 92px));
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 480px) {
+  #${FAB_ID}.is-bar-mode .qh-fab-tray {
+    width: ${TRAY_W_MOBILE}px;
+    max-width: min(${TRAY_W_MOBILE}px, calc(100vw - 88px));
+  }
+}
+#${FAB_ID} .qh-fab-tray-inner {
+  display: flex;
+  align-items: center;
+  width: ${TRAY_W_DESKTOP}px;
+  max-width: calc(100vw - 92px);
+  height: 100%;
+  padding: 0 4px;
+  box-sizing: border-box;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 480px) {
+  #${FAB_ID} .qh-fab-tray-inner {
+    width: ${TRAY_W_MOBILE}px;
+    max-width: calc(100vw - 88px);
+  }
+}
+#${FAB_ID}.is-dock-left:not(.is-bar-mode) .qh-fab-tray-inner {
+  transform: translateX(-18px);
+}
+#${FAB_ID}.is-dock-right:not(.is-bar-mode) .qh-fab-tray-inner {
+  transform: translateX(18px);
+}
+#${FAB_ID}.is-bar-mode .qh-fab-tray-inner {
+  transform: translateX(0);
+}
+
 #${FAB_ID} .qh-fab-nav-btn {
   flex: 0 0 20px;
   width: 20px;
-  height: 32px;
+  height: 30px;
   padding: 0;
   margin: 0;
   border: 0;
@@ -337,7 +383,7 @@ const FAB_CSS = `
 #${FAB_ID} .qh-fab-clue-btn {
   flex: 1 1 auto;
   min-width: 0;
-  height: 32px;
+  height: 30px;
   padding: 0 5px;
   margin: 0 1px;
   border: 0;
@@ -384,28 +430,6 @@ const FAB_CSS = `
   font-weight: 700;
   line-height: 15px;
   text-align: center;
-}
-#${FAB_ID} .qh-fab-collapse {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 28px;
-  padding: 0;
-  margin: 0 0 0 1px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: rgba(232, 204, 150, 0.66);
-  font-size: 14px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 130ms ease, color 130ms ease;
-}
-#${FAB_ID} .qh-fab-collapse:hover {
-  background: rgba(236, 208, 139, 0.14);
-  color: #fff2cc;
 }
 
 /* ==================== 3. 轻量线索提示气泡（数秒自动淡出，无红点） ==================== */
@@ -459,11 +483,14 @@ const FAB_CSS = `
   white-space: nowrap;
 }
 
-/* 书本态气泡定位：向屏幕内侧水平探出 */
+/* 收起书本态气泡定位：向屏幕内侧水平探出（有耳标时自动避开耳标） */
 #${FAB_ID}:not(.is-bar-mode).is-dock-right .qh-fab-bubble {
   right: calc(100% + 10px);
   top: 50%;
   transform: translate(6px, -50%);
+}
+#${FAB_ID}:not(.is-bar-mode).has-clues.is-dock-right .qh-fab-bubble {
+  right: calc(100% + 28px);
 }
 #${FAB_ID}:not(.is-bar-mode).is-dock-right .qh-fab-bubble.is-visible {
   transform: translate(0, -50%);
@@ -473,11 +500,14 @@ const FAB_CSS = `
   top: 50%;
   transform: translate(-6px, -50%);
 }
+#${FAB_ID}:not(.is-bar-mode).has-clues.is-dock-left .qh-fab-bubble {
+  left: calc(100% + 28px);
+}
 #${FAB_ID}:not(.is-bar-mode).is-dock-left .qh-fab-bubble.is-visible {
   transform: translate(0, -50%);
 }
 
-/* 导航条态气泡定位：默认正上方浮现，靠顶则自动翻至正下方 */
+/* 展开抽屉态气泡定位：默认正上方浮现，靠顶则自动翻至正下方 */
 #${FAB_ID}.is-bar-mode:not(.is-dock-top) .qh-fab-bubble {
   bottom: calc(100% + 8px);
   transform: translateY(6px);
@@ -504,7 +534,7 @@ const FAB_CSS = `
   position: absolute;
   top: -4px;
   right: -4px;
-  z-index: 3;
+  z-index: 4;
   width: 11px;
   height: 11px;
   border-radius: 50%;
@@ -517,13 +547,6 @@ const FAB_CSS = `
   opacity: 0;
   transform: scale(0.4);
   transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-#${FAB_ID} .qh-fab-bar-book .qh-fab-unread-dot {
-  top: 1px;
-  right: 1px;
-  width: 8px;
-  height: 8px;
-  border-width: 1px;
 }
 #${FAB_ID}.has-unread .qh-fab-unread-dot {
   opacity: 1;
@@ -539,10 +562,9 @@ const FAB_CSS = `
 }
 
 #${FAB_ID}.is-theme-dark .qh-fab-book,
-#${FAB_ID}.is-theme-dark .qh-fab-bar,
-#${FAB_ID}.is-theme-dark .qh-fab-expand-tab {
+#${FAB_ID}.is-theme-dark .qh-fab-drawer {
   background: linear-gradient(155deg, #27201a 0%, #181310 54%, #0c0907 100%);
-  border-color: rgba(201, 157, 86, 0.46);
+  border-color: rgba(201, 157, 86, 0.48);
   box-shadow:
     0 8px 20px rgba(0, 0, 0, 0.72),
     0 2px 6px rgba(0, 0, 0, 0.55),
@@ -574,6 +596,10 @@ const FAB_CSS = `
 @media (prefers-reduced-motion: reduce) {
   #${FAB_ID},
   #${FAB_ID} .qh-fab-book,
+  #${FAB_ID} .qh-fab-drawer,
+  #${FAB_ID} .qh-fab-tray,
+  #${FAB_ID} .qh-fab-tray-inner,
+  #${FAB_ID} .qh-fab-tri,
   #${FAB_ID} .qh-fab-unread-dot,
   #${FAB_ID} .qh-fab-bubble {
     transition: none;
@@ -581,30 +607,34 @@ const FAB_CSS = `
 }
 #${FAB_ID}.is-no-motion,
 #${FAB_ID}.is-no-motion .qh-fab-book,
+#${FAB_ID}.is-no-motion .qh-fab-drawer,
+#${FAB_ID}.is-no-motion .qh-fab-tray,
+#${FAB_ID}.is-no-motion .qh-fab-tray-inner,
+#${FAB_ID}.is-no-motion .qh-fab-tri,
 #${FAB_ID}.is-no-motion .qh-fab-unread-dot,
 #${FAB_ID}.is-no-motion .qh-fab-bubble {
   transition: none !important;
 }
 `;
 
-function compassSvgMarkup(idSuffix) {
+function compassSvgMarkup() {
   return (
     `<svg class="qh-fab-clasp" viewBox="0 0 26 26" width="24" height="24" xmlns="http://www.w3.org/2000/svg">` +
     `<defs>` +
-    `<linearGradient id="qh-fab-brass-${idSuffix}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+    `<linearGradient id="qh-fab-brass" x1="0%" y1="0%" x2="100%" y2="100%">` +
     `<stop offset="0%" stop-color="#fff0c2" />` +
     `<stop offset="48%" stop-color="#d7a44e" />` +
     `<stop offset="100%" stop-color="#8b5d21" />` +
     `</linearGradient>` +
-    `<linearGradient id="qh-fab-teal-${idSuffix}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+    `<linearGradient id="qh-fab-teal" x1="0%" y1="0%" x2="100%" y2="100%">` +
     `<stop offset="0%" stop-color="#5ec2c6" />` +
     `<stop offset="100%" stop-color="#1d6b73" />` +
     `</linearGradient>` +
     `</defs>` +
-    `<circle cx="13" cy="13" r="10.2" fill="rgba(26, 15, 9, 0.65)" stroke="url(#qh-fab-brass-${idSuffix})" stroke-width="1.4" />` +
+    `<circle cx="13" cy="13" r="10.2" fill="rgba(26, 15, 9, 0.65)" stroke="url(#qh-fab-brass)" stroke-width="1.4" />` +
     `<circle cx="13" cy="13" r="7.2" fill="none" stroke="rgba(236, 208, 139, 0.45)" stroke-width="0.7" stroke-dasharray="1.8 1.8" />` +
-    `<polygon points="13,3.6 15.2,11 13,13 10.8,11" fill="url(#qh-fab-brass-${idSuffix})" />` +
-    `<polygon points="13,22.4 15.2,15 13,13 10.8,15" fill="url(#qh-fab-teal-${idSuffix})" />` +
+    `<polygon points="13,3.6 15.2,11 13,13 10.8,11" fill="url(#qh-fab-brass)" />` +
+    `<polygon points="13,22.4 15.2,15 13,13 10.8,15" fill="url(#qh-fab-teal)" />` +
     `<polygon points="4,13 11,11.1 13,13 11,14.9" fill="#e6c37d" opacity="0.82" />` +
     `<polygon points="22,13 15,11.1 13,13 15,14.9" fill="#e6c37d" opacity="0.82" />` +
     `<circle cx="13" cy="13" r="1.8" fill="#2c190f" stroke="#fff0c2" stroke-width="0.9" />` +
@@ -617,15 +647,17 @@ const BOOK_TRIGGER_HTML =
   `<span class="qh-fab-book" aria-hidden="true">` +
   `<span class="qh-fab-spine"></span>` +
   `<span class="qh-fab-cover">` +
-  compassSvgMarkup('book') +
+  compassSvgMarkup() +
   `<span class="qh-fab-title">任务</span>` +
   `</span>` +
   `<span class="qh-fab-pages"></span>` +
   `</span>`;
 
-const BAR_BOOK_HTML =
-  `<span class="qh-fab-unread-dot" aria-hidden="true"></span>` +
-  compassSvgMarkup('bar');
+/** 标准实心圆角三角 SVG（默认朝右，配合 CSS 旋转随贴边/展开态切换方向）。 */
+const TRIANGLE_SVG_HTML =
+  `<svg class="qh-fab-tri" viewBox="0 0 10 12" width="8" height="10" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">` +
+  `<path d="M2.2 1.6 L8.4 6 L2.2 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />` +
+  `</svg>`;
 
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
@@ -719,7 +751,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   btn.setAttribute('role', 'region');
   btn.setAttribute('aria-label', '冒险手记与线索快捷导航');
 
-  // 轻量线索提示气泡（书本态与导航条态共用）
+  // 轻量线索提示气泡（收起/展开态共用）
   const bubbleBtn = doc.createElement('button');
   bubbleBtn.type = 'button';
   bubbleBtn.className = 'qh-fab-bubble';
@@ -737,10 +769,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   bubbleText.className = 'qh-fab-bubble-text';
   bubbleBtn.append(bubbleIcon, bubbleText);
 
-  // 1. 微缩书本态
-  const compactWrap = doc.createElement('div');
-  compactWrap.className = 'qh-fab-compact';
-
+  // 1. 常驻微缩牛皮书本（展开线索条时始终保留在原地，不隐藏、不跳位）
   const bookBtn = doc.createElement('button');
   bookBtn.type = 'button';
   bookBtn.className = 'qh-fab-book-trigger';
@@ -749,33 +778,26 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   bookBtn.setAttribute('title', '冒险手记 · 任务情报（点击打开，按住可拖动）');
   bookBtn.innerHTML = BOOK_TRIGGER_HTML;
 
-  const expandBtn = doc.createElement('button');
-  expandBtn.type = 'button';
-  expandBtn.className = 'qh-fab-expand-tab';
-  expandBtn.setAttribute('data-qh-action', 'expand');
-  expandBtn.setAttribute('aria-label', '展开任务线索快捷栏');
-  expandBtn.setAttribute('title', '展开任务线索快捷栏');
-  expandBtn.textContent = '‹';
-  setNodeHidden(expandBtn, true);
+  // 2. 书页内侧抽拉条：紧贴书本边缘的三角开关钮（原地不动）+ 从书页滑出的线索区
+  const drawerWrap = doc.createElement('div');
+  drawerWrap.className = 'qh-fab-drawer';
+  setNodeHidden(drawerWrap, true);
 
-  compactWrap.append(bookBtn, expandBtn);
+  const toggleBtn = doc.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'qh-fab-toggle';
+  toggleBtn.setAttribute('data-qh-action', 'toggle');
+  toggleBtn.setAttribute('aria-expanded', 'false');
+  toggleBtn.setAttribute('aria-label', '展开任务线索快捷栏');
+  toggleBtn.setAttribute('title', '展开任务线索快捷栏');
+  toggleBtn.innerHTML = TRIANGLE_SVG_HTML;
 
-  // 2. 单行快捷导航条态
-  const barWrap = doc.createElement('div');
-  barWrap.className = 'qh-fab-bar';
-  setNodeHidden(barWrap, true);
+  const trayWrap = doc.createElement('div');
+  trayWrap.className = 'qh-fab-tray';
+  trayWrap.setAttribute('aria-hidden', 'true');
 
-  const barBookBtn = doc.createElement('button');
-  barBookBtn.type = 'button';
-  barBookBtn.className = 'qh-fab-bar-book';
-  barBookBtn.setAttribute('data-qh-action', 'book');
-  barBookBtn.setAttribute('aria-label', '打开完整冒险手记');
-  barBookBtn.setAttribute('title', '打开冒险手记（按住可拖动）');
-  barBookBtn.innerHTML = BAR_BOOK_HTML;
-
-  const sep = doc.createElement('span');
-  sep.className = 'qh-fab-bar-sep';
-  sep.setAttribute('aria-hidden', 'true');
+  const trayInner = doc.createElement('div');
+  trayInner.className = 'qh-fab-tray-inner';
 
   const prevBtn = doc.createElement('button');
   prevBtn.type = 'button';
@@ -805,16 +827,11 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   nextBtn.setAttribute('title', '下一个任务');
   nextBtn.textContent = '›';
 
-  const collapseBtn = doc.createElement('button');
-  collapseBtn.type = 'button';
-  collapseBtn.className = 'qh-fab-collapse';
-  collapseBtn.setAttribute('data-qh-action', 'collapse');
-  collapseBtn.setAttribute('aria-label', '收起为微缩手记');
-  collapseBtn.setAttribute('title', '收起为小书本');
-  collapseBtn.textContent = '×';
+  trayInner.append(prevBtn, clueBtn, nextBtn);
+  trayWrap.append(trayInner);
+  drawerWrap.append(toggleBtn, trayWrap);
 
-  barWrap.append(barBookBtn, sep, prevBtn, clueBtn, nextBtn, collapseBtn);
-  btn.append(bubbleBtn, compactWrap, barWrap);
+  btn.append(bubbleBtn, bookBtn, drawerWrap);
 
   let saved = loadSavedPos(win);
   let userCollapsed = loadCollapsedPref(win);
@@ -832,7 +849,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
 
   const isBarVisible = () => clueQuests.length > 0 && !userCollapsed;
 
-  const currentViewportRaw = () => {
+  const bounds = () => {
     const vv = win.visualViewport;
     const rawW = (vv && Number.isFinite(vv.width) && vv.width > 0)
       ? vv.width
@@ -840,20 +857,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     const rawH = (vv && Number.isFinite(vv.height) && vv.height > 0)
       ? vv.height
       : (win.innerHeight || doc.documentElement.clientHeight || 640);
-    return { vv, rawW, rawH };
-  };
-
-  const currentSize = () => {
-    if (!isBarVisible()) return { w: FAB_W, h: FAB_H };
-    const { rawW } = currentViewportRaw();
-    return rawW <= 480
-      ? { w: BAR_W_MOBILE, h: BAR_H_MOBILE }
-      : { w: BAR_W_DESKTOP, h: BAR_H_DESKTOP };
-  };
-
-  const bounds = () => {
-    const { vv, rawW, rawH } = currentViewportRaw();
-    const { w, h } = currentSize();
     const hasVvOffset = !!(
       vv
       && (
@@ -864,22 +867,21 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     );
     const offX = hasVvOffset ? Math.round(vv.offsetLeft || 0) : 0;
     const offY = hasVvOffset ? Math.round(vv.offsetTop || 0) : 0;
-    const vw = Math.max(w + EDGE_MARGIN * 2, rawW);
-    const vh = Math.max(h + TOP_SAFE + BOTTOM_SAFE, rawH);
+    const vw = Math.max(FAB_W + EDGE_MARGIN * 2, rawW);
+    const vh = Math.max(FAB_H + TOP_SAFE + BOTTOM_SAFE, rawH);
     const minX = offX + EDGE_MARGIN;
-    const maxX = Math.max(minX, offX + vw - w - EDGE_MARGIN);
-    const minY = offY + Math.min(TOP_SAFE, Math.max(EDGE_MARGIN, vh - h - EDGE_MARGIN));
-    const maxY = Math.max(minY, offY + vh - h - BOTTOM_SAFE);
-    return { offX, offY, vw, vh, w, h, minX, maxX, minY, maxY };
+    const maxX = Math.max(minX, offX + vw - FAB_W - EDGE_MARGIN);
+    const minY = offY + Math.min(TOP_SAFE, Math.max(EDGE_MARGIN, vh - FAB_H - EDGE_MARGIN));
+    const maxY = Math.max(minY, offY + vh - FAB_H - BOTTOM_SAFE);
+    return { offX, offY, vw, vh, minX, maxX, minY, maxY };
   };
 
   const syncDockClasses = (x, y, b) => {
-    const dockLeft = (x - b.offX) + b.w / 2 <= b.vw / 2;
+    const dockLeft = (x - b.offX) + FAB_W / 2 <= b.vw / 2;
     const dockTop = (y - b.offY) < 92;
     btn.classList.toggle('is-dock-left', dockLeft);
     btn.classList.toggle('is-dock-right', !dockLeft);
     btn.classList.toggle('is-dock-top', dockTop);
-    expandBtn.textContent = dockLeft ? '›' : '‹';
   };
 
   const applyPos = (x, y) => {
@@ -897,14 +899,16 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     applyPos(clamp(x, b.minX, b.maxX), clamp(y, b.minY, b.maxY));
   };
 
-  const renderModeAndSelection = ({ reposition = false } = {}) => {
+  const renderModeAndSelection = () => {
     const hasClues = clueQuests.length > 0;
     const barMode = isBarVisible();
     btn.classList.toggle('is-bar-mode', barMode);
     btn.classList.toggle('has-clues', hasClues);
-    setNodeHidden(compactWrap, barMode);
-    setNodeHidden(barWrap, !barMode);
-    setNodeHidden(expandBtn, !hasClues || barMode);
+    setNodeHidden(drawerWrap, !hasClues);
+    trayWrap.setAttribute('aria-hidden', barMode ? 'false' : 'true');
+    toggleBtn.setAttribute('aria-expanded', barMode ? 'true' : 'false');
+    toggleBtn.setAttribute('aria-label', barMode ? '收回任务线索快捷栏' : '展开任务线索快捷栏');
+    toggleBtn.setAttribute('title', barMode ? '收回线索栏' : '展开线索栏');
 
     if (hasClues) {
       if (selectedIdx < 0 || selectedIdx >= clueQuests.length) selectedIdx = 0;
@@ -924,8 +928,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       setNodeHidden(prevBtn, true);
       setNodeHidden(nextBtn, true);
     }
-
-    if (reposition) placeFromSaved();
   };
 
   const clearBubbleTimers = () => {
@@ -957,7 +959,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     };
     bubbleText.textContent = msg;
     setNodeHidden(bubbleBtn, false);
-    // 强制读取布局以触发淡入过渡
     void bubbleBtn.offsetWidth;
     bubbleBtn.classList.add('is-visible');
 
@@ -985,29 +986,24 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
       if (typeof onOpen === 'function') onOpen();
       return;
     }
-    if (action === 'expand') {
-      userCollapsed = false;
-      saveCollapsedPref(win, false);
-      renderModeAndSelection({ reposition: true });
-      return;
-    }
-    if (action === 'collapse') {
-      userCollapsed = true;
-      saveCollapsedPref(win, true);
-      renderModeAndSelection({ reposition: true });
+    if (action === 'toggle') {
+      if (clueQuests.length === 0) return;
+      userCollapsed = !userCollapsed;
+      saveCollapsedPref(win, userCollapsed);
+      renderModeAndSelection();
       return;
     }
     if (action === 'prev') {
       if (clueQuests.length > 1) {
         selectedIdx = (selectedIdx - 1 + clueQuests.length) % clueQuests.length;
-        renderModeAndSelection({ reposition: false });
+        renderModeAndSelection();
       }
       return;
     }
     if (action === 'next') {
       if (clueQuests.length > 1) {
         selectedIdx = (selectedIdx + 1) % clueQuests.length;
-        renderModeAndSelection({ reposition: false });
+        renderModeAndSelection();
       }
       return;
     }
@@ -1034,7 +1030,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
 
   // 先落位再挂载并在首帧禁用 transition，避免从 (0, 0) 滑入
   btn.style.transition = 'none';
-  renderModeAndSelection({ reposition: false });
+  renderModeAndSelection();
   placeFromSaved();
   doc.body.append(btn);
   void btn.offsetWidth;
@@ -1074,7 +1070,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     const b = bounds();
     applyPos(
       clamp(originX + dx, b.minX, b.maxX),
-      clamp(originY + dy, b.offY + EDGE_MARGIN, Math.max(b.offY + EDGE_MARGIN, b.offY + b.vh - b.h - EDGE_MARGIN)),
+      clamp(originY + dy, b.offY + EDGE_MARGIN, Math.max(b.offY + EDGE_MARGIN, b.offY + b.vh - FAB_H - EDGE_MARGIN)),
     );
   };
 
@@ -1123,7 +1119,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     if (e.button !== undefined && e.button !== 0) return;
     downAction = findActionFromNode(e.target, btn);
     if (downAction === 'bubble') {
-      // 点击提示气泡不进入拖动，交给 click 或直接响应
       return;
     }
     pointerId = e.pointerId;
@@ -1145,6 +1140,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
   const bindFallbackClick = (node, action) => {
     node.addEventListener('click', (e) => {
       if (Date.now() < suppressClickUntil) {
+        suppressClickUntil = 0;
         e.preventDefault?.();
         return;
       }
@@ -1153,9 +1149,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
     });
   };
   bindFallbackClick(bookBtn, 'book');
-  bindFallbackClick(barBookBtn, 'book');
-  bindFallbackClick(expandBtn, 'expand');
-  bindFallbackClick(collapseBtn, 'collapse');
+  bindFallbackClick(toggleBtn, 'toggle');
   bindFallbackClick(prevBtn, 'prev');
   bindFallbackClick(nextBtn, 'next');
   bindFallbackClick(clueBtn, 'clue');
@@ -1214,7 +1208,6 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
               accepted: !!q.accepted,
             }))
         : [];
-      const wasBar = isBarVisible();
       clueQuests = list;
 
       let nextIdx = -1;
@@ -1230,9 +1223,7 @@ export function mountFab(doc, win, { onOpen, onOpenNotes } = {}) {
         );
       }
       selectedIdx = nextIdx >= 0 ? nextIdx : 0;
-
-      const nowBar = isBarVisible();
-      renderModeAndSelection({ reposition: wasBar !== nowBar });
+      renderModeAndSelection();
     },
     showClueBubble,
     clearClueBubble,

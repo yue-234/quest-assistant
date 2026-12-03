@@ -9958,32 +9958,34 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
     onOpenNotes: (target) => { openedNotes.push(target); },
   });
   const rootEl = doc.getElementById('quest-helper-fab');
-  const compactWrap = findByClass(rootEl, 'qh-fab-compact');
-  const barWrap = findByClass(rootEl, 'qh-fab-bar');
-  const expandBtn = findByClass(rootEl, 'qh-fab-expand-tab');
-  const collapseBtn = findByClass(rootEl, 'qh-fab-collapse');
+  const bookBtn = findByClass(rootEl, 'qh-fab-book-trigger');
+  const drawerWrap = findByClass(rootEl, 'qh-fab-drawer');
+  const toggleBtn = findByClass(rootEl, 'qh-fab-toggle');
+  const trayWrap = findByClass(rootEl, 'qh-fab-tray');
   const prevBtn = findByClass(rootEl, 'qh-fab-prev');
   const nextBtn = findByClass(rootEl, 'qh-fab-next');
   const clueBtn = findByClass(rootEl, 'qh-fab-clue-btn');
   const clueTitle = findByClass(rootEl, 'qh-fab-clue-title');
   const clueCount = findByClass(rootEl, 'qh-fab-clue-count');
-  const barBookBtn = findByClass(rootEl, 'qh-fab-bar-book');
   const bubbleBtn = findByClass(rootEl, 'qh-fab-bubble');
   const bubbleText = findByClass(rootEl, 'qh-fab-bubble-text');
 
-  // 无线索时保持微缩书本态，不占位
+  // 无线索时保持微缩书本态，抽屉隐藏不占位
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
-  assert.equal(barWrap.hidden, true);
-  assert.equal(expandBtn.hidden, true);
+  assert.equal(drawerWrap.hidden, true);
+  assert.match(toggleBtn.innerHTML || '', /qh-fab-tri/, '展开/收回按钮应使用标准三角 SVG 而非关闭叉号');
+  assert.doesNotMatch(toggleBtn.textContent || '', /×|✕/, '收回按钮不得显示关闭叉号');
 
-  // 写入 2 个有线索任务 -> 自动展开单行快捷导航条
+  // 写入 2 个有线索任务 -> 保留微缩书本本体，并从书页侧滑抽出单行线索导航条
   fab.setClueQuests([
     { questKey: 'q_harbor', notesKey: 'n_harbor', title: '旧港失踪案', noteCount: 3, accepted: true },
     { questKey: 'q_tower', notesKey: 'n_tower', title: '旧灯塔传闻', noteCount: 1, accepted: false },
   ]);
   assert.equal(rootEl.classList.contains('is-bar-mode'), true);
-  assert.equal(compactWrap.hidden, true);
-  assert.equal(barWrap.hidden, false);
+  assert.equal(bookBtn.hidden, undefined, '展开线索条时小书本本体应始终保留显示');
+  assert.equal(drawerWrap.hidden, false);
+  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
+  assert.equal(trayWrap.getAttribute('aria-hidden'), 'false');
   assert.equal(clueTitle.textContent, '旧港失踪案');
   assert.equal(clueCount.textContent, '3');
   assert.equal(prevBtn.hidden, false);
@@ -9996,18 +9998,19 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   clueBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.deepEqual(openedNotes, [{ questKey: 'q_tower', notesKey: 'n_tower' }]);
 
-  // 导航条左侧书本钮正常打开完整手记
-  barBookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  // 始终保留的小书本本体正常打开完整手记
+  bookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(openedBook, 1);
 
-  // 点折叠钮缩回书本态并记住折叠偏好，同时露出内侧小展开耳标
-  collapseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  // 原地再点同一个三角钮缩回书页并记住偏好，书本与三角耳标仍在原位
+  toggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
-  assert.equal(compactWrap.hidden, false);
-  assert.equal(expandBtn.hidden, false);
+  assert.equal(drawerWrap.hidden, false);
+  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'false');
+  assert.equal(trayWrap.getAttribute('aria-hidden'), 'true');
   assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '1');
 
-  // 书本折叠态下同样支持弹出轻量线索气泡，点击直达对应任务线索并收起气泡
+  // 书本收起态下同样支持弹出轻量线索气泡，点击直达对应任务线索并收起气泡
   fab.showClueBubble({ text: '获得 1 条线索', questKey: 'q_harbor', notesKey: 'n_harbor', durationMs: 3000 });
   assert.equal(bubbleBtn.hidden, false);
   assert.equal(bubbleBtn.classList.contains('is-visible'), true);
@@ -10016,9 +10019,10 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.deepEqual(openedNotes[1], { questKey: 'q_harbor', notesKey: 'n_harbor' });
   assert.equal(bubbleBtn.hidden, true, '点击气泡直达后应立即收起气泡');
 
-  // 点展开耳标重新展开导航条，再测试气泡超时自动淡出
-  expandBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  // 原地再点三角钮重新从书页抽出线索条，再测试气泡超时自动淡出
+  toggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
   assert.equal(rootEl.classList.contains('is-bar-mode'), true);
+  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(mem.get('quest_helper_fab_collapsed_v1'), '0');
   fab.showClueBubble({ text: '1 条线索已更新', questKey: 'q_tower', notesKey: 'n_tower', durationMs: 3000 });
   assert.equal(bubbleBtn.classList.contains('is-visible'), true);
@@ -10038,14 +10042,14 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   }
   assert.equal(bubbleBtn.hidden, true, '淡出结束后应彻底隐藏气泡');
 
-  // 面板打开（setHidden(true)）时立即收起正在展示的气泡；清空线索后自动退回极简小书本
+  // 面板打开（setHidden(true)）时立即收起正在展示的气泡；清空线索后抽屉彻底隐藏回退纯书本
   fab.showClueBubble({ text: '获得 2 条线索', questKey: 'q_harbor', durationMs: 3000 });
   fab.setHidden(true);
   assert.equal(bubbleBtn.hidden, true);
   fab.setHidden(false);
   fab.setClueQuests([]);
   assert.equal(rootEl.classList.contains('is-bar-mode'), false);
-  assert.equal(expandBtn.hidden, true);
+  assert.equal(drawerWrap.hidden, true);
   fab.destroy();
 
   // 3) 源码契约：runtime 线索走气泡不亮外部红点 + 切聊天重置基线；panel 支持外部直达笔记与手机单步返回
