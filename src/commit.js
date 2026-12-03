@@ -74,6 +74,19 @@ export function replySettleRemainingMs({ chatCount = null, chatId = '', waitMs =
 /** 宿主页正在生成回复时禁止写变量，避免并发踩踏与覆盖。 */
 export function generating() {
   try {
+    const st = parentWindow.SillyTavern;
+    const ctx = typeof st?.getContext === 'function' ? st.getContext() : null;
+    if (ctx) {
+      if (ctx.isGenerating === true || ctx.generating === true) return true;
+      if (ctx.is_send_press === true) return true;
+    }
+    if (parentWindow.is_send_press === true || parentWindow.streamingProcessor?.isFinished === false) {
+      return true;
+    }
+  } catch {
+    /* 回退 DOM 按钮状态检测 */
+  }
+  try {
     const stop = parentWindow.document.getElementById('mes_stop');
     return !!stop && parentWindow.getComputedStyle(stop).display !== 'none';
   } catch {

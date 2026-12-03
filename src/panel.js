@@ -521,7 +521,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
   const footText = qb.counts.total > 0
     ? `共 ${qb.counts.total} 份（剧情 ${qb.counts.story} · 主线 ${qb.counts.local} · 支线 ${qb.counts.side}）· 锁定 ${qb.counts.intent}${acceptedBit}`
     : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
-  regionInfo.append(el('div', qb.rescanPending ? 'qh-region-foot is-gold' : 'qh-region-foot', footText));
+  regionInfo.append(el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText));
   regionTop.append(regionInfo);
 
   const actBox = el('div', 'qh-quest-rescan');
@@ -562,7 +562,15 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
     ),
   );
 
-  if (qb.rescanPending) {
+  if (qb.rescanInFlight) {
+    actBox.append(
+      el('button', 'qh-btn qh-btn--seal is-pending', '重扫生成中…', {
+        type: 'button',
+        disabled: true,
+        title: '本轮地区情报重扫正在随 AI 回复生成中，请等待本轮回复结束',
+      }),
+    );
+  } else if (qb.rescanPending) {
     actBox.append(
       el(
         'button',
@@ -1298,7 +1306,11 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
 
   const regionBlock = buildFocusAndRescanControls(state, qb, regionDisplay);
   const notices = [];
-  if (qb.rescanPending) {
+  if (qb.rescanInFlight) {
+    notices.push(
+      renderNoteCallout('地区情报重扫正在随当前 AI 回复生成中，请等待本轮回复结束查看更新后的本地情报。'),
+    );
+  } else if (qb.rescanPending) {
     notices.push(
       renderNoteCallout('地区情报重扫已预约：下一回合只重扫未锁定的本地主线与支线，剧情任务、已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。'),
     );
@@ -2630,6 +2642,7 @@ function render(options = {}) {
       eventHooks: currentEventHooks(),
       chat: chatSnapshot,
       nullCore: host.isNullCore(),
+      generating: generating(),
     });
     const qb = stateNow.questBoard || {
       regionName: '',
@@ -2637,6 +2650,7 @@ function render(options = {}) {
       regionChanged: false,
       updatedDay: '',
       rescanPending: false,
+      rescanInFlight: false,
       rescanFp: DATA.questBoard.rescanFp,
       aftermath: { local: [], world: [], localEntries: [], worldEntries: [] },
       items: [],

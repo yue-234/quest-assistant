@@ -14,6 +14,7 @@ import {
   normalizeQuestFocus,
   isOnceFocusExpired,
   rescanFresh,
+  rescanInFlight,
   lastNonSystemIsAssistant,
   readState,
   parseAftermathEntry,
@@ -10057,4 +10058,95 @@ test('外部快捷悬浮导航条、线索增量气泡（去红点疲劳）与�
   assert.match(panelSrc, /ui\.pendingOpenTarget\s*=\s*\{/, 'panel.open 应接收外部直达目标任务参数');
   assert.match(panelSrc, /qh-qbadge qh-qbadge--notes is-clickable/, '列表卡片笔记徽章应支持点击一步直达行动笔记');
   assert.match(panelSrc, /'← 列表'[\s\S]*?backDetailBtn/, '手机端行动笔记页顶栏应提供单步返回列表与切换委托详情');
+});
+
+test('重扫防呆：null核心缺失世界时间报错阻断、生成中占位楼保持重扫进行态且 generating() 支持宿主信号兜底', () => {
+  // 1) null核心缺失世界时间时拒绝静默跳过冷却，明确提示用户检查变量
+  const noDayStat = {
+    主角: { 姓名: '测试者' },
+    命运点数: 0,
+    世界: { 地点: '', 时间: '' },
+    事件: { 任务情报板: { 列表: [] } },
+  };
+  const blocked = requestQuestRescan(noDayStat, 2, 3, { nullCore: true });
+  assert.match(blocked.error || '', /世界时间/);
+  assert.equal(blocked.stat, undefined);
+  assert.equal(noDayStat['事件']['任务情报板']['待重扫'], undefined);
+
+  // 2) 流式回复推入占位楼（atCount + 2, assistant）时，生成中 rescanInFlight=true，生成结束回落 false
+  const normalStat = {
+    主角: { 姓名: '测试者' },
+    命运点数: 200,
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-10日-09:00' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [] } },
+  };
+  const req = requestQuestRescan(normalStat, 3, 4, { nullCore: true });
+  assert.ok(!req.error);
+  const pending = req.stat['事件']['任务情报板']['待重扫'];
+  const userSentChat5 = Array.from({ length: 5 }, (_, i) => ({ is_user: i === 4, is_system: false, mes: 'x' }));
+  const streamingPlaceholderChat6 = [
+    ...userSentChat5,
+    { is_user: false, is_system: false, mes: '' },
+  ];
+  const nextTurnChat7 = [
+    ...streamingPlaceholderChat6,
+    { is_user: true, is_system: false, mes: 'next' },
+  ];
+
+  // 发消息后生成中（C+1, user）
+  assert.equal(rescanInFlight(pending, { chat: userSentChat5, generating: true }), true);
+  // 流式占位楼已进入 chat（C+2, assistant）：rescanFresh 已 false，但 generating=true 时 rescanInFlight 为 true
+  assert.equal(rescanFresh(pending, { chat: streamingPlaceholderChat6 }), false);
+  assert.equal(rescanInFlight(pending, { chat: streamingPlaceholderChat6, generating: true }), true);
+  assert.equal(
+    questBoardState(req.stat, { chat: streamingPlaceholderChat6, nullCore: true, generating: true }).rescanInFlight,
+    true,
+  );
+  // 回复结束（generating=false）后退出进行态
+  assert.equal(rescanInFlight(pending, { chat: streamingPlaceholderChat6, generating: false }), false);
+  assert.equal(
+    questBoardState(req.stat, { chat: streamingPlaceholderChat6, nullCore: true, generating: false }).rescanInFlight,
+    false,
+  );
+  // 已进入后续下一轮（C+3）即使 generating=true 也不再算本次重扫进行中
+  assert.equal(rescanInFlight(pending, { chat: nextTurnChat7, generating: true }), false);
+
+  // 3) generating() 在 #mes_stop 不可见时仍能通过 SillyTavern 上下文与流式处理器兜底识别
+  const saved = {
+    document: globalThis.document,
+    getComputedStyle: globalThis.getComputedStyle,
+    SillyTavern: globalThis.SillyTavern,
+    is_send_press: globalThis.is_send_press,
+    streamingProcessor: globalThis.streamingProcessor,
+  };
+  try {
+    globalThis.document = { getElementById: () => ({ id: 'mes_stop' }) };
+    globalThis.getComputedStyle = () => ({ display: 'none' });
+    delete globalThis.is_send_press;
+    delete globalThis.streamingProcessor;
+
+    globalThis.SillyTavern = { getContext: () => ({ isGenerating: true }) };
+    assert.equal(generating(), true);
+
+    globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: true }) };
+    assert.equal(generating(), true);
+
+    globalThis.SillyTavern = { getContext: () => ({ isGenerating: false, is_send_press: false }) };
+    globalThis.streamingProcessor = { isFinished: false };
+    assert.equal(generating(), true);
+
+    globalThis.streamingProcessor = { isFinished: true };
+    assert.equal(generating(), false);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+
+  // 4) panel.js 透传 generating 并渲染生成中按钮与横幅
+  const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.match(panelSrc, /generating:\s*generating\(\)/);
+  assert.match(panelSrc, /if\s*\(qb\.rescanInFlight\)[\s\S]*?重扫生成中…/);
+  assert.match(panelSrc, /地区情报重扫正在随当前 AI 回复生成中/);
 });

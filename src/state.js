@@ -887,6 +887,26 @@ export function rescanFresh(pending, current = {}) {
   return false;
 }
 
+/** 当前是否正处于已预约重扫的回复生成阶段（含流式回复推入占位楼后的短暂过渡期）。 */
+export function rescanInFlight(pending, current = {}) {
+  if (!current.generating || !pending || !Object.keys(pending).length) return false;
+  if (rescanFresh(pending, current)) return true;
+  const isAssistantTail = typeof current.lastIsAssistant === 'boolean'
+    ? current.lastIsAssistant
+    : lastNonSystemIsAssistant(current.chat);
+  const atCount = toNum(pending['消息数']);
+  const nowCount = toNum(effectiveChatCount(current.chat, current.chatCount));
+  if (atCount !== null && nowCount !== null) {
+    return (nowCount === atCount + 1 || nowCount === atCount + 2) && isAssistantTail === true;
+  }
+  const atFloor = toNum(pending['楼层']);
+  const nowFloor = toNum(current.floor);
+  if (atFloor !== null && nowFloor !== null) {
+    return (nowFloor === atFloor + 1 || nowFloor === atFloor + 2) && isAssistantTail === true;
+  }
+  return false;
+}
+
 const FOCUS_MAX_LEN = 40;
 
 function cleanFocusText(raw) {
@@ -2217,6 +2237,7 @@ export function questBoardState(stat, current = {}) {
     lastRescanDay,
     rescanCooldownToday,
     rescanPending: rescanFresh(obj(board['待重扫']), current),
+    rescanInFlight: rescanInFlight(obj(board['待重扫']), current),
     rescanFp: DATA.questBoard.rescanFp,
     focus,
     progressSignature,

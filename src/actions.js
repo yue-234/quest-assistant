@@ -615,8 +615,11 @@ export function requestQuestRescan(
   const curDay = nullCore ? worldDay(stat) : '';
   const prevLastRescanDay = typeof boardNow['上次重扫日'] === 'string' ? boardNow['上次重扫日'] : '';
   if (nullCore) {
+    if (!curDay) {
+      return { error: '当前存档尚未读取到世界时间，请先推进一轮或检查角色卡变量后再重扫' };
+    }
     const lastDay = normalizeDay(boardNow['上次重扫日']);
-    if (curDay && lastDay && curDay === lastDay) {
+    if (lastDay && curDay === lastDay) {
       return { error: '今日已重扫过本地情报，请等次日再试' };
     }
   } else {
