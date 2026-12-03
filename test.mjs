@@ -7214,9 +7214,13 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.equal(banners.length, 1);
     assert.match(banners[0].textContent, /★ 圆满奖励/);
     assert.match(banners[0].textContent, /待解锁/);
-    const midGrids = walk(mystBox, (n) => hasCls(n, 'qh-quest-reward-grid') && hasCls(n, 'is-cols-2'));
-    assert.equal(midGrids.length, 1);
-    assert.equal(midGrids[0].children.length, 2, '金字塔第 2 层应为 2 列中坚');
+    assert.equal(walk(banners[0], (n) => hasCls(n, 'qh-perfect-medal')).length, 1, '圆满奖励横幅应包含内联金勋章 SVG');
+    const envGrids = walk(mystBox, (n) => hasCls(n, 'qh-quest-reward-grid') && hasCls(n, 'is-cols-5'));
+    assert.equal(envGrids.length, 1, '剧情 6 栏神秘模式下方应为固定 5 列信封网格');
+    assert.equal(envGrids[0].children.length, 5, '剧情 6 栏下方应承载其余 5 个信封槽位');
+    assert.equal(walk(envGrids[0], (n) => hasCls(n, 'qh-env-seal-dot')).length, 2, '2 个待得槽位应带独立正圆封口印且无问号');
+    assert.equal(walk(envGrids[0], (n) => hasCls(n, 'qh-env-claimed-mark')).length, 2, '2 个已得槽位应带正圆青绿对勾');
+    assert.equal(walk(envGrids[0], (n) => hasCls(n, 'qh-env-lost-stamp')).length, 1, '1 个错失槽位应带斜红章「已错失」');
     const revItems = walk(mystBox, (n) => hasCls(n, 'qh-mystery-revealed-item'));
     assert.equal(revItems.length, 2, '应揭晓 2 项已兑现战利品');
     assert.match(revItems[0].textContent, /02/);
@@ -9370,27 +9374,39 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     const toggleAllLog = [];
     const collapsedLore = renderLoreView(loreState, {
       regionDisplay: '风车镇',
-      traitsAllOpen: { temp: false, perm: false },
+      traitsAllOpen: false,
       onToggleTraitChip: (uid) => { clickedTraitUid = uid; },
       onToggleTraitsAll: (sec, open) => { toggleAllLog.push([sec, open]); },
     });
     const chips = findAll(collapsedLore, (n) => n.classList.contains('qh-trait-chip'));
-    assert.equal(chips.length, 2, '默认应将限时异动与地区余波收缩为胶囊墙');
+    assert.equal(chips.length, 2, '默认应将常驻与限时词条合并收缩为单条胶囊墙');
     assert.equal(findAll(collapsedLore, (n) => n.classList.contains('qh-lore-note')).length, 0, '默认未点开胶囊时不展开大卡片');
-    chips[1].dispatch('click');
-    assert.ok(clickedTraitUid.includes('东郊林道盗采'), '点击胶囊应回传该词条 uid');
+    assert.equal(chips[0].classList.contains('is-temp'), false, '常驻词条应排在前面（实线）');
+    assert.equal(chips[1].classList.contains('is-temp'), true, '限时词条应排在后面（虚线）');
+    chips[0].dispatch('click');
+    assert.ok(clickedTraitUid.includes('东郊林道盗采'), '点击首枚常驻胶囊应回传该词条 uid');
 
     const sectionToggles = findAll(collapsedLore, (n) => n.classList.contains('qh-subhead-toggle'));
-    assert.equal(sectionToggles.length, 2, '限时异动与地区余波分区应各自拥有独立的展开全部按钮');
+    assert.equal(sectionToggles.length, 1, '合并后的城邦风物词条带应提供单一「展开全部」按钮');
     sectionToggles[0].dispatch('click');
-    assert.deepEqual(toggleAllLog, [['temp', true]], '点击限时异动展开全部应仅上报 temp 分区');
+    assert.deepEqual(toggleAllLog, [['all', true]], '点击展开全部应上报 all 分区展开');
 
-    const tempOnlyOpenLore = renderLoreView(loreState, {
+    const allOpenLore = renderLoreView(loreState, {
       regionDisplay: '风车镇',
-      traitsAllOpen: { temp: true, perm: false },
+      traitsAllOpen: true,
     });
-    assert.equal(findAll(tempOnlyOpenLore, (n) => n.classList.contains('qh-lore-note')).length, 1, '仅展开 temp 分区时只展开限时异动卡');
-    assert.equal(findAll(tempOnlyOpenLore, (n) => n.classList.contains('qh-trait-chip')).length, 1, '未展开的 perm 分区应继续保持胶囊态');
+    assert.equal(findAll(allOpenLore, (n) => n.classList.contains('qh-lore-note')).length, 2, '展开全部后应展示全部 2 条词条卡');
+    assert.equal(findAll(allOpenLore, (n) => n.classList.contains('qh-trait-chip')).length, 0, '展开全部后不再渲染胶囊墙');
+
+    // 城邦站牌红绿灯与手机二级风物切换验证
+    const cityLights = findAll(collapsedLore, (n) => n.classList.contains('qh-city-lights'));
+    assert.ok(cityLights.length >= 1, '城邦行记站牌应展示城邦现状红绿灯');
+    const mobileOverview = renderLoreView(loreState, { regionDisplay: '风车镇', compact: true, mobileLoreView: 'overview' });
+    assert.ok(mobileOverview.classList.contains('is-mobile-overview'), '手机风物志默认一级为世界剪报+城邦站牌总览');
+    assert.equal(findAll(mobileOverview, (n) => n.classList.contains('qh-footprint-station')).length, 1);
+    const mobileCity = renderLoreView(loreState, { regionDisplay: '风车镇', compact: true, mobileLoreView: 'city' });
+    assert.ok(mobileCity.classList.contains('is-mobile-city'), '手机风物志二级应展示城邦详情与返回总览栏');
+    assert.equal(findAll(mobileCity, (n) => n.classList.contains('qh-mobile-nav-bar')).length, 1, '手机风物志二级应渲染顶部返回风物总览导航栏');
 
     const singleOpenLore = renderLoreView(loreState, {
       regionDisplay: '风车镇',
@@ -9403,16 +9419,117 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.equal(findAll(editLore, (n) => n.classList.contains('qh-trait-chip')).length, 0, '修改模式应自动全展开词条卡');
     assert.equal(findAll(editLore, (n) => n.classList.contains('qh-lore-note')).length, 2);
 
-    // 4) 详情渠道纸条精简、手机端独立二级详情页 & 暗色紧急倒计时警示 CSS 契约
+    // 4) 详情渠道纸条精简、回形针笔记入口、唯一火漆印、手机端独立二级详情页 & 暗色/红绿灯 CSS 契约
     const panelJsSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
     assert.match(panelJsSrc, /item\.channelType === 'public' \? '公开' : '非公开'/, '详情渠道纸条应显式渲染 公开 / 非公开');
     assert.doesNotMatch(panelJsSrc, /渠道 · \$\{item\.channelLabel\}/, '详情渠道纸条不得残留冗长「渠道 · 公开告示/非公开线索」');
     assert.match(panelJsSrc, /qh-mobile-detail-page/, '手机端应采用独立二级详情页容器');
     assert.match(panelJsSrc, /← 返回委托列表/, '手机端二级详情页应提供返回委托列表按钮');
+    assert.match(panelJsSrc, /qh-notes-stack-btn/, '委托详情应接入回形针行动笔记入口按钮');
+    assert.match(panelJsSrc, /createWaxSealSvg/, '接取委托按钮应保留唯一红色火漆印');
+    assert.match(panelJsSrc, /当前位置/, '驻地称谓应统一为当前位置');
     const panelCssSrc = fs.readFileSync(path.join(__dirname, 'src/panel.css'), 'utf8');
     assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-trait-chip-ttl\.is-urgent/, '暗色主题必须显式覆写风物志胶囊紧急倒计时红色');
     assert.match(panelCssSrc, /\.qh-mobile-detail-page\s*>\s*\.qh-notes-sticky-bar/, '手机端二级详情页底栏应独立固定不随滚动');
+    assert.match(panelCssSrc, /--qh-teal-solid-bg:\s*#1f5c62/, '暗色主题青底徽章应具备高对比度底色');
+    assert.match(panelCssSrc, /scrollbar-gutter:\s*stable/, '书页滚屏应固定滚动条槽位防止筛选拉伸抖动');
     assert.doesNotMatch(panelCssSrc, /\.qh-notes-sticky-empty/, '已删除的粘底空提示死 CSS 应清理干净');
+
+    // 5) 审校修复与第三部分特性回归：信封分类线稿小图标、圆满奖励按品质渐变底（普通无渐变）、无胶带、暗色优先级、笔记固定顶栏+滚区、resetForChatChange
+    const storyRewardQuest = {
+      id: 'q_story_env',
+      title: '古堡秘匣',
+      category: '剧情任务',
+      rank: 'A',
+      accepted: false,
+      rewardItems: [
+        { slot: 1, text: '传说级·星辉长剑', claimed: false, lost: false },
+        { slot: 2, text: '300Z 赏金', claimed: false, lost: false },
+        { slot: 3, text: '城主府通行凭证', claimed: false, lost: false },
+        { slot: 4, text: '古旧密信卷轴', claimed: false, lost: false },
+        { slot: 5, text: '浓缩疗伤药剂 ×2', claimed: false, lost: false },
+        { slot: 6, text: '精良级·轻甲护腕', claimed: false, lost: false },
+      ],
+    };
+    const mysteryBox = renderQuestRewardsBox(storyRewardQuest, { rewardDisplayMode: 'mystery' });
+    const miniIcons = findAll(mysteryBox, (n) => n.classList.contains('qh-env-mini-icon'));
+    assert.equal(miniIcons.length, 5, '5 个常规信封均应附带右下角分类线稿小图标');
+    assert.ok(miniIcons[0].classList.contains('is-kind-coins'), '货币信封应匹配钱币小图标');
+    assert.ok(miniIcons[1].classList.contains('is-kind-badge'), '凭证信封应匹配凭证小图标');
+    assert.ok(miniIcons[2].classList.contains('is-kind-scroll'), '卷轴/密信信封应匹配卷轴小图标');
+    assert.ok(miniIcons[3].classList.contains('is-kind-pouch'), '药剂/素材信封应匹配药袋小图标');
+    assert.ok(miniIcons[4].classList.contains('is-kind-chest'), '装备/器物信封应匹配宝箱小图标');
+
+    const plainBox = renderQuestRewardsBox(storyRewardQuest, { rewardDisplayMode: 'detail' });
+    const plainPerfect = findAll(plainBox, (n) => n.classList.contains('qh-reward-perfect-chip'))[0];
+    assert.ok(plainPerfect && plainPerfect.classList.contains('is-tier-legendary'), '明文模式圆满奖励卡应同步挂载品质类名以呈现对应品质渐变底');
+
+    assert.doesNotMatch(panelCssSrc, /\.qh-clipping-card::before/, '世界剪报卡片不应残留半透明胶带');
+    assert.match(panelCssSrc, /\.qh-mystery-slot\.qh-reward-perfect-banner\.is-tier-common\s*\{\s*background:\s*var\(--qh-paper-card\);/, '普通品质圆满奖励横幅应明确无渐变底');
+    assert.match(panelCssSrc, /\.qh-index-item\.is-accepted::before,[\s\S]*?content:\s*"";/, '已接取卡片左侧 5px 粗条必须声明 content 与定位');
+    assert.match(panelCssSrc, /\.qh-index-item\.is-accepted\.is-selected/, '已接取卡片在 PC 选中时应保留选中高亮描边');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-region-header\s*\{[\s\S]*?background:\s*transparent;/, '暗色驻地抬头须重置旧矩形背景与阴影');
+    assert.match(panelCssSrc, /\.qh\[data-theme="dark"\]\s+\.qh-qbadge--accepted\s*\{[\s\S]*?var\(--qh-teal-solid-bg\)/, '暗色已接取徽章须覆写为高对比青金底');
+    assert.match(panelCssSrc, /\.qh-footprint-station:hover\s+\.qh-footprint-card/, '手机端风物志去蓝框须作用于 .qh-footprint-card');
+    assert.match(panelCssSrc, /\.qh-page-right\.is-notes-mode\s+\.qh-dossier-pane--notes/, '行动笔记二级页应固定顶栏并由内部滚区独立滚动');
+    assert.match(panelJsSrc, /if \(ev\.target && typeof ev\.target\.closest === 'function' && ev\.target\.closest\('button'\)\) return;/, '任务卡片 keydown 须放行内嵌 ☆/✕ 按钮防事件劫持');
+    assert.match(panelJsSrc, /ui\.mobileLoreView\s*=\s*'overview';[\s\S]*?ui\.loreTraitsAllOpen\s*=\s*false;/, 'resetForChatChange 应同步重置 mobileLoreView 与布尔型 loreTraitsAllOpen');
+    const noteBadgeIdx = panelJsSrc.indexOf('qh-qbadge--notes');
+    const intentBadgeIdx = panelJsSrc.indexOf("qh-qbadge--intent', '★'");
+    assert.ok(noteBadgeIdx > 0 && intentBadgeIdx > noteBadgeIdx, '卡片左上 5 徽章中「笔记 N」优先级须高于「★」防未读红点被截断');
+
+    // 6) 全大陆重大余波默认收缩彩色胶囊墙 + 风物志小标题琥珀竖杠 + 死 CSS 清理回归
+    const worldLoreState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          余波: {
+            世界: [
+              '[红][至复兴纪元488年-4月-25日]【商路戒严】金谷城至北境主干道临时征收通行税。',
+              '[黄]【北境残冬消融】今年融雪提前，低洼河谷路段多处泥泞。',
+            ],
+          },
+        },
+      },
+    }).questBoard;
+    let worldClickedUid = '';
+    const worldToggleLog = [];
+    const collapsedWorldLore = renderLoreView(worldLoreState, {
+      regionDisplay: '风车镇',
+      worldTraitsAllOpen: false,
+      onToggleTraitChip: (uid) => { worldClickedUid = uid; },
+      onToggleTraitsAll: (sec, open) => { worldToggleLog.push([sec, open]); },
+    });
+    const worldChips = findAll(collapsedWorldLore, (n) => n.classList.contains('qh-trait-chip'));
+    assert.equal(worldChips.length, 2, '全大陆重大余波默认应收缩为彩色胶囊墙');
+    assert.equal(findAll(collapsedWorldLore, (n) => n.classList.contains('qh-clipping-card')).length, 0, '世界余波默认未展开时不渲染大剪报卡片');
+    assert.equal(worldChips[0].classList.contains('is-temp'), false, '世界余波常驻胶囊应排在前面（实线）');
+    assert.equal(worldChips[1].classList.contains('is-temp'), true, '世界余波限时胶囊应排在后面（虚线）');
+    worldChips[0].dispatch('click');
+    assert.ok(worldClickedUid.startsWith('world:') && worldClickedUid.includes('北境残冬消融'), '点击世界余波胶囊应回传 world: 前缀 uid');
+    const worldToggleBtn = findAll(collapsedWorldLore, (n) => n.getAttribute('data-trait-section') === 'world')[0];
+    assert.ok(worldToggleBtn, '全大陆重大余波页头应提供独立展开全部开关');
+    worldToggleBtn.dispatch('click');
+    assert.deepEqual(worldToggleLog, [['world', true]], '点击世界余波展开按钮应上报 world 分区');
+
+    const singleWorldLore = renderLoreView(worldLoreState, {
+      regionDisplay: '风车镇',
+      expandedTraitUid: worldClickedUid,
+    });
+    assert.equal(findAll(singleWorldLore, (n) => n.classList.contains('qh-clipping-card')).length, 1, '点开单枚世界余波胶囊应仅展开该条剪报详情');
+
+    const expandedWorldLore = renderLoreView(worldLoreState, {
+      regionDisplay: '风车镇',
+      worldTraitsAllOpen: true,
+    });
+    assert.equal(findAll(expandedWorldLore, (n) => n.classList.contains('qh-clipping-card')).length, 2, '展开全部后应展示全部世界剪报卡片');
+
+    assert.match(panelCssSrc, /\.qh-subhead::before[\s\S]*?background:\s*var\(--qh-amber\)/, '风物志小标题应带琥珀色细竖杠装饰');
+    assert.match(panelCssSrc, /\.qh-quest-index\s*\{[\s\S]*?gap:\s*5px;/, 'PC 委托卡片列表间距应收紧至 5px');
+    assert.match(panelCssSrc, /\.qh-pocket-list\s*\{[\s\S]*?gap:\s*6px;/, '手机委托卡片列表间距应收紧至 6px');
+    assert.doesNotMatch(panelCssSrc, /\.qh-dossier-tabs|\.qh-diary-mobile-nav|\.qh-region-day-chip|\.qh-pocket-chevron|\.qh-mystery-glyph|\.qh-mystery-corner|\.qh-perfect-glyph/, '已废弃的旧 UI 死 CSS 应清理干净');
   } finally {
     globalThis.document = prevDoc;
   }
