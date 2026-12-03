@@ -186,9 +186,9 @@ function createEnvelopeBgSvg(status) {
       'qh-env-svg',
       '<svg viewBox="0 0 200 62" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="M0 24 L100 3 L200 24 Z" fill="var(--qh-env-flap, #e7d4ab)" fill-opacity="0.72" stroke="var(--qh-env-border, rgba(118,82,44,0.36))" stroke-width="1.2"/>' +
-      '<rect x="24" y="7" width="152" height="36" rx="2.5" fill="#fffdf6" stroke="rgba(59,111,78,0.48)" stroke-width="1.2"/>' +
-      '<line x1="42" y1="19" x2="104" y2="19" stroke="rgba(118,82,44,0.22)" stroke-width="2" stroke-linecap="round"/>' +
-      '<line x1="42" y1="27" x2="90" y2="27" stroke="rgba(118,82,44,0.18)" stroke-width="2" stroke-linecap="round"/>' +
+      '<rect x="24" y="7" width="152" height="36" rx="2.5" fill="var(--qh-env-letter, #fffdf6)" stroke="var(--qh-env-letter-border, rgba(59,111,78,0.48))" stroke-width="1.2"/>' +
+      '<line x1="42" y1="19" x2="104" y2="19" stroke="var(--qh-env-letter-line, rgba(118,82,44,0.22))" stroke-width="2" stroke-linecap="round"/>' +
+      '<line x1="42" y1="27" x2="90" y2="27" stroke="var(--qh-env-letter-line, rgba(118,82,44,0.22))" stroke-opacity="0.82" stroke-width="2" stroke-linecap="round"/>' +
       '<path d="M0 24 L100 46 L200 24 L200 62 L0 62 Z" fill="var(--qh-accepted-bg-bot, #e3eee9)" fill-opacity="0.92" stroke="var(--qh-env-border, rgba(118,82,44,0.36))" stroke-width="1.2"/>' +
       '</svg>',
     );

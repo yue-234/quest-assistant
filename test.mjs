@@ -145,6 +145,7 @@ import {
   DEFAULT_SCRIPT_REF,
   SCRIPT_REF_KEY,
   CDN_ORIGIN_KEY,
+  CDN_ORIGINS,
   normalizeScriptRef,
   readScriptRef,
   writeScriptRef,
@@ -179,6 +180,7 @@ import {
   worldbookFilename,
   scriptFilename,
   offlineScriptFilename,
+  OFFLINE_BUNDLE_PRELUDE,
   buildRemoteLoaderCode,
   buildScriptJson,
   buildOfflineScriptJson,
@@ -3065,8 +3067,25 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   const builtOfflineJson = buildOfflineScriptJson(code, SCRIPT_VERSION, WORLDBOOK_VERSION);
   assert.deepEqual(offlineScriptJson, builtOfflineJson, `${builtOfflineScriptJsonName} 应与 buildOfflineScriptJson 产物完全一致`);
   assert.equal(offlineScriptJson.type, 'script');
-  assert.equal(offlineScriptJson.content, code, '本地离线版 JSON 正文应与 dist/quest-assistant.js 完全一致');
+  assert.equal(offlineScriptJson.content, `${OFFLINE_BUNDLE_PRELUDE}${code}`, '本地离线版 JSON 正文应包含离线防劫持前导与完整 dist/quest-assistant.js');
+  assert.match(offlineScriptJson.content, /__QuestHelperOfflineBundle\s*=\s*true/, '本地离线版必须声明离线隔离标记');
+  assert.doesNotThrow(() => new Function(offlineScriptJson.content), '本地离线版 JSON 正文必须语法合法');
   assert.notEqual(offlineScriptJson.id, scriptJson.id, '本地离线版与远程版 ID 不得冲突');
+  // 四通道（正式远程 / 测试远程 / 正式离线 / 测试离线）独立文件名与互异 UUID 硬断言
+  const stableRemote = buildScriptJson('v3.1.0', 'v3.1.0');
+  const devRemote = buildScriptJson('v3.1.0-dev', 'v3.1.0-dev');
+  const stableOffline = buildOfflineScriptJson(code, 'v3.1.0', 'v3.1.0');
+  const devOffline = buildOfflineScriptJson(code, 'v3.1.0-dev', 'v3.1.0-dev');
+  assert.equal(scriptFilename('v3.1.0'), '命定任务助手脚本.json');
+  assert.equal(scriptFilename('v3.1.0-dev'), '命定任务助手脚本-v3.1.0-dev.json');
+  assert.equal(offlineScriptFilename('v3.1.0'), '命定任务助手脚本-本地版-v3.1.0.json');
+  assert.equal(offlineScriptFilename('v3.1.0-dev'), '命定任务助手脚本-本地版-v3.1.0-dev.json');
+  assert.equal(new Set([stableRemote.id, devRemote.id, stableOffline.id, devOffline.id]).size, 4, '四通道脚本 UUID 必须两两互异');
+  // 防产物陈旧：dist 必须同步包含最新 UI 重构与 [hidden] 兜底规则
+  assert.match(code, /qh-env-svg/, 'dist 产物必须包含最新三态信封 UI 重构');
+  assert.match(code, /qh-notes-stack-btn/, 'dist 产物必须包含回形针行动笔记入口');
+  assert.match(code, /--qh-env-letter/, 'dist 产物必须包含暗色信封内纸变量');
+  assert.match(code, /\.qh \[hidden\]\{display:none!important\}/, 'dist 产物必须包含顶层 [hidden] 隐藏规则');
   const wbJson = JSON.parse(fs.readFileSync(builtWorldbookPath, 'utf8'));
   const builtWbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.deepEqual(wbJson, builtWbJson, `${builtWorldbookName} 应与 buildWorldbookJson 产物完全一致`);
@@ -3894,6 +3913,28 @@ test('内置 fetchScriptByRef：四节点回退、内容校验与记住可用节
     'https://gcore.jsdelivr.net/gh/yue-234/quest-assistant@v1.4.0/dist/quest-assistant.js',
     'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v1.4.0/dist/quest-assistant.js',
   ]);
+
+  // 历史记忆为易卡旧缓存的 testingcf 时必须自动跳过，优先走 fastly
+  const cfMem = new Map([[CDN_ORIGIN_KEY, 'https://testingcf.jsdelivr.net']]);
+  const cfUrls = [];
+  const cfRes = await fetchScriptByRef('main', {
+    readStorage: (k) => cfMem.get(k) || '',
+    writeStorage: (k, v) => cfMem.set(k, v),
+    fetchFn: async (url) => {
+      cfUrls.push(url);
+      return { ok: true, status: 200, text: async () => 'window.QuestHelperApp = {};' };
+    },
+  });
+  assert.equal(cfRes.origin, 'https://fastly.jsdelivr.net');
+  assert.deepEqual(cfUrls, [
+    'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
+  ]);
+
+  // 远程加载器与 scriptRef.js 的 CDN_ORIGINS 优先级数组必须完全一致
+  const loaderOriginsMatch = buildRemoteLoaderCode('main').match(/const CDN_ORIGINS = \[([\s\S]*?)\];/);
+  assert.ok(loaderOriginsMatch, '远程加载器必须声明 CDN_ORIGINS');
+  const loaderOrigins = [...loaderOriginsMatch[1].matchAll(/'(https:\/\/[^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(loaderOrigins, CDN_ORIGINS, 'build.mjs 与 src/scriptRef.js 的 CDN_ORIGINS 顺序必须完全一致');
 });
 
 test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退、热切固定老版本与失效回退', async () => {
@@ -4040,6 +4081,46 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   assert.equal(fallbackStorage.get(SCRIPT_REF_KEY), '');
   assert.equal(fallbackErrors.length, 1);
   assert.match(fallbackErrors[0], /main/);
+
+  // 场景 2b：仅单节点异常返 404、其余节点超时（混合失败）时，必须保留用户固定版本不得误清
+  const mixedStorage = new Map([[SCRIPT_REF_KEY, 'v3.0.0']]);
+  const mixedErrors = [];
+  const mixedLoaded = [];
+  const ctx2b = {
+    console: { error: () => {} },
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    window: {
+      localStorage: {
+        getItem: (k) => mixedStorage.get(k) ?? null,
+        setItem: (k, v) => mixedStorage.set(k, String(v)),
+      },
+    },
+    toastr: { error: (m) => mixedErrors.push(m) },
+    fetch: async (url) => {
+      if (url.includes('@v3.0.0/')) {
+        if (url.startsWith('https://fastly.jsdelivr.net')) {
+          return { ok: false, status: 404, text: async () => '' };
+        }
+        throw new Error('network timeout');
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => 'window.QuestHelperApp = {}; __record("main");',
+      };
+    },
+    __record: (v) => mixedLoaded.push(v),
+  };
+  ctx2b.globalThis = ctx2b;
+  ctx2b.window.parent = ctx2b.window;
+  vm.runInNewContext(loaderCode, ctx2b);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(mixedLoaded, ['main']);
+  assert.equal(mixedStorage.get(SCRIPT_REF_KEY), 'v3.0.0', '仅单节点 404 + 其他节点超时不得误清空用户固定版本');
+  assert.equal(mixedErrors.length, 1);
+  assert.match(mixedErrors[0], /已保留你的版本设置/);
 
   // 场景 3：所有节点彻底不可达时触发 toastr.error 提醒改用离线版
   const failErrors = [];
@@ -9530,6 +9611,23 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(panelCssSrc, /\.qh-quest-index\s*\{[\s\S]*?gap:\s*5px;/, 'PC 委托卡片列表间距应收紧至 5px');
     assert.match(panelCssSrc, /\.qh-pocket-list\s*\{[\s\S]*?gap:\s*6px;/, '手机委托卡片列表间距应收紧至 6px');
     assert.doesNotMatch(panelCssSrc, /\.qh-dossier-tabs|\.qh-diary-mobile-nav|\.qh-region-day-chip|\.qh-pocket-chevron|\.qh-mystery-glyph|\.qh-mystery-corner|\.qh-perfect-glyph/, '已废弃的旧 UI 死 CSS 应清理干净');
+
+    // 7) 双层审查修复回归：[hidden] 兜底、暗色信封变量、安全区、手机状态重置与离线版防劫持
+    assert.match(panelCssSrc, /\.qh \[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, '顶层 .qh [hidden] 规则必须覆盖 display:flex/inline-flex，防手机双返回栏与顶栏空圆点');
+    assert.match(panelCssSrc, /\.qh-mobile-detail-scroll\s*\{[\s\S]*?env\(safe-area-inset-bottom,\s*0px\)/, '手机端委托二级详情页滚动区须保留底部安全区 padding');
+    assert.doesNotMatch(panelCssSrc, /--qh-gold-deep/, '不得引用未定义的 --qh-gold-deep 变量');
+    const darkRedChipIdx = panelCssSrc.indexOf('.qh[data-theme="dark"] .qh-trait-chip.is-red {');
+    const darkActiveChipIdx = panelCssSrc.indexOf('.qh[data-theme="dark"] .qh-trait-chip.is-active {');
+    assert.ok(darkRedChipIdx > 0 && darkActiveChipIdx > darkRedChipIdx, '暗色胶囊 .is-active 必须排在 .is-red 之后确保 currentColor 边框生效');
+
+    const panelViewsSrc = fs.readFileSync(path.join(__dirname, 'src/panelViews.js'), 'utf8');
+    assert.doesNotMatch(panelViewsSrc, /fill="#fffdf6"/, '已兑现信封 SVG 不得硬编码纯白 #fffdf6 破坏暗色对比度');
+    assert.match(panelViewsSrc, /fill="var\(--qh-env-letter,\s*#fffdf6\)"/, '已兑现信封内纸须接入 --qh-env-letter 主题变量');
+
+    const runtimeJsSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
+    assert.match(runtimeJsSrc, /isOfflineBundle\s*=\s*Boolean\([^)]*__QuestHelperOfflineBundle/, 'runtime 必须识别 __QuestHelperOfflineBundle 跳过离线版联网覆盖');
+    assert.match(panelJsSrc, /if \(ui\.mobileExpandedQuestKey && !filtered\.some/, '手机端 mobileExpandedQuestKey 校验必须对齐当前筛选列表 filtered');
+    assert.match(panelJsSrc, /ui\.mobileExpandedQuestKey\s*=\s*'';\s*\r?\n\s*ui\.questSubTab\[mobileQKey\]\s*=\s*'detail';/, '手机端返回委托列表时应同步归位行动笔记子页状态');
   } finally {
     globalThis.document = prevDoc;
   }

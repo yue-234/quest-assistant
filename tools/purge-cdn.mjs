@@ -1,8 +1,20 @@
-// 刷新 jsDelivr 上 @main 分支的缓存，使刚推送到 GitHub 的构建产物尽快生效。
-// 用法：node tools/purge-cdn.mjs [gitRef]
+// 刷新 jsDelivr 指定分支/Tag 的缓存，使刚推送到 GitHub 的构建产物尽快生效。
+// 用法：node tools/purge-cdn.mjs [gitRef]（省略时自动检测当前 Git 分支，失败回退 main）
+
+import { execSync } from 'node:child_process';
+
+function detectDefaultRef() {
+  try {
+    const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (branch && branch !== 'HEAD') return branch;
+  } catch {
+    /* 非 git 环境回退 main */
+  }
+  return 'main';
+}
 
 const REPO = 'yue-234/quest-assistant';
-const ref = process.argv[2] || 'main';
+const ref = process.argv[2] || detectDefaultRef();
 const targets = [
   `/gh/${REPO}@${ref}/dist/quest-assistant.js`,
 ];

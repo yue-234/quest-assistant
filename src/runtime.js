@@ -752,9 +752,10 @@ export function start() {
   win.QuestHelperApp = surface;
   api = surface;
 
-  // 若使用单行 import 或离线脚本启动且曾切换固定版本，后台自动拉取目标版本接管（单会话防循环）
+  // 若使用单行 import 启动且曾切换固定版本，后台自动拉取目标版本接管（单会话防循环；本地离线版显式免疫，避免被正式版旧锁版键劫持）
+  const isOfflineBundle = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
   const overrideRef = readScriptRef(host.readStorage);
-  if (!win.__QuestHelperRemoteLoader && overrideRef && win.__QuestHelperBootstrappedRef !== overrideRef) {
+  if (!win.__QuestHelperRemoteLoader && !isOfflineBundle && overrideRef && win.__QuestHelperBootstrappedRef !== overrideRef) {
     win.__QuestHelperBootstrappedRef = overrideRef;
     void fetchScriptByRef(overrideRef, {
       fetchFn: win.fetch || globalThis.fetch,

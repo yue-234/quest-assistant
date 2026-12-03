@@ -39,6 +39,9 @@
   --qh-env-body: #f1e3c4;
   --qh-env-flap: #e7d4ab;
   --qh-env-border: rgba(118, 82, 44, 0.36);
+  --qh-env-letter: #fffdf6;
+  --qh-env-letter-border: rgba(59, 111, 78, 0.48);
+  --qh-env-letter-line: rgba(118, 82, 44, 0.22);
   --qh-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
   --qh-font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
 }
@@ -47,6 +50,10 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+.qh [hidden] {
+  display: none !important;
 }
 
 .qh button:focus-visible,
@@ -3680,6 +3687,9 @@ html[data-qh-theme="dark"] {
   --qh-env-body: #342b22;
   --qh-env-flap: #2c231b;
   --qh-env-border: rgba(214, 178, 122, 0.28);
+  --qh-env-letter: #2e2923;
+  --qh-env-letter-border: rgba(99, 193, 146, 0.52);
+  --qh-env-letter-line: rgba(214, 178, 122, 0.26);
   color: var(--qh-ink);
 }
 
@@ -5331,7 +5341,7 @@ html[data-qh-theme="dark"] {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--qh-gold-deep, #9a6d28);
+  background: var(--qh-brass-deep, #8b6024);
   flex-shrink: 0;
 }
 
@@ -5506,7 +5516,7 @@ html[data-qh-theme="dark"] {
 .qh-mobile-detail-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 10px 12px 16px;
+  padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
 .qh-mobile-detail-page > .qh-notes-sticky-bar {
@@ -6733,12 +6743,6 @@ html[data-qh-theme="dark"] {
   color: var(--qh-teal-solid-fg);
 }
 
-.qh[data-theme="dark"] .qh-trait-chip.is-active {
-  border-style: solid;
-  border-color: currentColor;
-  box-shadow: 0 0 0 1.5px currentColor, 0 2px 8px rgba(0, 0, 0, 0.36);
-}
-
 .qh[data-theme="dark"] .qh-city-lights {
   background: rgba(0, 0, 0, 0.25);
   border-color: rgba(214, 178, 122, 0.22);
@@ -6772,6 +6776,12 @@ html[data-qh-theme="dark"] {
   background: rgba(218, 78, 66, 0.18);
   border-color: rgba(232, 102, 90, 0.55);
   color: #f4a39b;
+}
+
+.qh[data-theme="dark"] .qh-trait-chip.is-active {
+  border-style: solid;
+  border-color: currentColor;
+  box-shadow: 0 0 0 1.5px currentColor, 0 2px 8px rgba(0, 0, 0, 0.36);
 }
 
 .qh[data-theme="dark"] .qh-trait-chip.is-green .qh-trait-chip-dot { background: #5bd484; }

@@ -419,6 +419,7 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   ui.activeTab = valid;
   ui.confirmDeleteTrait = '';
   ui.confirmDeleteLore = '';
+  ui.confirmDeleteNote = '';
   if (valid !== 'board' && ui.focusExpanded) {
     ui.focusExpanded = false;
     ui.focusDraftText = null;
@@ -429,7 +430,10 @@ function switchTab(nextTab, { diaryIndex } = {}) {
     ui.selectedDiaryIndex = diaryIndex;
     ui.mobileDiaryIndexOpen = false;
   }
-  if (valid === 'board') clearReceiptRetry();
+  if (valid === 'board') {
+    clearReceiptRetry();
+    ui.mobileExpandedQuestKey = '';
+  }
   if (valid === 'lore') ui.mobileLoreView = 'overview';
   if (valid === 'settings') {
     void refreshWorldbookStatus();
@@ -1217,7 +1221,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     if (ui.mobileExpandedQuestKey === '__none__') {
       ui.mobileExpandedQuestKey = '';
     }
-    if (ui.mobileExpandedQuestKey && !qb.items.some((it) => questKeyOf(it) === ui.mobileExpandedQuestKey)) {
+    if (ui.mobileExpandedQuestKey && !filtered.some((it) => questKeyOf(it) === ui.mobileExpandedQuestKey)) {
       ui.mobileExpandedQuestKey = '';
     }
   }
@@ -1328,7 +1332,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
   // Mobile 随身便签本布局：一级列表页 ⇄ 独立二级详情页（进入行动笔记时自动隐藏外层返回栏，杜绝双返回按钮堆叠）
   if (compact) {
     const mobileDetailItem = ui.mobileExpandedQuestKey
-      ? qb.items.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey) || null
+      ? filtered.find((it) => questKeyOf(it) === ui.mobileExpandedQuestKey) || null
       : null;
 
     if (mobileDetailItem) {
@@ -1359,6 +1363,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           {
             click: () => {
               ui.mobileExpandedQuestKey = '';
+              ui.questSubTab[mobileQKey] = 'detail';
               ui.confirmDeleteNote = '';
               render({ resetScroll: true });
             },
@@ -1452,6 +1457,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
             click: () => {
               ui.mobileExpandedQuestKey = key;
               ui.selectedQuestKey = key;
+              ui.questSubTab[key] = 'detail';
               ui.confirmDeleteNote = '';
               render({ resetScroll: true });
             },
@@ -1461,6 +1467,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
                 ev.preventDefault();
                 ui.mobileExpandedQuestKey = key;
                 ui.selectedQuestKey = key;
+                ui.questSubTab[key] = 'detail';
                 ui.confirmDeleteNote = '';
                 render({ resetScroll: true });
               }
@@ -1506,6 +1513,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
         {
           click: () => {
             ui.selectedQuestKey = key;
+            ui.confirmDeleteNote = '';
             render();
           },
           keydown: (ev) => {
@@ -1513,6 +1521,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
             if (ev.key === 'Enter' || ev.key === ' ') {
               ev.preventDefault();
               ui.selectedQuestKey = key;
+              ui.confirmDeleteNote = '';
               render();
             }
           },
@@ -2903,6 +2912,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
@@ -2948,6 +2958,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     const finish = () => {
       cancelClose();
@@ -3010,6 +3021,7 @@ app = {
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
+    ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     ui.focusExpanded = false;
     ui.focusDraftText = null;

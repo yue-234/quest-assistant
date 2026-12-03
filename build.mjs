@@ -214,6 +214,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
   async function fetchByRef(ref) {
     const origins = buildCandidateOrigins();
     const errors = [];
+    let notFoundCount = 0;
     for (const origin of origins) {
       const url = \`\${origin}/gh/\${REPO}@\${ref}/\${ASSET_PATH}\`;
       try {
@@ -221,10 +222,14 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
         writeStorage(ORIGIN_STORAGE_KEY, origin);
         return { code, origin, ref };
       } catch (err) {
-        errors.push(\`\${origin}: \${err && err.message ? err.message : err}\`);
+        const msg = err && err.message ? err.message : String(err || '');
+        if (/HTTP\\s*404|不是有效/.test(msg)) notFoundCount += 1;
+        errors.push(\`\${origin}: \${msg}\`);
       }
     }
-    throw new Error(errors.join(' | '));
+    const aggErr = new Error(errors.join(' | '));
+    aggErr.allNotFound = errors.length > 0 && notFoundCount === errors.length;
+    throw aggErr;
   }
 
   let loadedCode = '';
@@ -290,7 +295,11 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
 
   function exposeRemoteHandle() {
     const win = parentWindow();
-    if (win) win.__QuestHelperRemoteLoader = remoteState;
+    if (win) {
+      try { delete win.__QuestHelperOfflineBundle; } catch { win.__QuestHelperOfflineBundle = false; }
+      win.__QuestHelperRemoteLoader = remoteState;
+    }
+    try { delete globalThis.__QuestHelperOfflineBundle; } catch { globalThis.__QuestHelperOfflineBundle = false; }
     globalThis.__QuestHelperRemoteLoader = remoteState;
   }
 
@@ -308,8 +317,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
       return;
     } catch (firstErr) {
       if (customRef && customRef !== DEFAULT_REF) {
-        const errMsg = String(firstErr && firstErr.message ? firstErr.message : firstErr || '');
-        const isNotFound = /HTTP\\s*404|不是有效/.test(errMsg);
+        const isNotFound = firstErr?.allNotFound === true;
         if (isNotFound) {
           writeStorage(REF_STORAGE_KEY, '');
         }
@@ -355,7 +363,7 @@ export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WOR
     id: isDev ? '9f6e4c12-260d-4e5a-b7c8-1a2b3c4d5e60' : '4e2a8d7c-91b4-4a62-8c53-7d9e1f0a2b34',
     content: buildRemoteLoaderCode(isDev ? 'dev' : 'main'),
     info: isDev
-      ? `命定任务助手 ${ver} 内测版（默认跟随 dev 分支，内置四节点自动回退与设置页版本热切）。测试期间请暂时关闭正式版任务助手脚本，并配套导入「${wbName}」。`
+      ? `命定任务助手 ${ver} 内测版（默认跟随 dev 分支，内置四节点自动回退；设置页可当次热切调试版本，刷新后自动回到 dev 分支）。测试期间请暂时关闭正式版任务助手脚本，并配套导入「${wbName}」。`
       : `命定任务助手远程自动更新版（默认跟随 main 分支最新构建，内置 jsDelivr 四节点自动回退，可在设置页随时切回并固定历史版本）。请配套导入「${wbName}」。`,
     button: {
       enabled: false,
@@ -369,6 +377,10 @@ export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WOR
   };
 }
 
+/** 本地离线版隔离前导声明：防止浏览器里残留的正式版锁版键触发后台联网热替换。 */
+export const OFFLINE_BUNDLE_PRELUDE =
+  '(function(){try{let w=window;while(w.parent&&w.parent!==w&&w.parent.document)w=w.parent;w.__QuestHelperOfflineBundle=true;}catch{}try{globalThis.__QuestHelperOfflineBundle=true;}catch{}})();\n';
+
 /** 构造本地离线版标准酒馆 JSON 脚本文件（直接内嵌完整打包脚本，无任何网络与 CDN 缓存依赖）。 */
 export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
@@ -377,10 +389,10 @@ export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worl
   return {
     type: 'script',
     enabled: true,
-    name: isDev ? `命定任务助手（${ver} 本地离线版）` : `命定任务助手（${ver} 本地离线版）`,
+    name: `命定任务助手（${ver} 本地离线版）`,
     id: isDev ? '7b4d2a91-63e0-4c8f-9a12-5e8b7c6d4f31' : '6c3e9f82-54a1-4b7d-8e21-3a9c5b4d2f18',
-    content: String(finalCode ?? ''),
-    info: `命定任务助手 ${ver} 本地离线版（直接内置完整脚本，无外网与 CDN 缓存依赖；导入后请暂时关闭远程自动更新版避免重复挂载，并配套导入「${wbName}」）。`,
+    content: `${OFFLINE_BUNDLE_PRELUDE}${String(finalCode ?? '')}`,
+    info: `命定任务助手 ${ver} 本地离线版（直接内置完整脚本，无外网与 CDN 缓存依赖且不受正式版版本锁定影响；导入后请暂时关闭远程自动更新版避免重复挂载，并配套导入「${wbName}」）。`,
     button: {
       enabled: false,
       buttons: [],
@@ -495,18 +507,40 @@ export async function build() {
     throw new Error('构建产物包含未转义的 </script> 标签');
   }
 
+  // 3. 在内存中完成全部交付物构建与校验（避免中途校验失败留下半成品或误删旧产物）
+  const targetScriptName = scriptFilename(SCRIPT_VERSION);
+  const targetOfflineScriptName = offlineScriptFilename(SCRIPT_VERSION);
+  const scriptJson = buildScriptJson(SCRIPT_VERSION, WORLDBOOK_VERSION);
+  const scriptJsonText = JSON.stringify(scriptJson, null, 2) + '\n';
+  const offlineScriptJson = buildOfflineScriptJson(finalCode, SCRIPT_VERSION, WORLDBOOK_VERSION);
+  const offlineScriptJsonText = JSON.stringify(offlineScriptJson);
+
+  const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
+  const worldbookJson = buildWorldbookJson(ejsContent, WORLDBOOK_VERSION);
+  const worldbookJsonText = JSON.stringify(worldbookJson);
+  const targetWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
+
+  // 4. 全部校验通过后再统一写盘并清理历史交付物
   fs.mkdirSync(path.dirname(outDistFile), { recursive: true });
   fs.writeFileSync(outDistFile, finalCode, 'utf8');
 
-  // 3. 清理旧版粘贴脚本文件并导出标准酒馆导入脚本 JSON（远程自动更新版 + 本地离线版）
-  const targetScriptName = scriptFilename(SCRIPT_VERSION);
-  const targetOfflineScriptName = offlineScriptFilename(SCRIPT_VERSION);
+  const outScriptJsonFile = path.join(__dirname, targetScriptName);
+  fs.writeFileSync(outScriptJsonFile, scriptJsonText, 'utf8');
+
+  const outOfflineScriptJsonFile = path.join(__dirname, targetOfflineScriptName);
+  fs.writeFileSync(outOfflineScriptJsonFile, offlineScriptJsonText, 'utf8');
+
+  const outWorldbookFile = path.join(__dirname, targetWorldbookName);
+  fs.writeFileSync(outWorldbookFile, worldbookJsonText, 'utf8');
+
   const legacyScriptNames = new Set([
     '⭐粘这个-任务助手脚本.js',
     '⭐粘这个-任务助手脚本.txt',
     '⭐粘这个-远程自动更新脚本.js',
   ]);
   const versionedScriptRe = /^命定任务助手脚本(?:-本地版)?(?:-v\d+\.\d+\.\d+.*)?\.json$/i;
+  const legacyWbName = '⭐导入这个-命定任务助手世界书.json';
+  const versionedWbRe = /^命定任务助手世界书v\d+\.\d+\.\d+.*\.json$/i;
   for (const name of fs.readdirSync(__dirname)) {
     if (
       (legacyScriptNames.has(name) || versionedScriptRe.test(name))
@@ -514,29 +548,10 @@ export async function build() {
       && name !== targetOfflineScriptName
     ) {
       fs.unlinkSync(path.join(__dirname, name));
-    }
-  }
-  const scriptJson = buildScriptJson(SCRIPT_VERSION, WORLDBOOK_VERSION);
-  const outScriptJsonFile = path.join(__dirname, targetScriptName);
-  fs.writeFileSync(outScriptJsonFile, JSON.stringify(scriptJson, null, 2) + '\n', 'utf8');
-
-  const offlineScriptJson = buildOfflineScriptJson(finalCode, SCRIPT_VERSION, WORLDBOOK_VERSION);
-  const outOfflineScriptJsonFile = path.join(__dirname, targetOfflineScriptName);
-  fs.writeFileSync(outOfflineScriptJsonFile, JSON.stringify(offlineScriptJson), 'utf8');
-
-  // 4. 清理历史世界书交付文件并导出按当前世界书版本号命名的标准酒馆双条目世界书 JSON
-  const ejsContent = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
-  const worldbookJson = buildWorldbookJson(ejsContent, WORLDBOOK_VERSION);
-  const targetWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
-  const legacyWbName = '⭐导入这个-命定任务助手世界书.json';
-  const versionedWbRe = /^命定任务助手世界书v\d+\.\d+\.\d+.*\.json$/i;
-  for (const name of fs.readdirSync(__dirname)) {
-    if ((name === legacyWbName || versionedWbRe.test(name)) && name !== targetWorldbookName) {
+    } else if ((name === legacyWbName || versionedWbRe.test(name)) && name !== targetWorldbookName) {
       fs.unlinkSync(path.join(__dirname, name));
     }
   }
-  const outWorldbookFile = path.join(__dirname, targetWorldbookName);
-  fs.writeFileSync(outWorldbookFile, JSON.stringify(worldbookJson), 'utf8');
 
   const kb = (Buffer.byteLength(finalCode, 'utf8') / 1024).toFixed(1);
   const wbComments = Object.values(worldbookJson.entries).map((e) => e.comment).join(' + ');
