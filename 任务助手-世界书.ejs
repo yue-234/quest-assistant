@@ -2843,7 +2843,7 @@ const _notesBootstrapClause = (() => {
 })();
 const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进并结算，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格、立场与依据强弱自然回应，带出可推进的局面变化，不强行让对方失态或原地僵持）；未准备不设道具门槛：备忘里记录的听闻或障碍不构成前置条件，通过现场魔法、替代办法、自身能力或直接解决源头同样有效且不影响圆满；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假，笔记状态不参与成败、奖励与微词条判定。';
 const _showCommissionRule = _emitPlot && (!_qbNeedGen || _qbHasNonChainActive) && _qbItems.some((it) => !it.isEventChain && (it.accepted || it.intent || it.mentioned));
-const _commissionResourceRule = '委托涉及人手、载具、大宗物资或工事时，由委托方提供现有有限资源、指定赊账、调拨凭证或按实际开销报销（仅限任务使用、不可折现，放弃委托时作废），约定报酬另行结算，不要求 <user> 自费垫付或承担高于报酬的开销；如果委托方确实窘迫或吝啬，<user> 可以议价、改用替代手段或拒接';
+const _commissionResourceRule = '个人装备、常规药水、干粮与随身工具由 <user> 自备（悬赏讨伐与采集耗费默认计入报酬）；随行护卫伙食、雇佣人手、载具、工事材料与大宗专用物资，由委托方或相关各方提供现有有限资源、指定赊账、调拨凭证或按实际花费结算（仅限任务使用、不可折现，放弃委托时作废），约定报酬单独结算，不要求 <user> 自费垫付公用开销；如果委托方资金紧张、吝啬或另有目的，<user> 可以议价、改用替代办法或拒接。委托方只交代实际知晓的情况，不凭空补充未知细节；缺少目击者或情况不明时，危险、弱点与禁忌改由现场痕迹、异常环境或先行者遗物显现，允许 <user> 先探明再筹备';
 const _notesWritePathRule = (() => {
   if (!_hasQb) {
     return '首次初始化整板时，把初始笔记并入 `insert /事件/任务情报板` 的 `笔记` 字段，不单独 `insert /事件/任务情报板/笔记`';
@@ -2905,7 +2905,7 @@ _%>
   推进规则:
     通用: 正文不打印任务情报板清单、不提前宣称接取；未接取任务不演进（按 `<任务与委托规则>` 输出 `<task_info>` 时不受影响，接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品）；正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话；存在 `<event>` 时原事件的剧情、敌对层级与专属奖励优先，不受任务情报板限制<%- _genHintRule %>
 <% if (_showCommissionRule) { _%>
-    委托筹备: <%- _commissionResourceRule %>
+    委托权责: <%- _commissionResourceRule %>
 <% } _%>
 <% if (_mainEventActive) { _%>
     主线事件优先: 当前正在进行世界书主线事件<% if (_mainEventTitle) { %>「<%- _mainEventTitle %>」<% } %><% if (_mainEventStage) { %>（当前阶段：<%- _mainEventStage %>）<% } %>；以 `<event>` 推进与规则为准，不主动引入无关板上任务干扰主线
@@ -3102,7 +3102,7 @@ _%>
 <%- _ind %>    层级护栏: <%- _tierGuardRule %>
 <% } _%>
 <% if (_showCommissionRule) { _%>
-<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
+<%- _ind %>    委托权责: <%- _commissionResourceRule %>
 <% } _%>
 <% } else if (!_qbHasStoryOrLocalActive) { _%>
 <%- _ind %>  推进与兑现:
@@ -3112,7 +3112,7 @@ _%>
 <%- _ind %>    节奏: 支线任务限本区单点闭环直接推进，不设反转
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>
 <% if (_showCommissionRule) { _%>
-<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
+<%- _ind %>    委托权责: <%- _commissionResourceRule %>
 <% } _%>
 <% if (!_qbNeedGen) { _%>
 <%- _ind %>    分批兑现: <%- _sideBatchClaimRule %><% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
@@ -3128,7 +3128,7 @@ _%>
 <%- _ind %>    门槛前置告知: <%- _microFairPlayRule %>
 <% } _%>
 <% if (_showCommissionRule) { _%>
-<%- _ind %>    委托筹备: <%- _commissionResourceRule %>
+<%- _ind %>    委托权责: <%- _commissionResourceRule %>
 <% } _%>
 <%- _ind %>    演化与完结: <%- _evolveRuleLine %>
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>

@@ -10367,7 +10367,7 @@ test('生长式行动笔记、委托筹备公费常识、资源调度重塑与�
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotTpl = dual.entries['0'].content;
   const updTpl = dual.entries['1'].content;
-  const antiWordingRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单|简报|弃单|按实核销|叶子/;
+  const antiWordingRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单|简报|弃单|按实核销|按实际开销报销|叶子|全知解说|另有所图/;
 
   // 1) 0 接取、0 锁定、0 提及的纯日常闲逛轮：委托筹备必须严格 +0 Token
   const idleStat = {
@@ -10389,17 +10389,17 @@ test('生长式行动笔记、委托筹备公费常识、资源调度重塑与�
   };
   const plotIdle = renderEjs(idleStat, { source: plotTpl, chat: [{ is_user: true, mes: '今天天气不错，去酒馆喝一杯。' }], lastUserMessageId: 0 });
   const allIdle = renderEjs(idleStat, { source: ejsSource, chat: [{ is_user: true, mes: '今天天气不错，去酒馆喝一杯。' }], lastUserMessageId: 0 });
-  assert.doesNotMatch(plotIdle, /委托筹备:/, '0 接取且未提及板上任务时 plot 角色不得注入委托筹备');
-  assert.doesNotMatch(allIdle, /委托筹备:/, '0 接取且未提及板上任务时 all 模式不得注入委托筹备');
+  assert.doesNotMatch(plotIdle, /委托权责:|委托筹备:/, '0 接取且未提及板上任务时 plot 角色不得注入委托权责');
+  assert.doesNotMatch(allIdle, /委托权责:|委托筹备:/, '0 接取且未提及板上任务时 all 模式不得注入委托权责');
 
-  // 2) 洽谈接取轮（用户提及板上任务）：plot/all 精准注入委托筹备公费规则，update 不重复输出
+  // 2) 洽谈接取轮（用户提及板上任务）：plot/all 精准注入委托权责三层常识，update 不重复输出
   const talkChat = [{ is_user: true, mes: '我去找霍尔特聊聊北坡铁角猪群抢收的条件。' }];
   const plotTalk = renderEjs(idleStat, { source: plotTpl, chat: talkChat, lastUserMessageId: 0 });
   const updTalk = renderEjs(idleStat, { source: updTpl, chat: talkChat, lastUserMessageId: 0 });
   const allTalk = renderEjs(idleStat, { source: ejsSource, chat: talkChat, lastUserMessageId: 0 });
-  assert.match(plotTalk, /委托筹备:[\s\S]*指定赊账、调拨凭证或按实际开销报销[\s\S]*不要求 <user> 自费垫付/, '洽谈接取轮 plot 必须注入委托筹备公费规则');
-  assert.match(allTalk, /委托筹备:[\s\S]*指定赊账、调拨凭证或按实际开销报销/, '洽谈接取轮 all 模式必须注入委托筹备公费规则');
-  assert.doesNotMatch(updTalk, /委托筹备:/, 'update 变量更新条不得重复注入剧情侧委托筹备规则');
+  assert.match(plotTalk, /委托权责:[\s\S]*个人装备、常规药水、干粮与随身工具由 <user> 自备[\s\S]*随行护卫伙食[\s\S]*指定赊账、调拨凭证或按实际花费结算[\s\S]*不要求 <user> 自费垫付公用开销[\s\S]*允许 <user> 先探明再筹备/, '洽谈接取轮 plot 必须注入完整三层委托权责常识');
+  assert.match(allTalk, /委托权责:[\s\S]*指定赊账、调拨凭证或按实际花费结算[\s\S]*允许 <user> 先探明再筹备/, '洽谈接取轮 all 模式必须注入委托权责常识');
+  assert.doesNotMatch(updTalk, /委托权责:|委托筹备:/, 'update 变量更新条不得重复注入剧情侧委托权责规则');
   assert.doesNotMatch(plotTalk, antiWordingRe, '洽谈轮 plot 输出不得含反回潮词与黑话');
   assert.doesNotMatch(updTalk, antiWordingRe, '洽谈轮 update 输出不得含反回潮词与黑话');
 
