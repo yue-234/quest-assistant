@@ -466,8 +466,7 @@ const _activeEventHooks = (() => {
       if (rawSk.toLowerCase() === 'random') {
         skeleton = _pickFrom(_skeletonDefs, 1, rng)[0] || null;
       } else {
-        const cleanSk = rawSk.replace(/^[【\[]\s*|\s*[】\]]$/g, '');
-        skeleton = _skeletonMap[cleanSk] || null;
+        skeleton = _skeletonMap[_resolveSkeletonTag(rawSk)] || null;
       }
     }
     let micros = [];
@@ -491,7 +490,7 @@ const _activeEventHooks = (() => {
       const seen = new Set();
       for (const item of rawMicros) {
         if (micros.length >= 2) break;
-        const cleanM = _txt(item).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        const cleanM = _resolveMicroTag(item);
         const def = _microMap[cleanM];
         if (!def || seen.has(def.tag)) continue;
         if (skeleton && skeleton.incompatMicros.includes(def.tag)) continue;
@@ -587,7 +586,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」「笔记」';
+const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「生成偏好」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」「笔记」';
 const _qbMode = _qbRescanDue
   ? 'rescan'
   : (_qbOpenCount === 0 && _qbItems.length === 0
@@ -729,6 +728,86 @@ const _dueLead = (() => {
   }
   return null;
 })();
+const _prefGroupLabels = {
+  combat: '战斗对抗',
+  craft: '生产建造',
+  explore: '探索守防',
+  mystery: '悬疑交涉',
+};
+const _prefGroupKeys = ['combat', 'craft', 'explore', 'mystery'];
+const _normPrefMode = (raw) => {
+  const s = _txt(raw).trim().toLowerCase();
+  if (s === 'off' || s === '关闭' || s === '禁用') return 'off';
+  if (s === 'prefer' || s === '偏好' || s === '加权') return 'prefer';
+  return 'normal';
+};
+const _rawGenPrefs = _obj(_qb['生成偏好']);
+const _rawPrefGroups = _obj(_rawGenPrefs['大类'] ?? _rawGenPrefs.groups);
+const _prefGroupModes = {
+  combat: _normPrefMode(_rawPrefGroups.combat ?? _rawPrefGroups['战斗对抗'] ?? _rawPrefGroups['战斗讨伐'] ?? _rawPrefGroups['战斗攻坚']),
+  craft: _normPrefMode(_rawPrefGroups.craft ?? _rawPrefGroups['生产建造'] ?? _rawPrefGroups['生产营造']),
+  explore: _normPrefMode(_rawPrefGroups.explore ?? _rawPrefGroups['探索守防'] ?? _rawPrefGroups['探索护防']),
+  mystery: _normPrefMode(_rawPrefGroups.mystery ?? _rawPrefGroups['悬疑交涉'] ?? _rawPrefGroups['悬疑博弈']),
+};
+const _toTagSet = (raw, resolver) => new Set(
+  (Array.isArray(raw) ? raw : [])
+    .map((x) => (resolver ? resolver(x) : _txt(x).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '').trim()))
+    .filter(Boolean),
+);
+const _disabledSkeletonSet = _toTagSet(_rawGenPrefs['禁用骨架'] ?? _rawGenPrefs.disabledSkeletons, _resolveSkeletonTag);
+const _disabledMicroSet = _toTagSet(_rawGenPrefs['禁用微词条'] ?? _rawGenPrefs.disabledMicros, _resolveMicroTag);
+const _isSkeletonAllowed = (sk) => (_prefGroupModes[sk.group] !== 'off') && !_disabledSkeletonSet.has(sk.tag);
+const _isMicroAllowed = (m) => !_disabledMicroSet.has(m.tag);
+const _prefWeightForGroup = (g) => {
+  const mode = _prefGroupModes[g] || 'normal';
+  if (mode === 'off') return 0;
+  if (mode === 'prefer') return 2.8;
+  return 1;
+};
+const _enabledMicroCountByGroup = { combat: 0, craft: 0, explore: 0, mystery: 0, common: 0 };
+for (const _m of _microDefs) {
+  if (_isMicroAllowed(_m)) _enabledMicroCountByGroup[_m.group] = (_enabledMicroCountByGroup[_m.group] || 0) + 1;
+}
+const _microGroupAffinity = {
+  combat: { combat: 1.6, common: 1.1, craft: 0.55, mystery: 0.6 },
+  craft: { craft: 1.8, common: 1.15, combat: 0.65, mystery: 0.5 },
+  explore: { combat: 1.25, common: 1.3, craft: 0.85, mystery: 0.65 },
+  mystery: { mystery: 1.8, common: 1.15, combat: 0.45, craft: 0.4 },
+};
+const _microSkSynergy = {
+  正面强攻: ['攻打弱点', '击倒头目', '速战速决', '连续作战'],
+  悬赏狩猎: ['利用地形', '拦截报信'],
+  围点打援: ['利用地形', '拦截报信', '坚守阵地', '连续作战'],
+  断后掩护: ['坚守阵地', '利用地形', '控制损失', '资源调度'],
+  斩首行动: ['隐秘行动', '拦截报信', '击倒头目'],
+  珍稀采集: ['严防破损', '现场加工', '遵守禁忌'],
+  打造试制: ['成品验收', '严守工序', '现场调试', '严防破损'],
+  工程修筑: ['成品验收', '严守工序', '现场调试', '资源调度'],
+  活体驯养: ['严防破损', '遵守禁忌', '控制损失'],
+  重振产业: ['资源调度', '成品验收', '平衡势力'],
+  灾变探索: ['遵守禁忌', '严防破损', '资源调度', '利用地形'],
+  护送突围: ['控制损失', '坚守阵地', '资源调度', '隐秘行动'],
+  异常处置: ['遵守禁忌', '严防破损', '现场调试', '控制损失'],
+  多方竞速: ['速战速决', '拦截报信', '利用地形'],
+  协同守防: ['坚守阵地', '连续作战', '控制损失'],
+  悬疑反转: ['核实真伪', '契约漏洞', '舆论掌控', '隐秘行动'],
+  骗局反制: ['核实真伪', '隐秘行动', '契约漏洞', '舆论掌控', '活捉审问'],
+  违约追讨: ['核实真伪', '舆论掌控', '活捉审问', '平衡势力'],
+  拼图寻踪: ['核实真伪', '隐秘行动', '活捉审问', '严防破损'],
+  旧案重查: ['核实真伪', '活捉审问', '舆论掌控', '契约漏洞'],
+  阵营调停: ['平衡势力', '舆论掌控', '契约漏洞', '遵守禁忌'],
+};
+const _hasAllowedSkInGroup = (g) => _skeletonDefs.some((sk) => sk.group === g && _isSkeletonAllowed(sk));
+const _preferGroupKeys = _prefGroupKeys.filter((g) => _prefGroupModes[g] === 'prefer' && _hasAllowedSkInGroup(g));
+const _preferGroupNames = _preferGroupKeys.map((g) => _prefGroupLabels[g]);
+const _offGroupNames = _prefGroupKeys
+  .filter((g) => _prefGroupModes[g] === 'off' || !_hasAllowedSkInGroup(g))
+  .map((g) => _prefGroupLabels[g]);
+const _prefNoMystery = _prefGroupModes.mystery === 'off' || !_hasAllowedSkInGroup('mystery');
+const _hasCustomGenPrefs = _preferGroupKeys.length > 0
+  || _offGroupNames.length > 0
+  || _disabledSkeletonSet.size > 0
+  || _disabledMicroSet.size > 0;
 const _usedSkeletonTags = new Set();
 const _usedMicroTags = new Set();
 if (_qbNeedGen) {
@@ -742,6 +821,9 @@ if (_qbNeedGen) {
         _usedSkeletonTags.add(sk.tag);
       }
     }
+    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+      if (it.truth.includes(`【${oldTag}】`)) _usedSkeletonTags.add(newTag);
+    }
     for (const mc of (it.microTags || [])) {
       _usedMicroTags.add(mc.tag);
     }
@@ -752,20 +834,92 @@ const _rescanSalt = _qbMode === 'rescan'
   : '';
 const _genSeedTail = _rescanSalt ? `|rescan:${_rescanSalt}` : '';
 const _genRng = _qbNeedGen ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}`) : null;
-const _pickSkeletonsForScope = (scopeFilter, count, rng) => {
-  const pool = _skeletonDefs.filter(scopeFilter);
-  const unused = pool.filter((sk) => !_usedSkeletonTags.has(sk.tag));
-  const used = pool.filter((sk) => _usedSkeletonTags.has(sk.tag));
-  return [
-    ..._pickFrom(unused, unused.length, rng),
-    ..._pickFrom(used, used.length, rng),
-  ].slice(0, count);
+const _weightedPickOne = (items, weightFn, rng) => {
+  if (!items.length) return null;
+  if (items.length === 1) return items[0];
+  const weights = items.map((it) => Math.max(0, Number(weightFn(it)) || 0));
+  const total = weights.reduce((acc, w) => acc + w, 0);
+  if (total <= 0) return _pickFrom(items, 1, rng)[0] || items[0];
+  let r = rng() * total;
+  for (let i = 0; i < items.length; i += 1) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+};
+const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, minMicros = 0, otherScopeGroups = null } = {}) => {
+  const allScope = _skeletonDefs.filter(scopeFilter);
+  if (!allScope.length || count <= 0) return [];
+  const hasLegalMicro = (sk, allowPrefFilter) => _microDefs.some(
+    (m) => !sk.incompatMicros.includes(m.tag) && (!allowPrefFilter || _isMicroAllowed(m)),
+  );
+  const tier1 = bypassPrefs
+    ? []
+    : allScope.filter((sk) => _isSkeletonAllowed(sk) && (minMicros <= 0 || hasLegalMicro(sk, true)));
+  const tier2 = bypassPrefs
+    ? []
+    : allScope.filter((sk) => _isSkeletonAllowed(sk));
+  const picked = [];
+  const pickedTags = new Set();
+  const pickedGroups = new Set();
+  const pickFromPool = (pool) => {
+    const remaining = pool.filter((sk) => !pickedTags.has(sk.tag));
+    while (picked.length < count && remaining.length > 0) {
+      const canDecayUsed = remaining.length >= 3;
+      const hasUnpickedPrefer = !bypassPrefs
+        && _preferGroupKeys.length >= 2
+        && remaining.some((sk) => _prefGroupModes[sk.group] === 'prefer' && !pickedGroups.has(sk.group));
+      const item = _weightedPickOne(remaining, (sk) => {
+        let w = bypassPrefs ? 1 : (_prefWeightForGroup(sk.group) || 1);
+        if (!bypassPrefs && hasUnpickedPrefer && _prefGroupModes[sk.group] === 'prefer' && !pickedGroups.has(sk.group)) {
+          w *= 1.65;
+        }
+        if (!bypassPrefs && otherScopeGroups && otherScopeGroups.has(sk.group)) w *= 0.72;
+        if (canDecayUsed && _usedSkeletonTags.has(sk.tag)) w *= 0.25;
+        if (picked.length > 0 && pickedGroups.has(sk.group)) {
+          const sameFactor = (!bypassPrefs && _prefGroupModes[sk.group] === 'prefer') ? 0.55 : 0.4;
+          w *= sameFactor;
+        }
+        return w;
+      }, rng);
+      if (!item) break;
+      picked.push(item);
+      pickedTags.add(item.tag);
+      pickedGroups.add(item.group);
+      const idx = remaining.indexOf(item);
+      if (idx >= 0) remaining.splice(idx, 1);
+    }
+  };
+  if (tier1.length) {
+    pickFromPool(tier1);
+    if (picked.length < count && tier2.length > tier1.length) pickFromPool(tier2);
+  } else if (tier2.length) {
+    pickFromPool(tier2);
+  } else {
+    pickFromPool(allScope);
+  }
+  return picked;
 };
 const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken = new Set(), preferPhaseSplit = false) => {
-  const legal = _microDefs.filter(
+  const baseLegal = _microDefs.filter(
     (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
   );
+  const legal = baseLegal.filter(_isMicroAllowed);
   if (!legal.length || maxCount <= 0) return [];
+  const affMap = _microGroupAffinity[sk.group] || {};
+  const synSet = new Set(_microSkSynergy[sk.tag] || []);
+  const microWeight = (m) => {
+    let prefW = 1;
+    if (m.group !== 'common') {
+      const gMode = _prefGroupModes[m.group] || 'normal';
+      if (gMode === 'prefer') prefW = 2.4;
+      else if (gMode === 'off') prefW = (_enabledMicroCountByGroup[m.group] || 0) <= 2 ? 0.45 : 0.15;
+    }
+    const affW = affMap[m.group] || 1;
+    const synW = synSet.has(m.tag) ? 1.45 : 1;
+    const divW = (_usedMicroTags.has(m.tag) || taken.has(m.tag)) ? 0.2 : 1;
+    return prefW * affW * synW * divW;
+  };
   const base1 = preferPhaseSplit && legal.some((m) => m.phase !== 'late')
     ? legal.filter((m) => m.phase !== 'late')
     : legal;
@@ -773,7 +927,7 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
   const pool1 = unused1.length
     ? unused1
     : (base1.filter((m) => !taken.has(m.tag)).length ? base1.filter((m) => !taken.has(m.tag)) : base1);
-  const m1 = _pickFrom(pool1, 1, rng)[0];
+  const m1 = _weightedPickOne(pool1, microWeight, rng);
   if (!m1) return [];
   taken.add(m1.tag);
   if (maxCount < 2) return [m1];
@@ -792,20 +946,21 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
   const pool2 = unused2.length
     ? unused2
     : (base2.filter((m) => !taken.has(m.tag)).length ? base2.filter((m) => !taken.has(m.tag)) : base2);
-  const m2 = _pickFrom(pool2, 1, rng)[0];
+  const m2 = _weightedPickOne(pool2, (m) => microWeight(m) * (m.phase !== m1.phase ? 1.2 : 0.85), rng);
   if (m2) taken.add(m2.tag);
   return m2 ? [m1, m2] : [m1];
 };
 const _genTakenMicros = new Set();
 const _storyRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng).map((sk) => ({
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng, { minMicros: 1 }).map((sk) => ({
     sk,
     micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true),
   }))
   : [];
+const _storyPickedGroups = new Set(_storyRecCombos.map((c) => c.sk.group));
 const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
 const _localRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng).map((sk, idx) => ({
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng, { otherScopeGroups: _storyPickedGroups }).map((sk, idx) => ({
     sk,
     micros: _localMicroQuota[idx] > 0 ? _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false) : [],
   }))
@@ -823,17 +978,20 @@ const _allowAftershockSlot = _emitUpdate
 const _aftershockHostCombo = _allowAftershockSlot
   ? (() => {
     const hosts = _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng);
-    if (!hosts.length) return null;
-    const sk = hosts[0];
+    const chosen = hosts.length
+      ? hosts
+      : _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng, { bypassPrefs: true });
+    if (!chosen.length) return null;
+    const sk = chosen[0];
     const wantMicro = _genRng() < 0.5 ? 1 : 0;
     return { sk, micros: wantMicro ? _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) : [] };
   })()
   : null;
 const _privateMicroChannelMap = {
-  隐蔽潜入: 'private',
-  派系制衡: 'private',
-  舆论声誉: 'private',
-  真伪查证: 'clue',
+  隐秘行动: 'private',
+  平衡势力: 'private',
+  舆论掌控: 'private',
+  核实真伪: 'clue',
 };
 const _recChannelHint = (c) => {
   let ch = c.sk.channel || 'public';
@@ -853,7 +1011,7 @@ const _recChannelHint = (c) => {
 };
 const _recDeadlineHint = (c) => {
   const mustDeadline = c.sk.deadlinePolicy === 'required'
-    || (c.micros || []).some((m) => m.tag === '择时取舍');
+    || (c.micros || []).some((m) => m.tag === '主次取舍');
   return mustDeadline ? '｜限时' : '';
 };
 const _fmtRecCombo = (c) => {
@@ -865,10 +1023,12 @@ const _fmtRecCombo = (c) => {
 const _activeSkeletonSet = new Set();
 let _hasPlainAftershock = false;
 let _hasLegacyNonAftershock = false;
+let _hasActiveAftershockStage2 = false;
 if (_qbHasStoryOrLocalActive) {
   for (const it of _qbPlotItems) {
     if (it.category === '支线任务') continue;
     const isAftershockStage2 = _hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title);
+    if (isAftershockStage2) _hasActiveAftershockStage2 = true;
     const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
       && !isAftershockStage2;
     let matchedAny = false;
@@ -881,6 +1041,14 @@ if (_qbHasStoryOrLocalActive) {
       const tagToken = `【${sk.tag}】`;
       if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
         _activeSkeletonSet.add(sk);
+        matchedAny = true;
+      }
+    }
+    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+      const oldToken = `【${oldTag}】`;
+      const skObj = _skeletonMap[newTag];
+      if (skObj && (!isAftershock || skObj.aftershockHost) && (it.truth.includes(oldToken) || it.title.includes(oldToken))) {
+        _activeSkeletonSet.add(skObj);
         matchedAny = true;
       }
     }

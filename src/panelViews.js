@@ -1,5 +1,18 @@
 // 冒险手记辅助视图模块：公共 DOM 构建、待阅结案回执条、风物志（本区风物 + 世界余波剪报）与第一视角冒险日记。
 import { REWARD_DISPLAY_MODES, classifyRewardSlot, cleanRewardDisplayText } from './rewardDisplay.js';
+import {
+  PREF_GROUPS,
+  PREF_GROUP_MODES,
+  MICRO_DISPLAY_GROUPS,
+  SKELETON_CATALOG,
+  MICRO_CATALOG,
+  PREF_PRESETS,
+  normalizeQuestGenPrefs,
+  isDefaultQuestGenPrefs,
+  isMatchingPreset,
+  validateQuestGenPrefs,
+  summarizeQuestGenPrefs,
+} from './questPrefs.js';
 
 export function el(tag, className, children, attrs, events) {
   const node = document.createElement(tag);
@@ -1790,4 +1803,396 @@ export function renderNotesStickyBar({
   bar._sync = sync;
   sync(selectedNotes, actionKind, visible);
   return bar;
+}
+
+const FOCUS_QUICK_IDEAS = [
+  '清剿魔物巢穴',
+  '稀材采掘锻造',
+  '秘境异常探索',
+  '工坊商贸经营',
+];
+
+/** 渲染「委托定制」二级页（左侧/上方为关注方向，右侧/下方为风格偏好与词条开关）。 */
+export function renderQuestCustomizeView({
+  focus = { text: '', mode: 'long', active: false },
+  focusDraftText = null,
+  focusDraftMode = null,
+  savedPrefs,
+  draftPrefs,
+  prefsDetailOpen = false,
+  hasUnsavedPrefs = false,
+  compact = false,
+  onBack,
+  onFocusDraftChange,
+  onFocusModeChange,
+  onFocusCompose,
+  onFocusSave,
+  onFocusClear,
+  onUpdateDraftPrefs,
+  onApplyPreset,
+  onToggleDetail,
+  onSavePrefs,
+  onResetPrefs,
+  onCancelFocusEsc,
+} = {}) {
+  const curFocusText = focusDraftText !== null ? focusDraftText : (focus.active ? focus.text : '');
+  const curFocusMode = focusDraftMode || (focus.active && focus.mode === 'once' ? 'once' : 'long');
+  const prefs = normalizeQuestGenPrefs(draftPrefs || savedPrefs);
+  const savedNorm = normalizeQuestGenPrefs(savedPrefs);
+  const validation = validateQuestGenPrefs(prefs);
+  const summaryText = summarizeQuestGenPrefs(savedNorm);
+
+  const topBar = el('div', 'qh-cust-topbar', [
+    el(
+      'button',
+      'qh-btn qh-btn--xs qh-btn--paper qh-cust-back-btn',
+      '← 返回委托板',
+      { type: 'button' },
+      { click: () => onBack?.() },
+    ),
+    el('div', 'qh-cust-topbar-title', '委托定制 · 方向与风格偏好'),
+    el(
+      'span',
+      'qh-cust-topbar-pill' + (hasUnsavedPrefs ? ' is-dirty' : (!isDefaultQuestGenPrefs(savedNorm) ? ' is-active' : '')),
+      hasUnsavedPrefs ? '风格有未保存调整' : summaryText,
+    ),
+  ]);
+
+  let clearFocusBtn = null;
+  const focusInput = el(
+    'input',
+    'qh-focus-input',
+    null,
+    {
+      type: 'text',
+      maxlength: '40',
+      value: curFocusText,
+      placeholder: '如：经营魔药铺 / 讨伐黑林魔兽（留空=通用）',
+      'aria-label': '关注方向输入',
+    },
+    {
+      compositionstart: () => onFocusCompose?.(true),
+      compositionend: (ev) => {
+        onFocusCompose?.(false, ev.target.value);
+        if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);
+      },
+      input: (ev) => {
+        onFocusDraftChange?.(ev.target.value);
+        if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);
+      },
+      keydown: (ev) => {
+        if (ev.isComposing || ev.keyCode === 229) {
+          if (ev.key === 'Escape') ev.stopPropagation();
+          return;
+        }
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          onFocusSave?.(focusInput.value, curFocusMode);
+        } else if (ev.key === 'Escape') {
+          ev.stopPropagation();
+          onCancelFocusEsc?.();
+        }
+      },
+    },
+  );
+
+  const longModeBtn = el(
+    'button',
+    'qh-focus-mode' + (curFocusMode === 'long' ? ' is-active' : ''),
+    '长期有效',
+    { type: 'button', 'aria-pressed': curFocusMode === 'long' ? 'true' : 'false' },
+    { click: () => onFocusModeChange?.('long') },
+  );
+  const onceModeBtn = el(
+    'button',
+    'qh-focus-mode' + (curFocusMode === 'once' ? ' is-active' : ''),
+    '仅本次重扫',
+    { type: 'button', 'aria-pressed': curFocusMode === 'once' ? 'true' : 'false' },
+    { click: () => onFocusModeChange?.('once') },
+  );
+
+  clearFocusBtn = el(
+    'button',
+    'qh-btn qh-btn--xs qh-btn--paper qh-focus-clear',
+    '清空方向',
+    {
+      type: 'button',
+      ...(curFocusText.trim() || focus.active ? {} : { hidden: '' }),
+    },
+    {
+      click: () => {
+        focusInput.value = '';
+        onFocusClear?.();
+      },
+    },
+  );
+  if (!(curFocusText.trim() || focus.active)) clearFocusBtn.hidden = true;
+
+  const focusSection = el('section', 'qh-setting-group qh-cust-section', [
+    el('div', 'qh-sheet-kicker', 'QUEST FOCUS · 关注方向'),
+    el('h2', 'qh-sheet-title', '关注方向（题材引导）'),
+    el(
+      'div',
+      'qh-setting-hint',
+      '写入当前想遇见的特定人物、事件或营业题材；设为「仅本次重扫」会在下一次生成后自动消费清空。',
+    ),
+    focusInput,
+    el('div', 'qh-cust-chips', FOCUS_QUICK_IDEAS.map((idea) => el(
+      'button',
+      'qh-cust-idea-chip' + (curFocusText.trim() === idea ? ' is-active' : ''),
+      idea,
+      { type: 'button' },
+      {
+        click: () => {
+          focusInput.value = idea;
+          onFocusDraftChange?.(idea);
+          if (clearFocusBtn) clearFocusBtn.hidden = false;
+        },
+      },
+    ))),
+    el('div', 'qh-focus-bar-row', [
+      el('div', 'qh-focus-modes', [longModeBtn, onceModeBtn]),
+      el('div', 'qh-focus-actions', [
+        el(
+          'button',
+          'qh-btn qh-btn--xs qh-btn--teal qh-focus-save',
+          '应用方向',
+          { type: 'button' },
+          { click: () => onFocusSave?.(focusInput.value, curFocusMode) },
+        ),
+        clearFocusBtn,
+      ]),
+    ]),
+    focus.active && focus.text
+      ? renderNoteCallout(`当前已生效（${focus.mode === 'once' ? '仅本次' : '长期'}）：${focus.text}`, 'info')
+      : el('div', 'qh-setting-hint', '优先级：当前驻地 [黄]/[红] 词条矛盾 > 关注方向 > 常规原创。'),
+  ]);
+
+  const disabledSkSet = new Set(prefs.disabledSkeletons);
+  const disabledMcSet = new Set(prefs.disabledMicros);
+
+  const toggleGroupMode = (groupKey, mode) => {
+    const next = normalizeQuestGenPrefs(prefs);
+    next.groups[groupKey] = mode;
+    if (mode !== PREF_GROUP_MODES.OFF) {
+      const groupSks = SKELETON_CATALOG.filter((s) => s.group === groupKey);
+      if (groupSks.length > 0 && groupSks.every((s) => next.disabledSkeletons.includes(s.tag))) {
+        const groupSkTags = new Set(groupSks.map((s) => s.tag));
+        next.disabledSkeletons = next.disabledSkeletons.filter((t) => !groupSkTags.has(t));
+      }
+    }
+    onUpdateDraftPrefs?.(next);
+  };
+
+  const toggleSkeleton = (sk) => {
+    const next = normalizeQuestGenPrefs(prefs);
+    const groupSks = SKELETON_CATALOG.filter((s) => s.group === sk.group);
+    if (next.groups[sk.group] === PREF_GROUP_MODES.OFF) {
+      next.groups[sk.group] = PREF_GROUP_MODES.NORMAL;
+      const keepDisabled = new Set(next.disabledSkeletons);
+      for (const item of groupSks) {
+        if (item.tag === sk.tag) keepDisabled.delete(item.tag);
+        else keepDisabled.add(item.tag);
+      }
+      next.disabledSkeletons = SKELETON_CATALOG.map((s) => s.tag).filter((t) => keepDisabled.has(t));
+      onUpdateDraftPrefs?.(next);
+      return;
+    }
+    const idx = next.disabledSkeletons.indexOf(sk.tag);
+    if (idx >= 0) {
+      next.disabledSkeletons.splice(idx, 1);
+    } else {
+      next.disabledSkeletons.push(sk.tag);
+      if (groupSks.every((s) => next.disabledSkeletons.includes(s.tag))) {
+        next.groups[sk.group] = PREF_GROUP_MODES.OFF;
+      }
+    }
+    onUpdateDraftPrefs?.(next);
+  };
+
+  const toggleMicro = (mc) => {
+    const next = normalizeQuestGenPrefs(prefs);
+    const idx = next.disabledMicros.indexOf(mc.tag);
+    if (idx >= 0) next.disabledMicros.splice(idx, 1);
+    else next.disabledMicros.push(mc.tag);
+    onUpdateDraftPrefs?.(next);
+  };
+
+  const presetRow = el('div', 'qh-cust-presets', PREF_PRESETS.map((preset) => {
+    const active = isMatchingPreset(prefs, preset.key);
+    return el(
+      'button',
+      'qh-cust-preset-btn' + (active ? ' is-active' : ''),
+      preset.label,
+      { type: 'button', title: preset.desc, 'aria-pressed': active ? 'true' : 'false' },
+      { click: () => onApplyPreset?.(preset.prefs) },
+    );
+  }));
+
+  const groupCards = el('div', 'qh-cust-groups', PREF_GROUPS.map((g) => {
+    const groupSks = SKELETON_CATALOG.filter((s) => s.group === g.key);
+    const skDisabledCount = groupSks.filter((s) => disabledSkSet.has(s.tag)).length;
+    const mode = prefs.groups[g.key] || PREF_GROUP_MODES.NORMAL;
+    const effectiveMode = (mode !== PREF_GROUP_MODES.OFF && skDisabledCount === groupSks.length)
+      ? PREF_GROUP_MODES.OFF
+      : mode;
+
+    const modeBtn = (targetMode, label) => {
+      const isAct = effectiveMode === targetMode;
+      const cls = `qh-cust-mode-btn is-${targetMode}` + (isAct ? ' is-active' : '');
+      return el(
+        'button',
+        cls,
+        label,
+        { type: 'button', role: 'radio', 'aria-checked': isAct ? 'true' : 'false' },
+        { click: () => toggleGroupMode(g.key, targetMode) },
+      );
+    };
+
+    return el('div', `qh-cust-group-card is-${effectiveMode}`, [
+      el('div', 'qh-cust-group-main', [
+        el('div', 'qh-cust-group-title-row', [
+          el('span', 'qh-cust-group-name', g.label),
+          effectiveMode !== PREF_GROUP_MODES.OFF && skDisabledCount > 0
+            ? el('span', 'qh-cust-group-subbadge', `已停 ${skDisabledCount} 骨架`)
+            : null,
+        ]),
+        el('div', 'qh-cust-group-desc', g.shortDesc),
+      ]),
+      el('div', 'qh-cust-mode-switch', [
+        modeBtn(PREF_GROUP_MODES.OFF, '关闭'),
+        modeBtn(PREF_GROUP_MODES.NORMAL, '常规'),
+        modeBtn(PREF_GROUP_MODES.PREFER, '⭐偏好'),
+      ], { role: 'radiogroup', 'aria-label': `${g.label}风格开关` }),
+    ]);
+  }));
+
+  const detailDrawer = el('div', 'qh-cust-drawer', [
+    el(
+      'button',
+      'qh-cust-drawer-toggle' + (prefsDetailOpen ? ' is-open' : ''),
+      [
+        el('span', null, prefsDetailOpen ? '收起词条明细' : `展开词条明细（${SKELETON_CATALOG.length} 骨架 · ${MICRO_CATALOG.length} 微词条）`),
+        el('span', 'qh-cust-drawer-caret', prefsDetailOpen ? '▲' : '▼'),
+      ],
+      { type: 'button', 'aria-expanded': prefsDetailOpen ? 'true' : 'false' },
+      { click: () => onToggleDetail?.() },
+    ),
+    prefsDetailOpen
+      ? el('div', 'qh-cust-drawer-body', [
+        el('div', 'qh-cust-subblock', [
+          el('div', 'qh-cust-subhead', '主轴骨架（关闭某大类时整组骨架停用；点击单个骨架可单独恢复）'),
+          ...PREF_GROUPS.map((g) => {
+            const groupOff = prefs.groups[g.key] === PREF_GROUP_MODES.OFF;
+            const list = SKELETON_CATALOG.filter((s) => s.group === g.key);
+            return el('div', 'qh-cust-tag-row', [
+              el('div', 'qh-cust-tag-group-label', [
+                el('span', null, g.label),
+                groupOff ? el('span', 'qh-cust-off-tip', '主轴已关') : null,
+              ]),
+              el('div', 'qh-cust-tag-grid', list.map((sk) => {
+                const enabled = !groupOff && !disabledSkSet.has(sk.tag);
+                const scopeTag = sk.scope === 'both' ? '全' : (sk.scope === 'story' ? '剧情' : '本地');
+                return el(
+                  'button',
+                  'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off') + (groupOff ? ' is-group-off' : ''),
+                  [
+                    el('span', 'qh-cust-tag-name', sk.tag),
+                    el('span', 'qh-cust-tag-scope', scopeTag),
+                  ],
+                  {
+                    type: 'button',
+                    title: `${sk.summary}（点击${enabled ? '停用' : '启用'}）`,
+                    'aria-pressed': enabled ? 'true' : 'false',
+                  },
+                  { click: () => toggleSkeleton(sk) },
+                );
+              })),
+            ]);
+          }),
+        ]),
+        el('div', 'qh-setting-divider'),
+        el('div', 'qh-cust-subblock', [
+          el('div', 'qh-cust-subhead', '正交微词条（与大类关闭解耦，可任意单选并混搭到已启用骨架；至少保留 6 个）'),
+          ...MICRO_DISPLAY_GROUPS.map((mg) => {
+            const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
+            const list = MICRO_CATALOG.filter((m) => m.group === mg.key);
+            return el('div', 'qh-cust-tag-row', [
+              el('div', 'qh-cust-tag-group-label', [
+                el('span', null, mg.label),
+                groupOff ? el('span', 'qh-cust-indep-tip', '主轴已关 · 词条独立可用') : null,
+              ]),
+              el('div', 'qh-cust-tag-grid', list.map((mc) => {
+                const enabled = !disabledMcSet.has(mc.tag);
+                return el(
+                  'button',
+                  'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
+                  [el('span', 'qh-cust-tag-name', mc.tag)],
+                  {
+                    type: 'button',
+                    title: `${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
+                    'aria-pressed': enabled ? 'true' : 'false',
+                  },
+                  { click: () => toggleMicro(mc) },
+                );
+              })),
+            ]);
+          }),
+        ]),
+      ])
+      : null,
+  ]);
+
+  const prefsSection = el('section', 'qh-setting-group qh-cust-section', [
+    el('div', 'qh-sheet-kicker', 'STYLE & TAGS · 风格偏好与词条'),
+    el('h2', 'qh-sheet-title', '任务风格偏好与词条开关'),
+    el(
+      'div',
+      'qh-setting-hint',
+      '设为「⭐偏好」时，不仅剧情/主线优先抽取该类，支线也会优先生成对应方向委托；关闭某大类只停用主轴骨架，下方微词条依然可单独勾选混搭；一键预设会同步设定对应风格的大类开关与明细词条，展开明细后仍可按需恢复或停用。',
+    ),
+    presetRow,
+    groupCards,
+    detailDrawer,
+    !validation.ok ? renderNoteCallout(validation.error, 'warn') : null,
+    el('div', 'qh-cust-save-bar', [
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal qh-cust-save-btn',
+        hasUnsavedPrefs ? '保存风格偏好 *' : '保存风格偏好',
+        { type: 'button', disabled: !validation.ok },
+        { click: () => onSavePrefs?.(prefs) },
+      ),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--paper',
+        '恢复全部均衡',
+        { type: 'button', disabled: isDefaultQuestGenPrefs(prefs) && !hasUnsavedPrefs },
+        { click: () => onResetPrefs?.() },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '保存后将同步记为新存档默认偏好；新偏好在下次建板、跨区或返回委托板点击「重扫」时生效，不会改动当前在板任务。',
+    ),
+  ]);
+
+  if (compact) {
+    return el('div', 'qh-mobile-scroll qh-pocket-customize', [
+      topBar,
+      focusSection,
+      el('div', 'qh-setting-divider'),
+      prefsSection,
+    ]);
+  }
+
+  return el('div', 'qh-customize-wrap', [
+    topBar,
+    el('div', 'qh-spread qh-spread--customize', [
+      el('section', 'qh-page-sheet qh-page-left', [focusSection]),
+      el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
+      el('section', 'qh-page-sheet qh-page-right', [prefsSection]),
+    ]),
+  ]);
 }

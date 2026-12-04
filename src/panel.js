@@ -11,6 +11,7 @@ import {
   deleteQuestNote,
   ignoreQuest,
   setQuestFocus,
+  setQuestGenPrefs,
   requestQuestRescan,
   cancelQuestRescan,
   hasPendingMaintenance,
@@ -50,6 +51,16 @@ import {
   worldbookCompatibilityBadge,
 } from './scriptRef.js';
 import {
+  defaultQuestGenPrefs,
+  hasChatPrefsSeeded,
+  isDefaultQuestGenPrefs,
+  markChatPrefsSeeded,
+  normalizeQuestGenPrefs,
+  readStoredQuestPrefs,
+  serializeQuestGenPrefs,
+  writeStoredQuestPrefs,
+} from './questPrefs.js';
+import {
   el,
   renderNoteCallout,
   formatQuestDeadline,
@@ -68,6 +79,7 @@ import {
   defaultNoteActionKind,
   renderQuestNotesPane,
   renderNotesStickyBar,
+  renderQuestCustomizeView,
 } from './panelViews.js';
 import {
   readNotesSeen,
@@ -130,7 +142,9 @@ const ui = {
   verAdvancedOpen: false,
   persistingHost: false,
   hostScriptScan: null,
-  focusExpanded: false,
+  boardSubPage: '',
+  prefsDraft: null,
+  prefsDetailOpen: false,
   focusDraftText: null,
   focusDraftMode: null,
 };
@@ -202,12 +216,14 @@ function isCompactViewport() {
 }
 
 function resetTransientFocusUi({ focusToggle = false, collapse = true } = {}) {
-  if (collapse) ui.focusExpanded = false;
+  if (collapse) ui.boardSubPage = '';
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
+  ui.prefsDraft = null;
+  ui.prefsDetailOpen = false;
   focusComposing = false;
   pendingDeferredRefresh = false;
-  render({ force: true, skipInputRestore: true });
+  render({ force: true, skipInputRestore: true, resetScroll: collapse });
   if (focusToggle && root) {
     const toggleBtn = root.querySelector('.qh-focus-toggle');
     if (toggleBtn && typeof toggleBtn.focus === 'function') host.safeFocus(toggleBtn);
@@ -436,16 +452,16 @@ function switchTab(nextTab, { diaryIndex } = {}) {
     ui.prevTab = ui.activeTab;
   }
   ui.activeTab = valid;
+  ui.boardSubPage = '';
+  ui.prefsDraft = null;
+  ui.prefsDetailOpen = false;
   ui.confirmDeleteTrait = '';
   ui.confirmDeleteLore = '';
   ui.confirmDeleteNote = '';
   ui.confirmIgnoreQuest = '';
-  if (valid !== 'board' && ui.focusExpanded) {
-    ui.focusExpanded = false;
-    ui.focusDraftText = null;
-    ui.focusDraftMode = null;
-    focusComposing = false;
-  }
+  ui.focusDraftText = null;
+  ui.focusDraftMode = null;
+  focusComposing = false;
   if (typeof diaryIndex === 'number' && diaryIndex >= 0) {
     ui.selectedDiaryIndex = diaryIndex;
     ui.mobileDiaryIndexOpen = false;
@@ -475,41 +491,41 @@ function jumpToDiary(diaryIndex) {
 
 function buildFocusAndRescanControls(state, qb, regionDisplay) {
   const focus = qb.focus || { text: '', mode: 'long', active: false };
-  const focusShort = focus.text.length > 8 ? `${focus.text.slice(0, 8)}…` : focus.text;
+  const hasCustomPrefs = !!qb.hasCustomPrefs;
+  const focusShort = focus.text.length > 6 ? `${focus.text.slice(0, 6)}…` : focus.text;
   const focusModeTag = focus.mode === 'once' ? '本次' : '长期';
+  const customizeActive = (focus.active && !!focus.text) || hasCustomPrefs;
   const focusToggleText = focus.active && focus.text
-    ? `方向：${focusShort} · ${focusModeTag}`
-    : '关注方向';
-  const focusToggleTitle = focus.active && focus.text
-    ? `当前关注方向（${focusModeTag}）：${focus.text}（点击展开编辑或清空）`
-    : '设定下一回合情报生成倾向（默认折叠，留空=通用）';
+    ? `定制：${focusShort} · ${focusModeTag}`
+    : (hasCustomPrefs ? '委托定制 · 已选' : '委托定制');
+  const customizeParts = [];
+  if (focus.active && focus.text) customizeParts.push(`关注方向（${focusModeTag}）：${focus.text}`);
+  if (hasCustomPrefs && qb.genPrefsSummary) customizeParts.push(`风格偏好：${qb.genPrefsSummary}`);
+  const focusToggleTitle = customizeParts.length
+    ? `${customizeParts.join('；')}（点击打开委托定制页）`
+    : '打开委托定制页（设置关注方向、风格偏好与词条开关）';
 
   const triggerRescan = (isNullCore) => {
     ui.confirmDeleteTrait = '';
-    const hasFocusChoice = ui.focusExpanded;
-    const inputEl = hasFocusChoice && root ? root.querySelector('.qh-focus-input') : null;
-    const pickedFocusText = hasFocusChoice
-      ? (inputEl ? inputEl.value : (ui.focusDraftText ?? focus.text ?? ''))
-      : undefined;
-    const pickedFocusMode = hasFocusChoice
-      ? (ui.focusDraftMode || (focus.active && focus.mode === 'once' ? 'once' : 'long'))
-      : undefined;
+    const curChatId = host.readChatId?.() || '';
+    const storedPrefs = readStoredQuestPrefs(host.readStorage);
+    const shouldSeed = Boolean(
+      !hasCustomPrefs
+      && curChatId
+      && !hasChatPrefsSeeded(host.readStorage, curChatId)
+      && !isDefaultQuestGenPrefs(storedPrefs),
+    );
     return run(
       '已预约重扫',
       (s) => requestQuestRescan(s, lastFloor(), chatCount(), {
         nullCore: isNullCore,
         chat: chatArray(),
-        ...(hasFocusChoice ? { focusText: pickedFocusText, focusMode: pickedFocusMode } : {}),
+        ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
       }),
       {
         redraw: true,
         after: () => {
-          if (hasFocusChoice) {
-            ui.focusDraftText = null;
-            ui.focusDraftMode = null;
-            ui.focusExpanded = false;
-            focusComposing = false;
-          }
+          if (shouldSeed && curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
         },
       },
     );
@@ -549,35 +565,28 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
   actBox.append(
     el(
       'button',
-      'qh-focus-toggle' + (focus.active ? ' is-active' : '') + (ui.focusExpanded ? ' is-open' : ''),
+      'qh-focus-toggle' + (customizeActive ? ' is-active' : ''),
       focusToggleText,
       {
         type: 'button',
         title: focusToggleTitle,
-        'aria-expanded': ui.focusExpanded ? 'true' : 'false',
       },
       {
         click: () => {
-          if (!ui.focusExpanded && ui.focusDraftText === null) {
-            ui.focusDraftText = focus.active ? focus.text : '';
-          }
-          if (!ui.focusExpanded && !ui.focusDraftMode) {
-            ui.focusDraftMode = focus.active && focus.mode === 'once' ? 'once' : 'long';
-          }
-          ui.focusExpanded = !ui.focusExpanded;
-          if (!ui.focusExpanded) {
-            ui.focusDraftText = null;
-            ui.focusDraftMode = null;
-            focusComposing = false;
-          }
-          render();
-          if (ui.focusExpanded && root) {
-            const inp = root.querySelector('.qh-focus-input');
-            if (inp && typeof inp.focus === 'function') {
-              host.safeFocus(inp);
-              try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch { /* 忽略 */ }
-            }
-          }
+          const curChatId = host.readChatId?.() || '';
+          const storedPrefs = readStoredQuestPrefs(host.readStorage);
+          const initialPrefs = hasCustomPrefs
+            ? qb.genPrefs
+            : (!hasChatPrefsSeeded(host.readStorage, curChatId) && !isDefaultQuestGenPrefs(storedPrefs)
+              ? storedPrefs
+              : defaultQuestGenPrefs());
+          ui.boardSubPage = 'customize';
+          ui.focusDraftText = focus.active ? focus.text : '';
+          ui.focusDraftMode = focus.active && focus.mode === 'once' ? 'once' : 'long';
+          ui.prefsDraft = normalizeQuestGenPrefs(initialPrefs);
+          ui.prefsDetailOpen = false;
+          focusComposing = false;
+          render({ resetScroll: true });
         },
       },
     ),
@@ -635,154 +644,6 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
   }
   regionTop.append(actBox);
   regionCard.append(regionTop);
-
-  if (ui.focusExpanded) {
-    const draftText = ui.focusDraftText !== null ? ui.focusDraftText : (focus.active ? focus.text : '');
-    let draftMode = ui.focusDraftMode || (focus.active && focus.mode === 'once' ? 'once' : 'long');
-
-    const submitFocus = (textVal, modeVal) => run(
-      '已更新关注方向',
-      (s) => setQuestFocus(s, textVal, {
-        mode: modeVal,
-        chatCount: chatCount(),
-        chat: chatArray(),
-        floor: lastFloor(),
-      }),
-      {
-        redraw: true,
-        after: () => {
-          ui.focusDraftText = null;
-          ui.focusDraftMode = null;
-          ui.focusExpanded = false;
-          focusComposing = false;
-        },
-      },
-    );
-
-    let clearBtn = null;
-    const focusInput = el(
-      'input',
-      'qh-focus-input',
-      null,
-      {
-        type: 'text',
-        maxlength: '40',
-        value: draftText,
-        placeholder: '如：经营魔药铺 / 典狱长押运（留空=通用）',
-        'aria-label': '关注方向输入',
-      },
-      {
-        compositionstart: () => {
-          focusComposing = true;
-        },
-        compositionend: (ev) => {
-          focusComposing = false;
-          ui.focusDraftText = ev.target.value;
-          if (clearBtn) {
-            clearBtn.hidden = !(ev.target.value.trim() || focus.active);
-          }
-          if (pendingDeferredRefresh) {
-            pendingDeferredRefresh = false;
-            render();
-          }
-        },
-        input: (ev) => {
-          ui.focusDraftText = ev.target.value;
-          if (clearBtn) {
-            clearBtn.hidden = !(ev.target.value.trim() || focus.active);
-          }
-        },
-        keydown: (ev) => {
-          if (ev.isComposing || ev.keyCode === 229) {
-            if (ev.key === 'Escape') ev.stopPropagation();
-            return;
-          }
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            void submitFocus(focusInput.value, draftMode);
-          } else if (ev.key === 'Escape') {
-            ev.stopPropagation();
-            resetTransientFocusUi({ focusToggle: true });
-          }
-        },
-      },
-    );
-
-    const longModeBtn = el(
-      'button',
-      'qh-focus-mode' + (draftMode === 'long' ? ' is-active' : ''),
-      '长期',
-      { type: 'button', 'aria-pressed': draftMode === 'long' ? 'true' : 'false' },
-    );
-    const onceModeBtn = el(
-      'button',
-      'qh-focus-mode' + (draftMode === 'once' ? ' is-active' : ''),
-      '仅本次',
-      { type: 'button', 'aria-pressed': draftMode === 'once' ? 'true' : 'false' },
-    );
-    const setModeUI = (mode) => {
-      draftMode = mode;
-      ui.focusDraftMode = mode;
-      longModeBtn.className = 'qh-focus-mode' + (mode === 'long' ? ' is-active' : '');
-      longModeBtn.setAttribute('aria-pressed', mode === 'long' ? 'true' : 'false');
-      onceModeBtn.className = 'qh-focus-mode' + (mode === 'once' ? ' is-active' : '');
-      onceModeBtn.setAttribute('aria-pressed', mode === 'once' ? 'true' : 'false');
-    };
-    longModeBtn.addEventListener('click', () => setModeUI('long'));
-    onceModeBtn.addEventListener('click', () => setModeUI('once'));
-
-    clearBtn = el(
-      'button',
-      'qh-btn qh-btn--xs qh-btn--paper qh-focus-clear',
-      '清空',
-      {
-        type: 'button',
-        ...(draftText.trim() || focus.active ? {} : { hidden: '' }),
-      },
-      {
-        click: () => {
-          if (!focus.text && !focus.active) {
-            focusInput.value = '';
-            ui.focusDraftText = null;
-            clearBtn.hidden = true;
-            host.safeFocus(focusInput);
-            return;
-          }
-          void run(
-            '已清空关注方向',
-            (s) => setQuestFocus(s, ''),
-            {
-              redraw: true,
-              after: () => {
-                ui.focusDraftText = null;
-                ui.focusDraftMode = null;
-                focusComposing = false;
-              },
-            },
-          );
-        },
-      },
-    );
-    if (!(draftText.trim() || focus.active)) clearBtn.hidden = true;
-
-    const saveBtn = el(
-      'button',
-      'qh-btn qh-btn--xs qh-btn--teal qh-focus-save',
-      '保存',
-      { type: 'button' },
-      { click: () => void submitFocus(focusInput.value, draftMode) },
-    );
-
-    regionCard.append(
-      el('div', 'qh-focus-bar', [
-        focusInput,
-        el('div', 'qh-focus-bar-row', [
-          el('div', 'qh-focus-modes', [longModeBtn, onceModeBtn]),
-          el('div', 'qh-focus-actions', [saveBtn, clearBtn]),
-        ]),
-      ]),
-    );
-  }
 
   return regionCard;
 }
@@ -3093,8 +2954,9 @@ function render(options = {}) {
     }
   }
 
+  const viewKey = `${ui.activeTab}:${ui.activeTab === 'board' ? ui.boardSubPage : ''}`;
   const body = root.querySelector('.qh-body');
-  const preserveScroll = !options.resetScroll && lastRenderedTab === ui.activeTab;
+  const preserveScroll = !options.resetScroll && lastRenderedTab === viewKey;
   const prevScroll = preserveScroll
     ? {
         body: body.scrollTop,
@@ -3110,7 +2972,7 @@ function render(options = {}) {
 
   const compact = isCompactViewport();
   lastCompactState = compact;
-  lastRenderedTab = ui.activeTab;
+  lastRenderedTab = viewKey;
 
   let stateNow = null;
   let view = null;
@@ -3132,6 +2994,10 @@ function render(options = {}) {
       rescanPending: false,
       rescanInFlight: false,
       rescanFp: DATA.questBoard.rescanFp,
+      focus: { text: '', mode: 'long', active: false },
+      genPrefs: defaultQuestGenPrefs(),
+      hasCustomPrefs: false,
+      genPrefsSummary: '全部均衡',
       aftermath: { local: [], world: [], localEntries: [], worldEntries: [] },
       items: [],
       counts: { total: 0, story: 0, local: 0, side: 0, accepted: 0, editableAccepted: 0, intent: 0, progressed: 0 },
@@ -3238,6 +3104,139 @@ function render(options = {}) {
       });
     } else if (ui.activeTab === 'settings') {
       view = renderSettingsView({ compact });
+    } else if (ui.boardSubPage === 'customize') {
+      const storedPrefs = readStoredQuestPrefs(host.readStorage);
+      const boardPrefs = qb.hasCustomPrefs ? qb.genPrefs : defaultQuestGenPrefs();
+      const draftPrefs = ui.prefsDraft || (qb.hasCustomPrefs
+        ? qb.genPrefs
+        : (!hasChatPrefsSeeded(host.readStorage, curChatId) && !isDefaultQuestGenPrefs(storedPrefs)
+          ? storedPrefs
+          : boardPrefs));
+      const hasUnsavedPrefs = JSON.stringify(serializeQuestGenPrefs(draftPrefs))
+        !== JSON.stringify(serializeQuestGenPrefs(boardPrefs));
+      view = renderQuestCustomizeView({
+        focus: qb.focus || { text: '', mode: 'long', active: false },
+        focusDraftText: ui.focusDraftText,
+        focusDraftMode: ui.focusDraftMode,
+        savedPrefs: boardPrefs,
+        draftPrefs,
+        prefsDetailOpen: ui.prefsDetailOpen,
+        hasUnsavedPrefs,
+        compact,
+        onBack: () => {
+          ui.boardSubPage = '';
+          ui.focusDraftText = null;
+          ui.focusDraftMode = null;
+          ui.prefsDraft = null;
+          ui.prefsDetailOpen = false;
+          focusComposing = false;
+          render({ resetScroll: true });
+        },
+        onFocusDraftChange: (val) => {
+          ui.focusDraftText = val;
+        },
+        onFocusModeChange: (mode) => {
+          ui.focusDraftMode = mode;
+          render();
+        },
+        onFocusCompose: (composing, val) => {
+          focusComposing = composing;
+          if (!composing) {
+            if (val !== undefined) ui.focusDraftText = val;
+            if (pendingDeferredRefresh) {
+              pendingDeferredRefresh = false;
+              render();
+            }
+          }
+        },
+        onFocusSave: (textVal, modeVal) => void run(
+          '已更新关注方向',
+          (s) => setQuestFocus(s, textVal, {
+            mode: modeVal,
+            chatCount: chatCount(),
+            chat: chatArray(),
+            floor: lastFloor(),
+          }),
+          {
+            redraw: true,
+            after: () => {
+              ui.focusDraftText = null;
+              ui.focusDraftMode = null;
+              focusComposing = false;
+            },
+          },
+        ),
+        onFocusClear: () => {
+          const curFocus = qb.focus || { text: '', active: false };
+          if (!curFocus.text && !curFocus.active) {
+            ui.focusDraftText = '';
+            render();
+            return;
+          }
+          void run(
+            '已清空关注方向',
+            (s) => setQuestFocus(s, ''),
+            {
+              redraw: true,
+              after: () => {
+                ui.focusDraftText = null;
+                ui.focusDraftMode = null;
+                focusComposing = false;
+              },
+            },
+          );
+        },
+        onCancelFocusEsc: () => {
+          if (ui.prefsDraft) {
+            ui.focusDraftText = null;
+            ui.focusDraftMode = null;
+            focusComposing = false;
+            render();
+            return;
+          }
+          resetTransientFocusUi({ focusToggle: true });
+        },
+        onUpdateDraftPrefs: (nextPrefs) => {
+          ui.prefsDraft = normalizeQuestGenPrefs(nextPrefs);
+          render();
+        },
+        onApplyPreset: (presetPrefs) => {
+          ui.prefsDraft = normalizeQuestGenPrefs(presetPrefs);
+          render();
+        },
+        onToggleDetail: () => {
+          ui.prefsDetailOpen = !ui.prefsDetailOpen;
+          render();
+        },
+        onSavePrefs: (prefsToSave) => void run(
+          '已保存风格偏好',
+          (s) => setQuestGenPrefs(s, prefsToSave),
+          {
+            redraw: true,
+            after: () => {
+              const normSaved = normalizeQuestGenPrefs(prefsToSave);
+              writeStoredQuestPrefs(host.writeStorage, normSaved);
+              if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+              ui.prefsDraft = null;
+            },
+          },
+        ),
+        onResetPrefs: () => {
+          const def = defaultQuestGenPrefs();
+          void run(
+            '已恢复全部均衡风格偏好',
+            (s) => setQuestGenPrefs(s, def),
+            {
+              redraw: true,
+              after: () => {
+                writeStoredQuestPrefs(host.writeStorage, def);
+                if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+                ui.prefsDraft = null;
+              },
+            },
+          );
+        },
+      });
     } else {
       view = renderBoardView(stateNow, qb, { regionDisplay, compact });
     }
@@ -3540,6 +3539,11 @@ app = {
     ui.pendingOpenTarget = null;
     ui.lastViewedClueQuest = null;
     ui.mobileLoreView = 'overview';
+    ui.boardSubPage = '';
+    ui.prefsDraft = null;
+    ui.prefsDetailOpen = false;
+    ui.focusDraftText = null;
+    ui.focusDraftMode = null;
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
     ui.clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
@@ -3621,7 +3625,9 @@ app = {
       ui.confirmDeleteLore = '';
       ui.confirmDeleteNote = '';
       ui.confirmIgnoreQuest = '';
-      ui.focusExpanded = false;
+      ui.boardSubPage = '';
+      ui.prefsDraft = null;
+      ui.prefsDetailOpen = false;
       ui.focusDraftText = null;
       ui.focusDraftMode = null;
       ui.verDraftText = null;
@@ -3684,7 +3690,9 @@ app = {
     ui.confirmIgnoreQuest = '';
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
-    ui.focusExpanded = false;
+    ui.boardSubPage = '';
+    ui.prefsDraft = null;
+    ui.prefsDetailOpen = false;
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
@@ -3724,7 +3732,9 @@ app = {
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
-    ui.focusExpanded = false;
+    ui.boardSubPage = '';
+    ui.prefsDraft = null;
+    ui.prefsDetailOpen = false;
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
@@ -3779,7 +3789,7 @@ export function mount(options = {}) {
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && root && root.classList.contains('qh-open')) {
-        if (ui.focusExpanded) {
+        if (ui.activeTab === 'board' && ui.boardSubPage === 'customize') {
           resetTransientFocusUi({ focusToggle: true });
           return;
         }

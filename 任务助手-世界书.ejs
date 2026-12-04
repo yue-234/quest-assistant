@@ -335,252 +335,555 @@ const _interludeUntil = Number.isFinite(_rawInterludeUntil) && _rawInterludeUnti
 const _interludeActive = _interludeUntil > 0 && _msgCount < _interludeUntil;
 const _skeletonDefs = [
   {
+    tag: '正面强攻',
+    group: 'combat',
+    scope: 'both',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['隐秘行动'],
+    genDesc: '锁定敌对据点、营寨或巢穴，通过正面突破与头目决战解除目标（如果是跨城规模，先拔除前哨再逐级推进总巢）',
+    beatDesc: '【正面强攻】针对目标据点或营寨展开正面进攻，前段先交代敌方分布、布防与可见突破口；围绕突破外围防线、击破守卫与首领决战推进，不擅自改为雇主骗局',
+  },
+  {
+    tag: '悬赏狩猎',
+    group: 'combat',
+    scope: 'local',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['活捉审问'],
+    genDesc: '追踪会转移或藏匿的危险猎物或高威胁目标，通过踪迹排查与地形设伏完成击杀（限本地主线，目标至少经历一次追迹转移，不写成死守巢穴的据点战）',
+    beatDesc: '【悬赏狩猎】追踪机动性强或藏匿中的危险目标，初段给出目击范围、痕迹特征与可循踪迹（目标受惊或受伤后会转移躲藏）；围绕追迹围堵、地形设伏与终局猎杀推进',
+  },
+  {
+    tag: '围点打援',
+    group: 'combat',
+    scope: 'both',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['速战速决', '严防破损', '成品验收', '现场调试'],
+    genDesc: '围困或佯攻敌方据点逼出外援，真正胜负落在野战伏击援军与切断外援逼降（如果是跨城规模，同步阻断多条来援路线）',
+    beatDesc: '【围点打援】先切断据点对外联络或摆出围攻姿态做诱饵，明确援军动向与路线；围绕伏击行进中的援军主力、断绝外援并转回逼降或攻破据点，不把主战局写成强攻坚垒本身',
+  },
+  {
+    tag: '断后掩护',
+    group: 'combat',
+    scope: 'story',
+    mystery: false,
+    aftershockHost: false,
+    channel: 'public',
+    deadlinePolicy: 'required',
+    incompatMicros: ['速战速决', '严防破损', '成品验收', '现场加工', '现场调试', '隐秘行动', '平衡势力', '契约漏洞'],
+    genDesc: '以少数人手卡住要道拖住追击主力，为己方队伍、货物或目标争取撤离时间，按时安全脱身就算成功（限剧情任务，不追求全歼追兵）',
+    beatDesc: '【断后掩护】初段明确撤离方路线、追兵规模与需要拖足的安全时限，选定险要地形布防；推进中节节阻击、破坏追击通道并顶住绕后试探，达到撤离时限后立即脱离接触收尾',
+  },
+  {
+    tag: '斩首行动',
+    group: 'combat',
+    scope: 'local',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'private',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['坚守阵地', '连续作战', '成品验收', '现场加工', '现场调试', '舆论掌控'],
+    genDesc: '绕开外围大群兵力，直插敌方指挥官或核心施法者所在处瓦解整支敌军（限本地主线，不靠逐层清剿杂兵取胜）',
+    beatDesc: '【斩首行动】先侦查敌营换防规律、传令动线与首脑落脚处，点明外围兵力悬殊；通过渗透潜行或高速穿插直扑指挥核心，击垮核心人物使外围群龙无首后趁乱撤出',
+  },
+  {
+    tag: '珍稀采集',
+    group: 'craft',
+    scope: 'local',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['成品验收', '现场调试', '拦截报信', '平衡势力', '契约漏洞'],
+    genDesc: '深入危险生态或矿脉获取指定罕见素材，应对采集条件、守巢生物或工具限制（限本地主线，探索与战斗只为保质取得素材服务）',
+    beatDesc: '【珍稀采集】受托获取特定险地中的稀缺素材，出发前交代素材习性、环境限制与伴生危险；围绕抵近产区、压制干扰源并安全采收交付推进',
+  },
+  {
+    tag: '打造试制',
+    group: 'craft',
+    scope: 'both',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['拦截报信', '活捉审问'],
+    genDesc: '研制特殊锻造、炼金或附魔器物，筹备关键原料并经受工坊试测与实地检验（跨城规模可设计为多地搜集原料、合炼打造与实战试测）',
+    beatDesc: '【打造试制】围绕紧迫需求打造或修复关键器物，初段写清配方缺口、工艺难点与所需材料；随筹备关键原料、推进工坊制作并完成实地试测后交付',
+  },
+  {
+    tag: '工程修筑',
+    group: 'craft',
+    scope: 'both',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['活捉审问', '击倒头目', '拦截报信'],
+    genDesc: '勘测并修复或修筑水渠、矿道、法阵网络、秘密码头等大型工程设施，打通多处节点并排查连锁隐患',
+    beatDesc: '【工程修筑】初段明确工程全段走向、损毁或施工瓶颈及牵一发而动全身的节点风险；随分段排障、协调人手物资施工与全线贯通试测推进，不缩水成单件道具制造',
+  },
+  {
+    tag: '活体驯养',
+    group: 'craft',
+    scope: 'local',
+    mystery: false,
+    aftershockHost: true,
+    channel: 'public',
+    deadlinePolicy: 'optional',
+    incompatMicros: ['严守工序', '成品验收', '现场调试', '核实真伪', '契约漏洞'],
+    genDesc: '保活捕获或接收高危活体魔兽、战兽或特殊魔法植物，处理应激与伤病并完成驯服交付（限本地主线，不能直接击杀交付尸体）',
+    beatDesc: '【活体驯养】开场给出目标习性、弱点与保活要求；随设法活捉或转运、治疗伤病并压制狂躁应激，在交付前完成基本听令或成活验收',
+  },
+  {
+    tag: '重振产业',
+    group: 'craft',
+    scope: 'story',
+    mystery: false,
+    aftershockHost: false,
+    channel: 'either',
+    deadlinePolicy: 'none',
+    incompatMicros: ['速战速决', '击倒头目', '坚守阵地', '利用地形', '隐秘行动', '收尾清理'],
+    genDesc: '接手荒废工坊、停摆矿区或地下黑市产线，招回散落工匠与人手、打通原料与销路恢复稳定产出（限剧情任务）',
+    beatDesc: '【重振产业】初段盘点旧产线缺口、滞销或断供卡点及流失的关键匠人去向；跨城请回技术人手、打通供料与销路并化解竞争方阻挠，最终交出恢复稳定运转的成果',
+  },
+  {
     tag: '悬疑反转',
+    group: 'mystery',
     scope: 'both',
     mystery: true,
     aftershockHost: false,
     channel: 'clue',
     deadlinePolicy: 'optional',
-    incompatMicros: ['精密保护', '限损代价', '资源调度', '择时取舍'],
+    incompatMicros: ['严防破损', '控制损失', '资源调度', '主次取舍', '成品验收', '现场加工', '严守工序', '现场调试', '坚守阵地'],
     genDesc: '认知错位、旧线索重解（初段仅露可察觉的微矛盾，不提前说破）',
     beatDesc: '【悬疑反转】初段先给出客观可察觉的微矛盾，NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示与不可逆代价取舍',
   },
   {
     tag: '多方竞速',
+    group: 'explore',
     scope: 'local',
     mystery: false,
     aftershockHost: true,
     channel: 'public',
     deadlinePolicy: 'required',
-    incompatMicros: ['精密保护', '真伪查证', '规则禁忌', '活捉问讯', '善后稳控', '契约漏洞', '择时取舍'],
+    incompatMicros: ['严防破损', '核实真伪', '遵守禁忌', '活捉审问', '收尾清理', '契约漏洞', '主次取舍', '严守工序', '现场加工'],
     genDesc: '时间窗口与共享筹码争夺（公开竞夺抢先出手，限本地主线，摘要写明紧迫态势，时限通常 3~10 天）',
     beatDesc: '【多方竞速】接取时直接明示存在竞争方争抢同一时间窗口与共享筹码（无需幕后黑手），拖延会逐步错失先机并折损报酬，围绕竞夺与让步取舍展开',
   },
   {
     tag: '灾变探索',
+    group: 'explore',
     scope: 'both',
     mystery: false,
     aftershockHost: true,
     channel: 'public',
     deadlinePolicy: 'optional',
-    incompatMicros: ['真伪查证', '派系制衡', '活捉问讯', '舆论声誉'],
-    genDesc: '自然异变、未知古迹或机制失控（无阴谋欺诈，重在规律揭露、控制恶化与损失、逆转灾源；现场留有异常迹象）',
+    incompatMicros: ['核实真伪', '平衡势力', '活捉审问', '舆论掌控', '成品验收', '契约漏洞'],
+    genDesc: '自然异变、未知古迹或机制失控（无阴谋欺诈，重在规律揭露、控制恶化与逆转灾源；现场留有异常迹象）',
     beatDesc: '【灾变探索】自然异变、未知古迹或机制失控（无阴谋欺诈），抵达现场时先写出异常运行迹象与强行拆解的反噬征兆，供 <user> 预先察觉风险，围绕揭露规律、控制恶化与逆转灾源推进',
   },
   {
-    tag: '护送破局',
+    tag: '护送突围',
+    group: 'explore',
     scope: 'both',
     mystery: false,
     aftershockHost: true,
     channel: 'public',
     deadlinePolicy: 'required',
-    incompatMicros: ['真伪查证', '契约漏洞'],
-    genDesc: '线路布防与准备度考验（摘要或引导写明可见路况隐患、物资缺口或待核实接应节点，不泄露伏击安排）',
-    beatDesc: '【护送破局】出发前通过委托人或路况传闻带出沿途难点与可准备事项（不泄露伏击安排）；进入途中行进节点时再遭遇截击或接应变故；排除关键盲区且零核心损毁伤亡时圆满，仅靠强行突围留有货损或伤亡按普通完成处理',
+    incompatMicros: ['核实真伪', '契约漏洞', '严守工序', '现场加工', '成品验收', '现场调试'],
+    genDesc: '线路布防与准备度考验，护送人员、货队或密送目标沿途突围到位（摘要写明可见路况隐患、物资缺口或接应节点，不泄露伏击安排）',
+    beatDesc: '【护送突围】出发前通过委托人或路况风声带出沿途难点与可准备事项（不泄露伏击安排）；进入途中行进节点时再遭遇截击或接应变故；排除关键盲区且核心目标无损时圆满，强行突围留有损毁按普通完成处理',
   },
   {
     tag: '阵营调停',
+    group: 'mystery',
     scope: 'both',
     mystery: false,
     aftershockHost: false,
     channel: 'private',
     deadlinePolicy: 'optional',
-    incompatMicros: ['隐蔽潜入', '善后稳控', '资源调度'],
-    genDesc: '两方以上势力因领地、税权或旧怨对峙，促成可执行停战或盟约（武力压服一方会破坏履约基础，只能改变各方席位）',
-    beatDesc: '【阵营调停】初段先说明委托方公开诉求、已破裂旧约及可联络的关联势力或中立方线索（其余各方立场在后续接触时再显现），点明单靠武力压服无法保证履约；围绕利益置换、担保与处理干扰方促成可执行协议，<user> 自行决定立场或担保代价',
+    incompatMicros: ['隐秘行动', '收尾清理', '资源调度', '击倒头目', '速战速决', '坚守阵地', '拦截报信', '现场加工', '严守工序', '成品验收', '现场调试'],
+    genDesc: '两方以上势力因地盘、利益或旧怨对峙，促成可执行停火、分账或盟约（单纯武力压服一方会破坏履约基础，只能改变各方席位）',
+    beatDesc: '【阵营调停】初段先说明委托方公开诉求、已破裂旧约及可联络的关联势力或中间人线索（其余各方立场在后续接触时显现），点明单靠武力压服无法保证履约；围绕利益置换、担保与排除干扰促成可执行协议，<user> 自行决定立场或担保代价',
   },
   {
     tag: '骗局反制',
+    group: 'mystery',
     scope: 'local',
     mystery: true,
     aftershockHost: false,
     channel: 'private',
     deadlinePolicy: 'optional',
-    incompatMicros: ['派系制衡', '规则禁忌', '限损代价', '善后稳控', '资源调度'],
-    genDesc: '识破委托或交易骗局，伪装潜入并反向留证替换（限本地主线，暴露或鲁莽动手会破坏身份与证据链）',
-    beatDesc: '【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）；围绕顺势周旋、暗中留存反证、试探或借外力反制完成替换与反诉，暴露后强攻虽然可以平息事态但会失去核心筹码',
+    incompatMicros: ['平衡势力', '遵守禁忌', '控制损失', '收尾清理', '资源调度', '坚守阵地', '连续作战', '现场加工', '严守工序', '现场调试'],
+    genDesc: '识破委托或交易骗局，伪装周旋并暗中留证反向反制（限本地主线，暴露或鲁莽动手会破坏身份与证据链）',
+    beatDesc: '【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）；围绕顺势周旋、暗中留存反证或借外力反制完成反杀，暴露后强攻虽然可以平息事态但会失去核心筹码',
   },
   {
-    tag: '契约追索',
+    tag: '违约追讨',
+    group: 'mystery',
     scope: 'local',
     mystery: false,
     aftershockHost: false,
     channel: 'either',
     deadlinePolicy: 'optional',
-    incompatMicros: ['善后稳控', '资源调度', '契约漏洞', '择时取舍'],
-    genDesc: '围绕违约条款、往来账目与抵押物追偿仲裁（限本地主线，贸然动手会冻结资产或导致债务人逃走）',
-    beatDesc: '【契约追索】接取时提供争议条款原文、明面账目及抵押物初步追查线索（不直接透露最终去向），点明贸然动手会导致债务人逃走或冻结资产；围绕偿付顺位周旋、拦截资产转移并达成仲裁、抵债或分期方案',
+    incompatMicros: ['收尾清理', '资源调度', '契约漏洞', '主次取舍', '现场加工', '严守工序', '现场调试', '坚守阵地'],
+    genDesc: '围绕违约条款、往来账目或地下债务与抵押物追偿追讨（限本地主线，贸然动手会冻结资产或导致目标逃走）',
+    beatDesc: '【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向），点明贸然动手会导致债务方逃走或转移资产；围绕债权顺位周旋、截断资产转移并达成追偿或抵债方案',
   },
   {
     tag: '拼图寻踪',
+    group: 'mystery',
     scope: 'story',
     mystery: false,
     aftershockHost: false,
     channel: 'clue',
     deadlinePolicy: 'optional',
-    incompatMicros: ['善后稳控', '舆论声誉', '择时取舍'],
-    genDesc: '跨地点旧物、失踪记录或废档残片互相校验、排除伪线索还原链条（限剧情任务，使用暴力容易损毁知情者与残件）',
-    beatDesc: '【拼图寻踪】初段交出首批残片、证词与明确的待查缺口及可走访经手人，不限制查访顺序；跨地交叉核验并筛除伪线索，还原完整链条后在追回目标与保全关联人之间取舍',
+    incompatMicros: ['收尾清理', '舆论掌控', '主次取舍', '坚守阵地', '现场加工', '严守工序', '成品验收', '现场调试'],
+    genDesc: '跨地点旧物、失踪记录或废档残片互相校验、排除假线索还原真相链条（限剧情任务，盲目暴力容易损毁知情者与残件）',
+    beatDesc: '【拼图寻踪】初段交出首批残片、证词与明确的待查缺口及可走访经手人，不限制查访顺序；跨地交叉核验并筛除假线索，还原完整链条后在追回目标与保全关联人之间取舍',
   },
   {
-    tag: '收容干预',
+    tag: '异常处置',
+    group: 'explore',
     scope: 'both',
     mystery: false,
     aftershockHost: true,
     channel: 'field',
     deadlinePolicy: 'optional',
-    incompatMicros: ['活捉问讯', '舆论声誉'],
-    genDesc: '失控造物、封印或仪式干预（强攻会破坏封印加速失控，重在查明维持条件、重设边界与处置抉择）',
-    beatDesc: '【收容干预】抵达现场时先写出收容边界、维持条件、侵蚀迹象与强攻反噬征兆；围绕筹备替补材料或主持者、周旋争夺处置权的势力，最终重设、转移或终止封存',
+    incompatMicros: ['活捉审问', '舆论掌控', '契约漏洞'],
+    genDesc: '失控造物、封印或危险仪式处置（盲目强攻会引爆失控，重在查明维持条件并完成封印、转移、篡夺或销毁抉择）',
+    beatDesc: '【异常处置】抵达现场时先写出收容或封印边界、维持条件、侵蚀迹象与强攻反噬征兆；围绕筹备替补材料或处置者、周旋争夺控制权的各方，最终完成重设、转移、夺控或终止',
   },
   {
-    tag: '防线共建',
+    tag: '协同守防',
+    group: 'explore',
     scope: 'local',
     mystery: false,
     aftershockHost: true,
     channel: 'public',
     deadlinePolicy: 'required',
-    incompatMicros: ['真伪查证', '隐蔽潜入', '规则禁忌', '善后稳控', '资源调度'],
-    genDesc: '面对周期袭扰协调驻军、商会与居民分摊人手与工期（限本地主线，单场胜负不解决防线缺口）',
-    beatDesc: '【防线共建】接取时明确交代防线缺口、后续袭扰逼近态势及各方人手与物资短缺（袭扰按时间窗或推进节点触发），说明单靠一场胜负无法终结周期袭扰；围绕协调分摊争议与实战守防完成稳固',
+    incompatMicros: ['核实真伪', '隐秘行动', '遵守禁忌', '收尾清理', '资源调度', '现场加工'],
+    genDesc: '面对周期袭扰或围剿，协调己方与合作势力分摊人手与工期守住据点、城镇或营地防线（限本地主线，单场胜负不解决防线缺口）',
+    beatDesc: '【协同守防】接取时明确交代防线缺口、后续袭扰逼近态势及各方人手与物资短缺（袭扰按时间窗或推进节点触发），说明单靠一场胜负无法终结周期威胁；围绕协调分摊争议与实战守防完成稳固',
   },
   {
-    tag: '错案翻查',
+    tag: '旧案重查',
+    group: 'mystery',
     scope: 'story',
     mystery: true,
     aftershockHost: false,
     channel: 'clue',
     deadlinePolicy: 'none',
-    incompatMicros: ['精密保护', '派系制衡', '限损代价', '善后稳控', '资源调度'],
-    genDesc: '旧案重查、跨地寻找缺席证人与推动重审翻案（限剧情任务，打倒执行者无法改变官方通缉与裁决权）',
-    beatDesc: '【错案翻查】初段公开官方原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销官方裁决；随取证与跨地周旋争取裁决方重审，公开推翻原判并承担后续反扑或余波',
+    incompatMicros: ['严防破损', '平衡势力', '控制损失', '收尾清理', '资源调度', '坚守阵地', '现场加工', '严守工序', '成品验收', '现场调试'],
+    genDesc: '旧案重查、跨地寻找缺席证人与关键卷宗以推翻既有裁决或通缉令（限剧情任务，打倒底层执行者无法改变上位裁决权）',
+    beatDesc: '【旧案重查】初段公开既定原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销上位裁决或悬赏；随取证与跨地周旋迫使裁决方重审，公开推翻原判或替目标洗脱定性并承担后续反扑余波',
   },
 ];
 const _skeletonMap = Object.assign(Object.create(null), Object.fromEntries(_skeletonDefs.map((s) => [s.tag, s])));
 const _microDefs = [
   {
-    tag: '精密保护',
+    tag: '攻打弱点',
+    group: 'combat',
     phase: 'span',
-    publicSummary: true,
-    aftershockBanned: true,
-    mutex: ['限损代价', '隐蔽潜入', '真伪查证', '活捉问讯'],
-    genDesc: '目标脆弱且带完好度，强攻碰撞跌破阈值时第 1 栏失效；摘要写明护物要求',
-    plotDesc: '交付或接触前明示目标脆弱特性与忌讳（怕震、怕火、怕水），碰撞或强攻清场都会损伤，全程无损交接才圆满',
-    updDesc: '目标受损跌破阈值',
-  },
-  {
-    tag: '真伪查证',
-    phase: 'early',
-    publicSummary: false,
-    aftershockBanned: true,
-    mutex: ['精密保护', '隐蔽潜入', '派系制衡', '限损代价'],
-    genDesc: '关键物证与证词需要交叉验真，错信伪证或损毁原件时第 1 栏失效',
-    plotDesc: '呈现物证与证词时客观给出可交叉比对的细节出入（日期、印章、笔迹或说辞矛盾），不替 <user> 当场点破真假，后续由 <user> 或同行成员追问、查证或核验；误信伪证、漏验或损毁原件不圆满',
-    updDesc: '错信伪证或损毁原件',
-  },
-  {
-    tag: '隐蔽潜入',
-    phase: 'early',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['精密保护', '真伪查证', '派系制衡', '规则禁忌', '活捉问讯', '限损代价', '舆论声誉'],
-    genDesc: '核心区要求隐蔽潜入，强行突入暴露会销毁或转移核心，第 1 栏失效',
-    plotDesc: '接近核心区前先描写严密岗哨、惊动后会焚毁或转移核心的戒备迹象及可行潜入入口，强行突入暴露后仅能普通收尾',
-    updDesc: '触发警报或强行突入暴露',
+    mutex: [],
+    genDesc: '强敌或守卫具有特定护甲、构造弱点或蓄力破绽，看破并击破关键部位才能保住核心收益',
+    plotDesc: '接战前或交锋初期通过敌方护甲缝隙、阵眼构造或蓄力破绽显现可攻破的弱点，不代写直接一击毙命，击破或打断关键部位即可压制目标并圆满，只靠盲目硬拼导致战利品损毁或力竭险胜时仅能普通收尾',
+    updDesc: '未击破弱点盲目硬拼，导致战利品损毁或力竭险胜',
   },
   {
-    tag: '派系制衡',
+    tag: '连续作战',
+    group: 'combat',
+    phase: 'span',
+    publicSummary: false,
+    aftershockBanned: false,
+    mutex: ['速战速决', '拦截报信'],
+    genDesc: '存在多波次敌袭或连续追击，途中缺少安全休整，撑住连续交锋不溃退才圆满',
+    plotDesc: '进场前明确交代敌方分波增援、接力堵截或缺乏安全休整处的态势（用可见哨声、分批脚印或地形压迫表现，不写游戏化回合数或血量），合理调配体力、药剂与阵型连续击退各波攻势就算圆满，中途溃退或撤出战区休整后再战不圆满',
+    updDesc: '中途溃退或撤出战区休整后再战',
+  },
+  {
+    tag: '击倒头目',
+    group: 'combat',
+    phase: 'early',
+    publicSummary: false,
+    aftershockBanned: true,
+    mutex: ['隐秘行动'],
+    genDesc: '必经节点或现场有棘手强敌头目拦截，正面击倒该头目才能夺取主动，绕避或放走时不圆满',
+    plotDesc: '沿途或现场明显出现负责压阵的高威胁护卫头目或拦路强敌，直接呈现其装备与阻截姿态，正面交锋击倒或彻底制服该强敌就算圆满，选择绕行躲避或任其逃脱时仅能普通收尾',
+    updDesc: '绕开拦路强敌或放走该头目',
+  },
+  {
+    tag: '速战速决',
+    group: 'combat',
+    phase: 'late',
+    publicSummary: false,
+    aftershockBanned: true,
+    mutex: ['隐秘行动', '连续作战', '资源调度', '坚守阵地', '利用地形', '拦截报信', '现场加工', '严守工序', '现场调试'],
+    genDesc: '战局随缠斗不断蓄势、呼援或失控恶化，需要抢在临界前快速突破压制，拖延引发失控时不圆满',
+    plotDesc: '交锋前或现场明显透出增援号角即将吹响、目标正在蓄势狂暴或场地即将失控的紧迫迹象，需要快速突击、打断或抢在临界前突破防线，久战拖延触发敌方合围或场地崩坏后仍可苦战脱身，但不圆满',
+    updDesc: '缠斗拖延导致敌方合围或目标狂暴失控',
+  },
+  {
+    tag: '坚守阵地',
+    group: 'combat',
+    phase: 'span',
+    publicSummary: true,
+    aftershockBanned: false,
+    mutex: ['速战速决', '隐秘行动'],
+    genDesc: '划定不可退让的阵地、桥头或仪式点位，中途被逼退越线或失去据守位置时不圆满；摘要写明守位要求',
+    plotDesc: '接取或进场时明确划定需要守住的阵位与不可跨越的界线，敌方会轮番冲击或诱使拉扯脱离阵位，即便打跑敌人但中途整体被迫撤出点位或让敌人越过防线时仅按普通完成处理',
+    updDesc: '阵线被突破或被迫退离指定守位',
+  },
+  {
+    tag: '利用地形',
+    group: 'combat',
+    phase: 'early',
+    publicSummary: false,
+    aftershockBanned: true,
+    mutex: ['严防破损', '速战速决', '严守工序'],
+    genDesc: '战场留有可诱发的落石、水闸、易燃区或环境机关，需要把目标引入触发区借势解决，纯靠硬砍不算圆满',
+    plotDesc: '接近战区前先给出可观察并利用的地形机关或危险环境迹象（不替 <user> 自动触发），将敌方引诱、逼退至触发区借环境重创或解决就算圆满，直接无视地形硬拼结束或提前毁掉环境要素时仅普通收尾',
+    updDesc: '无视地形机关硬拼结束，或环境要素提前被毁',
+  },
+  {
+    tag: '拦截报信',
+    group: 'combat',
     phase: 'late',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['隐蔽潜入', '真伪查证', '活捉问讯', '契约漏洞'],
-    genDesc: '多方互持筹码，单边强压消灭一方会断绝渠道并划除第 1 栏',
-    plotDesc: '初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），需要靠让步、担保或交换维持通道，消灭一方或毁约会断绝渠道',
+    mutex: ['连续作战', '速战速决', '隐秘行动'],
+    genDesc: '战局陷入劣势后会有敌方哨兵、信使或目标企图突围出去通风报信，漏跑任何报信者时不圆满',
+    plotDesc: '开战或现场阶段点出敌方留有传讯渠道、警戒哨位或逃窜退路，临近崩盘时会有人携带情报或信号突围，即便打赢主体但放走报信者引来后续风声或大军追查时仅按普通完成处理',
+    updDesc: '放走报信哨兵、信使或带着关键消息的逃犯',
+  },
+  {
+    tag: '成品验收',
+    group: 'craft',
+    phase: 'late',
+    publicSummary: true,
+    aftershockBanned: false,
+    mutex: ['现场加工', '现场调试'],
+    genDesc: '成品或工事要经委托方当场检验或实战负荷测试，性能不达标时不圆满；摘要写明验收要求',
+    plotDesc: '接取时交代完工后要通过实地试穿、试射或承压测试验收，交付阶段如实按工坊试测或模拟实战呈现实际表现，表现达标就算圆满，敷衍交付或负荷测试失败时不圆满',
+    updDesc: '实地试制或负荷验收未达标',
+  },
+  {
+    tag: '现场加工',
+    group: 'craft',
+    phase: 'early',
+    publicSummary: true,
+    aftershockBanned: true,
+    mutex: ['速战速决', '隐秘行动', '成品验收'],
+    genDesc: '原料离开产地或泉眼极快失活变质，需要在危险原产地支起器具当场完成初步加工或定型，运回城里再做不算圆满；摘要写明就地加工要求',
+    plotDesc: '接取时在摘要写明原料离开原产地后极快变质的特性，需要携带便携工具赶到危险现场边应对环境或敌袭干扰边就地完成初步加工或定型，虽然已抢出材料但延误至回城再处理导致品质大跌时仅普通完成',
+    updDesc: '未能就地完成初步加工或定型，延误至离场后材料失活降质',
+  },
+  {
+    tag: '严守工序',
+    group: 'craft',
+    phase: 'span',
+    publicSummary: true,
+    aftershockBanned: false,
+    mutex: ['速战速决', '利用地形', '主次取舍'],
+    genDesc: '制作或施工存在严格前后步骤与冷却静置间隔，外部催促或干扰诱使跳步抢工时虽然能够交货但留下暗伤，仅算普通完成；摘要写明工序要求',
+    plotDesc: '接取或开工时交代清晰不可省略的关键步骤与静置间隔要求，途中遭遇时间压力或干扰源诱使合并跳步，只有步步做到位且守足间隔才算圆满，跳过或强行催熟哪怕表面完工也只算普通完成',
+    updDesc: '抢工跳步、并序或缩短关键间隔留下暗伤',
+  },
+  {
+    tag: '现场调试',
+    group: 'craft',
+    phase: 'late',
+    publicSummary: true,
+    aftershockBanned: false,
+    mutex: ['速战速决', '成品验收'],
+    genDesc: '成品或构件不只是自身合格，还需要装入委托方现有的老旧设施、阵基或使用人身上完成实际负荷磨合；单件合格但对接排斥不算圆满；摘要写明调试要求',
+    plotDesc: '接取时交代交付物需要嵌入既有旧设施、城防机关或适配特定穿戴者协同运转，尾声安装阶段会出现排异或功率不稳，完成现场调校至兼容顺畅才算圆满，只交出未经过实装磨合的成品不圆满',
+    updDesc: '未完成现场实装调试或与既有系统排斥运行不稳',
+  },
+  {
+    tag: '严防破损',
+    group: 'common',
+    phase: 'span',
+    publicSummary: true,
+    aftershockBanned: true,
+    mutex: ['控制损失', '隐秘行动', '核实真伪', '活捉审问', '利用地形'],
+    genDesc: '目标脆弱（含易碎器物、娇贵素材与特殊标本）且带完好度，强攻碰撞或烈性余波跌破阈值时第 1 栏失效；摘要写明护物或保存要求',
+    plotDesc: '交付或接触前明示目标脆弱特性与忌讳（怕震、怕火、怕水、忌污染），碰撞或强攻余波都会损伤品相，全程无损交接才圆满',
+    updDesc: '目标或素材品相受损跌破阈值',
+  },
+  {
+    tag: '核实真伪',
+    group: 'mystery',
+    phase: 'early',
+    publicSummary: false,
+    aftershockBanned: true,
+    mutex: ['严防破损', '隐秘行动', '平衡势力', '控制损失'],
+    genDesc: '关键物证、藏宝线索、货物印记或证词需要交叉验真，错信伪造物或损毁原件时第 1 栏失效',
+    plotDesc: '呈现物证、货品或说辞时客观给出可交叉比对的细节出入（日期、印章、质地或说辞矛盾），不替 <user> 当场点破真假，后续由 <user> 或同行成员核验确认，误信伪造件、漏验或损毁原件不圆满',
+    updDesc: '错信伪造物证或损毁原件',
+  },
+  {
+    tag: '隐秘行动',
+    group: 'mystery',
+    phase: 'early',
+    publicSummary: false,
+    aftershockBanned: false,
+    mutex: ['严防破损', '核实真伪', '平衡势力', '遵守禁忌', '活捉审问', '控制损失', '舆论掌控', '击倒头目', '速战速决', '坚守阵地', '拦截报信', '现场加工'],
+    genDesc: '核心区防备严密或忌讳暴露自身来历，需要潜行渗透或封存自带显眼强装、改换敌方与常规装具混入，强闯暴露、动用独门特征招致警报或追查时第 1 栏失效',
+    plotDesc: '接近核心区前先描写严密岗哨、惊动后会焚毁或转移目标的戒备迹象及可行渗透途径（可绕过警戒潜行，也可以暂存自带高强武装、改换当地常规或敌方装具混入掩饰来历），强行突入暴露或留下显眼独门印记引发警报追查后仅能普通收尾',
+    updDesc: '触发警报、强行突入暴露或留下显眼个人装备印记招致追查',
+  },
+  {
+    tag: '平衡势力',
+    group: 'mystery',
+    phase: 'late',
+    publicSummary: false,
+    aftershockBanned: false,
+    mutex: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞'],
+    genDesc: '多方互持筹码，单边强压消灭一方会断绝渠道或引来围攻并划除第 1 栏',
+    plotDesc: '初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），需要靠让步、担保或交换维持平衡，消灭一方或毁约会断绝渠道',
     updDesc: '消灭一方或毁约断绝渠道',
   },
   {
-    tag: '规则禁忌',
+    tag: '遵守禁忌',
+    group: 'common',
     phase: 'span',
     publicSummary: true,
     aftershockBanned: false,
-    mutex: ['隐蔽潜入', '活捉问讯', '择时取舍'],
-    genDesc: '场所或仪式含明示禁忌，触犯一次就按普通完成划除第 1 栏；摘要写明禁忌要求',
-    plotDesc: '进场或启动前经由委托人嘱咐、告示碑文或守卫明确告知具体禁忌项（如禁火、禁名、禁越界、限时静默），禁止事后追认未告知禁忌；触犯一次仍可改用其他方式收尾但失去圆满资格',
+    mutex: ['隐秘行动', '活捉审问', '主次取舍'],
+    genDesc: '场所、仪式或帮规行规含明示禁忌，触犯一次就按普通完成划除第 1 栏；摘要写明禁忌要求',
+    plotDesc: '进场或启动前经由委托方嘱咐、告示碑文、黑市行规或守卫明确告知具体禁忌项（如禁火、禁名、禁越界、限时静默），禁止事后追认未告知禁忌，触犯一次仍可改用其他方式收尾但失去圆满资格',
     updDesc: '触犯明示禁忌',
   },
   {
-    tag: '活捉问讯',
+    tag: '活捉审问',
+    group: 'mystery',
     phase: 'early',
     publicSummary: true,
     aftershockBanned: false,
-    mutex: ['隐蔽潜入', '派系制衡', '规则禁忌', '限损代价', '精密保护'],
-    genDesc: '需要保留目标神智并问出可核验供述，误杀或逼死时第 1 栏失效；摘要写明活捉要求',
-    plotDesc: '接取或锁定目标前明确交代需要活捉目标及待核实的问题，失手击杀、毒杀或逼死虽然仍可收尾，但断掉核心情报',
-    updDesc: '关键目标死亡或失去问讯能力',
+    mutex: ['隐秘行动', '平衡势力', '遵守禁忌', '控制损失', '严防破损'],
+    genDesc: '需要留住关键目标性命与神智并问出可核验情报，误杀或逼死时第 1 栏失效；摘要写明活捉要求',
+    plotDesc: '接取或锁定目标前明确交代需要活捉目标及待问出的关键情报，失手击杀、毒杀或逼死虽然仍可收尾，但断掉核心情报',
+    updDesc: '关键目标死亡或失去供述能力',
   },
   {
-    tag: '限损代价',
+    tag: '控制损失',
+    group: 'common',
     phase: 'span',
     publicSummary: true,
     aftershockBanned: false,
-    mutex: ['精密保护', '真伪查证', '隐蔽潜入', '活捉问讯', '择时取舍'],
-    genDesc: '预设平民、货物或据点损耗上限，急于强闯超限时第 1 栏失效；摘要写明限损底线',
-    plotDesc: '接取或进场时明确交代需要保全的对象与大致承受底线，急于强闯会迅速突破上限，超限后虽然仍可完结但不圆满',
-    updDesc: '伤亡或货损超出上限',
+    mutex: ['严防破损', '核实真伪', '隐秘行动', '活捉审问', '主次取舍'],
+    genDesc: '预设己方人手、人质、货物或据点设施的损耗上限，急于强闯超限时第 1 栏失效；摘要写明损耗底线',
+    plotDesc: '接取或进场时明确交代需要保全的对象（如人质、护卫、财物或据点设施）与承受底线，急于强闯或鲁莽交火会迅速突破上限，超限后虽然仍可完结但不圆满',
+    updDesc: '保全对象损耗或伤亡超出底线',
   },
   {
-    tag: '善后稳控',
+    tag: '收尾清理',
+    group: 'common',
     phase: 'late',
     publicSummary: true,
     aftershockBanned: true,
-    mutex: ['舆论声誉', '资源调度', '择时取舍'],
-    genDesc: '事态平息后需要封锁现场、救治与安抚目击者，直接离场时第 1 栏失效；摘要写明善后要求',
-    plotDesc: '接取时交代善后要求，且主威胁平息当轮先描写未了现场乱象（伤员、骚动或外泄风险），由团队分工处置，或等 <user> 介入处理、明确放弃后再结案，禁止平息威胁当轮直接跳过善后并划除第 1 栏',
-    updDesc: '未封锁善后引发骚乱或外泄',
+    mutex: ['舆论掌控', '资源调度', '主次取舍'],
+    genDesc: '平息主事态后需要处理未了现场（封锁现场、救治安抚，或抹除痕迹、处置目击者防泄密），直接离场时第 1 栏失效；摘要写明收尾要求',
+    plotDesc: '接取时交代收尾清理要求，且主威胁平息当轮先描写现场隐患（伤员、痕迹、赃物或目击者泄密风险），按角色与团队风格分工救治封锁或清理痕迹封口，不直接跳过收尾并划除第 1 栏',
+    updDesc: '未完成现场收尾清理引发骚乱、泄密或追查',
   },
   {
-    tag: '舆论声誉',
+    tag: '舆论掌控',
+    group: 'mystery',
     phase: 'late',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['隐蔽潜入', '善后稳控', '契约漏洞'],
-    genDesc: '过程受目击者传播口径影响，被坐实屠戮或毁约时第 1 栏失效',
-    plotDesc: '现场点出在场目击者、记录官、酒馆线人或见证人，提示行动口径会传开；被坐实屠戮、毁约或言行矛盾不圆满',
-    updDesc: '被坐实恶性流言或毁约',
+    mutex: ['隐秘行动', '收尾清理', '契约漏洞'],
+    genDesc: '过程受外界见证者与消息口径左右，引发适得其反的恶评、暴露身份或违背圈内信誉时第 1 栏失效',
+    plotDesc: '现场点出在场目击者、记录官、酒馆线人或消息渠道，提示行动风声与外界口径会直接传开，无论正派维护声望还是地下势力掩盖真实身份、掌控舆论或栽赃避嫌，引发失控恶名、身份败露或言行矛盾就不算圆满',
+    updDesc: '舆论失控、败露核心行径或引发恶评',
   },
   {
     tag: '资源调度',
+    group: 'common',
     phase: 'early',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['善后稳控', '择时取舍'],
+    mutex: ['收尾清理', '主次取舍', '速战速决'],
     genDesc: '委托方提供的有限人手、载具或调拨额度需要多线调配，断供失衡时第 1 栏失效',
     plotDesc: '出发或交涉前由委托方交代可动用的有限人手、载具、补给或调拨额度，重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付），强行透支导致关键环节断供不圆满',
     updDesc: '关键资源断供失衡',
   },
   {
     tag: '契约漏洞',
+    group: 'mystery',
     phase: 'early',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['派系制衡', '舆论声誉', '择时取舍'],
-    genDesc: '文书含附加条件与违约罚则，遗漏核对并触发罚则时第 1 栏失效',
-    plotDesc: '交涉前在正文中直接呈现契约附件里的模糊措辞、附加条件或经手人的异常催促，不替 <user> 当场点破，后续由 <user> 或同行成员核对、追问或查验；遗漏条款触发违约罚则不圆满',
+    mutex: ['平衡势力', '舆论掌控', '主次取舍'],
+    genDesc: '文书或约定含附加条件与违约罚则，遗漏核对并触发罚则时第 1 栏失效',
+    plotDesc: '交涉前在正文中直接呈现契约附件里的模糊措辞、附加条件或经手人的异常催促，不替 <user> 当场点破，后续由 <user> 或同行成员核对、追问或查验，遗漏条款触发违约罚则不圆满',
     updDesc: '遗漏条款触发违约罚则',
   },
   {
-    tag: '择时取舍',
+    tag: '主次取舍',
+    group: 'common',
     phase: 'late',
     publicSummary: false,
     aftershockBanned: false,
-    mutex: ['限损代价', '规则禁忌', '善后稳控', '资源调度', '契约漏洞'],
+    mutex: ['控制损失', '遵守禁忌', '收尾清理', '资源调度', '契约漏洞', '严守工序'],
     genDesc: '存在两个互斥短窗口，需要选定主目标并兼顾次项，拖延导致两边落空时第 1 栏失效',
     plotDesc: '冲突来临前明确呈现两个短时间窗各自的剩余时间与路程冲突（多人团队中由领队与专职成员分工调度，只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人），无法无损兼得，需要选定或配合守住主窗口并尽力补救次项，犹豫拖延导致主窗口落空不圆满',
     updDesc: '主窗口落空或两边失守',
   },
 ];
-const _microTagNames = _microDefs.map((m) => m.tag).join('|');
-const _skeletonTagNames = _skeletonDefs.map((s) => s.tag).join('|');
+const _oldSkeletonAliases = {
+  正面讨伐: '正面强攻',
+  稀材采猎: '珍稀采集',
+  匠造试制: '打造试制',
+  护送破局: '护送突围',
+  收容干预: '异常处置',
+  防线共建: '协同守防',
+  契约追索: '违约追讨',
+  错案翻查: '旧案重查',
+};
+const _oldMicroAliases = {
+  弱点破袭: '攻打弱点',
+  连战续航: '连续作战',
+  强敌截击: '击倒头目',
+  速战止损: '速战速决',
+  原料保真: '严防破损',
+  原料完好: '严防破损',
+  试制验收: '成品验收',
+  精密保护: '严防破损',
+  规则禁忌: '遵守禁忌',
+  限损代价: '控制损失',
+  善后稳控: '收尾清理',
+  择时取舍: '主次取舍',
+  真伪查证: '核实真伪',
+  派系制衡: '平衡势力',
+  活捉问讯: '活捉审问',
+  舆论声誉: '舆论掌控',
+  隐蔽潜入: '隐秘行动',
+};
+const _resolveSkeletonTag = (raw) => {
+  const s = String(raw ?? '').trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '').trim();
+  return _oldSkeletonAliases[s] || s;
+};
+const _resolveMicroTag = (raw) => {
+  const s = String(raw ?? '').trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '').trim();
+  return _oldMicroAliases[s] || s;
+};
+const _allMicroTagPatterns = Array.from(new Set([..._microDefs.map((m) => m.tag), ...Object.keys(_oldMicroAliases)]));
+const _allSkeletonTagPatterns = Array.from(new Set([..._skeletonDefs.map((s) => s.tag), ...Object.keys(_oldSkeletonAliases)]));
+const _microTagNames = _allMicroTagPatterns.join('|');
+const _skeletonTagNames = _allSkeletonTagPatterns.join('|');
 const _backendTagRe = new RegExp(`[【\\[]\\s*(?:假象余震(?:二段)?|事件链|${_skeletonTagNames}|${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _microTagStripRe = new RegExp(`[【\\[]\\s*(?:${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _stripBackendTags = (s) => _txt(s).replace(_backendTagRe, '').trim();
@@ -610,7 +913,23 @@ const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
 const _extractMicroTags = (truthRaw) => {
   const s = _txt(truthRaw);
   if (!s) return [];
-  return _microDefs.filter((m) => s.includes(`[${m.tag}]`) || s.includes(`【${m.tag}】`));
+  const out = [];
+  const seen = new Set();
+  const pushByTag = (tag) => {
+    const resolved = _resolveMicroTag(tag);
+    const found = _microDefs.find((m) => m.tag === resolved);
+    if (found && !seen.has(found.tag)) {
+      seen.add(found.tag);
+      out.push(found);
+    }
+  };
+  for (const m of _microDefs) {
+    if (s.includes(`[${m.tag}]`) || s.includes(`【${m.tag}】`)) pushByTag(m.tag);
+  }
+  for (const oldTag of Object.keys(_oldMicroAliases)) {
+    if (s.includes(`[${oldTag}]`) || s.includes(`【${oldTag}】`)) pushByTag(oldTag);
+  }
+  return out;
 };
 const _aftermathArr = (raw) => (Array.isArray(raw)
   ? raw.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean)
@@ -1976,8 +2295,7 @@ const _activeEventHooks = (() => {
       if (rawSk.toLowerCase() === 'random') {
         skeleton = _pickFrom(_skeletonDefs, 1, rng)[0] || null;
       } else {
-        const cleanSk = rawSk.replace(/^[【\[]\s*|\s*[】\]]$/g, '');
-        skeleton = _skeletonMap[cleanSk] || null;
+        skeleton = _skeletonMap[_resolveSkeletonTag(rawSk)] || null;
       }
     }
     let micros = [];
@@ -2001,7 +2319,7 @@ const _activeEventHooks = (() => {
       const seen = new Set();
       for (const item of rawMicros) {
         if (micros.length >= 2) break;
-        const cleanM = _txt(item).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '');
+        const cleanM = _resolveMicroTag(item);
         const def = _microMap[cleanM];
         if (!def || seen.has(def.tag)) continue;
         if (skeleton && skeleton.incompatMicros.includes(def.tag)) continue;
@@ -2097,7 +2415,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」「笔记」';
+const _preservedKeysText = '「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「生成偏好」「导演状态」「竞速暂存」「待阅回执」「任务日记」「见闻」「笔记」';
 const _qbMode = _qbRescanDue
   ? 'rescan'
   : (_qbOpenCount === 0 && _qbItems.length === 0
@@ -2239,6 +2557,86 @@ const _dueLead = (() => {
   }
   return null;
 })();
+const _prefGroupLabels = {
+  combat: '战斗对抗',
+  craft: '生产建造',
+  explore: '探索守防',
+  mystery: '悬疑交涉',
+};
+const _prefGroupKeys = ['combat', 'craft', 'explore', 'mystery'];
+const _normPrefMode = (raw) => {
+  const s = _txt(raw).trim().toLowerCase();
+  if (s === 'off' || s === '关闭' || s === '禁用') return 'off';
+  if (s === 'prefer' || s === '偏好' || s === '加权') return 'prefer';
+  return 'normal';
+};
+const _rawGenPrefs = _obj(_qb['生成偏好']);
+const _rawPrefGroups = _obj(_rawGenPrefs['大类'] ?? _rawGenPrefs.groups);
+const _prefGroupModes = {
+  combat: _normPrefMode(_rawPrefGroups.combat ?? _rawPrefGroups['战斗对抗'] ?? _rawPrefGroups['战斗讨伐'] ?? _rawPrefGroups['战斗攻坚']),
+  craft: _normPrefMode(_rawPrefGroups.craft ?? _rawPrefGroups['生产建造'] ?? _rawPrefGroups['生产营造']),
+  explore: _normPrefMode(_rawPrefGroups.explore ?? _rawPrefGroups['探索守防'] ?? _rawPrefGroups['探索护防']),
+  mystery: _normPrefMode(_rawPrefGroups.mystery ?? _rawPrefGroups['悬疑交涉'] ?? _rawPrefGroups['悬疑博弈']),
+};
+const _toTagSet = (raw, resolver) => new Set(
+  (Array.isArray(raw) ? raw : [])
+    .map((x) => (resolver ? resolver(x) : _txt(x).trim().replace(/^[【\[]\s*|\s*[】\]]$/g, '').trim()))
+    .filter(Boolean),
+);
+const _disabledSkeletonSet = _toTagSet(_rawGenPrefs['禁用骨架'] ?? _rawGenPrefs.disabledSkeletons, _resolveSkeletonTag);
+const _disabledMicroSet = _toTagSet(_rawGenPrefs['禁用微词条'] ?? _rawGenPrefs.disabledMicros, _resolveMicroTag);
+const _isSkeletonAllowed = (sk) => (_prefGroupModes[sk.group] !== 'off') && !_disabledSkeletonSet.has(sk.tag);
+const _isMicroAllowed = (m) => !_disabledMicroSet.has(m.tag);
+const _prefWeightForGroup = (g) => {
+  const mode = _prefGroupModes[g] || 'normal';
+  if (mode === 'off') return 0;
+  if (mode === 'prefer') return 2.8;
+  return 1;
+};
+const _enabledMicroCountByGroup = { combat: 0, craft: 0, explore: 0, mystery: 0, common: 0 };
+for (const _m of _microDefs) {
+  if (_isMicroAllowed(_m)) _enabledMicroCountByGroup[_m.group] = (_enabledMicroCountByGroup[_m.group] || 0) + 1;
+}
+const _microGroupAffinity = {
+  combat: { combat: 1.6, common: 1.1, craft: 0.55, mystery: 0.6 },
+  craft: { craft: 1.8, common: 1.15, combat: 0.65, mystery: 0.5 },
+  explore: { combat: 1.25, common: 1.3, craft: 0.85, mystery: 0.65 },
+  mystery: { mystery: 1.8, common: 1.15, combat: 0.45, craft: 0.4 },
+};
+const _microSkSynergy = {
+  正面强攻: ['攻打弱点', '击倒头目', '速战速决', '连续作战'],
+  悬赏狩猎: ['利用地形', '拦截报信'],
+  围点打援: ['利用地形', '拦截报信', '坚守阵地', '连续作战'],
+  断后掩护: ['坚守阵地', '利用地形', '控制损失', '资源调度'],
+  斩首行动: ['隐秘行动', '拦截报信', '击倒头目'],
+  珍稀采集: ['严防破损', '现场加工', '遵守禁忌'],
+  打造试制: ['成品验收', '严守工序', '现场调试', '严防破损'],
+  工程修筑: ['成品验收', '严守工序', '现场调试', '资源调度'],
+  活体驯养: ['严防破损', '遵守禁忌', '控制损失'],
+  重振产业: ['资源调度', '成品验收', '平衡势力'],
+  灾变探索: ['遵守禁忌', '严防破损', '资源调度', '利用地形'],
+  护送突围: ['控制损失', '坚守阵地', '资源调度', '隐秘行动'],
+  异常处置: ['遵守禁忌', '严防破损', '现场调试', '控制损失'],
+  多方竞速: ['速战速决', '拦截报信', '利用地形'],
+  协同守防: ['坚守阵地', '连续作战', '控制损失'],
+  悬疑反转: ['核实真伪', '契约漏洞', '舆论掌控', '隐秘行动'],
+  骗局反制: ['核实真伪', '隐秘行动', '契约漏洞', '舆论掌控', '活捉审问'],
+  违约追讨: ['核实真伪', '舆论掌控', '活捉审问', '平衡势力'],
+  拼图寻踪: ['核实真伪', '隐秘行动', '活捉审问', '严防破损'],
+  旧案重查: ['核实真伪', '活捉审问', '舆论掌控', '契约漏洞'],
+  阵营调停: ['平衡势力', '舆论掌控', '契约漏洞', '遵守禁忌'],
+};
+const _hasAllowedSkInGroup = (g) => _skeletonDefs.some((sk) => sk.group === g && _isSkeletonAllowed(sk));
+const _preferGroupKeys = _prefGroupKeys.filter((g) => _prefGroupModes[g] === 'prefer' && _hasAllowedSkInGroup(g));
+const _preferGroupNames = _preferGroupKeys.map((g) => _prefGroupLabels[g]);
+const _offGroupNames = _prefGroupKeys
+  .filter((g) => _prefGroupModes[g] === 'off' || !_hasAllowedSkInGroup(g))
+  .map((g) => _prefGroupLabels[g]);
+const _prefNoMystery = _prefGroupModes.mystery === 'off' || !_hasAllowedSkInGroup('mystery');
+const _hasCustomGenPrefs = _preferGroupKeys.length > 0
+  || _offGroupNames.length > 0
+  || _disabledSkeletonSet.size > 0
+  || _disabledMicroSet.size > 0;
 const _usedSkeletonTags = new Set();
 const _usedMicroTags = new Set();
 if (_qbNeedGen) {
@@ -2252,6 +2650,9 @@ if (_qbNeedGen) {
         _usedSkeletonTags.add(sk.tag);
       }
     }
+    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+      if (it.truth.includes(`【${oldTag}】`)) _usedSkeletonTags.add(newTag);
+    }
     for (const mc of (it.microTags || [])) {
       _usedMicroTags.add(mc.tag);
     }
@@ -2262,20 +2663,92 @@ const _rescanSalt = _qbMode === 'rescan'
   : '';
 const _genSeedTail = _rescanSalt ? `|rescan:${_rescanSalt}` : '';
 const _genRng = _qbNeedGen ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}`) : null;
-const _pickSkeletonsForScope = (scopeFilter, count, rng) => {
-  const pool = _skeletonDefs.filter(scopeFilter);
-  const unused = pool.filter((sk) => !_usedSkeletonTags.has(sk.tag));
-  const used = pool.filter((sk) => _usedSkeletonTags.has(sk.tag));
-  return [
-    ..._pickFrom(unused, unused.length, rng),
-    ..._pickFrom(used, used.length, rng),
-  ].slice(0, count);
+const _weightedPickOne = (items, weightFn, rng) => {
+  if (!items.length) return null;
+  if (items.length === 1) return items[0];
+  const weights = items.map((it) => Math.max(0, Number(weightFn(it)) || 0));
+  const total = weights.reduce((acc, w) => acc + w, 0);
+  if (total <= 0) return _pickFrom(items, 1, rng)[0] || items[0];
+  let r = rng() * total;
+  for (let i = 0; i < items.length; i += 1) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+};
+const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, minMicros = 0, otherScopeGroups = null } = {}) => {
+  const allScope = _skeletonDefs.filter(scopeFilter);
+  if (!allScope.length || count <= 0) return [];
+  const hasLegalMicro = (sk, allowPrefFilter) => _microDefs.some(
+    (m) => !sk.incompatMicros.includes(m.tag) && (!allowPrefFilter || _isMicroAllowed(m)),
+  );
+  const tier1 = bypassPrefs
+    ? []
+    : allScope.filter((sk) => _isSkeletonAllowed(sk) && (minMicros <= 0 || hasLegalMicro(sk, true)));
+  const tier2 = bypassPrefs
+    ? []
+    : allScope.filter((sk) => _isSkeletonAllowed(sk));
+  const picked = [];
+  const pickedTags = new Set();
+  const pickedGroups = new Set();
+  const pickFromPool = (pool) => {
+    const remaining = pool.filter((sk) => !pickedTags.has(sk.tag));
+    while (picked.length < count && remaining.length > 0) {
+      const canDecayUsed = remaining.length >= 3;
+      const hasUnpickedPrefer = !bypassPrefs
+        && _preferGroupKeys.length >= 2
+        && remaining.some((sk) => _prefGroupModes[sk.group] === 'prefer' && !pickedGroups.has(sk.group));
+      const item = _weightedPickOne(remaining, (sk) => {
+        let w = bypassPrefs ? 1 : (_prefWeightForGroup(sk.group) || 1);
+        if (!bypassPrefs && hasUnpickedPrefer && _prefGroupModes[sk.group] === 'prefer' && !pickedGroups.has(sk.group)) {
+          w *= 1.65;
+        }
+        if (!bypassPrefs && otherScopeGroups && otherScopeGroups.has(sk.group)) w *= 0.72;
+        if (canDecayUsed && _usedSkeletonTags.has(sk.tag)) w *= 0.25;
+        if (picked.length > 0 && pickedGroups.has(sk.group)) {
+          const sameFactor = (!bypassPrefs && _prefGroupModes[sk.group] === 'prefer') ? 0.55 : 0.4;
+          w *= sameFactor;
+        }
+        return w;
+      }, rng);
+      if (!item) break;
+      picked.push(item);
+      pickedTags.add(item.tag);
+      pickedGroups.add(item.group);
+      const idx = remaining.indexOf(item);
+      if (idx >= 0) remaining.splice(idx, 1);
+    }
+  };
+  if (tier1.length) {
+    pickFromPool(tier1);
+    if (picked.length < count && tier2.length > tier1.length) pickFromPool(tier2);
+  } else if (tier2.length) {
+    pickFromPool(tier2);
+  } else {
+    pickFromPool(allScope);
+  }
+  return picked;
 };
 const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken = new Set(), preferPhaseSplit = false) => {
-  const legal = _microDefs.filter(
+  const baseLegal = _microDefs.filter(
     (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
   );
+  const legal = baseLegal.filter(_isMicroAllowed);
   if (!legal.length || maxCount <= 0) return [];
+  const affMap = _microGroupAffinity[sk.group] || {};
+  const synSet = new Set(_microSkSynergy[sk.tag] || []);
+  const microWeight = (m) => {
+    let prefW = 1;
+    if (m.group !== 'common') {
+      const gMode = _prefGroupModes[m.group] || 'normal';
+      if (gMode === 'prefer') prefW = 2.4;
+      else if (gMode === 'off') prefW = (_enabledMicroCountByGroup[m.group] || 0) <= 2 ? 0.45 : 0.15;
+    }
+    const affW = affMap[m.group] || 1;
+    const synW = synSet.has(m.tag) ? 1.45 : 1;
+    const divW = (_usedMicroTags.has(m.tag) || taken.has(m.tag)) ? 0.2 : 1;
+    return prefW * affW * synW * divW;
+  };
   const base1 = preferPhaseSplit && legal.some((m) => m.phase !== 'late')
     ? legal.filter((m) => m.phase !== 'late')
     : legal;
@@ -2283,7 +2756,7 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
   const pool1 = unused1.length
     ? unused1
     : (base1.filter((m) => !taken.has(m.tag)).length ? base1.filter((m) => !taken.has(m.tag)) : base1);
-  const m1 = _pickFrom(pool1, 1, rng)[0];
+  const m1 = _weightedPickOne(pool1, microWeight, rng);
   if (!m1) return [];
   taken.add(m1.tag);
   if (maxCount < 2) return [m1];
@@ -2302,20 +2775,21 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
   const pool2 = unused2.length
     ? unused2
     : (base2.filter((m) => !taken.has(m.tag)).length ? base2.filter((m) => !taken.has(m.tag)) : base2);
-  const m2 = _pickFrom(pool2, 1, rng)[0];
+  const m2 = _weightedPickOne(pool2, (m) => microWeight(m) * (m.phase !== m1.phase ? 1.2 : 0.85), rng);
   if (m2) taken.add(m2.tag);
   return m2 ? [m1, m2] : [m1];
 };
 const _genTakenMicros = new Set();
 const _storyRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng).map((sk) => ({
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng, { minMicros: 1 }).map((sk) => ({
     sk,
     micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true),
   }))
   : [];
+const _storyPickedGroups = new Set(_storyRecCombos.map((c) => c.sk.group));
 const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
 const _localRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng).map((sk, idx) => ({
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng, { otherScopeGroups: _storyPickedGroups }).map((sk, idx) => ({
     sk,
     micros: _localMicroQuota[idx] > 0 ? _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false) : [],
   }))
@@ -2333,17 +2807,20 @@ const _allowAftershockSlot = _emitUpdate
 const _aftershockHostCombo = _allowAftershockSlot
   ? (() => {
     const hosts = _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng);
-    if (!hosts.length) return null;
-    const sk = hosts[0];
+    const chosen = hosts.length
+      ? hosts
+      : _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng, { bypassPrefs: true });
+    if (!chosen.length) return null;
+    const sk = chosen[0];
     const wantMicro = _genRng() < 0.5 ? 1 : 0;
     return { sk, micros: wantMicro ? _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) : [] };
   })()
   : null;
 const _privateMicroChannelMap = {
-  隐蔽潜入: 'private',
-  派系制衡: 'private',
-  舆论声誉: 'private',
-  真伪查证: 'clue',
+  隐秘行动: 'private',
+  平衡势力: 'private',
+  舆论掌控: 'private',
+  核实真伪: 'clue',
 };
 const _recChannelHint = (c) => {
   let ch = c.sk.channel || 'public';
@@ -2363,7 +2840,7 @@ const _recChannelHint = (c) => {
 };
 const _recDeadlineHint = (c) => {
   const mustDeadline = c.sk.deadlinePolicy === 'required'
-    || (c.micros || []).some((m) => m.tag === '择时取舍');
+    || (c.micros || []).some((m) => m.tag === '主次取舍');
   return mustDeadline ? '｜限时' : '';
 };
 const _fmtRecCombo = (c) => {
@@ -2375,10 +2852,12 @@ const _fmtRecCombo = (c) => {
 const _activeSkeletonSet = new Set();
 let _hasPlainAftershock = false;
 let _hasLegacyNonAftershock = false;
+let _hasActiveAftershockStage2 = false;
 if (_qbHasStoryOrLocalActive) {
   for (const it of _qbPlotItems) {
     if (it.category === '支线任务') continue;
     const isAftershockStage2 = _hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title);
+    if (isAftershockStage2) _hasActiveAftershockStage2 = true;
     const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
       && !isAftershockStage2;
     let matchedAny = false;
@@ -2391,6 +2870,14 @@ if (_qbHasStoryOrLocalActive) {
       const tagToken = `【${sk.tag}】`;
       if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
         _activeSkeletonSet.add(sk);
+        matchedAny = true;
+      }
+    }
+    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+      const oldToken = `【${oldTag}】`;
+      const skObj = _skeletonMap[newTag];
+      if (skObj && (!isAftershock || skObj.aftershockHost) && (it.truth.includes(oldToken) || it.title.includes(oldToken))) {
+        _activeSkeletonSet.add(skObj);
         matchedAny = true;
       }
     }
@@ -2409,12 +2896,56 @@ const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设�
 const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往现场时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证或揭开 `幕后真相`；没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证。只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与所属团队成员（如领队、副官、斥候、文书等）按各自职级、性格与专长自主决策、分派、交涉、查证或善后（仅不代演 <user> 本人言行）；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工';
 const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问、求助旁人或由同行伙伴分担处理），各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
 const _twistBeatPositive = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法';
+const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
 const _twistBeatLine = _activeSkeletons.length > 0
-  ? `剧情任务围绕跨城多方动态博弈自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏，禁止对外透出后台骨架或微词条标签；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；终局按达成度结算第 1 栏核心奖励，不临时引入缺乏铺垫的反派或万能解法`
+  ? (_activeHasMysterySk
+    ? `当前主线围绕多方动态博弈自然演化（剧情任务按跨城多方动态博弈推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`
+    : `当前主线围绕既定目标推进（剧情任务按跨城局势演化，不预设固定线性步骤或唯一解法，允许 <user> 凭借实力、协作或策略解决矛盾，含直接追问、求助旁人或由同行伙伴分担处理）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`)
   : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatDefault);
 const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery)
   || _hasLegacyNonAftershock
   || _twistBeatLine === _twistBeatDefault;
+const _allowedAftershockHosts = _skeletonDefs.filter((sk) => sk.aftershockHost && _isSkeletonAllowed(sk));
+const _aftershockHostTagsText = (_allowedAftershockHosts.length ? _allowedAftershockHosts : _skeletonDefs.filter((sk) => sk.aftershockHost))
+  .map((sk) => `【${sk.tag}】`).join('/');
+const _aftershockBannedMicrosText = _microDefs.filter((m) => m.aftershockBanned).map((m) => `[${m.tag}]`).join('/');
+const _genPrefRuleText = (() => {
+  if (!_qbNeedGen || !_hasCustomGenPrefs) return '';
+  const parts = [];
+  if (_preferGroupNames.length) {
+    parts.push(`偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+  }
+  const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
+  const hasMysteryMicroInRecs = [..._storyRecCombos, ..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
+    .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
+  if (_prefNoMystery) {
+    parts.push(
+      '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+      + (hasMysteryMicroInRecs ? '；其中保留的侦察或交涉微词条仅作为明面行动手法，不借此引出假委托或幕后阴谋' : '')
+      + (hasAsStage2InFlight ? '；正在推进的【假象余震二段】与因果引爆追查除外' : ''),
+    );
+  }
+  const otherOffNames = _prefNoMystery
+    ? _offGroupNames.filter((name) => name !== _prefGroupLabels.mystery)
+    : _offGroupNames;
+  if (otherOffNames.length) {
+    const bypassHostInOff = _aftershockHostCombo && !_isSkeletonAllowed(_aftershockHostCombo.sk);
+    parts.push(
+      `当前已停用「${otherOffNames.join('、')}」主轴风格`
+      + (bypassHostInOff ? '（稀缺伏笔槽推荐宿主除外）' : ''),
+    );
+  }
+  return parts.join('；');
+})();
+const _sideFocusKinds = [];
+if (_prefGroupModes.combat !== 'off' && _hasAllowedSkInGroup('combat')) _sideFocusKinds.push('正面强攻');
+if (_prefGroupModes.craft !== 'off' && _hasAllowedSkInGroup('craft')) _sideFocusKinds.push('素材采集', '工坊打造');
+if (_prefGroupModes.mystery !== 'off' && _hasAllowedSkInGroup('mystery')) _sideFocusKinds.push('查访交涉');
+_sideFocusKinds.push('日常跑腿');
+const _sideExploreText = (_prefGroupModes.explore === 'off' || !_hasAllowedSkInGroup('explore')) ? '' : '或短途探索';
+const _sideCoverText = _sideFocusKinds.length >= 2
+  ? `均衡涵盖${_sideFocusKinds.slice(0, -1).join('、')}与${_sideFocusKinds[_sideFocusKinds.length - 1]}`
+  : `以${_sideFocusKinds[0]}为主`;
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
   : (_hasMysteryActive ? '单城推进并含 1 次偏差或取舍' : '按所选骨架单城收束');
@@ -3097,15 +3628,18 @@ _%>
 <%- _ind %>    语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须/若/则/将至/三百步/五日内）、中式古代称谓（如老汉/脚夫/掌柜/衙门）及职场黑话（如排期/窗口期/统筹交付）
 <%- _ind %>    字段:
 <%- _ind %>      基础: `id`、`类别`（剧情任务/本地主线/支线任务）、`等级`（D~S；支线最高 B 级）、`标题`（纯任务名，不带 `（个人/团队）` 后缀；以单个可见表象、核心物件或地点异常命名，避免套用「A与B」并列结构，禁止泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋）、`方式`（公开告示用委托/悬赏；非公开的私下托付、查证、探索或突发目击用周旋/调查/探索/危机/异象，不把隐秘事务写成公开招募）、`引导`（委托/悬赏写公开告示处或联络人；非公开方式写具体场所的私下接洽、中间人引荐、传闻旧档或现场目击，不登上公开公告板）、`地点`（只写当前阶段已知的单个起始地点，设在当前驻地或直接相邻的周边区域，禁止用 `→` 串联多站路线、提前透露后续目的地，或生成初始行动点远在跨省及其他大区的远程任务）、`摘要`（按对应渠道口吻平实陈述已知需求、事件起因与委托诉求，委托/悬赏保持可公开张贴的直白措辞，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但/可/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改/掉包/投毒」）或未出现的特定证据形态（如「人证账本/密信」）写成既定前提或验收条件）、`预期收益`（字符串数组）
-<%- _ind %>      条件字段（`时限`）: 仅当存在明确外部截止节点时填写，包括推荐标 `｜限时` 的骨架或微词条（如多方竞速、护送启程、防线周期袭扰、择时取舍）、挂接当前区域限时活动或突发紧急事件；对照当前世界时间按紧迫度填写绝对日期（如 `<%- _day || '复兴纪元488年-4月-16日' %>`）。常规悬赏、采集、清剿与一般调查默认不设时限，直接省略 `时限` 键（不填「无/不限/长期」等占位词）；同批新建任务中带 `时限` 的总数控制在 0~2 条
+<%- _ind %>      条件字段（`时限`）: 仅当存在明确外部截止节点时填写，包括推荐标 `｜限时` 的骨架或微词条（如多方竞速、护送突围、协同守防周期袭扰、主次取舍）、挂接当前区域限时活动或突发紧急事件；对照当前世界时间按紧迫度填写绝对日期（如 `<%- _day || '复兴纪元488年-4月-16日' %>`）。常规悬赏、采集、清剿与一般调查默认不设时限，直接省略 `时限` 键（不填「无/不限/长期」等占位词）；同批新建任务中带 `时限` 的总数控制在 0~2 条
 <%- _ind %>      附加: 剧情任务与本地主线附加 `真相`（1~3 句隐藏设定，仅后台保存不展示也不泄露给 <user>）：开头写定所选骨架标签 `【4字骨架】` 并按下方推荐紧跟微词条标签（剧情任务附 2 个 `[4字词条]`，本地主线附 0~1 个 `[4字词条]`，都禁止写入公开 `标题` 或 `摘要`）<% if (_allowAftershockSlot) { %>，如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条<% } %>；本地主线写明单城焦点障碍与触发普通完成的客观条件；剧情任务写清跨城多方动态博弈（2~3 方势力或人物各自诉求、彼此牵制的筹码或弱点、跨地关联与放任恶化后果，禁止预设固定线性步骤或唯一解法），不要千篇一律写成雇主骗人后一战收尾。同步附 `更新日`（<%- _day ? `填 \`${_day}\`` : '填当前世界日期' %>，不留空，支线不写）；未接取时不写 `进展` 字段（不填「尚未接取」「暂无」等占位文本）
 <%- _ind %>      骨架与词条: <% if (_usedSkeletonTags.size > 0) { %>当前保留任务已占骨架：<%- Array.from(_usedSkeletonTags).map((t) => '【' + t + '】').join('、') %>，新生成尽量错开；<% } %>本轮剧情推荐：<%- _storyRecCombos.map(_fmtRecCombo).join('；') %>｜本轮本地主线推荐（一半单微词条、一半纯骨架）：<%- _localRecCombos.map(_fmtRecCombo).join('；') %>（如果推荐组合与当地设定明显冲突，可改用另一组推荐，或在不违反互斥前提下微调兼容微词条，本地主线可改用纯骨架，禁止自创互斥组合）
-<%- _ind %>    剧情任务（1~2 条，普通城镇 C 级起步，中危/高阶区域或长线升级出 B~A 级，5 层以上高阶区可出 S 级，跨区保留｜按需分阶段设置或刷新时限｜圆满第 1 栏可+1 档｜收益 6 栏）: 高危、大范围的跨城或跨大区多方博弈事件（如重大灾害、封印松动、跨国阴谋、势力冲突、跨地寻踪或旧案重审等），不得写成局限于当前城镇的局部事务，但第一阶段切入线索与首个行动目标落在当前驻地或相邻周边，再逐步引向跨城博弈；S 级剧情可出现六层神话与七层成神对手，仅提高危险度与敌对层级、不增加奖励栏位或突破神话封顶。`引导`可由本地传闻或线索引入，后台 `真相` 只供推演不提前公开；从悬疑反转、灾变探索、护送破局、阵营调停、收容干预、拼图寻踪、错案翻查七种骨架中轮换，随 <user> 介入、站队或提前解决核心矛盾实时演化，关键对手在推进中安排直接出场交锋或交涉，不全程仅靠传话。接取后具备明确紧迫性，跨区不触发恶化，连续未推进满 <%- _storyAdvanceDays %> 天（有明确时限且剩余超过 14 天时放宽到 10 天）对手或局势自行演进 1 步，长期放任会导致局势失控并波及多个区域与世界
+<%- _ind %>    剧情任务（1~2 条，普通城镇 C 级起步，中危/高阶区域或长线升级出 B~A 级，5 层以上高阶区可出 S 级，跨区保留｜按需分阶段设置或刷新时限｜圆满第 1 栏可+1 档｜收益 6 栏）: 高危、大范围的跨城或跨大区事件（如重大清剿、工坊奇物试制、灾害封印、跨地寻踪、旧案重审或势力博弈等），不得写成局限于当前城镇的局部事务，但第一阶段切入线索与首个行动目标落在当前驻地或相邻周边，再逐步引向跨城推进；`引导`可由本地传闻或线索引入，按上方推荐的跨城骨架轮换，预留多方介入与关键对手正面出场的空间；接取后具备明确紧迫性，长期放任会导致局势失控并波及多个区域与世界
 <%- _ind %>    本地主线（1~2 条，常规城镇 D~C 级为主，高危区或既有线升级出 B~A 级，仅区域世界书明确支持时最高可出 S 级，限本区｜按需设时限（3~15 天）｜全栏原等级封顶｜收益 3 栏）: 单城局部矛盾与中篇事件，附 0~1 个微词条，完结后留当地可见影响；不把多条主线合并为一战收尾，局部事务与顺手委托各自独立收束，不借此强行升格为跨城连环大案
 <% if (_allowAftershockSlot) { _%>
-<%- _ind %>    稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 `【多方竞速】`/`【灾变探索】`/`【护送破局】`/`【收容干预】`/`【防线共建】` 五种正面宿主骨架（<% if (_aftershockHostCombo) { %>本轮优先宿主参考：<%- _fmtRecCombo(_aftershockHostCombo) %><% } %>），禁止搭配其余骨架及 `[精密保护]`/`[真伪查证]`/`[善后稳控]`；第一阶段表里自洽、动机正常，`真相` 主体只写成常规事故、自然变故或明面竞争，不预先写入蓄意破坏或暗中操纵等幕后线索，仅在 `真相` 末尾附 `｜余震引信：<不超过25字、依托一阶段普通物件或痕迹在结案后显露的物理矛盾>` 记录异常（暂不设计第二阶段内容），仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信）。未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`
+<%- _ind %>    稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 <%- _aftershockHostTagsText %> 正面宿主骨架<% if (_aftershockHostCombo) { %>（本轮优先宿主参考：<%- _fmtRecCombo(_aftershockHostCombo) %>）<% } %>，禁止搭配其余骨架及 <%- _aftershockBannedMicrosText %>；第一阶段表里自洽、动机正常，`真相` 主体只写成常规事故、自然变故或明面竞争，不预先写入蓄意破坏或暗中操纵等幕后线索，仅在 `真相` 末尾附 `｜余震引信：<不超过25字、依托一阶段普通物件或痕迹在结案后显露的物理矛盾>` 记录异常（暂不设计第二阶段内容），仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信）。未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`
 <% } _%>
-<%- _ind %>    支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限，至多 1 条限时｜全栏原等级｜收益 2 栏）: 最高 3 层级精英水准的单点闭环委托或短途探索，不涉及 4 层登神及以上对手与高位势力博弈，直接推进不设反转
+<%- _ind %>    支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限，至多 1 条限时｜全栏原等级｜收益 2 栏）: 最高 3 层级精英水准的单点闭环委托<%- _sideExploreText %>，<%- _sideCoverText %>，不涉及 4 层登神及以上对手与高位势力博弈，直接推进不设反转
+<% if (_genPrefRuleText) { _%>
+<%- _ind %>    委托风格偏好: <%- _genPrefRuleText %>
+<% } _%>
 <%- _ind %>    外部事件隔离: 上下文中通过 `<event>` 或其他世界书事件条目注入、自带独立剧情要求、阶段流转、倒计时或变量更新指令的外部事件与事件链（含原版与创意工坊事件，无论前兆传闻还是进行阶段），由原世界书独立驱动，禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）。未达上方 `世界` 词条门槛的远方事件、传闻、前兆或局部战事，由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或当前驻地区域词条，也不得转为板上任务；即使达标写入 `世界` 词条，也不从 `世界` 词条或远方事件衍生远程任务；只有 <user> 实际身处受波及区域时，本地公告板才可按常态衍生受影响的普通民生委托。未在上下文中激活的外部事件不得凭空捏造；常规生成优先从当前驻地现有 `[黄]/[红]` 词条矛盾中衍生委托或线索<% if (_qbNeedInitAftermathRule) { %>（本轮先写出本区 `余波` 词条，再从其中 `[黄]/[红]` 词条展开任务，避免任务摘要与词条内容同义复述）<% } %>，再按当地风土与局势原创
 <% if (_qbFocus) { _%>
 <%- _ind %>    关注方向（<%- _qbFocus %>）: 按「当前驻地现有 [黄]/[红] 词条矛盾 > 关注方向 > 常规原创」的优先级适度侧重；支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托；本地主线至多 1 条借该方向作为切入视角，并服从当地核心矛盾；剧情任务保持跨城大格局，至多借该方向引出线索；不点名绑定核心角色、不新增营收或名册数值字段，按原等级与层级生成<% if (_consumeEmptyOnceFocusInGen) { %>；本轮单次关注方向已消费，写入任务情报板时同步执行 `{ "op": "remove", "path": "/事件/任务情报板/关注方向" }`<% } %>

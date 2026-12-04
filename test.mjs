@@ -58,6 +58,7 @@ import {
   hasExpiredAftermath,
   sweepExpiredAftermath,
   setQuestFocus,
+  setQuestGenPrefs,
   hasExpiredOnceFocus,
   clearExpiredOnceFocus,
   hasExpiredDirectorLeads,
@@ -207,7 +208,25 @@ import {
   buildScriptJson,
   buildOfflineScriptJson,
 } from './build.mjs';
-import { renderLoreView, renderQuestRewardsBox } from './src/panelViews.js';
+import { renderLoreView, renderQuestRewardsBox, renderQuestCustomizeView } from './src/panelViews.js';
+import {
+  PREF_GROUPS,
+  PREF_GROUP_MODES,
+  SKELETON_CATALOG,
+  MICRO_CATALOG,
+  PREF_PRESETS,
+  defaultQuestGenPrefs,
+  normalizeQuestGenPrefs,
+  isDefaultQuestGenPrefs,
+  serializeQuestGenPrefs,
+  validateQuestGenPrefs,
+  isMatchingPreset,
+  summarizeQuestGenPrefs,
+  readStoredQuestPrefs,
+  writeStoredQuestPrefs,
+  hasChatPrefsSeeded,
+  markChatPrefsSeeded,
+} from './src/questPrefs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -298,7 +317,7 @@ test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与�
   assert.match(out, /生成规格/);
   assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
   assert.match(out, /收益 6 栏/);
-  assert.match(out, /跨城或跨大区多方博弈事件/);
+  assert.match(out, /高危、大范围的跨城或跨大区事件/);
   assert.match(out, /第一阶段切入线索与首个行动目标落在当前驻地或相邻周边/);
   assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 串联多站路线.*远程任务/);
   assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
@@ -1532,7 +1551,7 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.match(out, /本轮剧情推荐：/);
   assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
   assert.match(out, /禁止预设固定线性步骤或唯一解法/);
-  assert.match(out, /从悬疑反转、灾变探索、护送破局、阵营调停、收容干预、拼图寻踪、错案翻查七种骨架中轮换/);
+  assert.match(out, /按上方推荐的跨城骨架轮换/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
@@ -5918,7 +5937,7 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assert.match(genOut, /关注方向（经营魔药铺）:/);
   assert.match(genOut, /支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托/);
   assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
-  assert.match(genOut, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」/);
+  assert.match(genOut, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「生成偏好」「导演状态」/);
 
   // 3) 一阶段 plot 物理盲演：活跃任务带 【假象余震】+ 余震引信 时，plot 不露标签/引信且走正面推进节奏；update/all 附带若本轮结案留种
   const aftershockStat = {
@@ -6851,7 +6870,7 @@ test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束'
 
   // 2) _allowAftershockSlot === true（冷却归零、无活跃引信、无在板余震）时：双向封堵非兼容骨架与鉴伪/善后/保护词条，且支持 5 个正面宿主
   assert.match(initUpdateOut, /如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条/);
-  assert.match(initUpdateOut, /稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 `【多方竞速】`\/`【灾变探索】`\/`【护送破局】`\/`【收容干预】`\/`【防线共建】` 五种正面宿主骨架/);
+  assert.match(initUpdateOut, /稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 【正面强攻】\/【悬赏狩猎】\/【围点打援】\/【斩首行动】\/【珍稀采集】\/【打造试制】\/【工程修筑】\/【活体驯养】\/【多方竞速】\/【灾变探索】\/【护送突围】\/【异常处置】\/【协同守防】 正面宿主骨架/);
   assert.match(initUpdateOut, /第一阶段表里自洽、动机正常，`真相` 主体只写成常规事故、自然变故或明面竞争，不预先写入蓄意破坏或暗中操纵等幕后线索，仅在 `真相` 末尾附 `｜余震引信：<不超过25字、依托一阶段普通物件或痕迹在结案后显露的物理矛盾>` 记录异常/);
   assert.match(initUpdateOut, /仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信）/);
   assert.match(initUpdateOut, /未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`/);
@@ -7293,7 +7312,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
     }),
     { chat: chat2, lastUserMessageId: 1, source: updateSrc },
   );
-  assert.match(relocateUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
+  assert.match(relocateUpd, /保留「意向」「忽略」「已兑现」「已失效」「曾接取」「上次重扫日」「余波」「区域访问日」「关注方向」「生成偏好」「导演状态」「竞速暂存」「待阅回执」「任务日记」/);
 });
 
 test('待阅结案回执（双路截获、同楼层收起防重抓墓碑、先看后删、diaryIndex 原始索引与对象型列表别名清理）', () => {
@@ -8398,11 +8417,11 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   assert.match(plotAdv, /正在等待委托方审核回信或领取报酬交割，跳过本条演进与失败提示/);
   assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进、正在跨城前往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过该条演进与失败处理/);
   assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条提示/);
-  const initRaceSamples = Array.from({ length: 20 }, (_, d) => renderEjs({
-    世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-6月-${d + 1}日` },
+  const initRaceSamples = Array.from({ length: 36 }, (_, d) => renderEjs({
+    世界: { 地点: `铁炉堡_${d + 1}`, 时间: `复兴纪元488年-6月-${(d % 28) + 1}日` },
     事件: {},
   }));
-  const raceHitOut = initRaceSamples.find((s) => /【多方竞速】/.test(s));
+  const raceHitOut = initRaceSamples.find((s) => /本轮本地主线推荐[^\n]*【多方竞速】/.test(s));
   assert.ok(raceHitOut, '轮盘采样内应可抽中【多方竞速】');
   assert.match(raceHitOut, /通常 3~10 天/);
   const initGen = initRaceSamples[0];
@@ -8515,8 +8534,8 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
 
   // 3) 预计算轮盘作用域隔离：剧情推荐绝不含本地专属骨架、本地推荐绝不含剧情专属骨架，且 30 组采样绝不抽空、无互斥组合
-  const storyOnlyRe = /【(?:拼图寻踪|错案翻查)】/;
-  const localOnlyRe = /【(?:多方竞速|骗局反制|契约追索|防线共建)】/;
+  const storyOnlyRe = /【(?:断后掩护|重振产业|拼图寻踪|旧案重查)】/;
+  const localOnlyRe = /【(?:悬赏狩猎|斩首行动|珍稀采集|活体驯养|多方竞速|骗局反制|违约追讨|协同守防)】/;
   for (let d = 1; d <= 15; d += 1) {
     const out = renderEjs({
       世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
@@ -8557,7 +8576,7 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
             类别: '剧情任务',
             等级: 'B',
             标题: '旧案重审',
-            真相: '【错案翻查】[活捉问讯][真伪查证] 当年证词被伪造',
+            真相: '【旧案重查】[活捉审问][核实真伪] 当年证词被伪造',
             预期收益: ['史诗核心 ×1', '优良材料 ×2', '优良线索 ×1', '帝冕币 ×5万', '伤药 ×2', '商会引荐信 ×1'],
           },
           {
@@ -8565,7 +8584,7 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
             类别: '本地主线',
             等级: 'C',
             标题: '海堤协防',
-            真相: '【假象余震】【防线共建】[限损代价] 石料短缺｜余震引信：南段基石内有空蚀',
+            真相: '【假象余震】【协同守防】[控制损失] 石料短缺｜余震引信：南段基石内有空蚀',
             预期收益: ['优良工具 ×1', '普通材料 ×2', '帝冕币 ×2500'],
           },
           { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['帝冕币 ×300', '干粮 ×2'] },
@@ -8578,16 +8597,16 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   const plotActive = renderEjs(activeStat, { source: plotSrc });
   const updActive = renderEjs(activeStat, { source: updateSrc });
   assert.equal((plotActive.match(/\*\*[^*]+\*\*/g) || []).length, 0);
-  assert.match(plotActive, /【错案翻查】/);
-  assert.match(plotActive, /【防线共建】/);
+  assert.match(plotActive, /【旧案重查】/);
+  assert.match(plotActive, /【协同守防】/);
   const s1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_s1｜')) || '';
   const l1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
-  assert.doesNotMatch(s1PlotLine, /幕后真相：[^｜]*(?:\[活捉问讯\]|\[真伪查证\])/, '幕后真相中应剥离微词条标签改由行末内联位注入');
-  assert.match(s1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[真伪查证\].*\[活捉问讯\]/);
-  assert.match(l1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[限损代价\]/);
+  assert.doesNotMatch(s1PlotLine, /幕后真相：[^｜]*(?:\[活捉审问\]|\[核实真伪\])/, '幕后真相中应剥离微词条标签改由行末内联位注入');
+  assert.match(s1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[核实真伪\].*\[活捉审问\]/);
+  assert.match(l1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[控制损失\]/);
   assert.doesNotMatch(l1PlotLine, /假象余震|余震引信|空蚀/, '一阶段假象余震仍须对 plot 侧严格盲演');
   const l1UpdLine = updActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
-  assert.match(l1UpdLine, /｜结案核对（触发时按普通完成划除第 1 栏）：\[限损代价\]/);
+  assert.match(l1UpdLine, /｜结案核对（触发时按普通完成划除第 1 栏）：\[控制损失\]/);
 
   // 5) 一阶段假象余震若以「普通完成 / 第 1 栏失效」结案：前端绝不偷种余震引信，且回执判为 折损结案 而非 已失败
   const partialAftershockStat = {
@@ -9882,8 +9901,8 @@ test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_e
   assert.match(plotWithHooks, /事件链定制接入:/);
   assert.match(plotWithHooks, /门槛前置告知:/, 'Hook 启用微词条时应注入门槛前置告知');
   assert.match(plotWithHooks, /「暗账迷局」（货栈核查）：节奏骨架：【骗局反制】/);
-  assert.match(plotWithHooks, /\[真伪查证\]/);
-  assert.doesNotMatch(plotWithHooks, /\[规则禁忌\]/, '与骨架互斥的微词条应自动过滤');
+  assert.match(plotWithHooks, /\[核实真伪\]/);
+  assert.doesNotMatch(plotWithHooks, /\[遵守禁忌\]/, '与骨架互斥的微词条应自动过滤');
   assert.match(plotWithHooks, /「锈钟回响」（异响蔓延）：时限演进（已过 9 天，到第 2\/3 节点·8 天）：按当前节点推进局势变化、不判失败（第2步广场封锁）/);
   assert.doesNotMatch(plotWithHooks, /原型污染攻击/);
   assert.doesNotMatch(plotWithHooks, /\*\*[^*]+\*\*/, '带事件链 Hook 时 plot 仍须保持 0 加粗');
@@ -11341,10 +11360,11 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
 
     // 9) 世界书任务时限分级与 EJS 预计算契约校验
     const wbSrc = fs.readFileSync(path.join(__dirname, '任务助手-世界书.ejs'), 'utf8');
-    assert.match(wbSrc, /tag:\s*'多方竞速'[\s\S]*?deadlinePolicy:\s*'required'/, '多方竞速骨架须标为 required 强绑定时限');
-    assert.match(wbSrc, /tag:\s*'护送破局'[\s\S]*?deadlinePolicy:\s*'required'/, '护送破局骨架须标为 required 强绑定时限');
-    assert.match(wbSrc, /tag:\s*'防线共建'[\s\S]*?deadlinePolicy:\s*'required'/, '防线共建骨架须标为 required 强绑定时限');
-    assert.match(wbSrc, /tag:\s*'错案翻查'[\s\S]*?deadlinePolicy:\s*'none'/, '错案翻查骨架须标为 none 默认无时限');
+    assert.match(wbSrc, /\{[^{}]*tag:\s*'多方竞速'[^{}]*deadlinePolicy:\s*'required'/, '多方竞速骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /\{[^{}]*tag:\s*'护送突围'[^{}]*deadlinePolicy:\s*'required'/, '护送突围骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /\{[^{}]*tag:\s*'协同守防'[^{}]*deadlinePolicy:\s*'required'/, '协同守防骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /\{[^{}]*tag:\s*'断后掩护'[^{}]*deadlinePolicy:\s*'required'/, '断后掩护骨架须标为 required 强绑定时限');
+    assert.match(wbSrc, /\{[^{}]*tag:\s*'旧案重查'[^{}]*deadlinePolicy:\s*'none'/, '旧案重查骨架须标为 none 默认无时限');
     assert.match(wbSrc, /const _recDeadlineHint = \(c\) => \{[\s\S]*?'｜限时'/, 'EJS 推荐组合应为必限时骨架/择时取舍内联附带「｜限时」标记');
     assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?直接省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
     assert.match(wbSrc, /按已有键 `replace`、缺失键 `insert` 同步更新/, '中途补写/刷新时限须区分缺失键 insert 与已有键 replace');
@@ -11368,7 +11388,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
         const skMatch = combo.match(/^【([^】]+)】/);
         if (!skMatch) continue;
         const skTag = skMatch[1];
-        const mustDl = ['多方竞速', '护送破局', '防线共建'].includes(skTag) || combo.includes('[择时取舍]');
+        const mustDl = ['多方竞速', '护送突围', '协同守防', '断后掩护'].includes(skTag) || combo.includes('[主次取舍]');
         if (mustDl) {
           seenRequired += 1;
           assert.ok(combo.includes('｜限时'), `必限时组合应内联附带「｜限时」：${combo}`);
@@ -12136,7 +12156,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
     assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
-    assert.match(out, /\[真伪查证\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 或同行成员追问、查证或核验/);
+    assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 或同行成员核验确认/);
   }
   assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
   assert.match(mentionUpd, /以及未查实的作案定性或未出现的特定证据形态/);
@@ -12160,7 +12180,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   assert.match(relPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
   assert.match(relAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
 
-  // 4) 验证其余修改的骨架与微词条（阵营调停、契约追索、护送破局、防线共建、派系制衡、契约漏洞）
+  // 4) 验证其余修改的骨架与微词条（阵营调停、违约追讨、护送突围、协同守防、平衡势力、契约漏洞）
   const multiComboStat = {
     ...baseStat,
     任务列表: {
@@ -12177,7 +12197,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
             等级: 'B',
             标题: '三镇契约与押运纠纷',
             方式: '周旋',
-            真相: '【阵营调停】【护送破局】[契约漏洞][派系制衡] 各方互相牵制。',
+            真相: '【阵营调停】【护送突围】[契约漏洞][平衡势力] 各方互相牵制。',
             预期收益: ['1', '2', '3', '4', '5', '6'],
           },
           {
@@ -12186,7 +12206,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
             等级: 'C',
             标题: '抵押账目与哨墙防线',
             方式: '调查',
-            真相: '【契约追索】【防线共建】需要追回抵押线索并守住防线。',
+            真相: '【违约追讨】【协同守防】需要追回抵押线索并守住防线。',
             预期收益: ['1', '2', '3'],
           },
         ],
@@ -12195,10 +12215,10 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   };
   const multiPlot = renderEjs(multiComboStat, { source: plotTpl });
   assert.match(multiPlot, /【阵营调停】初段先说明委托方公开诉求/);
-  assert.match(multiPlot, /【护送破局】[\s\S]*进入途中行进节点时再遭遇截击或接应变故/);
-  assert.match(multiPlot, /【契约追索】接取时提供争议条款原文、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
-  assert.match(multiPlot, /【防线共建】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
-  assert.match(multiPlot, /\[派系制衡\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
+  assert.match(multiPlot, /【护送突围】[\s\S]*进入途中行进节点时再遭遇截击或接应变故/);
+  assert.match(multiPlot, /【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
+  assert.match(multiPlot, /【协同守防】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
+  assert.match(multiPlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
   assert.match(multiPlot, /\[契约漏洞\][\s\S]*不替 <user> 当场点破，后续由 <user> 或同行成员核对、追问或查验/);
   assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底/);
 });
@@ -12569,4 +12589,702 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.match(microChoicePlot, /按职责分工处理，不要求全由 <user> 亲自承担/);
   assert.match(microChoicePlot, /只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人/);
   assert.doesNotMatch(microChoicePlot, antiArchaicRe);
+});
+
+test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验、旧名自动兼容与本地播种', () => {
+  // 1) 校验 worldbook/20-skeletons-micros.js 与 src/questPrefs.js 的 21 骨架 & 23 微词条元数据 100% 对齐
+  const wbSkSrc = fs.readFileSync(path.join(__dirname, 'worldbook/20-skeletons-micros.js'), 'utf8');
+  const wbCatalog = JSON.parse(new vm.Script(`${wbSkSrc}; JSON.stringify({ skeletons: _skeletonDefs, micros: _microDefs })`).runInNewContext({}));
+  assert.equal(wbCatalog.skeletons.length, 21, '世界书骨架总数应为 21');
+  assert.equal(wbCatalog.micros.length, 23, '世界书微词条总数应为 23');
+  assert.equal(SKELETON_CATALOG.length, 21);
+  assert.equal(MICRO_CATALOG.length, 23);
+
+  const byTag = (a, b) => a.tag.localeCompare(b.tag, 'zh-CN');
+  assert.deepEqual(
+    SKELETON_CATALOG.map((s) => ({
+      tag: s.tag,
+      group: s.group,
+      scope: s.scope,
+      aftershockHost: s.aftershockHost,
+      incompatMicros: [...(s.incompatMicros || [])].sort(),
+    })).sort(byTag),
+    wbCatalog.skeletons.map((s) => ({
+      tag: s.tag,
+      group: s.group,
+      scope: s.scope,
+      aftershockHost: s.aftershockHost,
+      incompatMicros: [...(s.incompatMicros || [])].sort(),
+    })).sort(byTag),
+    '前端骨架目录（含 incompatMicros）须与世界书保持完全同步',
+  );
+  assert.deepEqual(
+    MICRO_CATALOG.map((m) => ({ tag: m.tag, group: m.group, phase: m.phase, mutex: [...(m.mutex || [])].sort() })).sort(byTag),
+    wbCatalog.micros.map((m) => ({ tag: m.tag, group: m.group, phase: m.phase, mutex: [...(m.mutex || [])].sort() })).sort(byTag),
+    '前端微词条目录须与世界书保持完全同步',
+  );
+
+  // 验证全部骨架 incompatMicros 与微词条 mutex 引用均存在，且微词条 mutex 双向对称
+  const wbSkTags = new Set(wbCatalog.skeletons.map((s) => s.tag));
+  const wbMcMap = new Map(wbCatalog.micros.map((m) => [m.tag, m]));
+  for (const s of wbCatalog.skeletons) {
+    assert.ok(wbSkTags.has(s.tag));
+    for (const badM of s.incompatMicros || []) {
+      assert.ok(wbMcMap.has(badM), `骨架 [${s.tag}] 引用了不存在的微词条 [${badM}]`);
+    }
+  }
+  for (const m of wbCatalog.micros) {
+    for (const peerTag of m.mutex || []) {
+      const peer = wbMcMap.get(peerTag);
+      assert.ok(peer, `微词条 [${m.tag}] 的 mutex 引用了不存在的条目 [${peerTag}]`);
+      assert.ok((peer.mutex || []).includes(m.tag), `微词条 [${m.tag}] <-> [${peerTag}] 的 mutex 必须双向对称`);
+    }
+  }
+
+  // 确认战斗/生产骨架与微词条不含反回潮禁用词，且新增微词条 plotDesc 不内含中文分号
+  for (const s of wbCatalog.skeletons) {
+    if (s.group === 'combat' || s.group === 'craft') {
+      assert.doesNotMatch(`${s.genDesc} ${s.beatDesc}`, /玩家|须|则|加戏|暴走|秒杀|攻关|试运行|前摇|重打|严禁/, `骨架 [${s.tag}] 不应含反回潮/口语词`);
+    }
+  }
+  for (const m of wbCatalog.micros) {
+    assert.doesNotMatch(`${m.genDesc} ${m.plotDesc} ${m.updDesc}`, /玩家|须|加戏|暴走|秒杀|攻关|试运行|前摇|重打|严禁|活口|散灵|灵植/, `微词条 [${m.tag}] 不应含禁用词`);
+    assert.doesNotMatch(m.plotDesc, /；/, `微词条 [${m.tag}] 的 plotDesc 不应内含中文分号`);
+  }
+
+  // 2) 分开合法性校验 + 解耦独立性：骨架大类>=2、跨城/本地各>=2；微词条独立于主类off，且最少6个、跨2阶段、防死锁
+  const onlyOneGroup = { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } };
+  const res1 = validateQuestGenPrefs(onlyOneGroup);
+  assert.equal(res1.ok, false);
+  assert.match(res1.error, /主轴骨架校验未通过/);
+  assert.doesNotMatch(res1.error, /余震/);
+
+  const onlyMysteryAndCraft = {
+    groups: { combat: 'off', craft: 'normal', explore: 'off', mystery: 'normal' },
+    disabledSkeletons: ['打造试制', '工程修筑', '重振产业', '悬疑反转', '阵营调停'], // story 仅剩 拼图寻踪+旧案重查 (2)，local 仅剩 珍稀采集+活体驯养+骗局反制+违约追讨 (4) -> ok
+  };
+  assert.equal(validateQuestGenPrefs(onlyMysteryAndCraft).ok, true);
+  const lowStory = {
+    ...onlyMysteryAndCraft,
+    disabledSkeletons: [...onlyMysteryAndCraft.disabledSkeletons, '拼图寻踪'],
+  };
+  const resLowStory = validateQuestGenPrefs(lowStory);
+  assert.equal(resLowStory.ok, false);
+  assert.match(resLowStory.error, /主轴骨架校验未通过：跨城剧情可用骨架不足/);
+
+  // 微词条仅剩 5 个时应被单独拦截（截图只留 2 个微词条的极端情况不再放行）
+  const onlyTwoMicros = {
+    groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
+    disabledMicros: MICRO_CATALOG.filter((m) => m.tag !== '攻打弱点' && m.tag !== '资源调度').map((m) => m.tag),
+  };
+  const resTwoMicros = validateQuestGenPrefs(onlyTwoMicros);
+  assert.equal(resTwoMicros.ok, false);
+  assert.match(resTwoMicros.error, /微词条校验未通过：正交微词条至少保留 6 个（当前仅剩 2 个）/);
+
+  const onlyFiveMicros = {
+    groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
+    disabledMicros: MICRO_CATALOG.slice(5).map((m) => m.tag),
+  };
+  const resFiveMicros = validateQuestGenPrefs(onlyFiveMicros);
+  assert.equal(resFiveMicros.ok, false);
+  assert.match(resFiveMicros.error, /微词条校验未通过：正交微词条至少保留 6 个（当前仅剩 5 个）/);
+
+  // 即使关闭所有含微词条标签的大类之外骨架仍满足，如果从「悬疑/生产」挑选满 6 个跨阶段微词条同样允许通过（彻底解耦）
+  const decoupledSixMicros = {
+    groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
+    disabledMicros: MICRO_CATALOG
+      .filter((m) => !['现场加工', '成品验收', '严守工序', '隐秘行动', '活捉审问', '核实真伪'].includes(m.tag))
+      .map((m) => m.tag),
+  };
+  assert.equal(validateQuestGenPrefs(decoupledSixMicros).ok, true, '关闭生产与悬疑大类后，仍单独勾选这 6 个跨阶段兼容微词条应可通过');
+
+  const noPhaseSplit = {
+    groups: { combat: 'normal', craft: 'normal', explore: 'off', mystery: 'off' },
+    disabledMicros: MICRO_CATALOG.filter((m) => m.phase !== 'span').map((m) => m.tag),
+  };
+  const resPhase = validateQuestGenPrefs(noPhaseSplit);
+  assert.equal(resPhase.ok, false);
+  assert.match(resPhase.error, /至少需要覆盖 2 个不同阶段/);
+
+  // 2.5) 旧版标签名自动映射与隐藏剥离兼容（含原料保真/原料完好合并至严防破损）
+  const legacyPrefNorm = normalizeQuestGenPrefs({
+    大类: { 战斗讨伐: 'prefer', 生产营造: 'off', 探索护防: 'normal', 悬疑交涉: 'off' },
+    禁用骨架: ['正面讨伐', '稀材采猎'],
+    禁用微词条: ['弱点破袭', '善后稳控', '舆论声誉', '原料保真', '原料完好', '隐蔽潜入'],
+  });
+  assert.equal(legacyPrefNorm.groups.combat, 'prefer');
+  assert.deepEqual(legacyPrefNorm.disabledSkeletons, ['正面强攻', '珍稀采集']);
+  assert.deepEqual(legacyPrefNorm.disabledMicros, ['攻打弱点', '收尾清理', '舆论掌控', '严防破损', '隐秘行动']);
+  assert.equal(stripQuestBackendTags('【正面讨伐】[弱点破袭][原料保真] 清理矿洞'), '清理矿洞');
+  assert.equal(stripQuestBackendTags('【围点打援】[坚守阵地][舆论掌控][隐蔽潜入] 截击商道'), '截击商道');
+
+  // 3) setQuestGenPrefs 写入与默认清理 + readState 解析
+  const baseStat = { 世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-1日' }, 事件: {} };
+  const actionCraft = PREF_PRESETS.find((p) => p.key === 'action_craft').prefs;
+  const saved = setQuestGenPrefs(baseStat, actionCraft);
+  assert.ok(!saved.error, '战斗+生产爽刷预设应通过校验');
+  assert.deepEqual(saved.stat['事件']['任务情报板']['生成偏好'], {
+    大类: { combat: 'prefer', craft: 'prefer', explore: 'off', mystery: 'off' },
+    禁用骨架: ['断后掩护', '重振产业'],
+    禁用微词条: ['严守工序', '控制损失', '资源调度', '主次取舍', '核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+  });
+  for (const preset of PREF_PRESETS) {
+    assert.equal(validateQuestGenPrefs(preset.prefs).ok, true, `预设 [${preset.label}] 必须通过合法性校验`);
+  }
+  const reorderedAc = {
+    ...actionCraft,
+    disabledSkeletons: [...actionCraft.disabledSkeletons].reverse(),
+    disabledMicros: [...actionCraft.disabledMicros].reverse(),
+  };
+  assert.equal(isMatchingPreset(reorderedAc, 'action_craft'), true, '先启后停重排顺序时，isMatchingPreset 仍应按集合相等匹配高亮');
+  const stWithPrefs = readState(saved.stat);
+  assert.equal(stWithPrefs.questBoard.hasCustomPrefs, true);
+  assert.match(stWithPrefs.questBoard.genPrefsSummary, /偏好战斗对抗/);
+  assert.match(stWithPrefs.questBoard.genPrefsSummary, /关悬疑交涉/);
+
+  const reset = setQuestGenPrefs(saved.stat, defaultQuestGenPrefs());
+  assert.equal(Object.prototype.hasOwnProperty.call(reset.stat['事件']['任务情报板'], '生成偏好'), false, '恢复全部均衡应删掉生成偏好键');
+  assert.equal(readState(reset.stat).questBoard.hasCustomPrefs, false);
+
+  const badSet = setQuestGenPrefs(baseStat, onlyOneGroup);
+  assert.ok(badSet.error);
+
+  // 4) localStorage 读写 + 非法拦截 + 空对象容错 + maintainQuestBoard 单次播种（不覆盖显式恢复默认）
+  const store = new Map();
+  const readSt = (k) => store.get(k) || '';
+  const writeSt = (k, v) => { if (!v) store.delete(k); else store.set(k, String(v)); };
+  assert.equal(writeStoredQuestPrefs(writeSt, onlyOneGroup), false, '非法偏好不应写入 localStorage');
+  assert.equal(writeStoredQuestPrefs(writeSt, actionCraft), true);
+  assert.equal(readStoredQuestPrefs(readSt).groups.combat, 'prefer');
+  assert.equal(hasChatPrefsSeeded(readSt, 'chat_1'), false);
+
+  const seedTarget = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-1日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [{ id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['金币 ×10'] }] } },
+  };
+  assert.equal(hasPendingMaintenance(seedTarget, { defaultGenPrefs: actionCraft, seedGenPrefs: true }), true);
+  const emptyObjTarget = JSON.parse(JSON.stringify(seedTarget));
+  emptyObjTarget['事件']['任务情报板']['生成偏好'] = {};
+  assert.equal(hasPendingMaintenance(emptyObjTarget, { defaultGenPrefs: actionCraft, seedGenPrefs: true }), true, '空 {} 不应阻塞首次播种');
+  const seededMaint = maintainQuestBoard(seedTarget, { defaultGenPrefs: actionCraft, seedGenPrefs: true });
+  assert.equal(seededMaint.stat['事件']['任务情报板']['生成偏好']['大类'].mystery, 'off');
+  markChatPrefsSeeded(writeSt, 'chat_1');
+  assert.equal(hasChatPrefsSeeded(readSt, 'chat_1'), true);
+  // 显式恢复默认且 seedGenPrefs=false 时，不会被默认模板重新覆写回来
+  const explicitReset = setQuestGenPrefs(seededMaint.stat, defaultQuestGenPrefs()).stat;
+  assert.equal(hasPendingMaintenance(explicitReset, { defaultGenPrefs: actionCraft, seedGenPrefs: false }), false);
+
+  // 5) requestQuestRescan 可选附带 genPrefs 写入（覆盖旧有偏好），且不传 genPrefs 时保留既有偏好
+  const hardcoreMystery = PREF_PRESETS.find((p) => p.key === 'hardcore_mystery').prefs;
+  const rescanBase = { ...seededMaint.stat, 命运点数: 300 };
+  const keepRescanRes = requestQuestRescan(rescanBase, 1, 2);
+  assert.ok(!keepRescanRes.error, keepRescanRes.error);
+  assert.equal(keepRescanRes.stat['事件']['任务情报板']['生成偏好']['大类'].mystery, 'off');
+  const rescanRes = requestQuestRescan(
+    rescanBase,
+    1,
+    2,
+    { genPrefs: hardcoreMystery },
+  );
+  assert.ok(!rescanRes.error);
+  assert.equal(rescanRes.stat['事件']['任务情报板']['生成偏好']['大类'].mystery, 'prefer');
+  assert.equal(rescanRes.stat['事件']['任务情报板']['生成偏好']['大类'].combat, 'normal');
+});
+
+test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点、隐藏余震豁免与无定制零增量', () => {
+  const updateSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
+  const plotSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'plot';").replace('// @role all', '// @role plot');
+
+  // 1) 常规停留轮次：即使配置了 生成偏好，非 _qbNeedGen 回合也 +0 额外字符
+  const idleDefault = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-12日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        余波: { 风车镇: ['[绿]【海港繁忙】贸易畅通。'] },
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '常规剧情', 方式: '委托', 预期收益: ['a', 'b', 'c', 'd', 'e', 'f'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '常规主线', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '常规支线一', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '常规支线二', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+      },
+    },
+  };
+  const idleCustom = JSON.parse(JSON.stringify(idleDefault));
+  idleCustom.事件.任务情报板.生成偏好 = { 大类: { combat: 'prefer', craft: 'prefer', explore: 'normal', mystery: 'off' } };
+  assert.equal(renderEjs(idleCustom, { source: updateSrc }), renderEjs(idleDefault, { source: updateSrc }));
+  assert.equal(renderEjs(idleCustom, { source: plotSrc }), renderEjs(idleDefault, { source: plotSrc }));
+
+  // 2) 生成期（init）关闭悬疑交涉 + 偏好战斗/生产：绝不抽取悬疑类骨架；且允许用户单独启用的战术微词条参与抽取并触发反阴谋锚定
+  const customInit = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'prefer', craft: 'prefer', explore: 'normal', mystery: 'off' },
+        },
+      },
+    },
+  };
+  const outCustom = renderEjs(customInit, { source: updateSrc });
+  assertCleanOutput(outCustom, 'custom-gen-init');
+  const recLine = outCustom.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+  assert.ok(recLine, '应输出骨架与词条推荐行');
+  for (const mystTag of ['悬疑反转', '骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停']) {
+    assert.equal(recLine.includes(`【${mystTag}】`), false, `关闭悬疑交涉后不应推荐【${mystTag}】`);
+  }
+  assert.match(outCustom, /委托风格偏好: 偏好「战斗对抗、生产建造」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）；当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案/);
+  assert.doesNotMatch(outCustom, /玩家|加戏|暴走|秒杀|攻关|试运行|前摇|重打|严禁|活口/);
+
+  // 2.2) 旧名在板任务走 EJS 运行时兼容（_activeSkeletonSet/_extractMicroTags/_usedSkeletonTags），与 prefer+全禁同组骨架不自相矛盾、宿主白名单过滤校验
+  const legacyRuntimeStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: { 古道押运: { 状态: '进行中', 进展: '[6月-12日] 已出发' } },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        生成偏好: {
+          大类: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'prefer' },
+          禁用骨架: ['悬疑反转', '骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停'],
+        },
+        列表: [
+          { id: 'q_old1', 类别: '本地主线', 等级: 'C', 标题: '古道押运', 方式: '委托', 真相: '【护送破局】[弱点破袭][原料保真] 运送娇贵晶体。', 预期收益: ['a', 'b', 'c'] },
+        ],
+      },
+    },
+  };
+  const legacyPlotOut = renderEjs(legacyRuntimeStat, { source: plotSrc });
+  const legacyUpdOut = renderEjs(legacyRuntimeStat, { source: updateSrc });
+  assert.match(legacyPlotOut, /【护送突围】/, '旧名【护送破局】应被世界书自动映射为【护送突围】节拍');
+  assert.match(legacyPlotOut, /\[攻打弱点\][\s\S]*\[严防破损\]/, '旧微词条 [弱点破袭][原料保真] 应映射到 [攻打弱点] 与 [严防破损]');
+  assert.match(legacyUpdOut, /当前保留任务已占骨架：【护送突围】/, 'refill 时旧骨架名应正确归并记入已占骨架避免重复抽签');
+  assert.doesNotMatch(legacyUpdOut, /偏好「悬疑交涉」/, '虽设 mystery=prefer 但全禁悬疑骨架时，不应再自相矛盾输出「偏好悬疑交涉」');
+  assert.match(legacyUpdOut, /当前已关闭悬疑交涉，本轮新建的本地委托与支线/);
+  assert.doesNotMatch(legacyUpdOut, /查访交涉/, '全禁悬疑骨架时支线引导也不应自相矛盾出现「查访交涉」');
+  const dirtyCraftOffStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'off' },
+          禁用骨架: ['珍稀采集', '打造试制', '工程修筑', '活体驯养', '重振产业', '灾变探索', '护送突围', '异常处置', '多方竞速', '协同守防'],
+        },
+      },
+    },
+  };
+  const dirtyCraftOffOut = renderEjs(dirtyCraftOffStat, { source: updateSrc });
+  assert.doesNotMatch(dirtyCraftOffOut, /素材采集|工坊打造|短途探索/, '组模式未标 off 但组内骨架全被停用时，支线引导应同步省略对应类别');
+  // 关闭 craft 大类时，稀缺伏笔槽宿主名单只保留启用大类宿主（不含 打造试制 等）
+  const noCraftStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: { 任务情报板: { 生成偏好: { 大类: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' } } } },
+  };
+  const noCraftUpd = renderEjs(noCraftStat, { source: updateSrc });
+  const fuseLine = noCraftUpd.split(/\r?\n/).find((l) => l.includes('稀缺伏笔槽（')) || '';
+  assert.ok(fuseLine.includes('【正面强攻】'));
+  assert.equal(fuseLine.includes('【打造试制】'), false, '关闭生产建造大类后，稀缺伏笔槽可用宿主列表不应列出停用大类的骨架');
+
+  // 2.5) 解耦测试：关闭悬疑大类同时单独启用「隐秘行动」等少量微词条，验证确实可以混搭抽出并输出语义锚定
+  const decoupledMicroStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-14日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'prefer', craft: 'off', explore: 'normal', mystery: 'off' },
+          禁用微词条: MICRO_CATALOG.filter((m) => !['隐秘行动', '攻打弱点', '坚守阵地', '利用地形', '连续作战', '活捉审问'].includes(m.tag)).map((m) => m.tag),
+        },
+      },
+    },
+  };
+  let seenTacticMicroWhenMysteryOff = false;
+  let seenAnchorClause = false;
+  for (let d = 1; d <= 10; d += 1) {
+    decoupledMicroStat.世界.时间 = `复兴纪元488年-6月-${d}日-12:00`;
+    const outDecoupled = renderEjs(decoupledMicroStat, { source: updateSrc });
+    const dRec = outDecoupled.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    if (/\[(隐秘行动|活捉审问)\]/.test(dRec)) {
+      seenTacticMicroWhenMysteryOff = true;
+      if (outDecoupled.includes('其中的侦察或交涉微词条仅作为明面行动手法') || outDecoupled.includes('其中保留的侦察或交涉微词条仅作为明面行动手法')) {
+        seenAnchorClause = true;
+      }
+    }
+  }
+  assert.equal(seenTacticMicroWhenMysteryOff, true, '关闭悬疑交涉大类时，未禁用的战术微词条仍应能被正常抽入其他骨架');
+  assert.equal(seenAnchorClause, true, '抽入侦察或交涉微词条时，关闭悬疑提示词须同步附上语义锚定句');
+
+  // 3) 多区域/多日抽签验证：开启战斗+生产偏好时，战斗/生产骨架确实高频入选
+  const hitCombatOrCraft = [];
+  for (let d = 1; d <= 12; d += 1) {
+    const st = {
+      世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-6月-${d}日-12:00` },
+      事件: { 任务情报板: { 生成偏好: { 大类: { combat: 'prefer', craft: 'prefer', explore: 'normal', mystery: 'off' } } } },
+    };
+    const line = renderEjs(st, { source: updateSrc }).split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    if (/【正面强攻】|【悬赏狩猎】|【围点打援】|【断后掩护】|【斩首行动】|【珍稀采集】|【打造试制】|【工程修筑】|【活体驯养】|【重振产业】/.test(line)) {
+      hitCombatOrCraft.push(d);
+    }
+  }
+  assert.ok(hitCombatOrCraft.length >= 10, `12 轮内偏好战斗/生产至少应有 10 轮命中，实际 ${hitCombatOrCraft.length}`);
+
+  // 4) 隐藏余震不可取消与极端兜底：即使关闭悬疑反转，已在板【假象余震二段】照常渲染悬疑反转节拍；极端仅剩悬疑组时余震宿主照常兜底
+  const aftershockStage2Stat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: { 残缺魔核的来历: { 状态: '进行中', 进展: '[6月-12日] 正在追查矿洞旧账' } },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        生成偏好: { 大类: { combat: 'prefer', craft: 'prefer', explore: 'normal', mystery: 'off' } },
+        列表: [
+          { id: 'q_as2', 类别: '本地主线', 等级: 'B', 标题: '残缺魔核的来历', 方式: '调查', 真相: '【假象余震二段】矿脉封蜡被暗中替换。', 预期收益: ['a', 'b', 'c'] },
+        ],
+      },
+    },
+  };
+  const as2Plot = renderEjs(aftershockStage2Stat, { source: plotSrc });
+  assert.match(as2Plot, /【悬疑反转】/, '已触发的隐藏余震二段不受玩家关闭悬疑交涉影响');
+
+  const extremeMysteryOnly = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: { 大类: { combat: 'off', craft: 'off', explore: 'off', mystery: 'normal' } },
+      },
+    },
+  };
+  const extremeOut = renderEjs(extremeMysteryOnly, { source: updateSrc });
+  assert.match(extremeOut, /稀缺伏笔槽[^\n]*本轮优先宿主参考：【/, '极端情况下隐藏余震槽仍能兜底选出具体宿主而不崩溃');
+  assert.match(extremeOut, /稀缺伏笔槽推荐宿主除外/, '极端停用大类被隐藏宿主兜底选中时不应与停用声明冲突');
+
+  // 5) 禁止越界回退微词条 + mystery:off 时【假象余震二段】在生成期亦得显式豁免
+  const disabledAllMicrosInit = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'off' },
+          禁用微词条: MICRO_CATALOG.map((m) => m.tag),
+        },
+      },
+    },
+  };
+  const noMicroOut = renderEjs(disabledAllMicrosInit, { source: updateSrc });
+  const noMicroRecLine = noMicroOut.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+  assert.ok(noMicroRecLine, '全禁微词条时仍应产出骨架推荐行');
+  for (const m of MICRO_CATALOG) {
+    assert.equal(noMicroRecLine.includes(`[${m.tag}]`), false, `全部禁用微词条时不应越界回退抽回 [${m.tag}]`);
+  }
+
+  const refillWithAs2 = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: { 残缺魔核的来历: { 状态: '进行中', 进展: '[6月-12日] 正在追查矿洞旧账' } },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        生成偏好: { 大类: { combat: 'prefer', craft: 'prefer', explore: 'normal', mystery: 'off' } },
+        列表: [
+          { id: 'q_as2', 类别: '本地主线', 等级: 'B', 标题: '残缺魔核的来历', 方式: '调查', 真相: '【假象余震二段】矿脉封蜡被暗中替换。', 预期收益: ['a', 'b', 'c'] },
+        ],
+      },
+    },
+  };
+  const refillAs2Out = renderEjs(refillWithAs2, { source: updateSrc });
+  assert.match(refillAs2Out, /正在推进的【假象余震二段】与因果引爆追查除外/, '补空生成遇到在板二段时应在禁悬疑句末豁免二段追查');
+
+  // 6) 同时停用悬疑与其他大类时两句都要输出；tier1 仅 1 个跨城骨架时应从 tier2 补足第 2 个
+  const offCraftAndMystery = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: { 大类: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' } },
+      },
+    },
+  };
+  const bothOffOut = renderEjs(offCraftAndMystery, { source: updateSrc });
+  assert.match(bothOffOut, /当前已关闭悬疑交涉/, '应输出关闭悬疑防阴谋句');
+  assert.match(bothOffOut, /当前已停用「生产建造」主轴风格/, '同时关闭其他大类时也应明确声明已停用该风格');
+  assert.doesNotMatch(bothOffOut, /素材采集|工坊打造/, '停用生产建造时支线说明不应再引导素材采集与工坊打造');
+  assert.match(bothOffOut, /均衡涵盖正面强攻与日常跑腿/);
+
+  const tier1SinglePlusTier2 = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'normal', craft: 'off', explore: 'off', mystery: 'normal' },
+          禁用骨架: ['围点打援', '断后掩护', '阵营调停', '拼图寻踪', '旧案重查'],
+          禁用微词条: MICRO_CATALOG.filter((m) => m.tag !== '资源调度' && m.tag !== '主次取舍').map((m) => m.tag),
+        },
+      },
+    },
+  };
+  const tier2Out = renderEjs(tier1SinglePlusTier2, { source: updateSrc });
+  const tier2RecLine = tier2Out.split(/\r?\n/).find((l) => l.includes('本轮剧情推荐：')) || '';
+  assert.match(tier2RecLine, /【正面强攻】/);
+  assert.match(tier2RecLine, /【悬疑反转】/, 'tier1 仅有 1 个带合法微词条骨架时应从 tier2 补足 2 个合法跨城骨架');
+
+  // 7) 预设配方深度迎合推荐组合：爽刷双 prefer 轮转（1战+1产）、off 组微词条自动降权、硬核推理支线查访与高亲和配对
+  const acPreset = PREF_PRESETS.find((p) => p.key === 'action_craft').prefs;
+  const paPreset = PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs;
+  const hmPreset = PREF_PRESETS.find((p) => p.key === 'hardcore_mystery').prefs;
+
+  let bothCombatAndCraftStoryHits = 0;
+  for (let d = 1; d <= 12; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: '铁炉堡', 时间: `复兴纪元488年-7月-${d}日-12:00` },
+      事件: { 任务情报板: { 生成偏好: serializeQuestGenPrefs(acPreset) } },
+    }, { source: updateSrc });
+    const rec = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    const storyPart = rec.split('｜本轮本地主线推荐')[0] || '';
+    const hasCombatSk = /【(正面强攻|悬赏狩猎|围点打援|斩首行动)】/.test(storyPart);
+    const hasCraftSk = /【(珍稀采集|打造试制|工程修筑|活体驯养)】/.test(storyPart);
+    if (hasCombatSk && hasCraftSk) bothCombatAndCraftStoryHits += 1;
+    for (const banSk of ['断后掩护', '重振产业', '灾变探索', '护送突围', '异常处置', '多方竞速', '协同守防', '悬疑反转']) {
+      assert.equal(rec.includes(`【${banSk}】`), false, `爽刷预设不应抽到【${banSk}】`);
+    }
+    for (const banMc of acPreset.disabledMicros) {
+      assert.equal(rec.includes(`[${banMc}]`), false, `爽刷预设不应抽到 [${banMc}]`);
+    }
+    assert.match(out, /不生硬美化或改写成误会/);
+  }
+  assert.ok(bothCombatAndCraftStoryHits >= 6, `战斗+生产爽刷下多 prefer 轮转应频繁同轮出 1 战斗 + 1 生产（当前 ${bothCombatAndCraftStoryHits}/12）`);
+
+  let paDisallowedMicrosHits = 0;
+  let unprunedOffMysteryMicros = 0;
+  let unprunedTotalMicros = 0;
+  for (let d = 1; d <= 12; d += 1) {
+    const paOut = renderEjs({
+      世界: { 地点: '风车镇', 时间: `复兴纪元488年-7月-${d}日-12:00` },
+      事件: { 任务情报板: { 生成偏好: serializeQuestGenPrefs(paPreset) } },
+    }, { source: updateSrc });
+    const paRec = paOut.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    if (/\[(核实真伪|平衡势力|舆论掌控|契约漏洞)\]/.test(paRec)) paDisallowedMicrosHits += 1;
+    assert.equal(paRec.includes('【重振产业】'), false, '纯正冒险预设不应抽到【重振产业】');
+
+    // 即便手动全开 23 微词条且 mystery=off，推荐引擎自动压低 off 组权重（不乱入大量交涉权谋词条）
+    const unprunedOut = renderEjs({
+      世界: { 地点: '风车镇', 时间: `复兴纪元488年-7月-${d}日-12:00` },
+      事件: { 任务情报板: { 生成偏好: { 大类: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'off' } } } },
+    }, { source: updateSrc });
+    const uRec = unprunedOut.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    const allM = uRec.match(/\[[^\]]+\]/g) || [];
+    unprunedTotalMicros += allM.length;
+    unprunedOffMysteryMicros += allM.filter((t) => /\[(核实真伪|隐秘行动|平衡势力|活捉审问|舆论掌控|契约漏洞)\]/.test(t)).length;
+  }
+  assert.equal(paDisallowedMicrosHits, 0, '纯正冒险预设绝不应推荐已停用的权谋文书词条');
+  assert.ok(
+    unprunedOffMysteryMicros <= Math.max(4, Math.floor(unprunedTotalMicros * 0.12)),
+    `mystery=off 且全开微词条时，off 组自动降权后占比应极低（当前 ${unprunedOffMysteryMicros}/${unprunedTotalMicros}）`,
+  );
+
+  let hmMysterySkCount = 0;
+  let hmMysteryMicroCount = 0;
+  let hmTotalMicroCount = 0;
+  for (let d = 1; d <= 12; d += 1) {
+    const hmOut = renderEjs({
+      世界: { 地点: '白霜城', 时间: `复兴纪元488年-7月-${d}日-12:00` },
+      事件: { 任务情报板: { 生成偏好: serializeQuestGenPrefs(hmPreset) } },
+    }, { source: updateSrc });
+    assert.match(hmOut, /查访交涉/, '硬核推理交涉预设开启时，支线引导应包含「查访交涉」');
+    const hmRec = hmOut.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    for (const banSk of hmPreset.disabledSkeletons) {
+      assert.equal(hmRec.includes(`【${banSk}】`), false, `硬核推理预设不应抽到【${banSk}】`);
+    }
+    const skMatches = hmRec.match(/【[^】]+】/g) || [];
+    hmMysterySkCount += skMatches.filter((t) => /【(悬疑反转|骗局反制|违约追讨|拼图寻踪|旧案重查|阵营调停)】/.test(t)).length;
+    const mcMatches = hmRec.match(/\[[^\]]+\]/g) || [];
+    hmTotalMicroCount += mcMatches.length;
+    hmMysteryMicroCount += mcMatches.filter((t) => /\[(核实真伪|隐秘行动|平衡势力|活捉审问|舆论掌控|契约漏洞)\]/.test(t)).length;
+  }
+  assert.ok(hmMysterySkCount >= 20, `硬核推理交涉 12 轮共 48 槽内推理骨架应占明显优势（当前 ${hmMysterySkCount}）`);
+  assert.ok(hmMysteryMicroCount >= Math.floor(hmTotalMicroCount * 0.45), `硬核推理交涉抽出的侦察交涉词条应占比领先（当前 ${hmMysteryMicroCount}/${hmTotalMicroCount}）`);
+});
+
+test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换、明细抽屉不含余震与底部校验拦截', () => {
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const clsSet = new Set();
+    const syncClass = (n) => {
+      n.className = Array.from(clsSet).join(' ');
+    };
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      dataset: {},
+      style: {},
+      className: '',
+      textContent: '',
+      value: '',
+      disabled: false,
+      hidden: false,
+      classList: {
+        add: (...xs) => { xs.forEach((x) => clsSet.add(x)); syncClass(node); },
+        remove: (...xs) => { xs.forEach((x) => clsSet.delete(x)); syncClass(node); },
+        toggle: (x, f) => {
+          const on = typeof f === 'boolean' ? f : !clsSet.has(x);
+          if (on) clsSet.add(x); else clsSet.delete(x);
+          syncClass(node);
+          return on;
+        },
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'class') {
+          clsSet.clear();
+          String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c));
+          node.className = Array.from(clsSet).join(' ');
+        } else if (k === 'disabled') {
+          node.disabled = true;
+        } else if (k === 'hidden') {
+          node.hidden = true;
+        } else if (k === 'value') {
+          node.value = String(v);
+        }
+      },
+      getAttribute: (k) => attrs.get(k) ?? null,
+      append(...xs) {
+        for (const x of xs) {
+          if (x === null || x === undefined || x === false) continue;
+          if (typeof x === 'string') node.children.push({ tagName: '#TEXT', textContent: x, children: [], classList: { contains: () => false } });
+          else node.children.push(x);
+        }
+      },
+      appendChild(c) {
+        node.append(c);
+        return c;
+      },
+      addEventListener(type, fn) {
+        const arr = listeners.get(type) || [];
+        arr.push(fn);
+        listeners.set(type, arr);
+      },
+      click() {
+        if (node.disabled) return;
+        for (const fn of listeners.get('click') || []) fn({ target: node, currentTarget: node, preventDefault() {} });
+      },
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => {
+        clsSet.clear();
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c));
+      },
+      enumerable: true,
+    });
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  const findAll = (n, pred) => { const out = []; walk(n, (x) => { if (pred(x)) out.push(x); }); return out; };
+  const collectText = (n) => `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`;
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createTextNode: (s) => ({ tagName: '#TEXT', textContent: String(s), children: [], classList: { contains: () => false } }),
+  };
+  try {
+    let draft = defaultQuestGenPrefs();
+    let detailOpen = false;
+    let savedResult = null;
+    let backed = false;
+    let focusSaved = null;
+
+    const pcTree = renderQuestCustomizeView({
+      focus: { text: '魔物巢穴', mode: 'long', active: true },
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: draft,
+      prefsDetailOpen: true,
+      hasUnsavedPrefs: false,
+      compact: false,
+      onBack: () => { backed = true; },
+      onFocusSave: (t, m) => { focusSaved = { t, m }; },
+      onUpdateDraftPrefs: (p) => { draft = p; },
+      onApplyPreset: (p) => { draft = normalizeQuestGenPrefs(p); },
+      onToggleDetail: () => { detailOpen = !detailOpen; },
+      onSavePrefs: (p) => { savedResult = p; },
+    });
+
+    const fullText = collectText(pcTree);
+    assert.doesNotMatch(fullText, /余震/, '前端定制页绝不能出现任何「余震」字样');
+    assert.equal(findAll(pcTree, (n) => n.classList.contains('qh-spread--customize')).length, 1, 'PC 端应渲染双页布局');
+    assert.equal(findAll(pcTree, (n) => n.classList.contains('qh-cust-group-card')).length, 4, '应展示 4 大风格分组卡');
+    const chipNodes = findAll(pcTree, (n) => n.classList.contains('qh-cust-tag-chip'));
+    assert.equal(chipNodes.length, 44, '明细抽屉应展示 21 骨架 + 23 微词条 = 44 枚词条芯片');
+    const renderedChipNames = new Set(
+      chipNodes.map((n) => collectText(findAll(n, (c) => c.classList.contains('qh-cust-tag-name'))[0])),
+    );
+    const expectedChipNames = new Set([...SKELETON_CATALOG.map((s) => s.tag), ...MICRO_CATALOG.map((m) => m.tag)]);
+    assert.deepEqual(Array.from(renderedChipNames).sort(), Array.from(expectedChipNames).sort(), '全部 44 枚芯片名须与 21 骨架 + 23 微词条精确一对一匹配');
+    assert.match(fullText, /战斗对抗.*生产建造.*探索守防.*悬疑交涉/);
+    assert.match(fullText, /侦察与交涉词条/);
+
+    // 禁用 1 骨架 + 2 微词条时，顶部大类卡片角标只统计骨架（「已停 1 骨架」），不计入微词条
+    const badgeTestTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: {
+        groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+        disabledSkeletons: ['正面强攻'],
+        disabledMicros: ['攻打弱点', '连续作战'],
+      },
+      prefsDetailOpen: false,
+    });
+    const badgeText = collectText(badgeTestTree);
+    assert.match(badgeText, /已停 1 骨架/);
+    assert.doesNotMatch(badgeText, /已停 [23]/);
+
+    // 点返回、应用方向与预设
+    findAll(pcTree, (n) => n.classList.contains('qh-cust-back-btn'))[0].click();
+    assert.equal(backed, true);
+    findAll(pcTree, (n) => n.classList.contains('qh-focus-save'))[0].click();
+    assert.deepEqual(focusSaved, { t: '魔物巢穴', m: 'long' });
+    findAll(pcTree, (n) => n.classList.contains('qh-cust-preset-btn'))[1].click();
+    assert.equal(draft.groups.combat, 'prefer');
+    assert.equal(draft.groups.mystery, 'off');
+
+    // 触发大类 off 时：1) 对应分组的微词条仍保持独立可单选且不被 disabled；2) 单点明细骨架芯片只点亮被点击骨架
+    let toggleDraft = {
+      groups: { combat: 'off', craft: 'normal', explore: 'normal', mystery: 'off' },
+      disabledSkeletons: [],
+      disabledMicros: [],
+    };
+    const offGroupTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: toggleDraft,
+      prefsDetailOpen: true,
+      compact: false,
+      onUpdateDraftPrefs: (p) => { toggleDraft = p; },
+    });
+    const stealthChip = findAll(offGroupTree, (n) => n.classList.contains('qh-cust-tag-chip'))
+      .find((n) => collectText(n) === '隐秘行动');
+    assert.ok(stealthChip);
+    assert.equal(stealthChip.disabled, false, '关闭悬疑交涉大类时，「隐秘行动」微词条芯片不应被禁用');
+    stealthChip.click();
+    assert.equal(toggleDraft.disabledMicros.includes('隐秘行动'), true, '点击「隐秘行动」应独立切换其启用状态');
+
+    const combatChip = findAll(offGroupTree, (n) => n.classList.contains('qh-cust-tag-chip'))
+      .find((n) => collectText(n).includes('正面强攻'));
+    assert.ok(combatChip);
+    combatChip.click();
+    assert.equal(toggleDraft.groups.combat, 'normal', '点击 off 组内单骨架应将该组设为 normal');
+    assert.equal(toggleDraft.disabledSkeletons.includes('正面强攻'), false, '被点击的骨架应处于启用态');
+    assert.equal(toggleDraft.disabledSkeletons.includes('悬赏狩猎'), true, '同组未被点击的骨架应保持停用');
+
+    // 触发底线拦截（只留 1 个启用大类）：保存按钮禁用且弹出 warn 提示
+    const invalidTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } },
+      compact: true,
+    });
+    assert.equal(findAll(invalidTree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端应渲染单页竖排布局');
+    const saveBtn = findAll(invalidTree, (n) => n.classList.contains('qh-cust-save-btn'))[0];
+    assert.equal(saveBtn.disabled, true, '违反底线时保存按钮必须禁用');
+    assert.match(collectText(invalidTree), /至少保留 2 个启用中的风格大类/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

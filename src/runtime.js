@@ -22,6 +22,12 @@ import { mountFab } from './fab.js';
 import { mountWand } from './wand.js';
 import { ENTRY_MODES, normalizeEntryMode, readClueNotifyEnabled, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
+import {
+  hasChatPrefsSeeded,
+  isDefaultQuestGenPrefs,
+  markChatPrefsSeeded,
+  readStoredQuestPrefs,
+} from './questPrefs.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesSeen } from './notesSeen.js';
 import {
@@ -790,31 +796,50 @@ export function start() {
       return;
     }
 
+    const storedPrefs = readStoredQuestPrefs(host.readStorage);
+    const shouldSeedPrefs = Boolean(
+      curChatId
+      && !hasChatPrefsSeeded(host.readStorage, curChatId)
+      && !isDefaultQuestGenPrefs(storedPrefs),
+    );
     if (!hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
       chat: chatSnapshot,
       geoData: readHostGeoData(),
       eventHooks: readHostEventHooks(),
+      defaultGenPrefs: storedPrefs,
+      seedGenPrefs: shouldSeedPrefs,
     })) {
+      if (curChatId && !shouldSeedPrefs) markChatPrefsSeeded(host.writeStorage, curChatId);
       refreshOpenPanel();
       return;
     }
 
     bgSweeping = true;
+    let committedSeedPrefs = false;
     try {
       const result = await commit(
         (statNow) => {
-          // 在写锁回调内重读最新宿主页快照，防止排队期间聊天变化
+          // 在写锁回调内重读最新宿主页快照与存储态，防止排队期间聊天变化或用户刚修改偏好
           const liveChat = readHostChat();
           const liveFloor = readHostFloor();
           const liveCount = effectiveChatCount(liveChat);
+          const liveStoredPrefs = readStoredQuestPrefs(host.readStorage);
+          const liveShouldSeed = Boolean(
+            curChatId
+            && !hasChatPrefsSeeded(host.readStorage, curChatId)
+            && !isDefaultQuestGenPrefs(liveStoredPrefs),
+          );
+          committedSeedPrefs = liveShouldSeed;
           return maintainQuestBoard(statNow, {
             floor: liveFloor,
             chatCount: liveCount,
             chat: liveChat,
             geoData: readHostGeoData(),
             eventHooks: readHostEventHooks(),
+            defaultGenPrefs: liveStoredPrefs,
+            seedGenPrefs: liveShouldSeed,
           });
         },
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
@@ -832,6 +857,7 @@ export function start() {
         return;
       }
       if (result && !result.error && !result.skipped) {
+        if (committedSeedPrefs && curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
         syncEntryUnread(null, { allowBubble: bubbleAllowed });
         refreshOpenPanel();
       }

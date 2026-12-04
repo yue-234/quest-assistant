@@ -2,12 +2,56 @@ const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设�
 const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往现场时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证或揭开 `幕后真相`；没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证。只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与所属团队成员（如领队、副官、斥候、文书等）按各自职级、性格与专长自主决策、分派、交涉、查证或善后（仅不代演 <user> 本人言行）；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工';
 const _twistBeatDefault = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：剧情任务围绕跨城多方动态博弈自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问、求助旁人或由同行伙伴分担处理），各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并承担不可逆后果；不临时引入缺乏铺垫的反派或万能解法';
 const _twistBeatPositive = '剧情与本地主线按 `预期收益` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法';
+const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
 const _twistBeatLine = _activeSkeletons.length > 0
-  ? `剧情任务围绕跨城多方动态博弈自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏，禁止对外透出后台骨架或微词条标签；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；终局按达成度结算第 1 栏核心奖励，不临时引入缺乏铺垫的反派或万能解法`
+  ? (_activeHasMysterySk
+    ? `当前主线围绕多方动态博弈自然演化（剧情任务按跨城多方动态博弈推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`
+    : `当前主线围绕既定目标推进（剧情任务按跨城局势演化，不预设固定线性步骤或唯一解法，允许 <user> 凭借实力、协作或策略解决矛盾，含直接追问、求助旁人或由同行伙伴分担处理）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`)
   : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatDefault);
 const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery)
   || _hasLegacyNonAftershock
   || _twistBeatLine === _twistBeatDefault;
+const _allowedAftershockHosts = _skeletonDefs.filter((sk) => sk.aftershockHost && _isSkeletonAllowed(sk));
+const _aftershockHostTagsText = (_allowedAftershockHosts.length ? _allowedAftershockHosts : _skeletonDefs.filter((sk) => sk.aftershockHost))
+  .map((sk) => `【${sk.tag}】`).join('/');
+const _aftershockBannedMicrosText = _microDefs.filter((m) => m.aftershockBanned).map((m) => `[${m.tag}]`).join('/');
+const _genPrefRuleText = (() => {
+  if (!_qbNeedGen || !_hasCustomGenPrefs) return '';
+  const parts = [];
+  if (_preferGroupNames.length) {
+    parts.push(`偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+  }
+  const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
+  const hasMysteryMicroInRecs = [..._storyRecCombos, ..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
+    .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
+  if (_prefNoMystery) {
+    parts.push(
+      '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+      + (hasMysteryMicroInRecs ? '；其中保留的侦察或交涉微词条仅作为明面行动手法，不借此引出假委托或幕后阴谋' : '')
+      + (hasAsStage2InFlight ? '；正在推进的【假象余震二段】与因果引爆追查除外' : ''),
+    );
+  }
+  const otherOffNames = _prefNoMystery
+    ? _offGroupNames.filter((name) => name !== _prefGroupLabels.mystery)
+    : _offGroupNames;
+  if (otherOffNames.length) {
+    const bypassHostInOff = _aftershockHostCombo && !_isSkeletonAllowed(_aftershockHostCombo.sk);
+    parts.push(
+      `当前已停用「${otherOffNames.join('、')}」主轴风格`
+      + (bypassHostInOff ? '（稀缺伏笔槽推荐宿主除外）' : ''),
+    );
+  }
+  return parts.join('；');
+})();
+const _sideFocusKinds = [];
+if (_prefGroupModes.combat !== 'off' && _hasAllowedSkInGroup('combat')) _sideFocusKinds.push('正面强攻');
+if (_prefGroupModes.craft !== 'off' && _hasAllowedSkInGroup('craft')) _sideFocusKinds.push('素材采集', '工坊打造');
+if (_prefGroupModes.mystery !== 'off' && _hasAllowedSkInGroup('mystery')) _sideFocusKinds.push('查访交涉');
+_sideFocusKinds.push('日常跑腿');
+const _sideExploreText = (_prefGroupModes.explore === 'off' || !_hasAllowedSkInGroup('explore')) ? '' : '或短途探索';
+const _sideCoverText = _sideFocusKinds.length >= 2
+  ? `均衡涵盖${_sideFocusKinds.slice(0, -1).join('、')}与${_sideFocusKinds[_sideFocusKinds.length - 1]}`
+  : `以${_sideFocusKinds[0]}为主`;
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
   : (_hasMysteryActive ? '单城推进并含 1 次偏差或取舍' : '按所选骨架单城收束');

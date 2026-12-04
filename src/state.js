@@ -2,6 +2,15 @@
 // 与「任务助手-世界书.ejs」采用同一套区域识别、去后缀匹配与三合一完结判定算法。
 
 import { DATA, DATA_VERSION } from './data.js';
+import {
+  SKELETON_CATALOG,
+  MICRO_CATALOG,
+  OLD_SKELETON_ALIASES,
+  OLD_MICRO_ALIASES,
+  normalizeQuestGenPrefs,
+  isDefaultQuestGenPrefs,
+  summarizeQuestGenPrefs,
+} from './questPrefs.js';
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const text = (v) => String(v ?? '');
@@ -937,7 +946,15 @@ export function normalizeQuestFocus(raw) {
   return { text: clean, mode, messageCount };
 }
 
-export const QUEST_BACKEND_TAG_RE = /[【\[]\s*(?:假象余震(?:二段)?|事件链|悬疑反转|多方竞速|灾变探索|护送破局|阵营调停|骗局反制|契约追索|拼图寻踪|收容干预|防线共建|错案翻查|精密保护|真伪查证|隐蔽潜入|派系制衡|规则禁忌|活捉问讯|限损代价|善后稳控|舆论声誉|资源调度|契约漏洞|择时取舍)\s*[】\]]\s*/g;
+const ALL_BACKEND_TAG_NAMES = Array.from(new Set([
+  '假象余震(?:二段)?',
+  '事件链',
+  ...SKELETON_CATALOG.map((s) => s.tag),
+  ...Object.keys(OLD_SKELETON_ALIASES),
+  ...MICRO_CATALOG.map((m) => m.tag),
+  ...Object.keys(OLD_MICRO_ALIASES),
+]));
+export const QUEST_BACKEND_TAG_RE = new RegExp(`[【\\[]\\s*(?:${ALL_BACKEND_TAG_NAMES.join('|')})\\s*[】\\]]\\s*`, 'g');
 const EVENT_CHAIN_TAG_RE = /[【\[]\s*事件链\s*[】\]]/;
 
 /** 剥离任务文本或标题中误入的后台骨架、微词条与余震标签，避免向玩家 UI 泄露。 */
@@ -2220,6 +2237,9 @@ export function questBoardState(stat, current = {}) {
     mode: focusInfo.mode,
     active: !!focusInfo.text && !isOnceFocusExpired(board, current),
   };
+  const genPrefs = normalizeQuestGenPrefs(board['生成偏好']);
+  const hasCustomPrefs = !isDefaultQuestGenPrefs(genPrefs);
+  const genPrefsSummary = summarizeQuestGenPrefs(genPrefs);
 
   return {
     regionKey: region.key,
@@ -2236,6 +2256,9 @@ export function questBoardState(stat, current = {}) {
     rescanInFlight: rescanInFlight(obj(board['待重扫']), current),
     rescanFp: DATA.questBoard.rescanFp,
     focus,
+    genPrefs,
+    hasCustomPrefs,
+    genPrefsSummary,
     progressSignature,
     intents,
     ignored,

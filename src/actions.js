@@ -15,7 +15,13 @@ import {
   normalizeNoteStatus, stableQuestNoteId,
 } from './state.js';
 
-export { CORE_NAME, SPEAKER };
+import {
+  normalizeQuestGenPrefs,
+  serializeQuestGenPrefs,
+  validateQuestGenPrefs,
+  summarizeQuestGenPrefs,
+  isDefaultQuestGenPrefs,
+} from './questPrefs.js';
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? JSON.parse(JSON.stringify(v)) : {});
 const text = (v) => String(v ?? '');
@@ -598,12 +604,55 @@ function applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode,
   }
 }
 
+/** 设定或恢复任务情报板「生成偏好」（四大风格三态与词条明细）。 */
+export function setQuestGenPrefs(stat, rawPrefs) {
+  const norm = normalizeQuestGenPrefs(rawPrefs);
+  const check = validateQuestGenPrefs(norm);
+  if (!check.ok) {
+    return { error: check.error };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const serialized = serializeQuestGenPrefs(norm);
+  if (!serialized) {
+    delete board['生成偏好'];
+    return { stat: next, done: '已恢复全部均衡的默认风格偏好' };
+  }
+  board['生成偏好'] = serialized;
+  return { stat: next, done: `已保存委托偏好（${summarizeQuestGenPrefs(norm)}）` };
+}
+
+function writeRescanGenPrefs(board, rawPrefs) {
+  if (rawPrefs === undefined) return { ok: true };
+  const norm = normalizeQuestGenPrefs(rawPrefs);
+  const check = validateQuestGenPrefs(norm);
+  if (!check.ok) return { ok: false, error: check.error };
+  const serialized = serializeQuestGenPrefs(norm);
+  if (!serialized) delete board['生成偏好'];
+  else board['生成偏好'] = serialized;
+  return { ok: true };
+}
+
+function shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs = false } = {}) {
+  if (!seedGenPrefs || !defaultGenPrefs) return false;
+  const board = boardNode(stat);
+  const raw = board['生成偏好'];
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    if (!isDefaultQuestGenPrefs(normalizeQuestGenPrefs(raw)) || Object.keys(raw).length > 0) {
+      return false;
+    }
+  }
+  const norm = normalizeQuestGenPrefs(defaultGenPrefs);
+  if (isDefaultQuestGenPrefs(norm)) return false;
+  return validateQuestGenPrefs(norm).ok;
+}
+
 /** 预约下一回合重扫当前区域的本地任务情报（保留已锁定与跨区剧情任务）。 */
 export function requestQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant, focusText, focusMode } = {},
+  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, genPrefs } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const effCountStr = effectiveCount !== undefined && effectiveCount !== null ? String(effectiveCount) : '';
@@ -649,6 +698,10 @@ export function requestQuestRescan(
     chat,
     lastIsAssistant,
   });
+  if (genPrefs !== undefined) {
+    const prefRes = writeRescanGenPrefs(board, genPrefs);
+    if (!prefRes.ok) return { error: prefRes.error };
+  }
   return {
     stat: next,
     done: nullCore
@@ -2722,7 +2775,7 @@ export function refineProvinceRegion(stat, { geoData = null } = {}) {
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -2737,13 +2790,14 @@ export function hasPendingMaintenance(
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
   if (hasExpiredDirectorLeads(stat, { chatCount, chat, eventHooks })) return true;
   if (hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant })) return true;
+  if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
   return false;
 }
 
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -2813,6 +2867,13 @@ export function maintainQuestBoard(
   if (hasExpiredReceipts(cur, { chat, chatCount, lastIsAssistant })) {
     cur = sweepExpiredReceipts(cur, { chat, chatCount, lastIsAssistant }).stat;
     changed = true;
+  }
+  if (shouldSeedBoardGenPrefs(cur, { defaultGenPrefs, seedGenPrefs })) {
+    const seedRes = setQuestGenPrefs(cur, defaultGenPrefs);
+    if (seedRes && seedRes.stat) {
+      cur = seedRes.stat;
+      changed = true;
+    }
   }
   if (!changed) return { skip: true };
   return { stat: cur, done: '已完成任务情报板后台维护' };

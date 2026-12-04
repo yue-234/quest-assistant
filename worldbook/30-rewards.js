@@ -1,5 +1,7 @@
-const _microTagNames = _microDefs.map((m) => m.tag).join('|');
-const _skeletonTagNames = _skeletonDefs.map((s) => s.tag).join('|');
+const _allMicroTagPatterns = Array.from(new Set([..._microDefs.map((m) => m.tag), ...Object.keys(_oldMicroAliases)]));
+const _allSkeletonTagPatterns = Array.from(new Set([..._skeletonDefs.map((s) => s.tag), ...Object.keys(_oldSkeletonAliases)]));
+const _microTagNames = _allMicroTagPatterns.join('|');
+const _skeletonTagNames = _allSkeletonTagPatterns.join('|');
 const _backendTagRe = new RegExp(`[【\\[]\\s*(?:假象余震(?:二段)?|事件链|${_skeletonTagNames}|${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _microTagStripRe = new RegExp(`[【\\[]\\s*(?:${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _stripBackendTags = (s) => _txt(s).replace(_backendTagRe, '').trim();
@@ -29,7 +31,23 @@ const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
 const _extractMicroTags = (truthRaw) => {
   const s = _txt(truthRaw);
   if (!s) return [];
-  return _microDefs.filter((m) => s.includes(`[${m.tag}]`) || s.includes(`【${m.tag}】`));
+  const out = [];
+  const seen = new Set();
+  const pushByTag = (tag) => {
+    const resolved = _resolveMicroTag(tag);
+    const found = _microDefs.find((m) => m.tag === resolved);
+    if (found && !seen.has(found.tag)) {
+      seen.add(found.tag);
+      out.push(found);
+    }
+  };
+  for (const m of _microDefs) {
+    if (s.includes(`[${m.tag}]`) || s.includes(`【${m.tag}】`)) pushByTag(m.tag);
+  }
+  for (const oldTag of Object.keys(_oldMicroAliases)) {
+    if (s.includes(`[${oldTag}]`) || s.includes(`【${oldTag}】`)) pushByTag(oldTag);
+  }
+  return out;
 };
 const _aftermathArr = (raw) => (Array.isArray(raw)
   ? raw.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean)
