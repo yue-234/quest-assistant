@@ -1086,7 +1086,7 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assertCleanOutput(outRelocBack, 'aftermath-reloc-back');
   assert.match(outRelocBack, /离开满 14 天/);
   assert.match(outRelocBack, /明确剧情变故、已到期的预告事件/);
-  assert.match(outRelocBack, /已有控制键「余波」「区域访问日」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.match(outRelocBack, /已有控制键「余波」「区域访问日」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(outRelocBack, /已有控制键[^；]*「上次重扫日」/);
 
   const outRelocateNoTrait = renderEjs({
@@ -1925,11 +1925,11 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   });
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
-  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜全栏原等级｜收益 2 栏）/);
-  assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（仅团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
+  assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（C 级本地主线第 1 栏核心可放至多 1 件实用工具，团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）/);
   assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚按原等级/);
   assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
-  assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
+  assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶：第 1 栏按原等级/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
@@ -5938,7 +5938,7 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assert.match(genOut, /关注方向（经营魔药铺）:/);
   assert.match(genOut, /支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托/);
   assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
-  assert.match(genOut, /已有控制键「关注方向」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.match(genOut, /已有控制键「关注方向」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(genOut, /已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
 
   // 3) 一阶段 plot 物理盲演：活跃任务带 【假象余震】+ 余震引信 时，plot 不露标签/引信且走正面推进节奏；update/all 附带若本轮结案留种
@@ -7314,7 +7314,7 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
     }),
     { chat: chat2, lastUserMessageId: 1, source: updateSrc },
   );
-  assert.match(relocateUpd, /已有控制键「竞速暂存」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.match(relocateUpd, /已有控制键「竞速暂存」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(relocateUpd, /已有控制键[^；]*「(?:意向|上次重扫日)」/);
 });
 
@@ -9255,7 +9255,7 @@ test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代
     },
   }), { source: updateSrc });
   assert.doesNotMatch(relocUpd, /旅途见闻:/, '建板轮 relocate 必须错峰静音');
-  assert.match(relocUpd, /已有控制键「任务日记」「见闻」保持原样（禁止对其写入或覆盖）/, '换区存在日记与见闻时保留清单必须动态列出');
+  assert.match(relocUpd, /已有控制键「任务日记」「见闻」未涉及本轮定向更新时保持原样（禁止覆写或误删）/, '换区存在日记与见闻时保留清单必须动态列出');
 
   const isoUpd = renderEjs(makeStat({ 世界: { 地点: '海风堡-地下暗牢' } }), { source: updateSrc });
   assert.doesNotMatch(isoUpd, /旅途见闻:/, '隔绝非聚落环境必须静音');
@@ -9655,7 +9655,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
     事件: {},
   }, { source: updateSrc });
   assertCleanOutput(initOut, 'channel-init-update');
-  assert.match(initOut, /公开告示、车队急招等明面招募用委托\/悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、查证、探索或突发目击用周旋\/调查\/探索\/危机\/异象/);
+  assert.match(initOut, /单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、查证、探索或突发目击选周旋、调查、探索、危机或异象/);
   assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
   const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位|均无/;
   assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
@@ -13331,7 +13331,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     },
   }, { source: updSrc });
   assert.match(mixedCtrlOut, /对已存在键（`区域键`）用 `replace`、对缺失键（`区域`、`更新日`、`列表`）用 `insert`/);
-  assert.match(mixedCtrlOut, /已有控制键「事件链配置」「自定义扩展」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.match(mixedCtrlOut, /已有控制键「事件链配置」「自定义扩展」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(mixedCtrlOut, /已有控制键[^；]*「关注方向」/, '同轮消费移除的单次关注方向不得再出现在保留清单中');
   assert.match(mixedCtrlOut, /"op": "remove", "path": "\/事件\/任务情报板\/关注方向"/);
 
@@ -13343,7 +13343,14 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.match(freshInitOut, /未触发的控制键不预先创建空字段/);
   assert.match(freshInitOut, /第 2~3 栏中坚按原等级/);
   assert.match(freshInitOut, /第 4~6 栏基础比任务等级降 1 档，最低普通/);
-  assert.match(freshInitOut, /仅必限时骨架或急件设时限（3~15 天）/);
+  assert.match(freshInitOut, /仅限时骨架\/词条或急件设时限（3~15 天）/);
+  assert.match(freshInitOut, /第 2 栏比任务等级降 1 档，最低普通/);
+  // 支线任务 1/2 栏品质推断与世界书一致（第 1 栏原等级、第 2 栏降 1 档最低普通）
+  assert.equal(classifyRewardSlot('未知素材×1', { rank: 'B', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'rare');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'B', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('未知素材×1', { rank: 'C', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'C', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'D', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
   assert.match(freshInitOut, /第 3 栏基础比任务等级降 2 档，最低普通/);
   assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
   assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
@@ -13410,34 +13417,71 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   });
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
+  // 非建板轮 剧情追加 摘要与支线/本地口径同步
+  assert.match(hookMutexOut, /本地主线（D~S 级｜3 栏｜原等级封顶）、支线任务（D~B 级｜2 栏｜原等级封顶）/);
 
-  // 5) 前端脏 生成偏好 自愈：模型误把 生成偏好 写成字符串时，优先从上一楼层无损恢复原偏好对象；无历史偏好时清掉脏值
+  // 5) 前端脏 生成偏好 自愈（historyStats 按真实运行顺序：新→旧倒序）：
+  //    支持原始非对象 / null / [] / 数字 / 空对象 / 未知键对象 / 非法校验对象，支持跨多轮跳过脏层无损还原，且不复活已清空默认态
   const pureAdvObj = serializeQuestGenPrefs(PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs);
+  const actionCraftPrefs = PREF_PRESETS.find((p) => p.key === 'action_craft').prefs;
+  const actionCraftObj = serializeQuestGenPrefs(actionCraftPrefs);
   const prevWithPrefs = {
-    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-14日' },
     事件: { 任务情报板: { 生成偏好: pureAdvObj } },
   };
-  const corruptedStat = {
-    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+  const makeCorrupted = (badVal, day = '复兴纪元488年-3月-15日') => ({
+    世界: { 地点: '艾瑟嘉德', 时间: day },
     事件: {
       任务情报板: {
         区域键: '艾瑟嘉德',
         区域: '艾瑟嘉德',
-        生成偏好: '明面目标直推',
+        生成偏好: badVal,
         列表: [{ id: 's1', 类别: '支线任务', 等级: 'D', 标题: '采草', 预期收益: ['100Z'] }],
       },
     },
-  };
-  assert.equal(hasPendingMaintenance(corruptedStat, { historyStats: [prevWithPrefs, corruptedStat] }), true);
-  const restored = maintainQuestBoard(corruptedStat, { historyStats: [prevWithPrefs, corruptedStat] });
-  assert.deepEqual(restored.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应从上一楼层无损恢复原生成偏好对象');
+  });
+  const corruptedStat = makeCorrupted('明面目标直推');
+  // 真实新→旧倒序 [corruptedStat, prevWithPrefs]：还原上一楼层偏好且不被默认播种覆盖
+  assert.equal(hasPendingMaintenance(corruptedStat, { historyStats: [corruptedStat, prevWithPrefs] }), true);
+  const restored = maintainQuestBoard(corruptedStat, {
+    historyStats: [corruptedStat, prevWithPrefs],
+    defaultGenPrefs: actionCraftPrefs,
+    seedGenPrefs: true,
+  });
+  assert.deepEqual(restored.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应从上一楼层无损恢复原生成偏好对象，不被本地默认覆盖');
 
-  // 上一楼层为默认（无偏好键）且 seedGenPrefs=false 时，应仅删掉脏字符串、不擅自套用默认模板
+  // 跨两轮脏偏好（中间夹一层同样脏值）：应跳过脏层还原再上一层的合法偏好
+  const midCorrupted = makeCorrupted({ 风格: '明面直推' }, '复兴纪元488年-3月-15日');
+  const latestCorrupted = makeCorrupted('明面目标直推', '复兴纪元488年-3月-16日');
+  const restoredAcrossTwo = maintainQuestBoard(latestCorrupted, {
+    historyStats: [latestCorrupted, midCorrupted, prevWithPrefs],
+  });
+  assert.deepEqual(restoredAcrossTwo.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应跨过连续脏层还原更早合法偏好');
+
+  // 中间存在用户已清空默认态层时，不得越过该层复活更久远的旧偏好
   const prevDefault = { 世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' }, 事件: {} };
-  const cleaned = maintainQuestBoard(corruptedStat, {
-    historyStats: [prevDefault, corruptedStat],
-    defaultGenPrefs: PREF_PRESETS.find((p) => p.key === 'action_craft').prefs,
+  const cleanedNotRevived = maintainQuestBoard(latestCorrupted, {
+    historyStats: [latestCorrupted, prevDefault, prevWithPrefs],
+    defaultGenPrefs: actionCraftPrefs,
     seedGenPrefs: false,
   });
-  assert.equal(Object.prototype.hasOwnProperty.call(cleaned.stat['事件']['任务情报板'], '生成偏好'), false, '无历史偏好且未开启播种时应删除脏字符串');
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanedNotRevived.stat['事件']['任务情报板'], '生成偏好'), false, '遇到已清空默认态层应停止回溯并删除脏值');
+
+  // 各类脏值（null / [] / 数字 / {} / 未知键对象 / 四类全 off 非法对象）在无历史偏好 + seedGenPrefs=true 时清脏并自动播种
+  const allOffBad = { groups: { combat: 'off', craft: 'off', explore: 'off', mystery: 'off' } };
+  for (const badVal of [null, [], 123, {}, { 风格: '明面直推' }, allOffBad]) {
+    const sBad = makeCorrupted(badVal);
+    assert.equal(hasPendingMaintenance(sBad, { historyStats: [sBad] }), true, `脏值 ${JSON.stringify(badVal)} 必须触发维护`);
+    const seeded = maintainQuestBoard(sBad, {
+      historyStats: [sBad],
+      defaultGenPrefs: actionCraftPrefs,
+      seedGenPrefs: true,
+    });
+    assert.deepEqual(seeded.stat['事件']['任务情报板']['生成偏好'], actionCraftObj, `脏值 ${JSON.stringify(badVal)} 清理后应允许播种本地默认`);
+  }
+
+  // 无历史层（仅当前层）且前序维护会改写 cur（如补齐区域访问日）时，不得误把原始 stat 当成 prevStat
+  const soloBad = makeCorrupted('明面目标直推');
+  const soloCleaned = maintainQuestBoard(soloBad, { historyStats: [soloBad], seedGenPrefs: false });
+  assert.equal(Object.prototype.hasOwnProperty.call(soloCleaned.stat['事件']['任务情报板'], '生成偏好'), false, '无历史层时不得自引用且应清除脏值');
 });

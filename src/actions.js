@@ -633,28 +633,63 @@ function writeRescanGenPrefs(board, rawPrefs) {
   return { ok: true };
 }
 
+function isMalformedGenPrefsValue(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return true;
+  const norm = normalizeQuestGenPrefs(raw);
+  if (isDefaultQuestGenPrefs(norm)) return true;
+  return !validateQuestGenPrefs(norm).ok;
+}
+
 function hasMalformedGenPrefs(stat) {
   const board = boardNode(stat);
   if (!Object.prototype.hasOwnProperty.call(board, '生成偏好')) return false;
-  const raw = board['生成偏好'];
-  return !raw || typeof raw !== 'object' || Array.isArray(raw);
+  return isMalformedGenPrefsValue(board['生成偏好']);
+}
+
+function findPrevValidGenPrefs(stat, { prevStat, chat, historyStats } = {}) {
+  const inspect = (candidate) => {
+    if (!candidate || typeof candidate !== 'object') return null;
+    const prevBoard = boardNode(candidate);
+    if (!Object.prototype.hasOwnProperty.call(prevBoard, '生成偏好')) {
+      return { resolved: true, value: null };
+    }
+    const prevRaw = prevBoard['生成偏好'];
+    if (isMalformedGenPrefsValue(prevRaw)) return { resolved: false, value: null };
+    const serialized = serializeQuestGenPrefs(normalizeQuestGenPrefs(prevRaw));
+    return { resolved: true, value: serialized || null };
+  };
+
+  if (prevStat !== undefined) {
+    if (prevStat === null) return null;
+    const first = inspect(prevStat);
+    if (first && first.resolved) return first.value;
+  }
+
+  const list = Array.isArray(historyStats) ? historyStats : extractHistoryStats(chat);
+  if (!list.length) return null;
+  let curSig = null;
+  const startIdx = prevStat !== undefined ? list.indexOf(prevStat) + 1 : 0;
+  if (prevStat !== undefined && startIdx === 0) return null;
+  for (let i = startIdx; i < list.length; i += 1) {
+    const hs = list[i];
+    if (!hs || typeof hs !== 'object') continue;
+    if (hs === stat) continue;
+    if (curSig === null) curSig = statBoardSignature(stat);
+    if (statBoardSignature(hs) === curSig) continue;
+    const hit = inspect(hs);
+    if (hit && hit.resolved) return hit.value;
+  }
+  return null;
 }
 
 function repairMalformedGenPrefs(stat, { prevStat, chat, historyStats } = {}) {
   if (!hasMalformedGenPrefs(stat)) return { stat, changed: false };
   const next = draft(stat);
   const board = ensureBoard(next);
-  const prev = prevStat || findImmediatePrevStat(stat, { chat, historyStats });
-  const prevRaw = prev ? boardNode(prev)['生成偏好'] : null;
-  if (prevRaw && typeof prevRaw === 'object' && !Array.isArray(prevRaw)) {
-    const prevNorm = normalizeQuestGenPrefs(prevRaw);
-    if (!isDefaultQuestGenPrefs(prevNorm) && validateQuestGenPrefs(prevNorm).ok) {
-      const serialized = serializeQuestGenPrefs(prevNorm);
-      if (serialized) {
-        board['生成偏好'] = serialized;
-        return { stat: next, changed: true };
-      }
-    }
+  const recovered = findPrevValidGenPrefs(stat, { prevStat, chat, historyStats });
+  if (recovered) {
+    board['生成偏好'] = recovered;
+    return { stat: next, changed: true };
   }
   delete board['生成偏好'];
   return { stat: next, changed: true };
