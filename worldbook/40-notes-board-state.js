@@ -594,7 +594,7 @@ const _qbMode = _qbRescanDue
     ? 'init'
     : (_qbRegionChanged
       ? 'relocate'
-      : (_qbOpenCount < 4
+      : (_qbOpenCount < 4 && !_interludeActive
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 
@@ -683,8 +683,11 @@ const _qbBoardCatalogItems = _qbNeedResetList
 const _qbNeedInitAftermathRule = (_qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'rescan') && _localAftermathShown.length === 0;
 const _qbNeedRevisitAftermathRule = _qbMode === 'relocate' && _localAftermathShown.length > 0;
 const _qbHasLocked = _qbItems.some((it) => it.intent);
+const _qbHasAnyAccepted = _qbItems.some((it) => it.accepted) || _qbHasFormalOnlyActive;
+const _qbHasAcceptedStory = _qbItems.some((it) => it.accepted && !it.isEventChain && it.category === '剧情任务');
+const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory;
 const _dueLead = (() => {
-  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || !_rawLeads.length) return null;
+  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || !_rawLeads.length) return null;
   for (let i = 0; i < _rawLeads.length; i += 1) {
     const ld = _obj(_rawLeads[i]);
     const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();

@@ -1145,12 +1145,91 @@ function isAftershockQuestEntry(entry, lead = null) {
   return /【\s*假象余震\s*】|余震衍生/.test(tagText);
 }
 
+const DIRECTOR_VALID_KEYS = new Set(['待引爆', '余震冷却', '间章至消息数']);
+
+function parseDirectorInterludeUntil(director) {
+  if (!director || typeof director !== 'object' || Array.isArray(director)) {
+    return { hasKey: false, valid: false, until: 0 };
+  }
+  const hasKey = Object.prototype.hasOwnProperty.call(director, '间章至消息数');
+  if (!hasKey) return { hasKey: false, valid: false, until: 0 };
+  const raw = director['间章至消息数'];
+  if (typeof raw === 'boolean' || raw === null || raw === '') {
+    return { hasKey: true, valid: false, until: 0 };
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) {
+    return { hasKey: true, valid: false, until: 0 };
+  }
+  return { hasKey: true, valid: true, until: Math.floor(n) };
+}
+
+function entriesContainStoryQuest(entries) {
+  return Array.isArray(entries) && entries.some((item) => normalizeQuestCategory(obj(item?.entry)['类别']) === '剧情任务');
+}
+
+function deferLeadPastInterlude(lead, curCount, interludeUntil) {
+  if (!lead || typeof lead !== 'object' || Array.isArray(lead) || interludeUntil <= 0) return false;
+  if (curCount === null || curCount === undefined || !Number.isFinite(Number(curCount))) return false;
+  const curNum = Math.floor(Number(curCount));
+  const rawExp = Number(lead['过期消息数']);
+  if (Number.isFinite(rawExp) && rawExp > 0 && curNum > Math.floor(rawExp)) return false;
+  const rawTrig = Number(lead['触发后消息数']);
+  const baseTrig = Number.isFinite(rawTrig) && rawTrig > 0 ? Math.floor(rawTrig) : (curNum + 3);
+  if (baseTrig >= interludeUntil) return false;
+  const trigNum = interludeUntil;
+  const baseExp = Number.isFinite(rawExp) && rawExp > 0 ? Math.floor(rawExp) : (curNum + 13);
+  const nextExp = Math.max(baseExp, trigNum + 8);
+  const changed = String(lead['触发后消息数'] ?? '') !== String(trigNum) || String(lead['过期消息数'] ?? '') !== String(nextExp);
+  lead['触发后消息数'] = String(trigNum);
+  lead['过期消息数'] = String(nextExp);
+  return changed;
+}
+
+function applyInterludeCooldown(board, entries, currentCount) {
+  if (!entriesContainStoryQuest(entries)) return 0;
+  if (currentCount === null || currentCount === undefined || !Number.isFinite(Number(currentCount))) return 0;
+  const span = (DATA.questBoard && Number(DATA.questBoard.interludeMessages)) || 6;
+  const nextUntil = Math.floor(Number(currentCount)) + span;
+  const rawDirector = board['导演状态'];
+  const director = (rawDirector && typeof rawDirector === 'object' && !Array.isArray(rawDirector)) ? obj(rawDirector) : {};
+  const prevInfo = parseDirectorInterludeUntil(director);
+  const prevUntil = prevInfo.valid ? prevInfo.until : 0;
+  const effectiveUntil = Math.max(prevUntil, nextUntil);
+  let changed = false;
+  if (nextUntil > prevUntil) {
+    director['间章至消息数'] = effectiveUntil;
+    changed = true;
+  }
+  if (Array.isArray(director['待引爆'])) {
+    let leadDeferred = false;
+    const nextQueue = director['待引爆'].map((x) => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+      const copy = { ...x };
+      if (deferLeadPastInterlude(copy, currentCount, effectiveUntil)) leadDeferred = true;
+      return copy;
+    });
+    if (leadDeferred) {
+      director['待引爆'] = nextQueue;
+      changed = true;
+    }
+  }
+  if (!changed) return 0;
+  board['导演状态'] = director;
+  return effectiveUntil;
+}
+
 function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, current = {}) {
   if (!removedEntries.length) return;
   const rawDirector = board['导演状态'];
   const hadDirector = !!(rawDirector && typeof rawDirector === 'object' && !Array.isArray(rawDirector));
   const director = hadDirector ? obj(rawDirector) : {};
   let cooldown = Math.max(0, Math.floor(Number(director['余震冷却']) || 0));
+  const interludeInfo = parseDirectorInterludeUntil(director);
+  let interludeUntil = interludeInfo.valid ? interludeInfo.until : 0;
+  if (interludeUntil > 0 && currentCount !== null && Number.isFinite(Number(currentCount)) && Number(currentCount) >= interludeUntil) {
+    interludeUntil = 0;
+  }
   const queue = Array.isArray(director['待引爆'])
     ? director['待引爆'].filter((x) => x && typeof x === 'object' && !Array.isArray(x)).map((x) => ({ ...x }))
     : [];
@@ -1168,11 +1247,22 @@ function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, cur
     if (lead) staged.push(lead);
   }
 
+  if (entriesContainStoryQuest(removedEntries) && currentCount !== null && Number.isFinite(Number(currentCount))) {
+    const span = (DATA.questBoard && Number(DATA.questBoard.interludeMessages)) || 6;
+    const nextUntil = Math.floor(Number(currentCount)) + span;
+    if (nextUntil > interludeUntil) interludeUntil = nextUntil;
+    touched = true;
+  }
+
   const aftershockCd = (DATA.questBoard && Number(DATA.questBoard.aftershockCooldown)) || 4;
+  for (const lead of queue) {
+    if (deferLeadPastInterlude(lead, currentCount, interludeUntil)) touched = true;
+  }
   for (const lead of staged) {
     const dup = queue.some((q) => text(q['标题']).trim() === lead['标题']);
     const aftershockCount = queue.filter((q) => q['类型'] === '假象余震').length;
     if (!dup && queue.length < 2 && (lead['类型'] !== '假象余震' || aftershockCount < 1)) {
+      deferLeadPastInterlude(lead, currentCount, interludeUntil);
       queue.push(lead);
       if (lead['类型'] === '假象余震' && cooldown < aftershockCd) {
         cooldown = aftershockCd;
@@ -1182,6 +1272,8 @@ function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, cur
   }
 
   if (!hadDirector && !touched) return;
+  if (interludeUntil > 0) director['间章至消息数'] = interludeUntil;
+  else delete director['间章至消息数'];
   if (queue.length > 0) {
     director['待引爆'] = queue;
     director['余震冷却'] = cooldown;
@@ -1189,8 +1281,9 @@ function updateDirectorAfterSweep(board, stat, removedEntries, currentCount, cur
     return;
   }
   delete director['待引爆'];
-  if (cooldown > 0) {
-    director['余震冷却'] = cooldown;
+  if (cooldown > 0 || interludeUntil > 0) {
+    if (cooldown > 0) director['余震冷却'] = cooldown;
+    else delete director['余震冷却'];
     board['导演状态'] = director;
     return;
   }
@@ -1250,21 +1343,25 @@ export function hasExpiredDirectorLeads(stat, current = {}) {
   if (!Object.prototype.hasOwnProperty.call(board, '导演状态')) return false;
   const director = board['导演状态'];
   if (!director || typeof director !== 'object' || Array.isArray(director)) return true;
+  if (Object.keys(director).some((k) => !DIRECTOR_VALID_KEYS.has(k))) return true;
   const cooldown = Math.max(0, Math.floor(Number(director['余震冷却']) || 0));
+  const interlude = parseDirectorInterludeUntil(director);
+  if (interlude.hasKey && !interlude.valid) return true;
   const hasPendingKey = Object.prototype.hasOwnProperty.call(director, '待引爆');
   if (hasPendingKey && !Array.isArray(director['待引爆'])) return true;
   const queue = Array.isArray(director['待引爆']) ? director['待引爆'] : [];
   if (hasPendingKey && queue.length === 0) return true;
   if (queue.some((lead) => !isValidDirectorLead(lead))) return true;
-  if (queue.length === 0 && cooldown <= 0) return true;
+  if (queue.length === 0 && cooldown <= 0 && !interlude.valid) return true;
   if (isMainEventYielding(stat, current)) return false;
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
   if (curCount === null) return false;
+  if (interlude.valid && curCount >= interlude.until) return true;
   return queue.some((lead) => isDirectorLeadExpired(lead, curCount));
 }
 
-/** 静默清理导演状态中已过期或畸形待引爆引信；队列清空且无冷却时移除导演状态节点。 */
+/** 静默清理导演状态中已过期或畸形待引爆引信与过期间章节点；全部清空时移除导演状态节点。 */
 export function sweepExpiredDirectorLeads(stat, current = {}) {
   const next = draft(stat);
   const board = ensureBoard(next);
@@ -1276,20 +1373,35 @@ export function sweepExpiredDirectorLeads(stat, current = {}) {
     delete board['导演状态'];
     return { stat: next, done: '已清理畸形导演状态节点' };
   }
+  for (const k of Object.keys(director)) {
+    if (!DIRECTOR_VALID_KEYS.has(k)) delete director[k];
+  }
   const eff = effectiveChatCount(current.chat, current.chatCount);
   const curCount = eff !== undefined && eff !== null ? eff : null;
   const pauseExpiry = isMainEventYielding(stat, current);
   const queue = Array.isArray(director['待引爆']) ? director['待引爆'] : [];
   const kept = queue.filter((lead) => isValidDirectorLead(lead) && (pauseExpiry || curCount === null || !isDirectorLeadExpired(lead, curCount)));
   const cooldown = Math.max(0, Math.floor(Number(director['余震冷却']) || 0));
+  const interlude = parseDirectorInterludeUntil(director);
+  const keepInterlude = interlude.valid && (pauseExpiry || curCount === null || curCount < interlude.until);
+
+  if (keepInterlude) {
+    director['间章至消息数'] = interlude.until;
+    for (const lead of kept) {
+      deferLeadPastInterlude(lead, curCount, interlude.until);
+    }
+  } else {
+    delete director['间章至消息数'];
+  }
 
   if (kept.length > 0) {
     director['待引爆'] = kept;
     return { stat: next, done: '已清理过期导演状态引信' };
   }
   delete director['待引爆'];
-  if (cooldown > 0) {
-    director['余震冷却'] = cooldown;
+  if (cooldown > 0 || keepInterlude) {
+    if (cooldown > 0) director['余震冷却'] = cooldown;
+    else delete director['余震冷却'];
   } else {
     delete board['导演状态'];
   }
@@ -1748,7 +1860,7 @@ export function hasAiRemovedClosedEntries(stat, { chat, historyStats, prevStat }
   return findAiRemovedClosedEntries(stat, { chat, historyStats, prevStat }).length > 0;
 }
 
-/** 途径 B 捕获：对比紧邻上一楼层快照，为本轮被 AI 直接移出列表的结案任务补写待阅回执。 */
+/** 途径 B 捕获：对比紧邻上一楼层快照，为本轮被 AI 直接移出列表的结案任务补写待阅回执，并在剧情任务结案时开启间章冷却。 */
 export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, prevStat } = {}) {
   const candidates = findAiRemovedClosedEntries(stat, { chat, historyStats, chatCount, prevStat });
   if (!candidates.length) return { skip: true };
@@ -1768,8 +1880,12 @@ export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, 
       prevFormal: c.prevFormal,
     }))
     .filter(Boolean);
-  if (!appendReceipts(board, records, { chat, chatCount })) return { skip: true };
-  return { stat: next, done: '已捕获结案任务回执' };
+  const eff = effectiveChatCount(chat, chatCount);
+  const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
+  const appended = appendReceipts(board, records, { chat, chatCount });
+  const interludeWritten = applyInterludeCooldown(board, candidates, curCount) > 0;
+  if (!appended && !interludeWritten) return { skip: true };
+  return { stat: next, done: appended ? '已捕获结案任务回执' : '已启动剧情间章冷却' };
 }
 
 /** 将待阅回执中所有未阅项标记为已阅并记录当前有效消息数；无未阅项时返回 { skip: true }。 */

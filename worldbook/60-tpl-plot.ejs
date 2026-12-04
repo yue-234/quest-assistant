@@ -5,6 +5,9 @@ _%>
   当前环境: <%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %><% if (_qbMode === 'relocate') { %>（刚迁入新区域）<% } else if (_qbMode === 'rescan') { %>（已启动地区情报重扫，本轮生成新本地情报前正文不提前展开尚未写入的新任务）<% } %>
   推进规则:
     通用: 正文不打印任务情报板清单、不提前宣称接取；未接取任务不演进（按 `<任务与委托规则>` 输出 `<task_info>` 时不受影响，接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品）；正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话；存在 `<event>` 时原事件的剧情、敌对层级与专属奖励优先，不受任务情报板限制<%- _genHintRule %>
+<% if (_showInterludeNotice) { _%>
+    间章静默: <%- _interludeRule %>
+<% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>
 <% } _%>
@@ -53,7 +56,7 @@ _%>
     隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
 <% if (_dueLead) { _%>
-    异常细节: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」在无关日常细节、战利品<% if (!_dueLead.sameRegion) { %>、来信、跨区传闻<% } %>或环境变化中<%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；本轮在正文中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 追查，不动已发奖励
+    异常细节: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」在无关日常细节、战利品<% if (!_dueLead.sameRegion) { %>、来信、跨区传闻<% } %>或环境变化中<%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；本轮在正文中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 自行决定是否追查（只作环境或旧物的客观异样留白，不安排路人或店主强行上前招揽委托；<user> 明确处于休整或无意深入时只简短带过、不强迫当场接取），不动已发奖励
 <% } _%>
 <% if (_qbHasHookMicro && !_qbHasStoryOrLocalActive) { _%>
     门槛前置告知: <%- _microFairPlayRule %>

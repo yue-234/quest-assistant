@@ -311,3 +311,6 @@ const _validLeadCount = _rawLeads.filter(_isLeadActive).length;
 const _hasPendingLeadsKey = _hasDirector && Object.prototype.hasOwnProperty.call(_director, '待引爆');
 const _hasPendingLeadsArr = _hasPendingLeadsKey && Array.isArray(_director['待引爆']);
 const _hasCooldownKey = _hasDirector && Object.prototype.hasOwnProperty.call(_director, '余震冷却');
+const _rawInterludeUntil = _hasDirector ? Number(_director['间章至消息数']) : NaN;
+const _interludeUntil = Number.isFinite(_rawInterludeUntil) && _rawInterludeUntil > 0 ? Math.floor(_rawInterludeUntil) : 0;
+const _interludeActive = _interludeUntil > 0 && _msgCount < _interludeUntil;

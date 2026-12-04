@@ -1563,8 +1563,10 @@ export function renderQuestNotesPane(
   }
 
   const board = el('div', 'qh-note-board' + (editMode ? ' is-edit-mode' : ''));
+  const useTwoColMasonry = !compact && !editMode;
+  const cols = useTwoColMasonry ? [el('div', 'qh-note-col'), el('div', 'qh-note-col')] : null;
 
-  notes.forEach((note) => {
+  notes.forEach((note, idx) => {
     const noteUid = `${questKey}:${note.key}`;
     const isSelected = selSet.has(noteUid);
     const isUnread = typeof isNoteUnreadFn === 'function' ? Boolean(isNoteUnreadFn(seenSnapshot, questKey, note)) : false;
@@ -1578,6 +1580,7 @@ export function renderQuestNotesPane(
       {
         'data-note-uid': noteUid,
         'data-note-key': note.key,
+        style: `--qh-note-order: ${idx};`,
         role: 'checkbox',
         tabindex: '0',
         'aria-checked': isSelected ? 'true' : 'false',
@@ -1686,8 +1689,16 @@ export function renderQuestNotesPane(
     }
 
     row.append(topBar, detailWrap);
-    board.append(row);
+    if (cols) {
+      cols[idx % 2].append(row);
+    } else {
+      board.append(row);
+    }
   });
+
+  if (cols) {
+    board.append(cols[0], cols[1]);
+  }
 
   pane.append(board);
   return pane;

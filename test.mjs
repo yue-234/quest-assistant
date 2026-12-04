@@ -2016,7 +2016,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）/);
   assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
-  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），任务推进或完结时可借他们留下的动向或线索，按「剧情追加」引出高一级的新任务/);
+  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），仅在设定确实需要延续或 <user> 主动追查幕后牵连时，再借他们留下的动向或线索按「剧情追加」引出高一级的新任务/);
   assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
   assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
   assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
@@ -5844,9 +5844,14 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
   };
   const stepOneCd = sweepClosedQuests(objCleanStat, { chatCount: 25 }).stat;
   assert.equal(stepOneCd['事件']['任务情报板']['导演状态']['余震冷却'], 2);
+  assert.equal(stepOneCd['事件']['任务情报板']['导演状态']['间章至消息数'], 31);
   stepOneCd['任务列表'] = { '主线丁': { 状态: '已完成' }, '主线戊': { 状态: '已完成' } };
   const zeroCd = sweepClosedQuests(stepOneCd, { chatCount: 26 }).stat;
-  assert.equal(zeroCd['事件']['任务情报板']['导演状态'], undefined);
+  assert.deepEqual(zeroCd['事件']['任务情报板']['导演状态'], { 间章至消息数: 31 });
+  assert.equal(hasExpiredDirectorLeads(zeroCd, { chatCount: 30 }), false);
+  assert.equal(hasExpiredDirectorLeads(zeroCd, { chatCount: 31 }), true);
+  const afterInterlude = sweepExpiredDirectorLeads(zeroCd, { chatCount: 31 }).stat;
+  assert.equal(afterInterlude['事件']['任务情报板']['导演状态'], undefined);
 });
 
 test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演与延迟引爆', () => {
@@ -10838,8 +10843,8 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   assert.match(updIdle, /明确应承、谈妥条件，或已在正文中针对板上目标实质投入行动/);
   assert.match(updIdle, /保持未接取、不写入 `\/任务列表`/);
   assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制规则原话，以及未查实的作案定性或未出现的特定证据形态/);
-  assert.match(updIdle, /默认保持未接取（未达上方「接取」条件时不写入 `\/任务列表`）/);
-  assert.match(updIdle, /补全基础字段与 `预期收益`（标题按单个可见表象命名，与摘要都不泄露真相）/);
+  assert.match(updIdle, /默认保持未接取；正文已写入 `\/任务列表` 的新任务保持同 `标题`/);
+  assert.match(updIdle, /补全基础字段与 `预期收益`（标题写单个可见表象，与摘要不泄露真相）/);
   assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
   assert.match(updIdle, /在板待接（仅作原标题对照，未达「接取」条件不写入 `\/任务列表`）: \[剧情\|C\]老磨坊铜轴短缺、\[主线\|C\]东郊浅林酒糟抢运、\[支线\|D\]缓丘草药采集、\[支线\|D\]南边麦田夜巡/);
   assert.doesNotMatch(plotIdle, antiArchaicRe);
@@ -10958,6 +10963,38 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.equal(rows[0].getAttribute('role'), 'checkbox', '整张便签卡应作为大面积 checkbox 勾选区');
     assert.equal(rows[0].getAttribute('tabindex'), '0', '整张便签卡应可键盘聚焦');
     assert.equal(rows[0].getAttribute('aria-checked'), 'false');
+
+    // PC 非编辑双列模式下应按奇偶拆分到两列独立瀑布流容器，并保留 --qh-note-order 以支持窄屏还原顺序
+    const cols = findAll(pane, (n) => n.classList.contains('qh-note-col'));
+    assert.equal(cols.length, 2, 'PC 非编辑双列模式应渲染左右两列瀑布流容器');
+    assert.equal(cols[0].children.length, 1);
+    assert.equal(cols[1].children.length, 1);
+    assert.equal(rows[0].getAttribute('style'), '--qh-note-order: 0;');
+    assert.equal(rows[1].getAttribute('style'), '--qh-note-order: 1;');
+
+    const threeParsed = parseTaskNotesBucket({
+      c1: { 来源: '磨坊', 标签: '有限运力', 状态: '备忘', 内容: '一' },
+      c2: { 来源: '磨坊', 标签: '抢运时限', 状态: '备忘', 内容: '二' },
+      c3: { 来源: '磨坊', 标签: '食宿与路粮', 状态: '备忘', 内容: '三' },
+      c4: { 来源: '车夫', 标签: '车行截路要价', 状态: '备忘', 内容: '四' },
+      c5: { 来源: '车夫', 标签: '余马与涨价缘由', 状态: '备忘', 内容: '五' },
+    }, 'q_m5');
+    const fivePane = renderQuestNotesPane(
+      { id: 'q_m5', notesKey: 'q_m5', notes: threeParsed.notes, noteGroups: threeParsed.groups, noteCounts: threeParsed.counts, noteCount: 5 },
+      { compact: false, editMode: false },
+    );
+    const fiveCols = findAll(fivePane, (n) => n.classList.contains('qh-note-col'));
+    assert.equal(fiveCols.length, 2);
+    assert.deepEqual(
+      fiveCols[0].children.map((n) => n.getAttribute('data-note-key')),
+      ['c1', 'c3', 'c5'],
+      '左列应依次容纳第 1、3、5 条便签，使第 5 条紧贴上方第 3 条',
+    );
+    assert.deepEqual(
+      fiveCols[1].children.map((n) => n.getAttribute('data-note-key')),
+      ['c2', 'c4'],
+      '右列应依次容纳第 2、4 条便签',
+    );
     // 点击便签正文或顶栏任意处均直接触发勾选
     details[0].dispatch('click');
     assert.equal(selectCount, 1, '点击便签正文区域应直接触发整卡勾选');
@@ -12099,7 +12136,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
     assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
-    assert.match(out, /\[真伪查证\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 追问、查证或求助旁人核验/);
+    assert.match(out, /\[真伪查证\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 或同行成员追问、查证或核验/);
   }
   assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
   assert.match(mentionUpd, /以及未查实的作案定性或未出现的特定证据形态/);
@@ -12162,6 +12199,374 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   assert.match(multiPlot, /【契约追索】接取时提供争议条款原文、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
   assert.match(multiPlot, /【防线共建】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
   assert.match(multiPlot, /\[派系制衡\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
-  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不替 <user> 当场点破，后续由 <user> 自行核对、追问或求助旁人查验/);
+  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不替 <user> 当场点破，后续由 <user> 或同行成员核对、追问或查验/);
   assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底/);
+});
+
+test('间章静默冷却前后端联动、防无限串联、休整保护与小队协作规则回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const antiArchaicRe = /严禁|务必|切勿|专案队长|不限制队友|允许队友|硬拖|结清|见好就收|顺手帮手|跨国专案|拦路兜售|兜售|接活|闲逛|凑上前|套高|囤积|轻描淡写|向上嵌套|依各自|确需|未了痕迹/;
+
+  // 1) 途径 A（sweepClosedQuests）与途径 B（captureAiRemovedReceipts）在剧情任务结案时写入间章；本地主线/支线不写入；同轮多结案取 max 不叠加
+  assert.equal(DATA.questBoard.interludeMessages, 6);
+  const sweepMixStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: {
+      古矿暗流: { 状态: '已完成' },
+      酒馆纠纷: { 状态: '已完成' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'q_s1', 类别: '剧情任务', 等级: 'B', 标题: '古矿暗流', 真相: '【悬疑反转】旧矿脉异变｜后续引信：矿道深处仍有渗液', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+          { id: 'q_l1', 类别: '本地主线', 等级: 'C', 标题: '酒馆纠纷', 真相: '【契约追索】账册纠葛', 预期收益: ['1', '2', '3'] },
+        ],
+      },
+    },
+  };
+  const sweptA = sweepClosedQuests(sweepMixStat, { chatCount: 10 }).stat;
+  const dirA = sweptA['事件']['任务情报板']['导演状态'];
+  assert.equal(dirA['间章至消息数'], 16, '剧情任务结案应写入 chatCount + 6 的间章冷却');
+  assert.equal(dirA['待引爆'][0]['触发后消息数'], '16', '同轮留种待引爆的触发阈值不得早于间章结束');
+
+  // 仅本地主线结案不开启间章
+  const localOnlySwept = sweepClosedQuests({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: { 酒馆纠纷: { 状态: '已完成' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [{ id: 'q_l1', 类别: '本地主线', 等级: 'C', 标题: '酒馆纠纷', 真相: '【契约追索】账册纠葛', 预期收益: ['1', '2', '3'] }],
+      },
+    },
+  }, { chatCount: 10 }).stat;
+  assert.equal(localOnlySwept['事件']['任务情报板']['导演状态'], undefined);
+
+  // 途径 B：AI 直接将剧情任务从板上移出并标已完成，captureAiRemovedReceipts 同步开启间章并顺延未过期的已有待引爆（不复活已过期引信）
+  const prevStoryBoard = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: { 失落的星盘: { 状态: '进行中', 进展: '接近塔顶' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [{ id: 'q_s2', 类别: '剧情任务', 等级: 'B', 标题: '失落的星盘', 方式: '调查', 预期收益: ['史诗星盘 ×1', '2', '3', '4', '5', '6'] }],
+      },
+    },
+  };
+  const curAiRemoved = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: { 失落的星盘: { 状态: '已完成', 进展: '已交还星盘' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: {
+          待引爆: [
+            { 标题: '未过期旧引信', 类型: '因果后续', 引信: '码头船票', 触发后消息数: '21', 过期消息数: '25' },
+            { 标题: '已过期旧引信', 类型: '因果后续', 引信: '陈旧纸条', 触发后消息数: '5', 过期消息数: '15' },
+          ],
+        },
+        列表: [],
+      },
+    },
+  };
+  const capRes = captureAiRemovedReceipts(curAiRemoved, { prevStat: prevStoryBoard, chatCount: 20 });
+  assert.ok(capRes && capRes.stat);
+  assert.equal(capRes.stat['事件']['任务情报板']['导演状态']?.['间章至消息数'], 26);
+  assert.equal(capRes.stat['事件']['任务情报板']['导演状态']?.['待引爆']?.[0]?.['触发后消息数'], '26', '途径 B 开启间章时必须顺延未过期旧引信');
+  assert.equal(capRes.stat['事件']['任务情报板']['导演状态']?.['待引爆']?.[0]?.['过期消息数'], '34');
+  assert.equal(capRes.stat['事件']['任务情报板']['导演状态']?.['待引爆']?.[1]?.['过期消息数'], '15', '途径 B 不得复活已过期引信');
+
+  // maintainQuestBoard 同轮并发途径 B（AI 移出剧情任务）与途径 A（清扫另一条完结任务）及 sweepExpiredDirectorLeads 顺延存活引信
+  const concurrentPrev = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: {
+      AI已移出剧情: { 状态: '进行中' },
+      残留本地主线: { 状态: '进行中' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'q_b', 类别: '剧情任务', 等级: 'B', 标题: 'AI已移出剧情', 方式: '调查', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+          { id: 'q_a', 类别: '本地主线', 等级: 'C', 标题: '残留本地主线', 方式: '委托', 预期收益: ['1', '2', '3'] },
+        ],
+      },
+    },
+  };
+  const concurrentCur = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: {
+      AI已移出剧情: { 状态: '已完成' },
+      残留本地主线: { 状态: '已完成' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: {
+          余震冷却: 1,
+          待引爆: [{ 标题: '更早旧案', 类型: '因果后续', 引信: '残缺账本', 触发后消息数: '14', 过期消息数: '18' }],
+        },
+        列表: [
+          { id: 'q_a', 类别: '本地主线', 等级: 'C', 标题: '残留本地主线', 方式: '委托', 预期收益: ['1', '2', '3'] },
+        ],
+      },
+    },
+  };
+  const maintRes = maintainQuestBoard(concurrentCur, { historyStats: [concurrentPrev], chatCount: 12 });
+  assert.ok(maintRes && maintRes.stat);
+  const maintDir = maintRes.stat['事件']['任务情报板']['导演状态'];
+  assert.equal(maintDir?.['间章至消息数'], 18);
+  assert.equal(maintDir?.['余震冷却'], 0, '残留本地主线同时应正常降完最后 1 次余震冷却');
+  assert.equal(maintDir?.['待引爆']?.[0]?.['触发后消息数'], '18');
+  assert.equal(maintDir?.['待引爆']?.[0]?.['过期消息数'], '26');
+  assert.equal(maintRes.stat['事件']['任务情报板']['待阅回执']?.length, 2, '途径 B 与途径 A 同轮并发应合并捕获 2 条待阅回执');
+
+  // sweepExpiredDirectorLeads 在 keepInterlude 时顺延存活旧引信并清理已过期引信
+  const sweepDeferStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: {
+          间章至消息数: 22,
+          待引爆: [
+            { 标题: '仍存活旧引信', 类型: '因果后续', 引信: '铜钥匙', 触发后消息数: '15', 过期消息数: '20' },
+            { 标题: '过期废引信', 类型: '因果后续', 引信: '旧灰烬', 触发后消息数: '5', 过期消息数: '10' },
+          ],
+        },
+        列表: [],
+      },
+    },
+  };
+  const sweepDeferRes = sweepExpiredDirectorLeads(sweepDeferStat, { chatCount: 16 }).stat['事件']['任务情报板']['导演状态'];
+  assert.equal(sweepDeferRes['待引爆'].length, 1);
+  assert.equal(sweepDeferRes['待引爆'][0]['触发后消息数'], '22');
+  assert.equal(sweepDeferRes['待引爆'][0]['过期消息数'], '30');
+
+  // 2) hasExpiredDirectorLeads / sweepExpiredDirectorLeads 间章存活与到期清理、畸形自愈与主线暂缓
+  const interludeOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: { 间章至消息数: 16 },
+        列表: [],
+      },
+    },
+  };
+  assert.equal(hasExpiredDirectorLeads(interludeOnlyStat, { chatCount: 15 }), false);
+  assert.equal(hasExpiredDirectorLeads(interludeOnlyStat, { chatCount: 16 }), true);
+  assert.equal(sweepExpiredDirectorLeads(interludeOnlyStat, { chatCount: 16 }).stat['事件']['任务情报板']['导演状态'], undefined);
+
+  // 主线事件进行中暂缓过期清理（与无主线事件同参数对照）
+  const mainEvInterludeStat = {
+    ...interludeOnlyStat,
+    事件: { ...interludeOnlyStat.事件, 开启: true, 结束: false },
+  };
+  assert.equal(hasExpiredDirectorLeads(mainEvInterludeStat, { chatCount: 20 }), false);
+  assert.equal(hasExpiredDirectorLeads(interludeOnlyStat, { chatCount: 20 }), true);
+
+  // 字符串形式旧存档与畸形间章值（'', '0', 'invalid'）自愈清理，以及旧队列引信随间章顺延
+  const strInterludeStat = {
+    ...interludeOnlyStat,
+    事件: {
+      任务情报板: {
+        ...interludeOnlyStat.事件.任务情报板,
+        导演状态: { 间章至消息数: '16' },
+      },
+    },
+  };
+  assert.equal(hasExpiredDirectorLeads(strInterludeStat, { chatCount: 15 }), false);
+  assert.equal(hasExpiredDirectorLeads(strInterludeStat, { chatCount: 16 }), true);
+
+  for (const badVal of ['invalid', '', '0']) {
+    const badInterludeStat = {
+      ...interludeOnlyStat,
+      事件: {
+        任务情报板: {
+          ...interludeOnlyStat.事件.任务情报板,
+          导演状态: { 间章至消息数: badVal },
+        },
+      },
+    };
+    assert.equal(hasExpiredDirectorLeads(badInterludeStat, { chatCount: 10 }), true);
+    assert.equal(sweepExpiredDirectorLeads(badInterludeStat, { chatCount: 10 }).stat['事件']['任务情报板']['导演状态'], undefined);
+  }
+
+  // 既有队列引信在遇到新剧情结案延长间章时同样顺延触发与过期阈值，避免在间章期被憋过期
+  const queuedLeadStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: { 残余线头: { 状态: '已完成' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        导演状态: {
+          待引爆: [{ 标题: '旧案遗留', 类型: '因果后续', 引信: '码头货单', 触发后消息数: '12', 过期消息数: '15' }],
+        },
+        列表: [{ id: 'q_s3', 类别: '剧情任务', 等级: 'B', 标题: '残余线头', 真相: '【拼图寻踪】收尾', 预期收益: ['1', '2', '3', '4', '5', '6'] }],
+      },
+    },
+  };
+  const queuedSwept = sweepClosedQuests(queuedLeadStat, { chatCount: 10 }).stat;
+  assert.equal(queuedSwept['事件']['任务情报板']['导演状态']['间章至消息数'], 16);
+  assert.equal(queuedSwept['事件']['任务情报板']['导演状态']['待引爆'][0]['触发后消息数'], '16');
+  assert.equal(queuedSwept['事件']['任务情报板']['导演状态']['待引爆'][0]['过期消息数'], '24');
+
+  // 3) EJS 间章硬门控：在板未接取 < 4 时抑制 refill 与待引爆、解锁旅途见闻、注入 间章静默，且重扫/跨城穿透
+  const interludeBoardStat = {
+    世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-4月-12日-14:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        导演状态: {
+          间章至消息数: 16,
+          待引爆: [{ 标题: '古矿暗流', 类型: '因果后续', 引信: '矿道渗液', 触发后消息数: '12', 过期消息数: '24' }],
+        },
+        列表: [
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '南坡修堤', 方式: '委托', 摘要: '修补防洪堤', 预期收益: ['1', '2', '3'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '清理路障', 方式: '委托', 摘要: '搬开碎石', 预期收益: ['1', '2'] },
+        ],
+        余波: { 风车镇: ['[绿]【晴空万里】天气平稳。', '[黄]【商队观望】北路关税未定。', '[绿]【集市如常】粮食供应充足。'] },
+      },
+    },
+  };
+  const chatInInterlude = Array.from({ length: 13 }, (_, idx) => ({ is_user: idx % 2 === 0, is_system: false, mes: '喝杯咖啡休息一下' }));
+  const intPlot = renderEjs(interludeBoardStat, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
+  const intUpd = renderEjs(interludeBoardStat, { chat: chatInInterlude, lastUserMessageId: 12, source: updTpl });
+  const intAll = renderEjs(interludeBoardStat, { chat: chatInInterlude, lastUserMessageId: 12, source: ejsSource });
+
+  for (const out of [intPlot, intAll]) {
+    assert.match(out, /间章静默: 刚结束大型剧情，当前处于短暂间章期：外部无人主动传话、送信或上门提出新委托；<user> 主动追问或查看告示时照常回应，否则只通过旁人只言片语、缺席者或环境遗留痕迹微弱透出暗流，由 <user> 自行决定何时介入/);
+    assert.doesNotMatch(out, /异常细节:/, '间章期内不得引爆异常细节');
+    assert.doesNotMatch(out, antiArchaicRe);
+  }
+  assert.doesNotMatch(intUpd, /补足空缺|因果引爆:|生成规格/, '间章期内 update 应静默屏蔽 refill 与因果引爆');
+  assert.match(intUpd, /当前处于间章期：只记录已接任务或 <user> 主动追问的后续，不主动新增无关新委托/, '间章期内 update 剧情追加应带有间章边界约束');
+  assert.match(intUpd, /旅途见闻:/, '间章期屏蔽 refill 后应为旅途见闻释放记录窗口');
+  assert.doesNotMatch(intUpd, antiArchaicRe);
+
+  // 含 is_system 系统消息时，前后端计数统一只计非系统消息（15 条非系统 + 2 条系统 = 总长 17，但 _msgCount 与 effectiveChatCount 均为 15 < 16）
+  const sysChat = [
+    { is_system: true, mes: '系统初始化' },
+    ...Array.from({ length: 15 }, (_, idx) => ({ is_user: idx % 2 === 0, is_system: false, mes: '日常对话' })),
+    { is_system: true, mes: '系统提示' },
+  ];
+  assert.equal(hasExpiredDirectorLeads(interludeOnlyStat, { chat: sysChat }), false);
+  const sysPlot = renderEjs(interludeBoardStat, { chat: sysChat, lastUserMessageId: 15, source: plotTpl });
+  assert.match(sysPlot, /间章静默:/, '含 2 条系统消息且非系统仅 15 条时，世界书与前端必须一致保持间章');
+
+  // 主动重扫（rescan）与跨城迁移（relocate）穿透间章（双测 updTpl 与 plotTpl/ejsSource 确认间章静默与间章限制同步让位）
+  const rescanStat = {
+    ...interludeBoardStat,
+    事件: {
+      任务情报板: {
+        ...interludeBoardStat.事件.任务情报板,
+        待重扫: { 消息数: '13' },
+      },
+    },
+  };
+  const rescanInInterlude = renderEjs(rescanStat, { chat: chatInInterlude, lastUserMessageId: 12, source: updTpl });
+  const rescanPlotInInterlude = renderEjs(rescanStat, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
+  const rescanAllInInterlude = renderEjs(rescanStat, { chat: chatInInterlude, lastUserMessageId: 12, source: ejsSource });
+  assert.match(rescanInInterlude, /启动地区情报重扫/, '玩家主动重扫必须穿透间章');
+  assert.doesNotMatch(rescanInInterlude, /当前处于间章期：只记录已接任务/, 'rescan 穿透轮剧情追加不得注入间章限制');
+  assert.doesNotMatch(rescanPlotInInterlude, /间章静默:/, 'rescan 穿透轮 plotTpl 不得注入间章静默');
+  assert.doesNotMatch(rescanAllInInterlude, /间章静默:|当前处于间章期：只记录已接任务/, 'rescan 穿透轮 all 模式不得注入间章提示');
+
+  const relocateStat = {
+    ...interludeBoardStat,
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-4月-12日-18:00' },
+  };
+  const relocateInInterlude = renderEjs(relocateStat, { chat: chatInInterlude, lastUserMessageId: 12, source: updTpl });
+  const relocatePlotInInterlude = renderEjs(relocateStat, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
+  assert.match(relocateInInterlude, /已跨区域迁入「暮林城」/, '跨城迁移必须穿透间章');
+  assert.doesNotMatch(relocateInInterlude, /当前处于间章期：只记录已接任务/, 'relocate 穿透轮剧情追加不得注入间章限制');
+  assert.doesNotMatch(relocatePlotInInterlude, /间章静默:/, 'relocate 穿透轮 plotTpl 不得注入间章静默');
+
+  // 间章期新接本地主线：既定联络照常推进，但外部不主动提出无关新委托；新接剧情任务：隐藏 间章静默 提示
+  const localAcceptedInInterlude = renderEjs({
+    ...interludeBoardStat,
+    任务列表: { 南坡修堤: { 状态: '进行中', 进展: '[4月-12日] 前往南坡勘查' } },
+  }, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
+  assert.match(localAcceptedInInterlude, /间章静默: 刚结束大型剧情，当前处于短暂间章期：已接取任务的既定联络照常推进，但外部不主动传话、送信或上门提出无关新委托/);
+  assert.match(localAcceptedInInterlude, /波折节拍:/, '间章内新接本地主线必须正常激活推进规则');
+  assert.doesNotMatch(localAcceptedInInterlude, antiArchaicRe);
+
+  const storyAcceptedInInterlude = renderEjs({
+    ...interludeBoardStat,
+    任务列表: { 失落的星盘: { 状态: '进行中', 进展: '[4月-12日] 已启程' } },
+    事件: {
+      任务情报板: {
+        ...interludeBoardStat.事件.任务情报板,
+        列表: [
+          ...interludeBoardStat.事件.任务情报板.列表,
+          { id: 'q_s9', 类别: '剧情任务', 等级: 'B', 标题: '失落的星盘', 方式: '调查', 真相: '【拼图寻踪】旧观测塔残卷。', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+        ],
+      },
+    },
+  }, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
+  assert.doesNotMatch(storyAcceptedInInterlude, /间章静默:/, '已主动接取新剧情任务时不得再输出间章静默提示');
+
+  // 间章过期（chat length = 17 >= 16）：恢复 refill 与顺延的因果引爆，且因同轮存在引爆而静音 refill 新委托传闻（与无引爆 refill 对照）
+  const chatAfterInterlude = Array.from({ length: 17 }, (_, idx) => ({ is_user: idx % 2 === 0, is_system: false, mes: '继续走走' }));
+  const afterAll = renderEjs(interludeBoardStat, { chat: chatAfterInterlude, lastUserMessageId: 16, source: ejsSource });
+  const afterRefillNoLead = renderEjs({
+    ...interludeBoardStat,
+    事件: {
+      任务情报板: {
+        ...interludeBoardStat.事件.任务情报板,
+        导演状态: { 间章至消息数: 16 },
+      },
+    },
+  }, { chat: chatAfterInterlude, lastUserMessageId: 16, source: ejsSource });
+  assert.match(afterRefillNoLead, /需要铺垫新委托传闻时/, '无因果引爆的出间章 refill 应正常带出传闻提示');
+  assert.doesNotMatch(afterAll, /间章静默:/);
+  assert.match(afterAll, /补足空缺/, '出间章后应恢复补足空缺');
+  assert.doesNotMatch(afterAll, /需要铺垫新委托传闻时/, '同轮已有因果引爆时应静音 refill 的新委托传闻');
+  assert.match(afterAll, /因果引爆:[\s\S]*不安排路人或店主强行上前招揽委托[\s\S]*本条二段追查彻底完结后不再继续留种或向上串联/);
+
+  // 4) 活跃剧情轮验证小队协作、防拖延收束、及时兑现与休整保护文案
+  const activeStoryStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: { 焦黑的封蜡麦车: { 状态: '进行中', 进展: '[4月-12日] 刚接下护送任务' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'q_st1', 类别: '剧情任务', 等级: 'C', 标题: '焦黑的封蜡麦车', 方式: '委托', 真相: '【护送破局】车箱藏火油。', 预期收益: ['护身饰品 ×1', '素材 ×2', '草药包 ×1', '1500Z 帝冕币', '通行凭证 ×1', '商会人情 ×1'] },
+        ],
+      },
+    },
+  };
+  const activePlot = renderEjs(activeStoryStat, { source: plotTpl });
+  assert.match(activePlot, /不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与所属团队成员（如领队、副官、斥候、文书等）按各自职级、性格与专长自主决策、分派、交涉、查证或善后/);
+  assert.match(activePlot, /不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工/);
+  assert.match(activePlot, /或由同行伙伴分担处理/);
+  assert.match(activePlot, /不在已解决的现场反复制造新变故或新中间人拖延流程/);
+  assert.match(activePlot, /不把局部委托或顺手协助一路拔高成跨国大案；<user> 主动停止追查、表示告一段落或转入休整时，就在该阶段直接收束，不无限向上串联/);
+  assert.doesNotMatch(activePlot, antiArchaicRe);
+
+  // 5) 挂载 [择时取舍] 微词条时验证团队分工与具体细节降维提示，且 0 接取态不额外增加字符
+  const microChoiceStat = JSON.parse(JSON.stringify(activeStoryStat));
+  microChoiceStat.事件.任务情报板.列表[0].真相 = '【护送破局】[择时取舍] 两路时间窗存在冲突。';
+  const microChoicePlot = renderEjs(microChoiceStat, { source: plotTpl });
+  assert.match(microChoicePlot, /按职责分工处理，不要求全由 <user> 亲自承担/);
+  assert.match(microChoicePlot, /只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人/);
+  assert.doesNotMatch(microChoicePlot, antiArchaicRe);
 });

@@ -5000,12 +5000,19 @@ button.qh-qbadge--notes.is-clickable:active {
   color: var(--qh-ink-muted);
 }
 
-/* 便签小纸条墙（彩色便利贴：常驻完整展示，PC 双列、手机单列，整卡可点勾选） */
+/* 便签小纸条墙（彩色便利贴：常驻完整展示，PC 双列瀑布流、手机单列，整卡可点勾选） */
 .qh-note-board {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   align-items: start;
+  min-width: 0;
+}
+
+.qh-note-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -5015,10 +5022,28 @@ button.qh-qbadge--notes.is-clickable:active {
   gap: 7px;
 }
 
+.qh-notes-pane.is-compact .qh-note-col,
+.qh-note-board.is-edit-mode .qh-note-col {
+  display: contents;
+}
+
+.qh-notes-pane.is-compact .qh-note-row,
+.qh-note-board.is-edit-mode .qh-note-row {
+  order: var(--qh-note-order, 0);
+}
+
 @media (max-width: 768px) {
   .qh-note-board {
     grid-template-columns: minmax(0, 1fr);
     gap: 7px;
+  }
+
+  .qh-note-col {
+    display: contents;
+  }
+
+  .qh-note-row {
+    order: var(--qh-note-order, 0);
   }
 }
 
