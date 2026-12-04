@@ -5440,12 +5440,16 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   assert.equal(outdatedCompatBtn.hidden, false);
   assert.equal(outdatedCompatBtn.textContent, '切回 v3.1.0');
   // 6e) 设置页版本卡瘦身回归：完全最新时隐藏重复 compat 行、折叠手动切版/import、检查更新走 toast 不弹绿框、同线补丁仅渲染唯一按钮
+  const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const scriptVerParts = String(SCRIPT_VERSION).match(/^v?(\d+)\.(\d+)\.(\d+)/);
+  const nextPatchTag = scriptVerParts ? `v${scriptVerParts[1]}.${scriptVerParts[2]}.${Number(scriptVerParts[3]) + 1}` : 'v99.0.1';
+  const nextMinorTag = scriptVerParts ? `v${scriptVerParts[1]}.${Number(scriptVerParts[2]) + 1}.0` : 'v99.1.0';
   const envPanelMatched = makeRuntimeEnv({
     realPanel: true,
-    remoteTagsResp: [{ name: 'v3.2.0' }, { name: 'v3.1.0' }],
+    remoteTagsResp: [{ name: SCRIPT_VERSION }, { name: 'v3.1.0' }],
     worldbooks: [
-      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
-      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+      { name: `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role update\n<任务情报板变量更新协议>` },
     ],
   });
   vm.runInNewContext(builtDistCode, envPanelMatched.ctx);
@@ -5469,7 +5473,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-check').disabled, false, '检查更新完成后必须解除按钮禁用态');
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '手动检查更新成功应走 toast 而非占行绿框');
-  assert.match(matchedDoc.querySelector('.qh-toast').textContent, /已是最新版.*v3\.2\.0/);
+  assert.match(matchedDoc.querySelector('.qh-toast').textContent, new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`));
   // 验证展开高级面板后在相同渲染生命周期内保持展开（el({ hidden: false }) 不得写入 hidden="false"）
   matchedDoc.querySelector('.qh-setting-ver-adv-toggle').click();
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-adv-body').hidden, true);
@@ -5480,10 +5484,10 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
 
   const envPanelPatch = makeRuntimeEnv({
     realPanel: true,
-    remoteTagsResp: [{ name: 'v3.2.1' }, { name: 'v3.2.0' }],
+    remoteTagsResp: [{ name: nextPatchTag }, { name: SCRIPT_VERSION }],
     worldbooks: [
-      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
-      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+      { name: `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role update\n<任务情报板变量更新协议>` },
     ],
   });
   vm.runInNewContext(builtDistCode, envPanelPatch.ctx);
@@ -5493,7 +5497,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   const patchCompatBtn = patchDoc.querySelector('.qh-setting-wb-compat-btn');
   const patchSettingsTab = patchDoc.querySelector('[data-tab="settings"]');
   assert.equal(patchCompatBtn.hidden, false, '存在同线补丁时应展示唯一一键升级按钮');
-  assert.equal(patchCompatBtn.textContent, '一键更新至 v3.2.1');
+  assert.equal(patchCompatBtn.textContent, `一键更新至 ${nextPatchTag}`);
   assert.equal(patchSettingsTab.classList.contains('has-update'), true, '存在同线补丁时设置页签应亮起红点');
 
   // 即使所有远端标签接口完全不可达，只要世界书版本高于当前脚本（script_outdated），仍应给出本地可点击的目标切版按钮
@@ -5501,8 +5505,8 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     realPanel: true,
     fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
     worldbooks: [
-      { name: '[mvu_plot]任务助手-剧情引导v3.3.0', enabled: true, content: '// @version v3.3.0\n// @role plot\n/事件/任务情报板' },
-      { name: '[mvu_plot]任务助手-变量更新v3.3.0', enabled: true, content: '// @version v3.3.0\n// @role update\n<任务情报板变量更新协议>' },
+      { name: `[mvu_plot]任务助手-剧情引导${nextMinorTag}`, enabled: true, content: `// @version ${nextMinorTag}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${nextMinorTag}`, enabled: true, content: `// @version ${nextMinorTag}\n// @role update\n<任务情报板变量更新协议>` },
     ],
   });
   vm.runInNewContext(builtDistCode, envPanelOfflineOutdated.ctx);
@@ -5510,9 +5514,9 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await new Promise((r) => setTimeout(r, 40));
   const offOutDoc = envPanelOfflineOutdated.createdNodes.get('quest-helper-studio').contentWindow.document;
   const offCompatBtn = offOutDoc.querySelector('.qh-setting-wb-compat-btn');
-  assert.match(offOutDoc.querySelector('.qh-setting-wb-compat').textContent, /需要 v3\.3\.0 配套脚本/);
+  assert.match(offOutDoc.querySelector('.qh-setting-wb-compat').textContent, new RegExp(`需要 ${escRe(nextMinorTag)} 配套脚本`));
   assert.equal(offCompatBtn.hidden, false, '离线或远端标签全挂时，script_outdated 仍应基于世界书版本提供切换按钮');
-  assert.equal(offCompatBtn.textContent, '切至 v3.3.0');
+  assert.equal(offCompatBtn.textContent, `切至 ${nextMinorTag}`);
 
   // 断网检查失败弹出 transientCheck 红框后，网络恢复再次检查成功应清除残留红框并走 toast
   let recoverOnline = false;
@@ -5520,13 +5524,13 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     realPanel: true,
     fetchHandler: async (url) => {
       if (recoverOnline && url.includes('api.github.com/repos/')) {
-        return { ok: true, status: 200, json: async () => [{ name: 'v3.2.0' }] };
+        return { ok: true, status: 200, json: async () => [{ name: SCRIPT_VERSION }] };
       }
       return { ok: false, status: 503, text: async () => '' };
     },
     worldbooks: [
-      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
-      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+      { name: `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role update\n<任务情报板变量更新协议>` },
     ],
   });
   vm.runInNewContext(builtDistCode, envPanelRecover.ctx);
@@ -5542,7 +5546,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(recDoc.querySelector('.qh-setting-ver-check').disabled, false, '恢复检查完成后按钮必须解除禁用');
   assert.equal(recDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '网络恢复重新检查成功后应自动清除过期错误框');
-  assert.match(recDoc.querySelector('.qh-toast').textContent, /已是最新版.*v3\.2\.0/);
+  assert.match(recDoc.querySelector('.qh-toast').textContent, new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`));
 
   // 6f) 断网重查不丢旧缓存按钮、dev 隔离 overrideRef、固定写库清 SCRIPT_REF_KEY 及端到端按钮联动
   let cachedCheckOnline = true;
@@ -5550,7 +5554,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     realPanel: true,
     fetchHandler: async (url) => {
       if (cachedCheckOnline && url.includes('api.github.com/repos/')) {
-        return { ok: true, status: 200, json: async () => [{ name: 'v3.2.0' }, { name: 'v3.1.0' }] };
+        return { ok: true, status: 200, json: async () => [{ name: SCRIPT_VERSION }, { name: 'v3.1.0' }] };
       }
       return { ok: false, status: 503, text: async () => '' };
     },
@@ -5569,7 +5573,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').hidden, false, '断网重查失败时不得清空既有 ui.remoteTags 导致已知切回按钮消失');
   assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').textContent, '切回 v3.1.0');
-  assert.match(cacheDoc.querySelector('.qh-setting-wb-ver').textContent, /（最新：v3\.2\.0）/, '保留缓存 tags 时世界书最新版本号提示亦不得丢失');
+  assert.match(cacheDoc.querySelector('.qh-setting-wb-ver').textContent, new RegExp(`（最新：${escRe(WORLDBOOK_VERSION)}）`), '保留缓存 tags 时世界书最新版本号提示亦不得丢失');
 
   // dev 测试通道加载器不得误读正式版 localStorage 中的 quest_helper_script_ref_v1
   const envDevChannel = makeRuntimeEnv({
