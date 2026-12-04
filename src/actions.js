@@ -633,6 +633,33 @@ function writeRescanGenPrefs(board, rawPrefs) {
   return { ok: true };
 }
 
+function hasMalformedGenPrefs(stat) {
+  const board = boardNode(stat);
+  if (!Object.prototype.hasOwnProperty.call(board, '生成偏好')) return false;
+  const raw = board['生成偏好'];
+  return !raw || typeof raw !== 'object' || Array.isArray(raw);
+}
+
+function repairMalformedGenPrefs(stat, { prevStat, chat, historyStats } = {}) {
+  if (!hasMalformedGenPrefs(stat)) return { stat, changed: false };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const prev = prevStat || findImmediatePrevStat(stat, { chat, historyStats });
+  const prevRaw = prev ? boardNode(prev)['生成偏好'] : null;
+  if (prevRaw && typeof prevRaw === 'object' && !Array.isArray(prevRaw)) {
+    const prevNorm = normalizeQuestGenPrefs(prevRaw);
+    if (!isDefaultQuestGenPrefs(prevNorm) && validateQuestGenPrefs(prevNorm).ok) {
+      const serialized = serializeQuestGenPrefs(prevNorm);
+      if (serialized) {
+        board['生成偏好'] = serialized;
+        return { stat: next, changed: true };
+      }
+    }
+  }
+  delete board['生成偏好'];
+  return { stat: next, changed: true };
+}
+
 function shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs = false } = {}) {
   if (!seedGenPrefs || !defaultGenPrefs) return false;
   const board = boardNode(stat);
@@ -2790,6 +2817,7 @@ export function hasPendingMaintenance(
   if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
   if (hasExpiredDirectorLeads(stat, { chatCount, chat, eventHooks })) return true;
   if (hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant })) return true;
+  if (hasMalformedGenPrefs(stat)) return true;
   if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
   return false;
 }
@@ -2867,6 +2895,13 @@ export function maintainQuestBoard(
   if (hasExpiredReceipts(cur, { chat, chatCount, lastIsAssistant })) {
     cur = sweepExpiredReceipts(cur, { chat, chatCount, lastIsAssistant }).stat;
     changed = true;
+  }
+  if (hasMalformedGenPrefs(cur)) {
+    const repairRes = repairMalformedGenPrefs(cur, { prevStat: resolvedPrevStat, chat, historyStats });
+    if (repairRes && repairRes.changed) {
+      cur = repairRes.stat;
+      changed = true;
+    }
   }
   if (shouldSeedBoardGenPrefs(cur, { defaultGenPrefs, seedGenPrefs })) {
     const seedRes = setQuestGenPrefs(cur, defaultGenPrefs);

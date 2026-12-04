@@ -51,44 +51,55 @@ export function cleanRewardDisplayText(raw) {
     .trim() || text;
 }
 
+const TIER_LADDER = [
+  { tier: 'common', label: '普通' },
+  { tier: 'uncommon', label: '优良' },
+  { tier: 'rare', label: '稀有' },
+  { tier: 'epic', label: '史诗' },
+  { tier: 'legendary', label: '传说' },
+  { tier: 'mythic', label: '神话' },
+];
+const RANK_BASE_IDX = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+
+function tierAtOffset(baseIdx, offset) {
+  const idx = Math.max(0, Math.min(TIER_LADDER.length - 1, baseIdx + offset));
+  return TIER_LADDER[idx];
+}
+
 function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
   const r = String(rank ?? '').trim().toUpperCase();
   const cat = String(category ?? '').trim();
   const s = Number(slot);
   const tot = Number(totalSlots) || 0;
-  let band = 'mid';
-  if (cat === '剧情任务') {
-    band = tot >= 8
-      ? (s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base'))
-      : (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'));
-  } else if (cat === '本地主线') {
-    band = tot >= 5
-      ? (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'))
-      : (s === 1 ? 'core' : (s === 2 ? 'mid' : 'base'));
-  } else if (cat === '支线任务') {
+  if (cat === '支线任务') {
     const effRank = (r === 'S' || r === 'A') ? 'B' : r;
     if (effRank === 'B') return s <= 1 ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
     if (effRank === 'C') return s <= 1 ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
     return { tier: 'common', label: '普通' };
   }
-  if (band === 'base') {
-    if (r === 'S' || r === 'A') return { tier: 'uncommon', label: '优良' };
-    return { tier: 'common', label: '普通' };
+  const baseIdx = Object.prototype.hasOwnProperty.call(RANK_BASE_IDX, r) ? RANK_BASE_IDX[r] : 0;
+  let band = 'mid';
+  if (cat === '剧情任务') {
+    band = tot >= 8
+      ? (s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base'))
+      : (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'));
+    // 剧情任务三阶梯：核心 +1 档（C~S 级，最高神话）、中坚 +0（原等级）、基础 -1 档（最低普通）
+    if (band === 'core') {
+      const allowShift = r === 'S' || r === 'A' || r === 'B' || r === 'C';
+      return tierAtOffset(baseIdx, allowShift ? 1 : 0);
+    }
+    if (band === 'mid') return tierAtOffset(baseIdx, 0);
+    return tierAtOffset(baseIdx, -1);
   }
-  if (band === 'core') {
-    // C~S 级剧情任务核心层允许 +1 档（C→稀有、B→史诗、A→传说、S→神话），D 级、本地主线与支线按任务原等级封顶
-    const allowShift = cat === '剧情任务' && (r === 'S' || r === 'A' || r === 'B' || r === 'C');
-    if (r === 'S') return allowShift ? { tier: 'mythic', label: '神话' } : { tier: 'legendary', label: '传说' };
-    if (r === 'A') return allowShift ? { tier: 'legendary', label: '传说' } : { tier: 'epic', label: '史诗' };
-    if (r === 'B') return allowShift ? { tier: 'epic', label: '史诗' } : { tier: 'rare', label: '稀有' };
-    if (r === 'C') return allowShift ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
-    return allowShift ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
+  if (cat === '本地主线') {
+    band = tot >= 5
+      ? (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'))
+      : (s === 1 ? 'core' : (s === 2 ? 'mid' : 'base'));
   }
-  // mid：中坚栏比任务自身低 1 档，防止开局或全栏通胀
-  if (r === 'S') return { tier: 'epic', label: '史诗' };
-  if (r === 'A') return { tier: 'rare', label: '稀有' };
-  if (r === 'B') return { tier: 'uncommon', label: '优良' };
-  return { tier: 'common', label: '普通' };
+  // 本地主线三阶梯：核心 +0（原等级）、中坚 -1 档、基础 -2 档（均最低普通）
+  if (band === 'core') return tierAtOffset(baseIdx, 0);
+  if (band === 'mid') return tierAtOffset(baseIdx, -1);
+  return tierAtOffset(baseIdx, -2);
 }
 
 /**

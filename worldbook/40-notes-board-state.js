@@ -595,7 +595,7 @@ const _existingPreservedKeys = _hasQb
     ]
   : [];
 const _preservedKeysText = _existingPreservedKeys.length
-  ? `保留已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}，其余未触发控制键不预先创建空字段`
+  ? `已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段`
   : '未触发的控制键不预先创建空字段';
 const _qbMode = _qbRescanDue
   ? 'rescan'

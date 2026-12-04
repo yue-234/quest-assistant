@@ -1086,8 +1086,8 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assertCleanOutput(outRelocBack, 'aftermath-reloc-back');
   assert.match(outRelocBack, /离开满 14 天/);
   assert.match(outRelocBack, /明确剧情变故、已到期的预告事件/);
-  assert.match(outRelocBack, /保留已有控制键「余波」「区域访问日」，其余未触发控制键不预先创建空字段/);
-  assert.doesNotMatch(outRelocBack, /保留已有控制键[^；]*「上次重扫日」/);
+  assert.match(outRelocBack, /已有控制键「余波」「区域访问日」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.doesNotMatch(outRelocBack, /已有控制键[^；]*「上次重扫日」/);
 
   const outRelocateNoTrait = renderEjs({
     世界: { 地点: '瓦伦蒂亚-城门广场', 时间: '复兴纪元488年-3月-11日-10:00' },
@@ -1927,7 +1927,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜全栏原等级｜收益 2 栏）/);
   assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（仅团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）/);
-  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚比任务等级降 1 档，最低普通/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚按原等级/);
   assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
   assert.match(initOut, /支线任务（2 栏，D~B 级全原等级：/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
@@ -5938,8 +5938,8 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assert.match(genOut, /关注方向（经营魔药铺）:/);
   assert.match(genOut, /支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托/);
   assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
-  assert.match(genOut, /保留已有控制键「关注方向」，其余未触发控制键不预先创建空字段/);
-  assert.doesNotMatch(genOut, /保留已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
+  assert.match(genOut, /已有控制键「关注方向」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.doesNotMatch(genOut, /已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
 
   // 3) 一阶段 plot 物理盲演：活跃任务带 【假象余震】+ 余震引信 时，plot 不露标签/引信且走正面推进节奏；update/all 附带若本轮结案留种
   const aftershockStat = {
@@ -7314,8 +7314,8 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
     }),
     { chat: chat2, lastUserMessageId: 1, source: updateSrc },
   );
-  assert.match(relocateUpd, /保留已有控制键「竞速暂存」，其余未触发控制键不预先创建空字段/);
-  assert.doesNotMatch(relocateUpd, /保留已有控制键[^；]*「(?:意向|上次重扫日)」/);
+  assert.match(relocateUpd, /已有控制键「竞速暂存」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.doesNotMatch(relocateUpd, /已有控制键[^；]*「(?:意向|上次重扫日)」/);
 });
 
 test('待阅结案回执（双路截获、同楼层收起防重抓墓碑、先看后删、diaryIndex 原始索引与对象型列表别名清理）', () => {
@@ -8533,8 +8533,10 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'rare', 'C 级剧情第 1 栏可+1档至稀有');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'uncommon', 'C 级本地主线第 1 栏不升档');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'epic', 'B 级剧情第 1 栏可+1档');
-  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级中坚降 1 档为稀有');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'epic', 'A 级剧情中坚按原等级为史诗');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 4, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级剧情基础降 1 档为稀有');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
 
   // 3) 预计算轮盘作用域隔离：剧情推荐绝不含本地专属骨架、本地推荐绝不含剧情专属骨架，且 30 组采样绝不抽空、无互斥组合
   const storyOnlyRe = /【(?:重振产业|拼图寻踪|旧案重查)】/;
@@ -9042,8 +9044,12 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
   assert.equal(cleanRewardDisplayText('秘银短匕（单件估值: 400Z） ×1'), '秘银短匕 ×1');
   assert.equal(cleanRewardDisplayText('火油瓶（市场估价 120Z） ×2'), '火油瓶 ×2');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'D', totalSlots: 6 }).tier, 'common');
-  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'common');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'common');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'S', totalSlots: 3 }).tier, 'rare');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'D', totalSlots: 3 }).tier, 'common');
   assert.equal(classifyRewardSlot('老核心 ×1', { slot: 1, category: '剧情任务', rank: 'A', totalSlots: 10 }).tier, 'legendary');
 
@@ -9249,7 +9255,7 @@ test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代
     },
   }), { source: updateSrc });
   assert.doesNotMatch(relocUpd, /旅途见闻:/, '建板轮 relocate 必须错峰静音');
-  assert.match(relocUpd, /保留已有控制键「任务日记」「见闻」/, '换区存在日记与见闻时保留清单必须动态列出');
+  assert.match(relocUpd, /已有控制键「任务日记」「见闻」保持原样（禁止对其写入或覆盖）/, '换区存在日记与见闻时保留清单必须动态列出');
 
   const isoUpd = renderEjs(makeStat({ 世界: { 地点: '海风堡-地下暗牢' } }), { source: updateSrc });
   assert.doesNotMatch(isoUpd, /旅途见闻:/, '隔绝非聚落环境必须静音');
@@ -13325,8 +13331,8 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     },
   }, { source: updSrc });
   assert.match(mixedCtrlOut, /对已存在键（`区域键`）用 `replace`、对缺失键（`区域`、`更新日`、`列表`）用 `insert`/);
-  assert.match(mixedCtrlOut, /保留已有控制键「事件链配置」「自定义扩展」，其余未触发控制键不预先创建空字段/);
-  assert.doesNotMatch(mixedCtrlOut, /保留已有控制键[^；]*「关注方向」/, '同轮消费移除的单次关注方向不得再出现在保留清单中');
+  assert.match(mixedCtrlOut, /已有控制键「事件链配置」「自定义扩展」保持原样（禁止对其写入或覆盖），其余未触发控制键不预先创建空字段/);
+  assert.doesNotMatch(mixedCtrlOut, /已有控制键[^；]*「关注方向」/, '同轮消费移除的单次关注方向不得再出现在保留清单中');
   assert.match(mixedCtrlOut, /"op": "remove", "path": "\/事件\/任务情报板\/关注方向"/);
 
   // 3) 全新 init 同样提醒不预先创建空控制字段，且包含基础栏品质上限、禁系统层级术语、禁跨镇与防词条矛盾约束
@@ -13335,8 +13341,10 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     事件: {},
   }, { source: updSrc });
   assert.match(freshInitOut, /未触发的控制键不预先创建空字段/);
-  assert.match(freshInitOut, /第 4~6 栏基础品质不高于中坚栏（C 级固定普通）/);
-  assert.match(freshInitOut, /第 3 栏基础品质不高于第 2 栏（D~C 级固定普通）/);
+  assert.match(freshInitOut, /第 2~3 栏中坚按原等级/);
+  assert.match(freshInitOut, /第 4~6 栏基础比任务等级降 1 档，最低普通/);
+  assert.match(freshInitOut, /仅必限时骨架或急件设时限（3~15 天）/);
+  assert.match(freshInitOut, /第 3 栏基础比任务等级降 2 档，最低普通/);
   assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
   assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
   assert.match(freshInitOut, /剧情与本地主线优先占用，满 2 条后其余任务省略该键/);
@@ -13402,4 +13410,34 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   });
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
+
+  // 5) 前端脏 生成偏好 自愈：模型误把 生成偏好 写成字符串时，优先从上一楼层无损恢复原偏好对象；无历史偏好时清掉脏值
+  const pureAdvObj = serializeQuestGenPrefs(PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs);
+  const prevWithPrefs = {
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: { 任务情报板: { 生成偏好: pureAdvObj } },
+  };
+  const corruptedStat = {
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟嘉德',
+        区域: '艾瑟嘉德',
+        生成偏好: '明面目标直推',
+        列表: [{ id: 's1', 类别: '支线任务', 等级: 'D', 标题: '采草', 预期收益: ['100Z'] }],
+      },
+    },
+  };
+  assert.equal(hasPendingMaintenance(corruptedStat, { historyStats: [prevWithPrefs, corruptedStat] }), true);
+  const restored = maintainQuestBoard(corruptedStat, { historyStats: [prevWithPrefs, corruptedStat] });
+  assert.deepEqual(restored.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应从上一楼层无损恢复原生成偏好对象');
+
+  // 上一楼层为默认（无偏好键）且 seedGenPrefs=false 时，应仅删掉脏字符串、不擅自套用默认模板
+  const prevDefault = { 世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' }, 事件: {} };
+  const cleaned = maintainQuestBoard(corruptedStat, {
+    historyStats: [prevDefault, corruptedStat],
+    defaultGenPrefs: PREF_PRESETS.find((p) => p.key === 'action_craft').prefs,
+    seedGenPrefs: false,
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(cleaned.stat['事件']['任务情报板'], '生成偏好'), false, '无历史偏好且未开启播种时应删除脏字符串');
 });
