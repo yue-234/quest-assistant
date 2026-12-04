@@ -6,6 +6,27 @@
 
 ## 2026-12-04
 
+### `v3.3.0`（`f7d8a96` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书规则与前端交互（新增剧情完结间章静默冷却、多人协作职级降维与防拖延收尾规则，以及行动笔记双列瀑布流排版），**须导入新版 `v3.3.0` 世界书（[命定任务助手世界书v3.3.0.json](命定任务助手世界书v3.3.0.json)）并升级前端脚本至 `v3.3.0`**。
+
+#### 重要更新
+- **【剧情完结间章静默冷却与防休整强行招揽】**（`f7d8a96`）【需更新世界书】【需更新脚本】：
+  - 在 [src/data.js](src/data.js)、[src/actions.js](src/actions.js) 与 [worldbook/](worldbook/) 新增剧情任务结案后的「间章静默冷却」联动机制（默认跨度 `interludeMessages: 6`，约为 3 个问答回合）：无论由前端清扫还是后台自动移出剧情任务，均在 `/事件/任务情报板/导演状态/间章至消息数` 写入冷却窗口，并将已存在但尚未到期的 `待引爆` 伏笔顺延至间章期之后；间章期间暂缓自动 `refill` 补板与伏笔引爆，同时向剧情引导与变量更新提示词注入休整保护约束，明确外部不主动传话、送信或上门提出无关新委托（`<user>` 主动追问或查看告示时仍照常回应）。
+  - 同步在 [worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 为引爆异常细节与剧情追加补入休整边界，禁止安排路人或店主在 `<user>` 明确休整或无意深入时强行招揽委托。
+
+#### 优化
+- **【团队分工与职级降维规则、及时收尾防拖延】**（`f7d8a96`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js) 补齐多人协作与团队职级规范：明确同行伙伴、领队及各岗位成员（副官、斥候、文书等）按职级、性格与专长自主决策、交涉、查证与善后（仅不代演 `<user>` 言行）；当 `<user>` 处于普通随员或非指挥岗位时，不再越级向 `<user>` 请示或将指挥决策、机密核对与多线事务全数派给 `<user>`，仅按实际岗位安排具体分工。
+  - 在推进与演化规则末尾新增及时收尾约束：核心矛盾或既定目标落实且 `<user>` 无意深挖幕后或明确要求收尾时，按当前达成度及时结算有效收益并完结，避免在已解决现场反复制造新波折或中间人拖延流程。
+- **【行动笔记双列瀑布流排版优化】**（`f7d8a96`）【需更新脚本】：
+  - 在 [src/panelViews.js](src/panelViews.js) 与 [src/panel.css](src/panel.css) 将桌面端非编辑模式下的行动笔记便签墙由等高行网格改为左右独立双列 `.qh-note-col` 瀑布流，使同一列下方卡片紧贴上方卡片底部、消除另一列较高卡片撑出的多余竖向留白；同时通过 `--qh-note-order` 与响应式 `display: contents` + `order` 保障移动端、紧凑视图及编辑模式维持 `1 → 2 → 3 → ...` 原始阅读顺序。
+
+#### 其他
+- **【仓库协作与发版文档口径对齐、`v3.3.0` 正式打包验证】**（`d9be20b` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 完善 [AGENTS.md](AGENTS.md) 与 [docs/release-guide.md](docs/release-guide.md) 中的小步提交、`main`/`dev` 分支推送分流、多窗口防误提交及构建产物一致性约定。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.3.0`，运行 `node build.mjs` 生成全套正式交付物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.3.0.json](命定任务助手脚本-本地版-v3.3.0.json)、[命定任务助手世界书v3.3.0.json](命定任务助手世界书v3.3.0.json)）并自动清理旧版 `v3.2.0`/`v3.2.1` 产物，同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 并通过全量单元测试。
+
 ### `v3.2.1`（`5088fa5` ~ 本次发版）
 
 > **兼容提示**：本版本为纯前端修复与设置页交互收敛更新，**完全兼容 `v3.2.0` 世界书**（无需重导 [命定任务助手世界书v3.2.0.json](命定任务助手世界书v3.2.0.json)，升级前端脚本至 `v3.2.1` 即可）。
