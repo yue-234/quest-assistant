@@ -12,6 +12,13 @@ export function el(tag, className, children, attrs, events) {
             node.disabled = true;
             node.setAttribute('disabled', '');
           }
+        } else if (key === 'hidden') {
+          const val = attrs[key];
+          if (val === '' || val) {
+            const attrVal = typeof val === 'string' ? val : '';
+            node.hidden = attrVal === '' ? true : attrVal;
+            node.setAttribute('hidden', attrVal);
+          }
         } else if (key === 'value') {
           node.value = attrs[key];
         } else {

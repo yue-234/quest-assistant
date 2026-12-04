@@ -37,10 +37,14 @@ import {
 import {
   BASELINE_SCRIPT_TAG,
   DEFAULT_SCRIPT_REF,
+  PERSIST_NOTICE_KEY,
+  buildImportSnippet,
   checkWorldbookCompatibility,
+  evaluateSettingsUpdateNotice,
   fetchRemoteScriptTags,
   hasNewerScriptVersion,
   normalizeScriptRef,
+  parseSemverTag,
   readScriptRef,
   summarizeWorldbookReleaseCompatibility,
   worldbookCompatibilityBadge,
@@ -122,6 +126,10 @@ const ui = {
   worldbookState: 'idle',
   switchingRef: false,
   verDraftText: null,
+  verNotice: null,
+  verAdvancedOpen: false,
+  persistingHost: false,
+  hostScriptScan: null,
   focusExpanded: false,
   focusDraftText: null,
   focusDraftMode: null,
@@ -448,8 +456,11 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   }
   if (valid === 'lore') ui.mobileLoreView = 'overview';
   if (valid === 'settings') {
+    const persistedNotice = consumePersistNotice();
+    if (persistedNotice) ui.verNotice = persistedNotice;
+    refreshHostScriptScan();
     void refreshWorldbookStatus();
-    void refreshLatestTag({ force: true });
+    void refreshLatestTag();
   }
   render({ resetScroll: true });
 }
@@ -1859,9 +1870,40 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
 // 嵌入式设置页（书页内双页 / 手机叠排）与版本/世界书状态同步
 // ---------------------------------------------------------------------------
 
+function consumePersistNotice() {
+  try {
+    const raw = host.readStorage(PERSIST_NOTICE_KEY);
+    if (!raw) return null;
+    host.writeStorage(PERSIST_NOTICE_KEY, '');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.text) return null;
+    if (parsed.at && Date.now() - parsed.at > 10 * 60 * 1000) return null;
+    return {
+      kind: ['ok', 'warn', 'err', 'info'].includes(parsed.kind) ? parsed.kind : 'info',
+      text: String(parsed.text),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function refreshHostScriptScan() {
+  if (typeof app?.scanHostScript === 'function') {
+    try {
+      ui.hostScriptScan = app.scanHostScript();
+      return ui.hostScriptScan;
+    } catch {
+      /* 忽略 */
+    }
+  }
+  ui.hostScriptScan = null;
+  return null;
+}
+
 function getVersionMeta() {
   const fallback = {
     remoteManaged: false,
+    offlineBundle: false,
     canSwitchVersion: true,
     scriptVersion: SCRIPT_VERSION,
     worldbookVersion: WORLDBOOK_VERSION,
@@ -1889,25 +1931,30 @@ function syncVersionControls() {
   const wbCheck = checkWorldbookCompatibility(ui.worldbookInfo, meta);
   const releaseSummary = summarizeWorldbookReleaseCompatibility(ui.remoteTags, ui.worldbookInfo, meta);
   const hasUpdate = hasNewerScriptVersion(ui.latestTag, meta);
-  const showDot = !!wbCheck.mismatch;
+  const updateNotice = evaluateSettingsUpdateNotice({ wbCheck, releaseSummary, meta });
+  const showDot = !!updateNotice.showSettingsDot;
 
-  // 同步书签页签上的设置红点
+  // 同步书签页签上的设置红点（仅阻塞性世界书异常或同线可一键升级补丁时亮红点）
   const settingsTabs = root.querySelectorAll('[data-tab="settings"]');
   settingsTabs.forEach((tabBtn) => {
     tabBtn.classList.toggle('has-update', showDot);
-    const tip = showDot ? `设置（${wbCheck.message}）` : '任务助手设置';
+    const tip = showDot ? `设置（${updateNotice.message}）` : '任务助手设置';
     tabBtn.setAttribute('title', tip);
   });
 
-  // 若当前未在设置页，DOM 中无设置表单元素，直接返回
+  // 同步卡片内版本行、状态徽章与唯一动作按钮（合并冗余文案，消除重复）
   const metaEl = root.querySelector('.qh-setting-ver-meta');
   if (metaEl) {
-    if (meta.remoteManaged || meta.selfBooted) {
+    if (meta.offlineBundle) {
+      const tempSuffix = meta.selfBooted ? ` · 本次预览 ${meta.loadedRef}` : '';
+      metaEl.textContent = `当前脚本：${meta.scriptVersion}（本地离线版${tempSuffix}，热切仅本会话生效）`;
+    } else if (meta.remoteManaged || meta.selfBooted) {
       const originLabel = meta.loadedOrigin ? meta.loadedOrigin.replace(/^https?:\/\//, '') : 'jsDelivr';
-      const customTag = meta.overrideRef ? ' · 已固定版本' : ' · 默认同步最新';
+      const isPinned = Boolean(meta.overrideRef || parseSemverTag(meta.loadedRef));
+      const customTag = isPinned ? ' · 已固定版本' : ' · 默认同步最新';
       metaEl.textContent = `当前加载：${meta.loadedRef}${customTag}（${originLabel}）`;
     } else {
-      metaEl.textContent = `当前版本：${meta.scriptVersion}（直链 / 本地脚本）`;
+      metaEl.textContent = `当前脚本：${meta.scriptVersion}（直链 / 本地脚本）`;
     }
   }
 
@@ -1915,12 +1962,100 @@ function syncVersionControls() {
   if (input && !ui.switchingRef && root.ownerDocument.activeElement !== input && ui.verDraftText === null) {
     input.value = meta.overrideRef || meta.loadedRef || meta.defaultRef;
   }
-  if (input) input.disabled = !!ui.switchingRef;
+  if (input) input.readOnly = !!ui.switchingRef;
+
+  const datalist = root.querySelector('#qh-setting-ver-list');
+  if (datalist) {
+    const candidates = [];
+    const pushCand = (val, label) => {
+      const norm = normalizeScriptRef(val);
+      if (!norm || candidates.some((c) => c.value === norm)) return;
+      candidates.push({ value: norm, label });
+    };
+    if (releaseSummary.compatibleScriptVersion) {
+      pushCand(releaseSummary.compatibleScriptVersion, '适配当前世界书最新');
+    }
+    pushCand(meta.defaultRef || DEFAULT_SCRIPT_REF, '默认追踪分支');
+    if (Array.isArray(ui.remoteTags)) {
+      for (const tag of ui.remoteTags.slice(0, 12)) {
+        pushCand(tag, '');
+      }
+    }
+    pushCand('main', '正式主分支');
+    pushCand(BASELINE_SCRIPT_TAG, '基线版本');
+    datalist.innerHTML = '';
+    for (const item of candidates) {
+      const opt = el('option', null, null, { value: item.value });
+      if (item.label) opt.textContent = item.label;
+      datalist.append(opt);
+    }
+  }
 
   const applyBtn = root.querySelector('.qh-setting-ver-apply');
   if (applyBtn) {
     applyBtn.disabled = !!ui.switchingRef || !canSwitch;
     applyBtn.textContent = ui.switchingRef ? '切换中…' : '切换版本';
+  }
+
+  const checkBtn = root.querySelector('.qh-setting-ver-check');
+  if (checkBtn) {
+    const checking = ui.latestTagState === 'loading';
+    checkBtn.disabled = checking || !!ui.switchingRef;
+    checkBtn.textContent = checking ? '检查中…' : '检查更新';
+  }
+
+  const advToggleBtn = root.querySelector('.qh-setting-ver-adv-toggle');
+  const advBody = root.querySelector('.qh-setting-ver-adv-body');
+  if (advToggleBtn) {
+    advToggleBtn.setAttribute('aria-expanded', ui.verAdvancedOpen ? 'true' : 'false');
+    advToggleBtn.textContent = ui.verAdvancedOpen
+      ? '▾ 收起手动切换与高级工具'
+      : '▸ 手动切换指定版本 / 高级工具';
+  }
+  if (advBody) {
+    advBody.hidden = !ui.verAdvancedOpen;
+  }
+
+  const actionsRow = root.querySelector('.qh-setting-ver-actions');
+  const persistBtn = root.querySelector('.qh-setting-ver-persist');
+  if (persistBtn) {
+    const scan = ui.hostScriptScan;
+    const desiredRef = normalizeScriptRef(meta.overrideRef || (meta.selfBooted ? meta.loadedRef : '') || meta.scriptVersion);
+    const showPersist = Boolean(
+      !meta.offlineBundle
+      && scan?.canPersist
+      && desiredRef
+      && parseSemverTag(desiredRef)
+      && desiredRef !== scan.currentRef
+      && typeof app?.persistHostScript === 'function',
+    );
+    if (showPersist) {
+      persistBtn.hidden = false;
+      persistBtn.disabled = !!ui.persistingHost || !!ui.switchingRef;
+      persistBtn.dataset.ref = desiredRef;
+      persistBtn.textContent = ui.persistingHost ? '固定中…' : `将 ${desiredRef} 固定到酒馆脚本`;
+    } else {
+      persistBtn.hidden = true;
+      persistBtn.dataset.ref = '';
+    }
+    if (actionsRow) actionsRow.hidden = !showPersist;
+  }
+
+  const feedbackEl = root.querySelector('.qh-setting-ver-feedback');
+  if (feedbackEl) {
+    feedbackEl.classList.remove('is-ok', 'is-warn', 'is-err', 'is-info');
+    if (ui.verNotice && ui.verNotice.text) {
+      feedbackEl.hidden = false;
+      feedbackEl.classList.add(`is-${ui.verNotice.kind || 'info'}`);
+      feedbackEl.textContent = ui.verNotice.text;
+    } else if (updateNotice.kind === 'worldbook_update' || updateNotice.kind === 'offline_newer') {
+      feedbackEl.hidden = false;
+      feedbackEl.classList.add('is-warn');
+      feedbackEl.textContent = updateNotice.message;
+    } else {
+      feedbackEl.hidden = true;
+      feedbackEl.textContent = '';
+    }
   }
 
   const wbVerEl = root.querySelector('.qh-setting-wb-ver');
@@ -1934,7 +2069,7 @@ function syncVersionControls() {
       wbVerEl.textContent = '当前世界书：检测中…';
     } else if (wbCheck.worldbookVersion) {
       if (ui.latestTagState === 'loading' && !releaseSummary.latestWorldbookVersion) {
-        wbVerEl.textContent = `当前世界书：${wbCheck.worldbookVersion}（最新：查询中…）`;
+        wbVerEl.textContent = `当前世界书：${wbCheck.worldbookVersion}（检测中…）`;
       } else if (releaseSummary.latestWorldbookVersion) {
         wbVerEl.textContent = releaseSummary.hasWorldbookUpdate
           ? `当前世界书：${wbCheck.worldbookVersion}（最新：${releaseSummary.latestWorldbookVersion}）`
@@ -1958,57 +2093,89 @@ function syncVersionControls() {
     wbBadgeEl.textContent = badge.text;
     wbBadgeEl.classList.add(`is-${badge.tone}`);
   }
+  let compatActionRef = '';
+  const canHotSwitch = canSwitch && typeof app?.onScriptRefChange === 'function';
   if (wbCompatRow && wbCompatEl) {
     if (!wbCheck.worldbookVersion) {
       wbCompatRow.hidden = true;
       if (wbCompatBtn) wbCompatBtn.hidden = true;
     } else {
-      wbCompatRow.hidden = false;
-      wbCompatEl.classList.remove('is-ok', 'is-action', 'is-warn', 'is-muted');
-      const canHotSwitch = canSwitch && typeof app?.onScriptRefChange === 'function';
       const compatVer = releaseSummary.compatibleScriptVersion;
-      let actionRef = '';
       let actionLabel = '';
+      let showCompatRow = true;
+
+      wbCompatEl.classList.remove('is-ok', 'is-action', 'is-warn', 'is-muted');
 
       if (ui.latestTagState === 'loading' && !ui.remoteTags.length) {
-        wbCompatEl.textContent = '适配当前最新前端：查询中…';
+        wbCompatEl.textContent = '适配前端：查询中…';
         wbCompatEl.classList.add('is-muted');
+      } else if (wbCheck.status === 'mismatch' && ui.worldbookInfo?.versionConflict) {
+        wbCompatEl.textContent = compatVer
+          ? `适配前端：${compatVer}（世界书存在多版本条目冲突，请先统一）`
+          : '适配前端：请先统一多版本条目冲突';
+        wbCompatEl.classList.add('is-warn');
       } else if (compatVer) {
         if (releaseSummary.hasCompatibleScriptUpdate) {
-          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（可更新）`;
-          wbCompatEl.classList.add('is-action');
-          actionRef = compatVer;
-          actionLabel = `切至 ${compatVer}`;
-        } else if (wbCheck.status === 'mismatch') {
+          if (updateNotice.kind === 'compatible_patch') {
+            wbCompatEl.textContent = `发现配套新补丁：${compatVer}（无需重导世界书）`;
+            wbCompatEl.classList.add('is-action');
+            compatActionRef = compatVer;
+            actionLabel = `一键更新至 ${compatVer}`;
+          } else {
+            wbCompatEl.textContent = `适配当前最新前端：${compatVer}（可更新）`;
+            wbCompatEl.classList.add('is-action');
+            compatActionRef = compatVer;
+            actionLabel = `切至 ${compatVer}`;
+          }
+        } else if (wbCheck.status === 'mismatch' && wbCheck.mismatchDirection === 'worldbook_outdated') {
           wbCompatEl.textContent = `适配当前最新前端：${compatVer}（当前脚本版本过高）`;
           wbCompatEl.classList.add('is-warn');
-          actionRef = compatVer;
+          compatActionRef = compatVer;
           actionLabel = `切回 ${compatVer}`;
-        } else if (releaseSummary.hasWorldbookUpdate) {
-          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（当前线已最新）`;
-          wbCompatEl.classList.add('is-ok');
+        } else if (wbCheck.status === 'mismatch') {
+          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（版本不匹配）`;
+          wbCompatEl.classList.add('is-warn');
+        } else if (ui.latestTagState === 'error') {
+          if (ui.verNotice?.transientCheck && ui.verNotice?.kind === 'err') {
+            showCompatRow = false;
+          } else {
+            wbCompatEl.textContent = '适配前端：沿用最近检查缓存（本次未连通远端）';
+            wbCompatEl.classList.add('is-muted');
+          }
         } else {
-          wbCompatEl.textContent = `适配当前最新前端：${compatVer}（已最新）`;
-          wbCompatEl.classList.add('is-ok');
+          // 正常匹配且当前线已最新时不额外占行复读
+          showCompatRow = false;
         }
-      } else if (ui.latestTagState === 'error') {
-        wbCompatEl.textContent = '适配当前最新前端：暂未获取';
-        wbCompatEl.classList.add('is-muted');
+      } else if (ui.latestTagState === 'error' && wbCheck.mismatchDirection !== 'script_outdated') {
+        if (ui.verNotice?.transientCheck && ui.verNotice?.kind === 'err') {
+          showCompatRow = false;
+        } else {
+          wbCompatEl.textContent = '适配前端：暂未获取远端版本';
+          wbCompatEl.classList.add('is-muted');
+        }
       } else if (wbCheck.mismatchDirection === 'script_outdated') {
-        wbCompatEl.textContent = `适配当前最新前端：需要 ${wbCheck.worldbookVersion} 配套脚本（请更新或切换脚本）`;
+        const wbTarget = parseSemverTag(wbCheck.worldbookVersion) ? wbCheck.worldbookVersion : '';
+        wbCompatEl.textContent = wbTarget
+          ? `适配前端：需要 ${wbTarget} 配套脚本`
+          : '适配前端：需要配套新版本脚本';
         wbCompatEl.classList.add('is-warn');
+        if (wbTarget) {
+          compatActionRef = wbTarget;
+          actionLabel = `切至 ${wbTarget}`;
+        }
       } else {
         wbCompatEl.textContent = releaseSummary.latestWorldbookVersion
-          ? `适配当前最新前端：无更高兼容版（建议升级世界书至 ${releaseSummary.latestWorldbookVersion}）`
-          : '适配当前最新前端：无更高兼容版';
+          ? `暂无更高兼容前端（建议升级世界书至 ${releaseSummary.latestWorldbookVersion}）`
+          : '暂无更高兼容前端';
         wbCompatEl.classList.add('is-warn');
       }
 
+      wbCompatRow.hidden = !showCompatRow;
       if (wbCompatBtn) {
-        if (actionRef && canHotSwitch) {
+        if (showCompatRow && compatActionRef && canHotSwitch) {
           wbCompatBtn.hidden = false;
           wbCompatBtn.disabled = !!ui.switchingRef;
-          wbCompatBtn.dataset.ref = actionRef;
+          wbCompatBtn.dataset.ref = compatActionRef;
           wbCompatBtn.textContent = ui.switchingRef ? '切换中…' : actionLabel;
         } else {
           wbCompatBtn.hidden = true;
@@ -2019,7 +2186,9 @@ function syncVersionControls() {
   }
   if (wbSubEl) {
     if (wbCheck.mismatch || wbCheck.status === 'version_unannotated') {
-      wbSubEl.textContent = wbCheck.message;
+      wbSubEl.textContent = wbCheck.mismatchDirection === 'script_outdated' && compatActionRef && canHotSwitch
+        ? `世界书 ${wbCheck.worldbookVersion} 高于当前脚本 ${wbCheck.scriptVersion || '未知'}，点击上方按钮即可升级`
+        : wbCheck.message;
       wbSubEl.classList.add('is-warn');
     } else {
       wbSubEl.classList.remove('is-warn');
@@ -2038,32 +2207,6 @@ function syncVersionControls() {
       }
     }
   }
-
-  const latestEl = root.querySelector('.qh-setting-latest');
-  if (latestEl) {
-    latestEl.classList.remove('is-newer', 'is-muted');
-    if (ui.latestTagState === 'loading') {
-      latestEl.textContent = '最新前端：查询中…';
-      latestEl.classList.add('is-muted');
-    } else if (ui.latestTag) {
-      latestEl.textContent = hasUpdate ? `最新前端：${ui.latestTag}（有更新）` : `最新前端：${ui.latestTag}`;
-      if (hasUpdate) latestEl.classList.add('is-newer');
-    } else if (ui.latestTagState === 'error') {
-      latestEl.textContent = '最新前端：暂未获取';
-      latestEl.classList.add('is-muted');
-    } else {
-      latestEl.textContent = `最新前端：${meta.scriptVersion}`;
-    }
-  }
-
-  const hintEl = root.querySelector('.qh-setting-ver-hint');
-  if (hintEl) {
-    const exampleRef = releaseSummary.compatibleScriptVersion || ui.latestTag || meta.scriptVersion || BASELINE_SCRIPT_TAG;
-    const wbCompatNote = meta.worldbookVersion && meta.worldbookVersion !== meta.scriptVersion
-      ? `（当前脚本 ${meta.scriptVersion} 兼容 ${meta.worldbookVersion} 世界书）`
-      : '';
-    hintEl.textContent = `保持世界书与脚本兼容${wbCompatNote}；可输入版本号（如 ${exampleRef}）点击「切换版本」热重载。`;
-  }
 }
 
 async function refreshWorldbookStatus() {
@@ -2075,11 +2218,17 @@ async function refreshWorldbookStatus() {
   worldbookFetchPromise = (async () => {
     try {
       const info = await host.readActiveWorldbookInfo();
-      if (reqSeq !== worldbookFetchSeq || (startChatId && (host.readChatId?.() || '') !== startChatId)) return;
+      if (reqSeq !== worldbookFetchSeq || (startChatId && (host.readChatId?.() || '') !== startChatId)) {
+        if (!ui.worldbookInfo) ui.worldbookState = 'idle';
+        return;
+      }
       ui.worldbookInfo = info;
       ui.worldbookState = 'ready';
     } catch {
-      if (reqSeq !== worldbookFetchSeq) return;
+      if (reqSeq !== worldbookFetchSeq) {
+        if (!ui.worldbookInfo) ui.worldbookState = 'idle';
+        return;
+      }
       ui.worldbookInfo = { supported: false, found: false, enabled: false, version: '', title: '', bookName: '' };
       ui.worldbookState = 'ready';
     } finally {
@@ -2092,8 +2241,9 @@ async function refreshWorldbookStatus() {
   return worldbookFetchPromise;
 }
 
-async function refreshLatestTag({ force = false } = {}) {
-  if (!force && ui.latestCheckedAt && Date.now() - ui.latestCheckedAt < TAG_CHECK_TTL_MS) {
+async function refreshLatestTag({ force = false, notifyResult = false } = {}) {
+  const ttl = ui.latestTagState === 'error' ? 15000 : TAG_CHECK_TTL_MS;
+  if (!force && ui.latestCheckedAt && Date.now() - ui.latestCheckedAt < ttl) {
     return;
   }
   if (tagFetchPromise) return tagFetchPromise;
@@ -2102,16 +2252,118 @@ async function refreshLatestTag({ force = false } = {}) {
   tagFetchPromise = (async () => {
     try {
       const tags = await fetchRemoteScriptTags(globalThis.fetch);
-      ui.remoteTags = tags;
-      ui.latestTag = tags[0] || '';
-      ui.latestTagState = ui.latestTag ? 'ready' : 'error';
+      if (tags.length > 0) {
+        ui.remoteTags = tags;
+        ui.latestTag = tags[0] || '';
+        ui.latestTagState = 'ready';
+        if (ui.verNotice?.transientCheck) ui.verNotice = null;
+      } else {
+        ui.latestTagState = 'error';
+      }
       ui.latestCheckedAt = Date.now();
+      if (notifyResult) {
+        if (tags.length > 0 && ui.latestTag) {
+          const metaNow = getVersionMeta();
+          const hasUpdateNow = hasNewerScriptVersion(ui.latestTag, metaNow);
+          toast(
+            hasUpdateNow
+              ? `发现远端新版 ${ui.latestTag}`
+              : `当前已是最新版（远端最新：${ui.latestTag}）`,
+            'ok',
+          );
+        } else {
+          ui.verNotice = {
+            kind: 'err',
+            transientCheck: true,
+            text: '检查更新失败：暂未能连通 GitHub 或 CDN 节点，请稍后重试',
+          };
+          toast('检查更新失败，请稍后重试', 'err');
+        }
+      }
+    } catch {
+      ui.latestTagState = 'error';
+      ui.latestCheckedAt = Date.now();
+      if (notifyResult) {
+        ui.verNotice = {
+          kind: 'err',
+          transientCheck: true,
+          text: '检查更新失败：暂未能连通 GitHub 或 CDN 节点，请稍后重试',
+        };
+        toast('检查更新失败，请稍后重试', 'err');
+      }
     } finally {
       tagFetchPromise = null;
       syncVersionControls();
     }
   })();
   return tagFetchPromise;
+}
+
+async function copyImportSnippetForRef(rawRef) {
+  const meta = getVersionMeta();
+  const targetRef = normalizeScriptRef(rawRef)
+    || normalizeScriptRef(meta.overrideRef)
+    || normalizeScriptRef(meta.loadedRef)
+    || normalizeScriptRef(meta.scriptVersion)
+    || meta.defaultRef
+    || DEFAULT_SCRIPT_REF;
+  const snippet = buildImportSnippet(targetRef);
+  const ok = (await copyTextToClipboard(snippet)) || (await host.copyToClipboard?.(snippet));
+  if (ok) {
+    ui.verNotice = { kind: 'ok', text: `已复制 ${targetRef} 的单行 import 代码` };
+    toast(`已复制 ${targetRef} 导入代码`, 'ok');
+  } else {
+    ui.verNotice = { kind: 'err', text: '复制失败，请检查浏览器剪贴板权限' };
+    toast('复制失败，请手动复制', 'err');
+  }
+  syncVersionControls();
+}
+
+async function persistScriptRefToHost(rawRef) {
+  if (ui.persistingHost || typeof app?.persistHostScript !== 'function') return;
+  const targetRef = normalizeScriptRef(rawRef);
+  if (!targetRef) return;
+  ui.persistingHost = true;
+  syncVersionControls();
+  try {
+    // 写库会触发宿主重建脚本 iframe，写库前先预留持久化回执并关闭弹窗防止死遮罩
+    try {
+      host.writeStorage(
+        PERSIST_NOTICE_KEY,
+        JSON.stringify({ kind: 'ok', text: `已将 ${targetRef} 固定到酒馆脚本`, at: Date.now() }),
+      );
+    } catch {
+      /* 忽略存储异常 */
+    }
+    app.close();
+    const res = await app.persistHostScript(targetRef);
+    if (res && res.ok) {
+      try {
+        host.writeStorage(
+          PERSIST_NOTICE_KEY,
+          JSON.stringify({ kind: 'ok', text: res.message, at: Date.now() }),
+        );
+      } catch {
+        /* 忽略 */
+      }
+      host.toast(res.message || `已将 ${targetRef} 固定到酒馆脚本`, 'ok');
+    } else {
+      const errMsg = res?.message || '固定到酒馆脚本失败，请尝试复制 import 代码手动更新';
+      try {
+        host.writeStorage(
+          PERSIST_NOTICE_KEY,
+          JSON.stringify({ kind: 'err', text: errMsg, at: Date.now() }),
+        );
+      } catch {
+        /* 忽略 */
+      }
+      host.toast(errMsg, 'error');
+    }
+  } finally {
+    ui.persistingHost = false;
+    refreshHostScriptScan();
+    syncVersionControls();
+  }
 }
 
 async function applyScriptRef(rawRef) {
@@ -2132,21 +2384,27 @@ async function applyScriptRef(rawRef) {
     targetRef === meta.loadedRef
     && (normalized === meta.overrideRef || (targetRef === defaultRef && !meta.overrideRef))
   ) {
+    ui.verNotice = { kind: 'info', text: `当前已处于版本 ${targetRef}` };
     toast(`当前已处于版本 ${targetRef}`, 'info');
+    syncVersionControls();
     return;
   }
 
   ui.switchingRef = true;
+  ui.verNotice = { kind: 'info', text: `正在拉取并切换到 ${targetRef}…` };
   syncVersionControls();
   try {
-    await app.onScriptRefChange(normalized);
+    await app.onScriptRefChange(normalized, { returnTab: 'settings' });
     ui.verDraftText = null;
+    ui.verNotice = { kind: 'ok', text: `已切换至版本 ${targetRef}` };
     host.toast(`已切换至版本 ${targetRef}`, 'ok');
   } catch (err) {
     const msg = err && err.message ? err.message : String(err);
+    ui.verNotice = { kind: 'err', text: `切换版本 ${targetRef} 失败：${msg}` };
     toast(`切换版本 ${targetRef} 失败：${msg}`, 'err');
   } finally {
     ui.switchingRef = false;
+    refreshHostScriptScan();
     syncVersionControls();
   }
 }
@@ -2519,6 +2777,7 @@ function renderSettingsView({ compact }) {
     {
       type: 'text',
       value: verVal,
+      list: 'qh-setting-ver-list',
       placeholder: `${DEFAULT_SCRIPT_REF} 或 ${BASELINE_SCRIPT_TAG}`,
       'aria-label': '输入脚本版本号',
     },
@@ -2552,11 +2811,21 @@ function renderSettingsView({ compact }) {
 
   const verGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'DIAGNOSTICS & VERSION · 世界书与脚本版本'),
-    el('h2', 'qh-sheet-title', '兼容性检查与热切换'),
+    el('h2', 'qh-sheet-title', '兼容性检查与版本'),
     el('div', 'qh-setting-wb-box', [
       el('div', 'qh-setting-wb-row', [
         el('div', 'qh-setting-wb-ver', '当前世界书：检测中…'),
         el('span', 'qh-setting-wb-badge is-muted', '检测中'),
+      ]),
+      el('div', 'qh-setting-ver-line', [
+        el('div', 'qh-setting-ver-meta', `当前脚本：${SCRIPT_VERSION}`),
+        el(
+          'button',
+          'qh-setting-ver-check',
+          '检查更新',
+          { type: 'button', title: '绕过 5 分钟缓存立即检查远端版本' },
+          { click: () => void refreshLatestTag({ force: true, notifyResult: true }) },
+        ),
       ]),
       el('div', 'qh-setting-wb-compat-row', [
         el('div', 'qh-setting-wb-compat', ''),
@@ -2575,22 +2844,63 @@ function renderSettingsView({ compact }) {
       ], { hidden: true }),
       el('div', 'qh-setting-wb-sub', '正在检查当前启用的世界书条目…'),
     ]),
-    el('div', 'qh-setting-label-row', [
-      el('div', 'qh-setting-label', '脚本版本（jsDelivr）'),
-      el('span', 'qh-setting-latest', `最新前端：${SCRIPT_VERSION}`),
-    ]),
-    el('div', 'qh-setting-ver-meta', `当前版本：${SCRIPT_VERSION}`),
-    el('div', 'qh-setting-ver-row', [
-      verInput,
+    el('div', 'qh-setting-ver-actions', [
       el(
         'button',
-        'qh-btn qh-btn--sm qh-btn--teal qh-setting-ver-apply',
-        '切换版本',
-        { type: 'button' },
-        { click: () => void applyScriptRef(verInput.value) },
+        'qh-setting-wb-compat-btn qh-setting-ver-persist',
+        '',
+        { type: 'button', hidden: true },
+        {
+          click: (e) => {
+            const targetRef = e?.currentTarget?.dataset?.ref || '';
+            if (targetRef) void persistScriptRefToHost(targetRef);
+          },
+        },
+      ),
+    ], { hidden: true }),
+    el('div', 'qh-setting-ver-feedback', '', { hidden: true }),
+    el('div', 'qh-setting-ver-adv', [
+      el(
+        'button',
+        'qh-setting-ver-adv-toggle',
+        ui.verAdvancedOpen ? '▾ 收起手动切换与高级工具' : '▸ 手动切换指定版本 / 高级工具',
+        { type: 'button', 'aria-expanded': ui.verAdvancedOpen ? 'true' : 'false' },
+        {
+          click: () => {
+            ui.verAdvancedOpen = !ui.verAdvancedOpen;
+            syncVersionControls();
+          },
+        },
+      ),
+      el(
+        'div',
+        'qh-setting-ver-adv-body',
+        [
+          el('datalist', null, null, { id: 'qh-setting-ver-list' }),
+          el('div', 'qh-setting-ver-row', [
+            verInput,
+            el(
+              'button',
+              'qh-btn qh-btn--sm qh-btn--teal qh-setting-ver-apply',
+              '切换版本',
+              { type: 'button' },
+              { click: () => void applyScriptRef(verInput.value) },
+            ),
+          ]),
+          el('div', 'qh-setting-ver-adv-foot', [
+            el(
+              'button',
+              'qh-setting-ver-copy',
+              '复制 import',
+              { type: 'button', title: '复制当前选中版本的单行 import 直链脚本' },
+              { click: () => void copyImportSnippetForRef(verInput.value) },
+            ),
+            el('span', 'qh-setting-hint qh-setting-ver-hint', '用于回退历史 Tag 或切换测试分支'),
+          ]),
+        ],
+        { hidden: !ui.verAdvancedOpen },
       ),
     ]),
-    el('div', 'qh-setting-hint qh-setting-ver-hint'),
   ]);
 
   const editGroup = el('section', 'qh-setting-group', [
@@ -3237,8 +3547,19 @@ app = {
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.verDraftText = null;
+    ui.verAdvancedOpen = false;
+    ui.verNotice = consumePersistNotice();
+    refreshHostScriptScan();
+    let requestedTab = '';
     if (openOpts && typeof openOpts === 'object') {
       const reqTab = typeof openOpts.tab === 'string' ? openOpts.tab : '';
+      requestedTab = reqTab;
+      if (openOpts.notice && typeof openOpts.notice === 'object' && openOpts.notice.text) {
+        ui.verNotice = {
+          kind: ['ok', 'warn', 'err', 'info'].includes(openOpts.notice.kind) ? openOpts.notice.kind : 'info',
+          text: String(openOpts.notice.text),
+        };
+      }
       const hasQuestJump = Boolean(openOpts.questKey || openOpts.notesKey || openOpts.subTab === 'notes');
       if (hasQuestJump) {
         ui.activeTab = 'board';
@@ -3252,7 +3573,7 @@ app = {
         ui.activeTab = reqTab;
       }
     }
-    if (ui.activeTab === 'settings') {
+    if (ui.activeTab === 'settings' && requestedTab !== 'settings') {
       ui.activeTab = ui.prevTab || 'board';
     }
     root.classList.toggle('qh-no-motion', !ui.motionEnabled);
@@ -3304,6 +3625,7 @@ app = {
       ui.focusDraftText = null;
       ui.focusDraftMode = null;
       ui.verDraftText = null;
+      ui.verAdvancedOpen = false;
       focusComposing = false;
       verComposing = false;
       pendingDeferredRefresh = false;
@@ -3366,6 +3688,7 @@ app = {
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
+    ui.verAdvancedOpen = false;
     focusComposing = false;
     verComposing = false;
     pendingDeferredRefresh = false;
@@ -3405,6 +3728,7 @@ app = {
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
+    ui.verAdvancedOpen = false;
     focusComposing = false;
     verComposing = false;
     pendingDeferredRefresh = false;

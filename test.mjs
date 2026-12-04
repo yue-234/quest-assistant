@@ -157,17 +157,27 @@ import {
   CDN_ORIGINS,
   normalizeScriptRef,
   readScriptRef,
+  resolveSwitchMinVersion,
   writeScriptRef,
   compareSemverTags,
   fetchLatestScriptTag,
   fetchRemoteScriptTags,
   hasNewerScriptVersion,
   extractVersionFromText,
+  extractScriptHeaderVersion,
+  isMutableScriptRef,
+  buildCandidateScriptOrigins,
   resolveWorldbookVersionForScript,
   isQuestAssistantEntry,
   inspectWorldbookEntries,
   checkWorldbookCompatibility,
   summarizeWorldbookReleaseCompatibility,
+  evaluateSettingsUpdateNotice,
+  buildImportSnippet,
+  parseScriptIdFromIframeName,
+  rewriteImportScriptContent,
+  scanHostScriptEntry,
+  persistHostScriptRef,
   fetchAvailableScriptRefs,
   fetchScriptByRef,
   worldbookCompatibilityBadge,
@@ -3030,7 +3040,7 @@ function createMiniDom() {
   return doc;
 }
 
-test('魔法棒菜单入口：挂载 #extensionsMenu、同步未读、点击收起并打开、销毁清理', () => {
+test('魔法棒菜单入口：挂载 #extensionsMenu、同步未读、点击收起并打开、销毁清理', async () => {
   const doc = createMiniDom();
   const win = { getComputedStyle: (el) => ({ display: el.style.display || 'block' }) };
 
@@ -3067,6 +3077,135 @@ test('魔法棒菜单入口：挂载 #extensionsMenu、同步未读、点击收�
   wand.destroy();
   assert.equal(doc.getElementById('quest-helper-wand-item'), null);
   assert.equal(doc.getElementById('quest-helper-wand-style'), null);
+
+  // 1) 已存在 #extensionsMenu 时，MutationObserver 不得对 doc.body 开启全树 subtree: true
+  const observeCalls = [];
+  const activeObservers = [];
+  let disconnectCount = 0;
+  class MockObserver {
+    constructor(cb) {
+      this.cb = cb;
+      this.targets = [];
+      activeObservers.push(this);
+    }
+    observe(target, opts) {
+      this.targets.push({ target, id: target._id || target.tagName, opts });
+      observeCalls.push({ target, id: target._id || target.tagName, opts });
+    }
+    disconnect() {
+      disconnectCount += 1;
+    }
+    trigger() {
+      this.cb([]);
+    }
+  }
+  const winWithObs = {
+    ...win,
+    MutationObserver: MockObserver,
+  };
+  const wandObs = mountWand(doc, winWithObs, { onOpen: () => {} });
+  assert.ok(observeCalls.length >= 1);
+  assert.equal(
+    observeCalls.some((c) => c.target === doc.body && c.opts?.subtree === true),
+    false,
+    '已存在 #extensionsMenu 时严禁对 doc.body 开启 subtree: true 流式全树观察',
+  );
+  assert.equal(
+    observeCalls.some((c) => c.id === 'extensionsMenu' && c.opts?.childList === true && !c.opts?.subtree),
+    true,
+    '应精准仅监听 #extensionsMenu 及祖先链直接子节点',
+  );
+
+  // 2) 若原有 #extensionsMenu 被移除，触发观察者后应回退 doc.body subtree 等待，待新 menu2 出现后重新切回局部观察
+  menu.remove();
+  doc.getElementById('quest-helper-wand-item')?.remove();
+  activeObservers[activeObservers.length - 1].trigger();
+  await new Promise((r) => setTimeout(r, 90));
+  assert.ok(disconnectCount >= 1, '切换观察模式时必须断开旧 observer');
+  assert.equal(
+    observeCalls.some((c) => c.target === doc.body && c.opts?.subtree === true),
+    true,
+    '菜单整体消失后应临时回退到 doc.body subtree 等待新菜单创建',
+  );
+
+  const menu2 = doc.createElement('div');
+  menu2.id = 'extensionsMenu';
+  doc.body.append(menu2);
+  activeObservers[activeObservers.length - 1].trigger();
+  await new Promise((r) => setTimeout(r, 90));
+  const reboundItem = doc.getElementById('quest-helper-wand-item');
+  assert.ok(reboundItem && reboundItem.parentElement === menu2, '新菜单重建后应自动重新挂载到新 menu2');
+  const latestObs = activeObservers[activeObservers.length - 1];
+  assert.equal(
+    latestObs.targets.some((t) => t.target === doc.body && t.opts?.subtree === true),
+    false,
+    '新菜单创建后必须切回局部精确观察，退出 body subtree',
+  );
+
+  const prevDisconnect = disconnectCount;
+  wandObs.destroy();
+  assert.equal(disconnectCount, prevDisconnect + 1, 'destroy() 时必须调用 observer.disconnect()');
+
+  // 3) 初始不存在 #extensionsMenu 时先进入等待观察，出现后自动切回局部监听，并覆盖交叉时序与 destroy 清理
+  const docLazy = createMiniDom();
+  const lazyCalls = [];
+  const lazyObservers = [];
+  let lazyDisconnectCount = 0;
+  class LazyMockObserver {
+    constructor(cb) {
+      this.cb = cb;
+      this.targets = [];
+      lazyObservers.push(this);
+    }
+    observe(target, opts) {
+      this.targets.push({ target, id: target._id || target.tagName, opts });
+      lazyCalls.push({ target, id: target._id || target.tagName, opts });
+    }
+    disconnect() {
+      lazyDisconnectCount += 1;
+    }
+    trigger() {
+      this.cb([]);
+    }
+  }
+  const wandLazy = mountWand(docLazy, { ...win, MutationObserver: LazyMockObserver }, { onOpen: () => {} });
+  assert.equal(
+    lazyCalls.some((c) => c.target === docLazy.body && c.opts?.subtree === true),
+    true,
+    '初始缺少菜单时允许暂用 doc.body subtree 等待',
+  );
+  const lazyMenu = docLazy.createElement('div');
+  lazyMenu.id = 'extensionsMenu';
+  docLazy.body.append(lazyMenu);
+  lazyObservers[lazyObservers.length - 1].trigger();
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal(docLazy.getElementById('quest-helper-wand-item')?.parentElement, lazyMenu);
+  assert.equal(
+    lazyObservers[lazyObservers.length - 1].targets.some((t) => t.target === docLazy.body && t.opts?.subtree === true),
+    false,
+    '延迟挂载到 #extensionsMenu 后必须退出 doc.body subtree',
+  );
+
+  // 交叉时序：菜单被移除触发 60ms timer，在 timer 到期前插入新菜单 lazyMenu3 并点击魔法棒按钮触发 attach()，随后 timer 到期不得重复挂载或冗余重绑
+  lazyMenu.remove();
+  docLazy.getElementById('quest-helper-wand-item')?.remove();
+  lazyObservers[lazyObservers.length - 1].trigger();
+  await new Promise((r) => setTimeout(r, 15));
+  const lazyMenu3 = docLazy.createElement('div');
+  lazyMenu3.id = 'extensionsMenu';
+  const lazyBtn3 = docLazy.createElement('div');
+  lazyBtn3.id = 'extensionsMenuButton';
+  docLazy.body.append(lazyMenu3, lazyBtn3);
+  docLazy.dispatchDocClick(lazyBtn3);
+  const obsCountBeforeTimer = lazyObservers.length;
+  await new Promise((r) => setTimeout(r, 85));
+  assert.equal(docLazy.getElementById('quest-helper-wand-item')?.parentElement, lazyMenu3, '交叉时序后应稳稳挂载在 lazyMenu3');
+  assert.equal(lazyMenu3.children.filter((c) => c._id === 'quest-helper-wand-item').length, 1, '绝不可重复挂载多个菜单项');
+  assert.equal(lazyObservers.length, obsCountBeforeTimer, '已由点击完成重绑时，过期 timer 不得再次冗余重建观察者');
+
+  const lazyPrevDisconnect = lazyDisconnectCount;
+  wandLazy.destroy();
+  assert.equal(lazyDisconnectCount, lazyPrevDisconnect + 1, 'wandLazy.destroy() 时必须调用 observer.disconnect()');
 });
 
 // ---------------------------------------------------------------------------
@@ -3146,6 +3285,7 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   assert.match(code, /quest_helper_script_ref_v1/);
   assert.match(code, /v1\.4\.0/);
   assert.match(code, new RegExp(SCRIPT_VERSION.replace(/\./g, '\\.')));
+  assert.match(code.slice(0, 512), new RegExp(`^//\\s*@version\\s+${SCRIPT_VERSION.replace(/[.+]/g, '\\$&')}`, 'm'), 'dist 头部必须写入 // @version 显式指纹');
   assert.doesNotThrow(() => new Function(code), '产物必须通过 new Function 语法校验');
   assert.doesNotThrow(() => new Function(`"use strict";\n${code}`), '产物必须兼容严格模式 / ES Module import');
 });
@@ -4056,9 +4196,12 @@ test('内置 fetchScriptByRef：四节点回退、内容校验与记住可用节
     },
   });
   assert.equal(cfRes.origin, 'https://fastly.jsdelivr.net');
-  assert.deepEqual(cfUrls, [
-    'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
-  ]);
+  assert.equal(cfUrls.length, 1);
+  assert.match(
+    cfUrls[0],
+    /^https:\/\/fastly\.jsdelivr\.net\/gh\/yue-234\/quest-assistant@main\/dist\/quest-assistant\.js\?t=\d+$/,
+    '可变分支 main 必须绕开 testingcf 并附带 ?t= 穿透边缘缓存',
+  );
 
   // 远程加载器与 scriptRef.js 的 CDN_ORIGINS 优先级数组必须完全一致
   const loaderOriginsMatch = buildRemoteLoaderCode('main').match(/const CDN_ORIGINS = \[([\s\S]*?)\];/);
@@ -4104,7 +4247,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
       if (url.includes('@main/') && url.startsWith('https://cdn.jsdelivr.net')) {
         return { ok: true, status: 200, text: async () => '<html>blocked</html>' };
       }
-      if (url.includes('@missing-tag/')) {
+      if (url.includes('@missing-tag/') || url.includes('/missing-tag/')) {
         return { ok: false, status: 404, text: async () => '' };
       }
       const tagMatch = url.match(/@([^/]+)\//);
@@ -4127,12 +4270,11 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
 
   assert.deepEqual(loadedTags, ['main']);
   assert.equal(errors.length, 0);
-  assert.deepEqual(requestedUrls, [
-    'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
-    'https://cdn.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
-    'https://gcore.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js',
-  ]);
-  assert.equal(storage.get('quest_helper_cdn_origin_v1'), 'https://gcore.jsdelivr.net');
+  assert.equal(requestedUrls.length, 3);
+  assert.match(requestedUrls[0], /^https:\/\/fastly\.jsdelivr\.net\/gh\/yue-234\/quest-assistant@main\/dist\/quest-assistant\.js\?t=\d+$/);
+  assert.match(requestedUrls[1], /^https:\/\/cdn\.jsdelivr\.net\/gh\/yue-234\/quest-assistant@main\/dist\/quest-assistant\.js\?t=\d+$/);
+  assert.match(requestedUrls[2], /^https:\/\/testingcf\.jsdelivr\.net\/gh\/yue-234\/quest-assistant@main\/dist\/quest-assistant\.js\?t=\d+$/, '拉取可变分支 main 必须跳过 gcore 脏缓存节点');
+  assert.equal(storage.get('quest_helper_cdn_origin_v1'), 'https://testingcf.jsdelivr.net');
   assert.equal(ctx1.window.__QuestHelperRemoteLoader.loadedRef, 'main');
 
   // 热切换并固定至老版本 v1.4.0（应先拉取校验，停止旧实例并重新执行和打开）
@@ -4193,7 +4335,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
     },
     toastr: { error: (m) => fallbackErrors.push(m) },
     fetch: async (url) => {
-      if (url.includes('@bad-tag/')) return { ok: false, status: 404, text: async () => '' };
+      if (url.includes('@bad-tag/') || url.includes('/bad-tag/')) return { ok: false, status: 404, text: async () => '' };
       return {
         ok: true,
         status: 200,
@@ -4229,7 +4371,7 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
     },
     toastr: { error: (m) => mixedErrors.push(m) },
     fetch: async (url) => {
-      if (url.includes('@v3.0.0/')) {
+      if (url.includes('@v3.0.0/') || url.includes('/v3.0.0/')) {
         if (url.startsWith('https://fastly.jsdelivr.net')) {
           return { ok: false, status: 404, text: async () => '' };
         }
@@ -4307,8 +4449,1222 @@ test('jsDelivr 远程自动更新脚本：默认 main 追新、多节点回退�
   vm.runInNewContext(devLoaderCode, ctxDev);
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(devUrls.length, 1);
-  assert.equal(devUrls[0], 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@dev/dist/quest-assistant.js', 'dev 测试版必须绕开 testingcf 历史缓存优先走 fastly 拉取 @dev');
+  assert.match(
+    devUrls[0],
+    /^https:\/\/fastly\.jsdelivr\.net\/gh\/yue-234\/quest-assistant@dev\/dist\/quest-assistant\.js\?t=\d+$/,
+    'dev 测试版必须绕开 testingcf 历史缓存优先走 fastly 拉取 @dev 并附带 ?t= 穿透边缘缓存',
+  );
   assert.equal(devStorage.get('quest_helper_script_ref_v1'), 'v2.5.0', 'dev 测试版不得污染正式版存储的版本锁定');
+});
+
+test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 raw 兜底、分级红点与脚本库固定', async () => {
+  // 1) +dev 本地约定严格高于基础版且低于下一修订号；-dev 严格低于正式版
+  assert.equal(normalizeScriptRef('v3.2.0+dev'), 'v3.2.0+dev');
+  assert.ok(compareSemverTags('v3.2.1', 'v3.2.0+dev') < 0);
+  assert.ok(compareSemverTags('v3.2.0+dev', 'v3.2.0') < 0);
+  assert.ok(compareSemverTags('v3.2.0', 'v3.2.0-dev') < 0);
+  assert.ok(compareSemverTags('v3.2.0-dev', 'v3.2.0-beta.1') < 0);
+  assert.equal(extractVersionFromText('任务助手v3.2.0+dev'), 'v3.2.0+dev');
+
+  // 2) 头部 @version 精确提取与防脏缓存降级（同时放行显式旧 Tag 热回退）
+  assert.equal(extractScriptHeaderVersion('// @version v3.2.0\n// other v1.4.0'), 'v3.2.0');
+  assert.equal(isMutableScriptRef('main'), true);
+  assert.equal(isMutableScriptRef('v3.2.0'), false);
+  assert.equal(isMutableScriptRef('a1b2c3d'), false);
+  assert.equal(
+    buildCandidateScriptOrigins('main', 'https://gcore.jsdelivr.net').includes('https://gcore.jsdelivr.net'),
+    false,
+    '可变分支不应使用 gcore 节点',
+  );
+  assert.equal(
+    buildCandidateScriptOrigins('v3.2.0', 'https://gcore.jsdelivr.net')[0],
+    'https://gcore.jsdelivr.net',
+    '不可变 Tag 允许使用 gcore 记忆节点',
+  );
+
+  // 拉取 main 时：fastly 吐出旧版脏缓存 v3.1.0 被拒，cdn 返回 503，testingcf 返回 200 HTML 被拒，最终命中 raw.githubusercontent.com 兜底
+  const seenUrls = [];
+  const rawHit = await fetchScriptByRef('main', {
+    currentVersion: 'v3.2.0',
+    fetchFn: async (url) => {
+      seenUrls.push(url);
+      if (url.startsWith('https://fastly.jsdelivr.net')) {
+        return { ok: true, status: 200, text: async () => '// @version v3.1.0\nwindow.QuestHelperApp={};' };
+      }
+      if (url.startsWith('https://cdn.jsdelivr.net')) {
+        return { ok: false, status: 503, text: async () => '' };
+      }
+      if (url.startsWith('https://testingcf.jsdelivr.net')) {
+        return { ok: true, status: 200, text: async () => '<!doctype html><html>QuestHelperApp</html>' };
+      }
+      if (url.startsWith('https://raw.githubusercontent.com')) {
+        return { ok: true, status: 200, text: async () => '// @version v3.2.0\nwindow.QuestHelperApp={};' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    },
+  });
+  assert.equal(rawHit.origin, 'https://raw.githubusercontent.com');
+  assert.equal(rawHit.version, 'v3.2.0');
+  assert.equal(seenUrls.some((u) => u.startsWith('https://gcore.jsdelivr.net')), false);
+
+  // 显式允许降级到老 Tag 时（带 // @version v1.4.0 头部）不得被 currentVersion 误杀；若错版则返回拒绝
+  const downgradeHit = await fetchScriptByRef('v1.4.0', {
+    currentVersion: 'v3.2.0',
+    allowDowngrade: true,
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => '// @version v1.4.0\nwindow.QuestHelperApp={};',
+    }),
+  });
+  assert.equal(downgradeHit.ref, 'v1.4.0');
+  assert.equal(downgradeHit.version, 'v1.4.0');
+  await assert.rejects(
+    () => fetchScriptByRef('v1.4.0', {
+      currentVersion: 'v3.2.0',
+      allowDowngrade: true,
+      fetchFn: async () => ({
+        ok: true,
+        status: 200,
+        text: async () => '// @version v3.2.0\nwindow.QuestHelperApp={};',
+      }),
+    }),
+    /与目标\(v1\.4\.0\)不符/,
+    '即使允许降级，目标 Tag 与头部 @version 不一致的错版缓存必须拒绝',
+  );
+
+  // 2.5) fetchRemoteScriptTags / fetchLatestScriptTag / fetchAvailableScriptRefs / summarizeWorldbookReleaseCompatibility 统一过滤 -dev/-beta/+dev
+  const mixedTagStream = ['v3.3.0-dev', 'v3.2.1-dev', 'v3.2.1-beta.1', 'v3.2.0+dev', 'v3.2.0', 'v3.1.0'];
+  const mockMixedTagFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => mixedTagStream.map((name) => ({ name })),
+  });
+  const filteredRemoteTags = await fetchRemoteScriptTags(mockMixedTagFetch);
+  assert.deepEqual(filteredRemoteTags, ['v3.2.0', 'v3.1.0'], '正式版本列表必须过滤预发布与 +dev 后缀');
+  assert.equal(await fetchLatestScriptTag(mockMixedTagFetch), 'v3.2.0', 'fetchLatestScriptTag 不得返回预发布或 +dev Tag');
+  assert.deepEqual(
+    await fetchAvailableScriptRefs(mockMixedTagFetch),
+    ['main', 'v3.2.0', 'v3.1.0', 'v1.4.0'],
+    'fetchAvailableScriptRefs 默认只列正式版 + main + 基线',
+  );
+  assert.equal(
+    (await fetchAvailableScriptRefs(mockMixedTagFetch, 'dev', { includePrerelease: true })).includes('v3.2.1-dev'),
+    true,
+    '显式开启 includePrerelease 时才包含测试 Tag',
+  );
+  assert.equal(resolveSwitchMinVersion({ targetRef: 'main', currentVersion: 'v3.2.0+dev' }), 'v3.2.0');
+  assert.equal(resolveSwitchMinVersion({ targetRef: 'dev', currentVersion: 'v3.2.1-dev', loadedRef: 'dev' }), 'v3.2.1-dev', '切向 dev 不得剥除 -dev 抬高门槛');
+  assert.equal(resolveSwitchMinVersion({ targetRef: 'main', currentVersion: 'v3.3.0-dev', loadedRef: 'dev' }), '', '从超前测试版切回 main 必须放行');
+  assert.equal(resolveSwitchMinVersion({ targetRef: 'dev', currentVersion: 'v3.2.0', loadedRef: 'main' }), '', '从正式版切入 dev 不应以正式版卡死预发布');
+  assert.equal(resolveSwitchMinVersion({ targetRef: 'v1.4.0', currentVersion: 'v3.2.0' }), '');
+  const compatNoPre = summarizeWorldbookReleaseCompatibility(
+    mixedTagStream,
+    { supported: true, found: true, enabled: true, version: 'v3.2.0' },
+    { loadedRef: 'v3.2.0', scriptVersion: 'v3.2.0' },
+  );
+  assert.equal(compatNoPre.latestScriptVersion, 'v3.2.0');
+  assert.equal(compatNoPre.hasCompatibleScriptUpdate, false, '同线存在 v3.2.1-dev 时不得向正式版用户亮补丁红点');
+
+  // 2.6) 三级兜底：GitHub 限流且 data.jsdelivr.com 遭遇 TLS 重置时，走静态 CDN 多节点读 CHANGELOG.md / src/data.js 并跳过 gcore
+  const tier3Urls = [];
+  const tier3FromChangelog = await fetchRemoteScriptTags(async (url) => {
+    tier3Urls.push(url);
+    if (url.includes('api.github.com')) return { ok: false, status: 403 };
+    if (url.includes('data.jsdelivr.com')) throw new Error('ECONNRESET');
+    if (url.includes('fastly.jsdelivr.net') && url.includes('CHANGELOG.md')) {
+      return { ok: false, status: 404 };
+    }
+    if (url.includes('cdn.jsdelivr.net') && url.includes('CHANGELOG.md')) {
+      throw new Error('timeout');
+    }
+    if (url.includes('testingcf.jsdelivr.net') && url.includes('CHANGELOG.md')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          '## 2026-12-04\n### `v3.2.0`（发版）\n### `v3.1.0`（发版）\n## 版本说明\n3.9.9 起支持\n正文不误提 v9.9.9\n',
+      };
+    }
+    return { ok: false, status: 404 };
+  });
+  assert.deepEqual(tier3FromChangelog, ['v3.2.0', 'v3.1.0'], '三级 CDN CHANGELOG 兜底应支持跨节点失败回退至 testingcf，并忽略跨行或正文假版本号');
+  assert.equal(tier3Urls.some((u) => u.includes('gcore.jsdelivr.net')), false, '可变分支 @main 静态元数据兜底必须跳过 gcore');
+
+  const dataJsUrls = [];
+  const tier3FromDataJs = await fetchLatestScriptTag(async (url) => {
+    dataJsUrls.push(url);
+    if (url.includes('api.github.com') || url.includes('data.jsdelivr.com')) return { ok: false, status: 503 };
+    if (url.includes('raw.githubusercontent.com') && url.includes('/main/src/data.js')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => "// export const SCRIPT_VERSION = 'v0.0.1';\nexport const SCRIPT_VERSION = 'v3.2.0';\n",
+      };
+    }
+    return { ok: false, status: 404 };
+  });
+  assert.equal(tier3FromDataJs, 'v3.2.0', 'jsDelivr 节点不可用时应最终降级到 raw.githubusercontent.com 读取 @main/src/data.js');
+  assert.equal(dataJsUrls.some((u) => u.includes('raw.githubusercontent.com/yue-234/quest-assistant/main/src/data.js')), true);
+  assert.equal(dataJsUrls.some((u) => u.includes('gcore.jsdelivr.net')), false, '三级 data.js 兜底必须跳过 gcore 脏缓存节点');
+
+  // 2.6b) Tier-2 data.jsdelivr.com 返回缺省前导 v 的版本（包括 includePrerelease 下的预发布版本）必须补齐前导 v
+  const jsdNoVRefs = await fetchAvailableScriptRefs(
+    async (url) => {
+      if (url.includes('api.github.com')) return { ok: false, status: 403 };
+      if (url.includes('data.jsdelivr.com')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ versions: [{ version: '3.2.0' }, { version: '3.2.1-dev' }] }),
+        };
+      }
+      return { ok: false, status: 404 };
+    },
+    'dev',
+    { includePrerelease: true },
+  );
+  assert.deepEqual(jsdNoVRefs, ['dev', 'v3.2.1-dev', 'v3.2.0', 'main', 'v1.4.0'], 'Tier-2 返回无 v 前缀版本应自动补齐 v 以防直拼 @ref 404');
+
+  // 2.7) GitHub 次级限流（429 + retry-after 且无 x-ratelimit-remaining:0）应触发冷却并在后续查询中直接跳过
+  let gh429Hits = 0;
+  const rateLimitFetch = async (url) => {
+    if (url.includes('api.github.com')) {
+      gh429Hits += 1;
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '120' : null) },
+      };
+    }
+    if (url.includes('data.jsdelivr.com')) {
+      return { ok: true, status: 200, json: async () => ({ versions: [{ version: '3.2.0' }] }) };
+    }
+    return { ok: false, status: 404 };
+  };
+  assert.equal(await fetchLatestScriptTag(rateLimitFetch), 'v3.2.0');
+  assert.equal(await fetchLatestScriptTag(rateLimitFetch), 'v3.2.0');
+  assert.equal(gh429Hits, 1, 'GitHub 429 + retry-after 触发冷却后，短时间内不得重复冲击 GitHub API');
+
+  // 3) 分级红点决策：仅世界书异常或同线安全补丁亮设置红点，跨小版本需换世界书、dev 通道与离线版绝不亮红点
+  assert.equal(
+    evaluateSettingsUpdateNotice({
+      wbCheck: { mismatch: false },
+      releaseSummary: { hasCompatibleScriptUpdate: true, compatibleScriptVersion: 'v3.2.1' },
+      meta: { offlineBundle: false, loadedRef: 'v3.2.0', scriptVersion: 'v3.2.0' },
+    }).showSettingsDot,
+    true,
+  );
+  assert.equal(
+    evaluateSettingsUpdateNotice({
+      wbCheck: { mismatch: false },
+      releaseSummary: { hasCompatibleScriptUpdate: true, compatibleScriptVersion: 'v3.2.1' },
+      meta: { offlineBundle: false, loadedRef: 'dev', defaultRef: 'dev', scriptVersion: 'v3.2.0-dev' },
+    }).showSettingsDot,
+    false,
+    'dev 测试通道不得由正式线兼容补丁触发红点',
+  );
+  const crossMinor = evaluateSettingsUpdateNotice({
+    wbCheck: { mismatch: false },
+    releaseSummary: { hasCompatibleScriptUpdate: false, hasWorldbookUpdate: true, latestWorldbookVersion: 'v3.3.0' },
+    meta: { offlineBundle: false, loadedRef: 'v3.2.0', scriptVersion: 'v3.2.0' },
+  });
+  assert.equal(crossMinor.showSettingsDot, false);
+  assert.equal(crossMinor.kind, 'worldbook_update');
+  assert.equal(
+    evaluateSettingsUpdateNotice({
+      wbCheck: { mismatch: false },
+      releaseSummary: { hasCompatibleScriptUpdate: true, compatibleScriptVersion: 'v3.2.1', hasAnyScriptUpdate: true, latestScriptVersion: 'v3.2.1' },
+      meta: { offlineBundle: true, scriptVersion: 'v3.2.0' },
+    }).showSettingsDot,
+    false,
+  );
+
+  // 4) 酒馆脚本库两阶段扫描与固定写库：跨抛错 scope 精准定位、保留 folder 结构、拒绝改写 @main 与完整离线包、超时/无变更/同名隔离
+  assert.equal(parseScriptIdFromIframeName('TH-script--命定任务助手--abc-123'), 'abc-123');
+  assert.equal(buildImportSnippet('v3.2.1'), "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.2.1/dist/quest-assistant.js'");
+  assert.equal(rewriteImportScriptContent("import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@main/dist/quest-assistant.js'", 'v3.2.1').changed, false);
+  assert.equal(
+    rewriteImportScriptContent(
+      "/* __QuestHelperOfflineBundle = true */\nimport 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.1.0/dist/quest-assistant.js'",
+      'v3.2.1',
+    ).changed,
+    false,
+    '含完整仓库 URL 但带离线隔离标记的正文绝不可被改写',
+  );
+
+  let storedTrees = [
+    {
+      type: 'folder',
+      id: 'f1',
+      name: '常用工具',
+      enabled: true,
+      icon: 'folder',
+      color: '#fff',
+      scripts: [
+        {
+          type: 'script',
+          id: 'target-id',
+          name: '任务助手直链',
+          enabled: true,
+          content: "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.1.0/dist/quest-assistant.js';\n// 备注",
+        },
+      ],
+    },
+  ];
+  let otherScopeTrees = [
+    {
+      type: 'script',
+      id: 'other-copy',
+      name: '任务助手备份',
+      enabled: true,
+      content: "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.0.0/dist/quest-assistant.js';",
+    },
+  ];
+  const scanRes = scanHostScriptEntry({
+    getIframeNameFn: () => 'TH-script--任务助手直链--target-id',
+    getScriptTreesFn: ({ type }) => {
+      if (type === 'global') return otherScopeTrees;
+      if (type === 'character') throw new Error('未打开角色卡');
+      if (type === 'preset') return storedTrees;
+      return [];
+    },
+  });
+  assert.equal(scanRes.found, true);
+  assert.equal(scanRes.scope, 'preset');
+  assert.equal(scanRes.canPersist, true);
+  assert.equal(scanRes.currentRef, 'v3.1.0');
+
+  let writeCalls = 0;
+  const persistRes = await persistHostScriptRef('v3.2.0', {
+    getIframeNameFn: () => 'TH-script--任务助手直链--target-id',
+    getScriptTreesFn: ({ type }) => {
+      if (type === 'global') return otherScopeTrees;
+      if (type === 'character') throw new Error('未打开角色卡');
+      return type === 'preset' ? storedTrees : [];
+    },
+    updateScriptTreesWithFn: async (updater, { type }) => {
+      writeCalls += 1;
+      assert.equal(type, 'preset', '只允许改写 scriptId 精确命中的作用域，不得改动 global 中的他处副本');
+      storedTrees = updater(storedTrees);
+      return storedTrees;
+    },
+  });
+  assert.equal(persistRes.ok, true);
+  assert.equal(persistRes.changed, true);
+  assert.equal(writeCalls, 1);
+  assert.equal(storedTrees[0].type, 'folder', '回写必须完整保留 folder 节点不得拍平');
+  assert.equal(
+    storedTrees[0].scripts[0].content,
+    "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.2.0/dist/quest-assistant.js';\n// 备注",
+  );
+  assert.match(otherScopeTrees[0].content, /@v3\.0\.0/, 'global 中未匹配 ID 的同名副本不得被改动');
+
+  // 重复固定相同版本时，preCheck.changed === false，应免写库
+  const noopRes = await persistHostScriptRef('v3.2.0', {
+    getScriptIdFn: () => 'target-id',
+    getScriptTreesFn: ({ type }) => (type === 'preset' ? storedTrees : []),
+    updateScriptTreesWithFn: async () => {
+      throw new Error('无变更时不应触发 updateScriptTreesWith');
+    },
+  });
+  assert.equal(noopRes.ok, true);
+  assert.equal(noopRes.changed, false);
+
+  // 写库超时保护验证
+  const timeoutRes = await persistHostScriptRef('v3.2.1', {
+    getScriptIdFn: () => 'target-id',
+    getScriptTreesFn: ({ type }) => (type === 'preset' ? storedTrees : []),
+    updateScriptTreesWithFn: () => new Promise(() => {}),
+    timeoutMs: 25,
+  });
+  assert.equal(timeoutRes.ok, false);
+  assert.equal(timeoutRes.reason, 'write_error');
+  assert.match(timeoutRes.message, /超时/);
+
+  // 5) buildRemoteLoaderCode：+dev 归一化放行、并发互斥锁、拉取 main 拒绝低版本脏缓存
+  const loaderSrc = buildRemoteLoaderCode('main');
+  const loaderStorage = new Map();
+  let holdSwitchResolve = null;
+  let fastlyServeStaleOnMain = false;
+  const loaderCtx = {
+    console: { error: () => {} },
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    window: {
+      localStorage: {
+        getItem: (k) => loaderStorage.get(k) ?? null,
+        setItem: (k, v) => loaderStorage.set(k, String(v)),
+      },
+    },
+    toastr: { error: () => {} },
+    fetch: async (url) => {
+      if (fastlyServeStaleOnMain && url.includes('@main/') && url.startsWith('https://fastly.jsdelivr.net')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '// @version v3.1.0\nwindow.QuestHelperApp = { version: "v3.1.0", stop() {} };',
+        };
+      }
+      if (url.includes('@v3.2.0+dev/')) {
+        await new Promise((r) => {
+          holdSwitchResolve = r;
+        });
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '// @version v3.2.0+dev\nwindow.QuestHelperApp = { version: "v3.2.0+dev", stop() {} };',
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => '// @version v3.2.0\nwindow.QuestHelperApp = { version: "v3.2.0", stop() {} };',
+      };
+    },
+  };
+  loaderCtx.globalThis = loaderCtx;
+  loaderCtx.window.parent = loaderCtx.window;
+  vm.runInNewContext(loaderSrc, loaderCtx);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(loaderCtx.window.QuestHelperApp.version, 'v3.2.0');
+
+  // 触发 +dev 切换：挂起期间并发二次切换必须被互斥拒绝，最终 loadedRef 为 v3.2.0+dev（不得回落 main）
+  const firstSwitchP = loaderCtx.window.__QuestHelperRemoteLoader.switchRef('v3.2.0+dev');
+  await new Promise((r) => setTimeout(r, 15));
+  await assert.rejects(
+    () => loaderCtx.window.__QuestHelperRemoteLoader.switchRef('v3.2.0'),
+    /正在切换脚本版本/,
+  );
+  holdSwitchResolve();
+  const plusDevDone = await firstSwitchP;
+  assert.equal(plusDevDone.ref, 'v3.2.0+dev');
+  assert.equal(loaderCtx.window.__QuestHelperRemoteLoader.loadedRef, 'v3.2.0+dev');
+
+  // 当前运行 v3.2.0+dev，切回 main 时若 fastly 返回老版脏缓存 v3.1.0 必须拒绝并命中下一节点的 v3.2.0
+  fastlyServeStaleOnMain = true;
+  const backToMainRes = await loaderCtx.window.__QuestHelperRemoteLoader.switchRef('main');
+  assert.equal(backToMainRes.ref, 'main');
+  assert.equal(backToMainRes.origin, 'https://cdn.jsdelivr.net', 'fastly 返回旧版 v3.1.0 脏缓存应被拒收并命中 cdn');
+
+  // 5b) dev 远程加载器：-dev 切 dev 不误抬高门槛，且从超前测试版 v3.3.0-dev 可顺利跨分支切回 main (v3.2.0)
+  const devSwitchSrc = buildRemoteLoaderCode('dev');
+  const devSwitchStorage = new Map();
+  let devChannelVer = 'v3.2.1-dev';
+  const devSwitchCtx = {
+    console: { error: () => {} },
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    window: {
+      localStorage: {
+        getItem: (k) => devSwitchStorage.get(k) ?? null,
+        setItem: (k, v) => devSwitchStorage.set(k, String(v)),
+      },
+    },
+    toastr: { error: () => {} },
+    fetch: async (url) => {
+      if (url.includes('@main/')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '// @version v3.2.0\nwindow.QuestHelperApp = { version: "v3.2.0", stop() {} };',
+        };
+      }
+      if (url.includes('@dev/') && url.startsWith('https://fastly.jsdelivr.net') && devChannelVer === 'v3.2.1-dev') {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '// @version v3.2.1-dev\nwindow.QuestHelperApp = { version: "v3.2.1-dev", stop() {} };',
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => `// @version ${devChannelVer}\nwindow.QuestHelperApp = { version: ${JSON.stringify(devChannelVer)}, stop() {} };`,
+      };
+    },
+  };
+  devSwitchCtx.globalThis = devSwitchCtx;
+  devSwitchCtx.window.parent = devSwitchCtx.window;
+  vm.runInNewContext(devSwitchSrc, devSwitchCtx);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(devSwitchCtx.window.QuestHelperApp.version, 'v3.2.1-dev');
+  // 同一 dev 线再次切换 dev：返回 v3.2.1-dev 不应因剥去 -dev 被抬高到 v3.2.1 而拒收
+  const devSelfRes = await devSwitchCtx.window.__QuestHelperRemoteLoader.switchRef('dev');
+  assert.equal(devSelfRes.ref, 'dev');
+  assert.equal(devSwitchCtx.window.QuestHelperApp.version, 'v3.2.1-dev');
+  // 模拟跑在超前 v3.3.0-dev 时切回 main (v3.2.0) 必须放行
+  devChannelVer = 'v3.3.0-dev';
+  await devSwitchCtx.window.__QuestHelperRemoteLoader.switchRef('v3.3.0-dev');
+  assert.equal(devSwitchCtx.window.QuestHelperApp.version, 'v3.3.0-dev');
+  const devToMain = await devSwitchCtx.window.__QuestHelperRemoteLoader.switchRef('main');
+  assert.equal(devToMain.ref, 'main');
+  assert.equal(devSwitchCtx.window.QuestHelperApp.version, 'v3.2.0');
+
+  // 5c) buildRemoteLoaderCode 预发布数值分段比较：跑在 v3.2.0-beta.10 时，fastly 返回旧版 v3.2.0-beta.2 必须拒收
+  const betaSwitchSrc = buildRemoteLoaderCode('dev');
+  const betaStorage = new Map();
+  let betaSeq = 0;
+  const betaCtx = {
+    console: { error: () => {} },
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    window: {
+      localStorage: {
+        getItem: (k) => betaStorage.get(k) ?? null,
+        setItem: (k, v) => betaStorage.set(k, String(v)),
+      },
+    },
+    toastr: { error: () => {} },
+    fetch: async (url) => {
+      if (url.includes('@dev/') && url.startsWith('https://fastly.jsdelivr.net')) {
+        const ver = betaSeq === 0 ? 'v3.2.0-beta.10' : 'v3.2.0-beta.2';
+        return {
+          ok: true,
+          status: 200,
+          text: async () => `// @version ${ver}\nwindow.QuestHelperApp = { version: "${ver}", stop() {} };`,
+        };
+      }
+      if (url.includes('@dev/') && url.startsWith('https://cdn.jsdelivr.net')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '// @version v3.2.0-beta.10\nwindow.QuestHelperApp = { version: "v3.2.0-beta.10", stop() {} };',
+        };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    },
+  };
+  betaCtx.globalThis = betaCtx;
+  betaCtx.window.parent = betaCtx.window;
+  vm.runInNewContext(betaSwitchSrc, betaCtx);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(betaCtx.window.QuestHelperApp.version, 'v3.2.0-beta.10');
+  betaSeq = 1;
+  const betaRes = await betaCtx.window.__QuestHelperRemoteLoader.switchRef('dev');
+  assert.equal(betaRes.origin, 'https://cdn.jsdelivr.net', 'fastly 返回 -beta.2 脏缓存相对于 -beta.10 应被数值比较拒收');
+
+  // 6) 运行时真实集成回归：祖先链 frameElement 清理真面板、混合 404 保留锁版、全 404 清除、handoff 归属与真实 panel.js 设置页防崩溃
+  const builtDistCode = fs.readFileSync(builtDistScriptPath, 'utf8');
+
+  const createIframePanelDom = () => {
+    const matchSel = (node, sel) => {
+      if (!node || typeof node !== 'object' || node.nodeType === 3 || !node._classes) return false;
+      const s = sel.trim();
+      if (s.startsWith('#')) return node.id === s.slice(1);
+      const attrMatch = s.match(/^\[([a-zA-Z0-9_-]+)="([^"]*)"\]$/);
+      if (attrMatch) return node._attrs.get(attrMatch[1]) === attrMatch[2];
+      const dotAttrMatch = s.match(/^\.([a-zA-Z0-9_-]+)\[([a-zA-Z0-9_-]+)="([^"]*)"\]$/);
+      if (dotAttrMatch) {
+        return node._classes.has(dotAttrMatch[1]) && node._attrs.get(dotAttrMatch[2]) === dotAttrMatch[3];
+      }
+      if (s.startsWith('.')) return node._classes.has(s.slice(1));
+      return node.tagName === s.toUpperCase();
+    };
+    const collectAll = (rootNode, sel, out = []) => {
+      for (const c of rootNode.children || []) {
+        if (matchSel(c, sel)) out.push(c);
+        collectAll(c, sel, out);
+      }
+      return out;
+    };
+    const mk = (tag) => {
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        _id: '',
+        _classes: new Set(),
+        _attrs: new Map(),
+        _listeners: new Map(),
+        children: [],
+        parentElement: null,
+        ownerDocument: null,
+        hidden: false,
+        disabled: false,
+        value: '',
+        textContent: '',
+        dataset: {},
+        style: {},
+        scrollTop: 0,
+        offsetWidth: 100,
+        get id() { return this._id; },
+        set id(v) { this._id = String(v || ''); },
+        get className() { return Array.from(this._classes).join(' '); },
+        set className(v) { this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+        get isConnected() {
+          let cur = this;
+          while (cur) {
+            if (cur === doc.documentElement) return true;
+            cur = cur.parentElement;
+          }
+          return false;
+        },
+        set innerHTML(v) {
+          if (!v) this.children = [];
+          this._rawHtml = String(v || '');
+        },
+        get innerHTML() { return this._rawHtml || ''; },
+        classList: null,
+        focus() {},
+        closest(sel) {
+          let cur = this;
+          while (cur) {
+            if (matchSel(cur, sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        setAttribute(k, v) {
+          const val = String(v);
+          if (k === 'id') this.id = val;
+          else {
+            this._attrs.set(k, val);
+            if (k === 'hidden') this.hidden = true;
+            if (k.startsWith('data-')) {
+              const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+              this.dataset[camel] = val;
+            }
+          }
+        },
+        getAttribute(k) { return this._attrs.get(k) ?? null; },
+        removeAttribute(k) {
+          this._attrs.delete(k);
+          if (k === 'hidden') this.hidden = false;
+        },
+        addEventListener(type, fn) {
+          if (!this._listeners.has(type)) this._listeners.set(type, []);
+          this._listeners.get(type).push(fn);
+        },
+        click() {
+          if (this.disabled) return;
+          let stopped = false;
+          const ev = {
+            currentTarget: this,
+            target: this,
+            defaultPrevented: false,
+            preventDefault() { this.defaultPrevented = true; },
+            stopPropagation() { stopped = true; },
+          };
+          let cur = this;
+          while (cur && !stopped) {
+            ev.currentTarget = cur;
+            for (const fn of cur._listeners?.get('click') || []) {
+              fn(ev);
+            }
+            cur = cur.parentElement;
+          }
+        },
+        removeEventListener() {},
+        append(...items) {
+          for (const it of items) {
+            if (!it || typeof it === 'string') continue;
+            it.parentElement = this;
+            this.children.push(it);
+          }
+        },
+        appendChild(it) { this.append(it); return it; },
+        remove() {
+          if (this.parentElement) {
+            this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+            this.parentElement = null;
+          }
+        },
+        querySelector(sel) { return collectAll(this, sel)[0] || null; },
+        querySelectorAll(sel) { return collectAll(this, sel); },
+      };
+      node.classList = {
+        contains: (c) => node._classes.has(c),
+        add: (...cs) => cs.forEach((c) => node._classes.add(c)),
+        remove: (...cs) => cs.forEach((c) => node._classes.delete(c)),
+        toggle: (c, force) => {
+          const next = force === undefined ? !node._classes.has(c) : !!force;
+          if (next) node._classes.add(c);
+          else node._classes.delete(c);
+          return next;
+        },
+      };
+      return node;
+    };
+    const doc = {
+      readyState: 'complete',
+      activeElement: null,
+      documentElement: null,
+      head: null,
+      body: null,
+      createElement: (t) => {
+        const n = mk(t);
+        n.ownerDocument = doc;
+        return n;
+      },
+      createElementNS: (_, t) => {
+        const n = mk(t);
+        n.ownerDocument = doc;
+        return n;
+      },
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t ?? ''), remove() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector(sel) { return this.body.querySelector(sel); },
+      querySelectorAll(sel) { return this.body.querySelectorAll(sel); },
+    };
+    doc.documentElement = doc.createElement('html');
+    doc.head = doc.createElement('head');
+    doc.body = doc.createElement('body');
+    doc.documentElement.append(doc.head, doc.body);
+    return doc;
+  };
+
+  const makeRuntimeEnv = ({
+    storageInit = [],
+    frameConnected = true,
+    fetchHandler,
+    realPanel = false,
+    worldbooks = null,
+    remoteTagsResp = null,
+    scriptId = '',
+    getScriptTreesFn = null,
+    updateScriptTreesWithFn = null,
+    remoteLoaderMock = null,
+  } = {}) => {
+    const lsMap = new Map(storageInit);
+    const createdNodes = new Map();
+    const obsRecords = [];
+    const toasts = [];
+    class RuntimeMockObserver {
+      constructor(cb) {
+        this.cb = cb;
+        this.targets = [];
+        this.disconnected = false;
+        obsRecords.push(this);
+      }
+      observe(target, opts) {
+        this.targets.push({ target, opts });
+      }
+      disconnect() {
+        this.disconnected = true;
+      }
+      trigger() {
+        if (!this.disconnected) this.cb([]);
+      }
+    }
+    const makeDomNode = (tag, id = '') => {
+      const listeners = new Map();
+      const node = {
+        tagName: tag.toUpperCase(),
+        id,
+        style: {
+          setProperty(k, v) { this[k] = v; },
+          removeProperty(k) { delete this[k]; },
+          display: 'none',
+        },
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        children: [],
+        parentElement: null,
+        parentNode: null,
+        isConnected: true,
+        contentWindow: null,
+        _srcdoc: '',
+        setAttribute(k, v) {
+          if (k === 'id') this.id = String(v || '');
+        },
+        getAttribute() { return ''; },
+        addEventListener(type, fn) {
+          if (!listeners.has(type)) listeners.set(type, []);
+          listeners.get(type).push(fn);
+        },
+        removeEventListener() {},
+        dispatch(type) {
+          for (const fn of listeners.get(type) || []) fn({});
+        },
+        append(...items) {
+          for (const it of items) {
+            if (it && typeof it === 'object') {
+              it.parentElement = this;
+              it.parentNode = this;
+              it.isConnected = true;
+              if (it.id) createdNodes.set(it.id, it);
+              this.children.push(it);
+            }
+          }
+        },
+        remove() {
+          if (this.id) createdNodes.delete(this.id);
+          this.isConnected = false;
+        },
+        querySelectorAll: () => [],
+      };
+      if (tag.toLowerCase() === 'iframe') {
+        Object.defineProperty(node, 'srcdoc', {
+          get() { return node._srcdoc; },
+          set(html) {
+            node._srcdoc = String(html || '');
+            if (realPanel) {
+              const m = node._srcdoc.match(/<script>([\s\S]*?)<\/script>/);
+              const iDoc = createIframePanelDom();
+              const iWin = {
+                document: iDoc,
+                parent: hostWin,
+                frameElement: node,
+                localStorage: hostWin.localStorage,
+                matchMedia: hostWin.matchMedia,
+                addEventListener() {},
+                removeEventListener() {},
+                setTimeout,
+                clearTimeout,
+                fetch: async (url) => {
+                  if (remoteTagsResp && url.includes('api.github.com/repos/')) {
+                    return { ok: true, status: 200, json: async () => remoteTagsResp };
+                  }
+                  if (typeof fetchHandler === 'function') return fetchHandler(url);
+                  return { ok: false, status: 404, text: async () => '', json: async () => [] };
+                },
+                console: { log() {}, warn() {}, error: (...args) => { throw args[0] instanceof Error ? args[0] : new Error(String(args[0])); } },
+              };
+              iWin.defaultView = iWin;
+              iDoc.defaultView = iWin;
+              const iCtx = { ...iWin, window: iWin, AbortController, URL };
+              iCtx.globalThis = iCtx;
+              node.contentWindow = iWin;
+              if (m) vm.runInNewContext(m[1], iCtx);
+            } else {
+              node.contentWindow = {
+                questHelperPanel: {
+                  open() {},
+                  hide() {},
+                  syncTheme() {},
+                  resetForChatChange() {},
+                },
+                focus() {},
+              };
+            }
+            queueMicrotask(() => node.dispatch('load'));
+          },
+        });
+      }
+      if (id) createdNodes.set(id, node);
+      return node;
+    };
+    const hostDoc = {
+      readyState: 'complete',
+      documentElement: makeDomNode('html'),
+      head: makeDomNode('head'),
+      body: makeDomNode('body'),
+      createElement: (tag) => makeDomNode(tag),
+      getElementById: (id) => createdNodes.get(id) || null,
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    hostDoc.documentElement.append(hostDoc.head, hostDoc.body);
+
+    const selfFrame = {
+      isConnected: frameConnected,
+      parentNode: hostDoc.body,
+      parentElement: hostDoc.body,
+    };
+    const hostWin = {
+      document: hostDoc,
+      localStorage: {
+        getItem: (k) => lsMap.get(k) ?? null,
+        setItem: (k, v) => lsMap.set(k, String(v)),
+      },
+      toastr: {
+        error: (m) => toasts.push({ kind: 'error', m }),
+        info: (m) => toasts.push({ kind: 'info', m }),
+        success: (m) => toasts.push({ kind: 'success', m }),
+      },
+      TavernHelper: (worldbooks || getScriptTreesFn || updateScriptTreesWithFn)
+        ? {
+            ...(worldbooks
+              ? {
+                  getCharWorldbookNames: () => ({ primary: '测试世界书', additional: [] }),
+                  getWorldbook: async () => worldbooks,
+                }
+              : {}),
+            ...(getScriptTreesFn ? { getScriptTrees: getScriptTreesFn } : {}),
+            ...(updateScriptTreesWithFn ? { updateScriptTreesWith: updateScriptTreesWithFn } : {}),
+          }
+        : undefined,
+      __QuestHelperRemoteLoader: remoteLoaderMock || undefined,
+      MutationObserver: RuntimeMockObserver,
+      addEventListener() {},
+      removeEventListener() {},
+      innerWidth: 1280,
+      innerHeight: 800,
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      fetch: fetchHandler,
+    };
+    hostWin.parent = hostWin;
+    hostWin.defaultView = hostWin;
+    hostDoc.defaultView = hostWin;
+
+    const childWin = {
+      ...hostWin,
+      parent: hostWin,
+      frameElement: selfFrame,
+    };
+    const ctx = {
+      window: childWin,
+      document: hostDoc,
+      localStorage: hostWin.localStorage,
+      MutationObserver: RuntimeMockObserver,
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      console: { log() {}, warn() {}, error() {} },
+      fetch: fetchHandler,
+      ...(scriptId ? { getScriptId: () => scriptId } : {}),
+    };
+    ctx.globalThis = ctx;
+    return { ctx, hostWin, hostDoc, selfFrame, lsMap, createdNodes, obsRecords, toasts };
+  };
+
+  // 6a) 宿主拔除 script iframe（未发 pagehide）时：真正通过 QuestHelperApp.open() 创建 #quest-helper-studio，再验证 stop() 全部移除且祖先监听无 subtree
+  const envFrame = makeRuntimeEnv({ fetchHandler: async () => ({ ok: false, status: 500, text: async () => '' }) });
+  vm.runInNewContext(builtDistCode, envFrame.ctx);
+  assert.ok(envFrame.hostWin.QuestHelperApp, 'runtime 应挂载 QuestHelperApp');
+  assert.ok(envFrame.createdNodes.get('quest-helper-fab'), '应已挂载外部悬浮球');
+  const frameGuardObs = envFrame.obsRecords.find((o) => !o.disconnected);
+  assert.ok(frameGuardObs, '应注册祖先链 frameElement 卸载监听');
+  assert.ok(frameGuardObs.targets.length >= 2, '应沿 selfFrame 祖先链逐级观测');
+  assert.equal(
+    frameGuardObs.targets.every((t) => t.opts?.childList === true && !t.opts?.subtree),
+    true,
+    '祖先链监听严禁开启 subtree: true',
+  );
+  await envFrame.hostWin.QuestHelperApp.open();
+  assert.ok(envFrame.createdNodes.get('quest-helper-studio'), 'open() 应实际创建 #quest-helper-studio 全屏面板');
+  envFrame.selfFrame.isConnected = false;
+  frameGuardObs.trigger();
+  assert.equal(envFrame.hostWin.QuestHelperApp, undefined, 'selfFrame 断开后必须触发 stop() 删除 QuestHelperApp');
+  assert.equal(envFrame.createdNodes.get('quest-helper-studio'), undefined, 'stop() 后必须真实移除 #quest-helper-studio 防死遮罩');
+  assert.equal(envFrame.createdNodes.get('quest-helper-fab'), undefined, 'stop() 后必须同步移除悬浮球');
+  assert.equal(frameGuardObs.disconnected, true, 'stop() 后必须断开祖先链监听防止泄漏');
+
+  // 6b) 单行 import 后台自举：混合失败保留锁版键 + 全 404 对照分支清空锁版键
+  const mixedFetchCalls = [];
+  const envMixed = makeRuntimeEnv({
+    storageInit: [[SCRIPT_REF_KEY, 'v3.2.1']],
+    fetchHandler: async (url) => {
+      mixedFetchCalls.push(url);
+      if (url.startsWith('https://fastly.jsdelivr.net')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      throw new Error('network timeout');
+    },
+  });
+  vm.runInNewContext(builtDistCode, envMixed.ctx);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(mixedFetchCalls.some((u) => u.includes('raw.githubusercontent.com')), '混合失败应尝试完 jsDelivr 与 raw 兜底');
+  assert.equal(envMixed.toasts.some((t) => /暂用当前版本/.test(t.m)), true, '混合失败应提示保留设置暂用当前版');
+  assert.equal(envMixed.lsMap.get(SCRIPT_REF_KEY), 'v3.2.1', '混合失败绝不可清空用户锁版键');
+
+  const all404Calls = [];
+  const envAll404 = makeRuntimeEnv({
+    storageInit: [[SCRIPT_REF_KEY, 'bad-missing-tag']],
+    fetchHandler: async (url) => {
+      all404Calls.push(url);
+      return { ok: false, status: 404, text: async () => '' };
+    },
+  });
+  vm.runInNewContext(builtDistCode, envAll404.ctx);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(all404Calls.length, 4, '可变 ref 全 404 应跳过 gcore，核实 3 个 jsDelivr 节点与 1 次 raw');
+  assert.equal(all404Calls.some((u) => u.includes('gcore.jsdelivr.net')), false);
+  assert.equal(all404Calls.some((u) => u.includes('raw.githubusercontent.com')), true);
+  assert.equal(envAll404.lsMap.get(SCRIPT_REF_KEY), '', '全部源均 404 时才允许清除无效锁版键');
+
+  // 6c) switchSelfRef 中途被 stop() 取消时，仅清理自身 token 的 handoff，绝不误删新实例写下的 handoff
+  let releaseSlowSwitch = null;
+  const envHandoff = makeRuntimeEnv({
+    fetchHandler: async () => {
+      await new Promise((r) => {
+        releaseSlowSwitch = r;
+      });
+      return { ok: true, status: 200, text: async () => '// @version v3.2.0\nwindow.QuestHelperApp={};' };
+    },
+  });
+  vm.runInNewContext(builtDistCode, envHandoff.ctx);
+  await envHandoff.hostWin.QuestHelperApp.open();
+  const studioEl = envHandoff.createdNodes.get('quest-helper-studio');
+  const slowSwitchP = studioEl.contentWindow.questHelperPanel.onScriptRefChange('v3.2.0');
+  await new Promise((r) => setTimeout(r, 15));
+  // 模拟旧实例被 stop() 停掉且新实例写入了自己的 handoff
+  envHandoff.hostWin.QuestHelperApp.stop();
+  envHandoff.hostWin.__QuestHelperUiHandoff = { tab: 'settings', token: 'new_instance_token', at: Date.now() };
+  releaseSlowSwitch();
+  await assert.rejects(() => slowSwitchP, /已取消/);
+  assert.equal(
+    envHandoff.hostWin.__QuestHelperUiHandoff?.token,
+    'new_instance_token',
+    '旧实例取消切版不得误删新实例已写入的 __QuestHelperUiHandoff',
+  );
+
+  // 6d) 真实 panel.js 设置页渲染与 syncVersionControls：双条目冲突与世界书过旧时绝不抛 ReferenceError 且按钮文案正确
+  const envPanelConflict = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: 'v3.2.0' }, { name: 'v3.1.0' }, { name: 'v3.0.0' }],
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.1.0', enabled: true, content: '// @version v3.1.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelConflict.ctx);
+  await envPanelConflict.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const conflictDoc = envPanelConflict.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const conflictCompatEl = conflictDoc.querySelector('.qh-setting-wb-compat');
+  const conflictCompatBtn = conflictDoc.querySelector('.qh-setting-wb-compat-btn');
+  assert.ok(conflictCompatEl, '真实设置页应完成渲染（不得因 wbInfo 未定义抛出 ReferenceError）');
+  assert.match(conflictCompatEl.textContent, /多版本条目冲突/, '双条目冲突时应展示冲突警告');
+  assert.equal(conflictCompatBtn.hidden, true, '双条目版本冲突时不得误提供切向低版的按钮');
+
+  const envPanelOutdated = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: 'v3.2.0' }, { name: 'v3.1.0' }],
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.1.0', enabled: true, content: '// @version v3.1.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.1.0', enabled: true, content: '// @version v3.1.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelOutdated.ctx);
+  await envPanelOutdated.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const outdatedDoc = envPanelOutdated.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const outdatedCompatEl = outdatedDoc.querySelector('.qh-setting-wb-compat');
+  const outdatedCompatBtn = outdatedDoc.querySelector('.qh-setting-wb-compat-btn');
+  assert.match(outdatedCompatEl.textContent, /当前脚本版本过高/, '世界书低于脚本时应准确提示当前脚本版本过高');
+  assert.equal(outdatedCompatBtn.hidden, false);
+  assert.equal(outdatedCompatBtn.textContent, '切回 v3.1.0');
+  // 6e) 设置页版本卡瘦身回归：完全最新时隐藏重复 compat 行、折叠手动切版/import、检查更新走 toast 不弹绿框、同线补丁仅渲染唯一按钮
+  const envPanelMatched = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: 'v3.2.0' }, { name: 'v3.1.0' }],
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelMatched.ctx);
+  await envPanelMatched.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const matchedDoc = envPanelMatched.createdNodes.get('quest-helper-studio').contentWindow.document;
+  assert.equal(matchedDoc.querySelector('.qh-setting-latest'), null, '已移除底部重复的「最新前端」整行');
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-quick'), null, '已移除重复的 .qh-setting-ver-quick 快捷按钮');
+  assert.equal(matchedDoc.querySelector('.qh-setting-wb-compat-row').hidden, true, '完全匹配且最新时应隐藏冗余兼容行');
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-actions').hidden, true, '无待固定持久化操作时动作行应隐藏');
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '无警告/操作反馈时内联提示框应隐藏');
+  const advToggle = matchedDoc.querySelector('.qh-setting-ver-adv-toggle');
+  const advBody = matchedDoc.querySelector('.qh-setting-ver-adv-body');
+  assert.ok(advToggle && advBody, '应渲染手动切换与高级工具折叠容器');
+  assert.equal(advBody.hidden, true, '手动输入框与复制 import 默认应折叠收起');
+  assert.equal(advToggle.getAttribute('aria-expanded'), 'false');
+  advToggle.click();
+  assert.equal(advBody.hidden, false, '点击折叠开关后应展开手动切换与复制 import');
+  assert.equal(advToggle.getAttribute('aria-expanded'), 'true');
+  matchedDoc.querySelector('.qh-setting-ver-check').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-check').disabled, false, '检查更新完成后必须解除按钮禁用态');
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '手动检查更新成功应走 toast 而非占行绿框');
+  assert.match(matchedDoc.querySelector('.qh-toast').textContent, /已是最新版.*v3\.2\.0/);
+  // 验证展开高级面板后在相同渲染生命周期内保持展开（el({ hidden: false }) 不得写入 hidden="false"）
+  matchedDoc.querySelector('.qh-setting-ver-adv-toggle').click();
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-adv-body').hidden, true);
+  matchedDoc.querySelector('.qh-setting-ver-adv-toggle').click();
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-adv-body').hidden, false);
+  matchedDoc.querySelector('.qh-setting-choice[data-motion="off"]').click();
+  assert.equal(matchedDoc.querySelector('.qh-setting-ver-adv-body').hidden, false, '重绘后高级面板仍须保持展开且不被 hidden="false" 属性误藏');
+
+  const envPanelPatch = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: 'v3.2.1' }, { name: 'v3.2.0' }],
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelPatch.ctx);
+  await envPanelPatch.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const patchDoc = envPanelPatch.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const patchCompatBtn = patchDoc.querySelector('.qh-setting-wb-compat-btn');
+  const patchSettingsTab = patchDoc.querySelector('[data-tab="settings"]');
+  assert.equal(patchCompatBtn.hidden, false, '存在同线补丁时应展示唯一一键升级按钮');
+  assert.equal(patchCompatBtn.textContent, '一键更新至 v3.2.1');
+  assert.equal(patchSettingsTab.classList.contains('has-update'), true, '存在同线补丁时设置页签应亮起红点');
+
+  // 即使所有远端标签接口完全不可达，只要世界书版本高于当前脚本（script_outdated），仍应给出本地可点击的目标切版按钮
+  const envPanelOfflineOutdated = makeRuntimeEnv({
+    realPanel: true,
+    fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.3.0', enabled: true, content: '// @version v3.3.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.3.0', enabled: true, content: '// @version v3.3.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelOfflineOutdated.ctx);
+  await envPanelOfflineOutdated.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const offOutDoc = envPanelOfflineOutdated.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const offCompatBtn = offOutDoc.querySelector('.qh-setting-wb-compat-btn');
+  assert.match(offOutDoc.querySelector('.qh-setting-wb-compat').textContent, /需要 v3\.3\.0 配套脚本/);
+  assert.equal(offCompatBtn.hidden, false, '离线或远端标签全挂时，script_outdated 仍应基于世界书版本提供切换按钮');
+  assert.equal(offCompatBtn.textContent, '切至 v3.3.0');
+
+  // 断网检查失败弹出 transientCheck 红框后，网络恢复再次检查成功应清除残留红框并走 toast
+  let recoverOnline = false;
+  const envPanelRecover = makeRuntimeEnv({
+    realPanel: true,
+    fetchHandler: async (url) => {
+      if (recoverOnline && url.includes('api.github.com/repos/')) {
+        return { ok: true, status: 200, json: async () => [{ name: 'v3.2.0' }] };
+      }
+      return { ok: false, status: 503, text: async () => '' };
+    },
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.2.0', enabled: true, content: '// @version v3.2.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelRecover.ctx);
+  await envPanelRecover.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const recDoc = envPanelRecover.createdNodes.get('quest-helper-studio').contentWindow.document;
+  recDoc.querySelector('.qh-setting-ver-check').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(recDoc.querySelector('.qh-setting-ver-feedback').hidden, false, '断网手动检查失败应展示内联错误框');
+  assert.equal(recDoc.querySelector('.qh-setting-wb-compat-row').hidden, true, '检查更新失败红框已显示时应隐藏卡内重复灰字');
+  recoverOnline = true;
+  recDoc.querySelector('.qh-setting-ver-check').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(recDoc.querySelector('.qh-setting-ver-check').disabled, false, '恢复检查完成后按钮必须解除禁用');
+  assert.equal(recDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '网络恢复重新检查成功后应自动清除过期错误框');
+  assert.match(recDoc.querySelector('.qh-toast').textContent, /已是最新版.*v3\.2\.0/);
+
+  // 6f) 断网重查不丢旧缓存按钮、dev 隔离 overrideRef、固定写库清 SCRIPT_REF_KEY 及端到端按钮联动
+  let cachedCheckOnline = true;
+  const envOutdatedCached = makeRuntimeEnv({
+    realPanel: true,
+    fetchHandler: async (url) => {
+      if (cachedCheckOnline && url.includes('api.github.com/repos/')) {
+        return { ok: true, status: 200, json: async () => [{ name: 'v3.2.0' }, { name: 'v3.1.0' }] };
+      }
+      return { ok: false, status: 503, text: async () => '' };
+    },
+    worldbooks: [
+      { name: '[mvu_plot]任务助手-剧情引导v3.1.0', enabled: true, content: '// @version v3.1.0\n// @role plot\n/事件/任务情报板' },
+      { name: '[mvu_plot]任务助手-变量更新v3.1.0', enabled: true, content: '// @version v3.1.0\n// @role update\n<任务情报板变量更新协议>' },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envOutdatedCached.ctx);
+  await envOutdatedCached.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const cacheDoc = envOutdatedCached.createdNodes.get('quest-helper-studio').contentWindow.document;
+  assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').textContent, '切回 v3.1.0');
+  cachedCheckOnline = false;
+  cacheDoc.querySelector('.qh-setting-ver-check').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').hidden, false, '断网重查失败时不得清空既有 ui.remoteTags 导致已知切回按钮消失');
+  assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').textContent, '切回 v3.1.0');
+  assert.match(cacheDoc.querySelector('.qh-setting-wb-ver').textContent, /（最新：v3\.2\.0）/, '保留缓存 tags 时世界书最新版本号提示亦不得丢失');
+
+  // dev 测试通道加载器不得误读正式版 localStorage 中的 quest_helper_script_ref_v1
+  const envDevChannel = makeRuntimeEnv({
+    storageInit: [['quest_helper_script_ref_v1', 'v3.0.0']],
+    remoteLoaderMock: {
+      defaultRef: 'dev',
+      loadedRef: 'dev',
+      loadedOrigin: 'https://fastly.jsdelivr.net',
+      loadedVersion: 'v3.2.1-dev',
+      switchRef: async () => ({ ref: 'dev', origin: 'https://fastly.jsdelivr.net' }),
+    },
+    fetchHandler: async () => ({ ok: false, status: 404, text: async () => '' }),
+  });
+  vm.runInNewContext(builtDistCode, envDevChannel.ctx);
+  assert.equal(envDevChannel.hostWin.QuestHelperApp.getScriptMeta().overrideRef, '', '非 main 测试通道不应受正式版 SCRIPT_REF_KEY 污染');
+
+  // 端到端点击「将 v3.2.0 固定到酒馆脚本」：写库后清掉 SCRIPT_REF_KEY，且重启命中 hostScan.currentRef === overrideRef 自动清锁跳过自举
+  let persistedTrees = [
+    {
+      type: 'script',
+      id: 'import-script-1',
+      name: '直链任务助手',
+      enabled: true,
+      content: "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.1.0/dist/quest-assistant.js';",
+    },
+  ];
+  const envPersistE2E = makeRuntimeEnv({
+    realPanel: true,
+    storageInit: [['quest_helper_script_ref_v1', 'v3.2.0']],
+    scriptId: 'import-script-1',
+    getScriptTreesFn: ({ type }) => (type === 'global' ? persistedTrees : []),
+    updateScriptTreesWithFn: async (updater, { type }) => {
+      if (type === 'global') persistedTrees = updater(persistedTrees);
+      return persistedTrees;
+    },
+    fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
+  });
+  vm.runInNewContext(builtDistCode, envPersistE2E.ctx);
+  await envPersistE2E.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const persistDoc = envPersistE2E.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const persistBtnEl = persistDoc.querySelector('.qh-setting-ver-persist');
+  assert.equal(persistBtnEl.hidden, false, '直链已切至与脚本库不同版本时应显示固定按钮');
+  assert.equal(persistBtnEl.textContent, '将 v3.2.0 固定到酒馆脚本');
+  persistBtnEl.click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.match(persistedTrees[0].content, /@v3\.2\.0\/dist\/quest-assistant\.js/);
+  assert.equal(envPersistE2E.lsMap.get('quest_helper_script_ref_v1'), '', '固定写回酒馆脚本后必须清空临时的 SCRIPT_REF_KEY');
+
+  // 验证使用 { hidden: '' } 语法创建的顶栏徽章节点初始亦正确隐藏
+  assert.equal(persistDoc.querySelector('.qh-tab-badge').hidden, true, 'el({ hidden: "" }) 创建的节点必须保持 hidden=true');
+
+  // 兜底场景：写库后即便旧 iframe 未及执行回调，新脚本自带 @v3.2.0 启动时检测到 currentRef === overrideRef 亦须自动清锁且零联网自举
+  const selfCleanTrees = [
+    {
+      type: 'script',
+      id: 'import-script-1',
+      name: '直链任务助手',
+      enabled: true,
+      content: "import 'https://fastly.jsdelivr.net/gh/yue-234/quest-assistant@v3.2.0/dist/quest-assistant.js';",
+    },
+  ];
+  let redundantFetchCount = 0;
+  const envSelfClean = makeRuntimeEnv({
+    storageInit: [['quest_helper_script_ref_v1', 'v3.2.0']],
+    scriptId: 'import-script-1',
+    getScriptTreesFn: ({ type }) => (type === 'global' ? selfCleanTrees : []),
+    fetchHandler: async () => {
+      redundantFetchCount += 1;
+      return { ok: false, status: 500, text: async () => '' };
+    },
+  });
+  vm.runInNewContext(builtDistCode, envSelfClean.ctx);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(envSelfClean.lsMap.get('quest_helper_script_ref_v1'), '', 'hostScan.currentRef 与 overrideRef 一致时启动应自清锁');
+  assert.equal(redundantFetchCount, 0, '自清锁后不得发起冗余 CDN 自举拉取');
+
+  const panelCssRaw = fs.readFileSync(path.join(__dirname, 'src', 'panel.css'), 'utf8');
+  assert.match(panelCssRaw, /\.qh-setting-ver-actions\[hidden\][\s\S]*?display:\s*none/i);
+  assert.match(panelCssRaw, /\.qh-setting-ver-adv-body\[hidden\][\s\S]*?display:\s*none/i);
+  assert.match(panelCssRaw, /\.qh-setting-wb-compat-row\[hidden\][\s\S]*?display:\s*none/i);
+
+  envSelfClean.hostWin.QuestHelperApp?.stop();
+  envPersistE2E.hostWin.QuestHelperApp?.stop();
+  envDevChannel.hostWin.QuestHelperApp?.stop();
+  envOutdatedCached.hostWin.QuestHelperApp?.stop();
+  envPanelRecover.hostWin.QuestHelperApp?.stop();
+  envPanelOfflineOutdated.hostWin.QuestHelperApp?.stop();
+  envPanelMatched.hostWin.QuestHelperApp?.stop();
+  envPanelPatch.hostWin.QuestHelperApp?.stop();
+  envPanelConflict.hostWin.QuestHelperApp?.stop();
+  envPanelOutdated.hostWin.QuestHelperApp?.stop();
+  envMixed.hostWin.QuestHelperApp?.stop();
+  envAll404.hostWin.QuestHelperApp?.stop();
+  envHandoff.hostWin.QuestHelperApp?.stop();
 });
 
 test('轻量关注方向：归一化、重扫联动提交、仅本次宽限期保护与过期自动清理', () => {

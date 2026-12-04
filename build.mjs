@@ -172,10 +172,15 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
 
   function normalizeRef(raw) {
     const cleaned = String(raw ?? '').trim().replace(/^@+/, '');
-    if (!cleaned || cleaned.length > 64 || cleaned.includes('..') || cleaned.startsWith('/') || cleaned.endsWith('/')) {
+    if (
+      !cleaned
+      || cleaned.length > 64
+      || cleaned.includes('..')
+      || /^[+/.-]|[+/.-]$/.test(cleaned)
+    ) {
       return '';
     }
-    return /^[A-Za-z0-9._/-]+$/.test(cleaned) ? cleaned : '';
+    return /^[A-Za-z0-9._/+-]+$/.test(cleaned) ? cleaned : '';
   }
 
   function notifyError(message) {
@@ -184,76 +189,210 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
     console.error(\`[任务助手 CDN] \${message}\`);
   }
 
-  function buildCandidateOrigins() {
+  function buildCandidateOrigins(ref) {
+    const mutable = isMutableRef(ref);
+    const baseOrigins = mutable
+      ? CDN_ORIGINS.filter((o) => o !== 'https://gcore.jsdelivr.net')
+      : CDN_ORIGINS.slice();
     const saved = readStorage(ORIGIN_STORAGE_KEY);
-    if (!saved || saved === 'https://testingcf.jsdelivr.net' || !CDN_ORIGINS.includes(saved)) {
-      return CDN_ORIGINS.slice();
+    const skipSaved = saved === 'https://testingcf.jsdelivr.net'
+      || (mutable && saved === 'https://gcore.jsdelivr.net');
+    if (!saved || skipSaved || !baseOrigins.includes(saved)) {
+      return baseOrigins;
     }
-    return [saved, ...CDN_ORIGINS.filter((item) => item !== saved)];
+    return [saved, ...baseOrigins.filter((item) => item !== saved)];
   }
 
-  async function fetchScript(url) {
+  function parseSemver(tag) {
+    const m = String(tag ?? '').trim().match(/^v?(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?(?:-([A-Za-z0-9.]+))?(?:\\+([A-Za-z0-9.]+))?$/i);
+    if (!m) return null;
+    return {
+      major: Number(m[1]),
+      minor: Number(m[2] ?? 0),
+      patch: Number(m[3] ?? 0),
+      pre: m[4] || '',
+      build: m[5] || '',
+    };
+  }
+
+  function comparePreRelease(preA, preB) {
+    const partsA = String(preA || '').split('.').filter(Boolean);
+    const partsB = String(preB || '').split('.').filter(Boolean);
+    const len = Math.max(partsA.length, partsB.length);
+    for (let i = 0; i < len; i += 1) {
+      const a = partsA[i];
+      const b = partsB[i];
+      if (a === undefined) return 1;
+      if (b === undefined) return -1;
+      const numA = /^\\d+$/.test(a);
+      const numB = /^\\d+$/.test(b);
+      if (numA && numB) {
+        const diff = Number(b) - Number(a);
+        if (diff !== 0) return diff;
+      } else if (numA !== numB) {
+        return numA ? 1 : -1;
+      } else if (a !== b) {
+        return b.localeCompare(a);
+      }
+    }
+    return 0;
+  }
+
+  function compareSemver(a, b) {
+    const pa = parseSemver(a);
+    const pb = parseSemver(b);
+    if (!pa || !pb) return 0;
+    if (pa.major !== pb.major) return pb.major - pa.major;
+    if (pa.minor !== pb.minor) return pb.minor - pa.minor;
+    if (pa.patch !== pb.patch) return pb.patch - pa.patch;
+    if (pa.pre !== pb.pre) {
+      if (!pa.pre) return -1;
+      if (!pb.pre) return 1;
+      const preDiff = comparePreRelease(pa.pre, pb.pre);
+      if (preDiff !== 0) return preDiff;
+    }
+    if (pa.build !== pb.build) {
+      if (pa.build && !pb.build) return -1;
+      if (!pa.build && pb.build) return 1;
+      return pb.build.localeCompare(pa.build);
+    }
+    return 0;
+  }
+
+  function isMutableRef(ref) {
+    const cleaned = normalizeRef(ref);
+    if (!cleaned) return true;
+    if (/^[0-9a-f]{7,40}$/i.test(cleaned)) return false;
+    return !parseSemver(cleaned);
+  }
+
+  function extractHeaderVersion(code) {
+    const head = String(code ?? '').slice(0, 2048);
+    const m = head.match(/^\\s*(?:\\/\\/|\\*)\\s*@version\\s+(v?\\d+\\.\\d+(?:\\.\\d+)?(?:-[A-Za-z0-9.]+)?(?:\\+[A-Za-z0-9.]+)?)\\b/im);
+    if (!m) return '';
+    const raw = m[1];
+    return raw.startsWith('v') || raw.startsWith('V') ? 'v' + raw.slice(1) : 'v' + raw;
+  }
+
+  function isLikelyHtml(text) {
+    const head = String(text ?? '').trimStart().slice(0, 256).toLowerCase();
+    return head.startsWith('<') && (head.includes('<!doctype') || head.includes('<html') || head.includes('<head') || head.includes('<body'));
+  }
+
+  async function fetchScript(url, { targetRef, minVersion = '', allowDowngrade = false, enforceMinVersion = true, mutable = false } = {}) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
     try {
       const res = await fetch(url, {
-        cache: 'no-cache',
+        cache: mutable ? 'no-store' : 'no-cache',
         signal: ctrl ? ctrl.signal : undefined,
       });
-      if (!res.ok) throw new Error(\`HTTP \${res.status}\`);
+      if (!res || !res.ok) throw new Error(\`HTTP \${res ? res.status : 'ERR'}\`);
       const code = await res.text();
-      if (!code || !code.includes('QuestHelperApp')) {
+      if (!code || isLikelyHtml(code) || !code.includes('QuestHelperApp')) {
         throw new Error('返回内容不是有效的任务助手脚本');
       }
-      return code;
+      const headerVer = extractHeaderVersion(code);
+      const targetVer = parseSemver(targetRef);
+      if (headerVer) {
+        if (targetVer) {
+          const hv = parseSemver(headerVer);
+          if (hv && (hv.major !== targetVer.major || hv.minor !== targetVer.minor || hv.patch !== targetVer.patch)) {
+            throw new Error(\`节点返回版本(\${headerVer})与目标(\${targetRef})不符\`);
+          }
+        } else if (enforceMinVersion && !allowDowngrade && minVersion && compareSemver(headerVer, minVersion) > 0) {
+          throw new Error(\`节点返回旧版脏缓存(\${headerVer} < \${minVersion})\`);
+        }
+      }
+      return { code, version: headerVer };
     } finally {
       if (timer) clearTimeout(timer);
     }
   }
 
-  async function fetchByRef(ref) {
-    const origins = buildCandidateOrigins();
+  async function fetchByRef(ref, { minVersion = '', allowDowngrade = false } = {}) {
+    const mutable = isMutableRef(ref);
+    const origins = buildCandidateOrigins(ref);
+    const cacheQuery = mutable ? \`?t=\${Date.now()}\` : '';
     const errors = [];
     let notFoundCount = 0;
+    let totalTried = 0;
     for (const origin of origins) {
-      const url = \`\${origin}/gh/\${REPO}@\${ref}/\${ASSET_PATH}\`;
+      const url = \`\${origin}/gh/\${REPO}@\${ref}/\${ASSET_PATH}\${cacheQuery}\`;
+      totalTried += 1;
       try {
-        const code = await fetchScript(url);
+        const fetched = await fetchScript(url, { targetRef: ref, minVersion, allowDowngrade, enforceMinVersion: true, mutable });
         writeStorage(ORIGIN_STORAGE_KEY, origin);
-        return { code, origin, ref };
+        return { code: fetched.code, version: fetched.version, origin, ref };
       } catch (err) {
         const msg = err && err.message ? err.message : String(err || '');
         if (/HTTP\\s*404|不是有效/.test(msg)) notFoundCount += 1;
         errors.push(\`\${origin}: \${msg}\`);
       }
     }
+    const rawOrigin = 'https://raw.githubusercontent.com';
+    const rawUrl = \`\${rawOrigin}/\${REPO}/\${ref}/\${ASSET_PATH}\${cacheQuery}\`;
+    totalTried += 1;
+    try {
+      const fetched = await fetchScript(rawUrl, { targetRef: ref, minVersion, allowDowngrade, enforceMinVersion: false, mutable });
+      return { code: fetched.code, version: fetched.version, origin: rawOrigin, ref };
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err || '');
+      if (/HTTP\\s*404|不是有效/.test(msg)) notFoundCount += 1;
+      errors.push(\`\${rawOrigin}: \${msg}\`);
+    }
     const aggErr = new Error(errors.join(' | '));
-    aggErr.allNotFound = errors.length > 0 && notFoundCount === errors.length;
+    aggErr.allNotFound = totalTried > 0 && notFoundCount === totalTried;
     throw aggErr;
+  }
+
+  function resolveMinVersion(targetRef, rawVer, loadedRef) {
+    if (parseSemver(targetRef)) return '';
+    const cur = String(rawVer || '').trim();
+    if (!cur) return '';
+    const fromDev = /-(?:dev|alpha|beta|rc)/i.test(cur) || loadedRef === 'dev' || DEFAULT_REF === 'dev';
+    if ((targetRef === 'main' && fromDev) || (targetRef === 'dev' && !fromDev)) return '';
+    return cur.replace(/\\+[A-Za-z0-9.]+$/, '');
   }
 
   let loadedCode = '';
   let switchingPromise = null;
+  let switchEpoch = 0;
   const remoteState = {
     defaultRef: DEFAULT_REF,
     loadedRef: DEFAULT_REF,
     loadedOrigin: '',
-    switchRef(nextRef, { reopen = false } = {}) {
+    loadedVersion: '',
+    switchRef(nextRef, { reopen = false, handoffToken = '' } = {}) {
       if (switchingPromise) {
         return Promise.reject(new Error('正在切换脚本版本，请稍等片刻'));
       }
+      const myEpoch = ++switchEpoch;
       const runSwitch = (async () => {
         const normalized = normalizeRef(nextRef);
         const targetRef = normalized || DEFAULT_REF;
         const prevOverride = readStorage(REF_STORAGE_KEY);
         const prevLoadedRef = remoteState.loadedRef;
         const prevLoadedOrigin = remoteState.loadedOrigin;
+        const prevLoadedVersion = remoteState.loadedVersion;
         const prevLoadedCode = loadedCode;
-        const result = await fetchByRef(targetRef);
+        const win = parentWindow();
+        const allowDowngrade = Boolean(parseSemver(targetRef));
+        const rawVer = win?.QuestHelperApp?.version || prevLoadedVersion || '';
+        const currentVer = resolveMinVersion(targetRef, rawVer, prevLoadedRef);
+        const result = await fetchByRef(targetRef, { minVersion: currentVer, allowDowngrade });
+        if (myEpoch !== switchEpoch) {
+          try {
+            if (win?.__QuestHelperUiHandoff && (!handoffToken || win.__QuestHelperUiHandoff.token === handoffToken)) {
+              delete win.__QuestHelperUiHandoff;
+            }
+          } catch { /* 忽略 */ }
+          throw new Error('脚本版本切换已取消');
+        }
         writeStorage(REF_STORAGE_KEY, normalized === DEFAULT_REF ? '' : normalized);
         remoteState.loadedRef = result.ref;
         remoteState.loadedOrigin = result.origin;
-        const win = parentWindow();
+        remoteState.loadedVersion = result.version || '';
         try {
           if (win?.QuestHelperApp && typeof win.QuestHelperApp.stop === 'function') {
             win.QuestHelperApp.stop();
@@ -268,6 +407,15 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
           writeStorage(REF_STORAGE_KEY, prevOverride);
           remoteState.loadedRef = prevLoadedRef;
           remoteState.loadedOrigin = prevLoadedOrigin;
+          remoteState.loadedVersion = prevLoadedVersion;
+          if (win && (!win.__QuestHelperUiHandoff || !handoffToken || win.__QuestHelperUiHandoff.token === handoffToken)) {
+            win.__QuestHelperUiHandoff = {
+              tab: 'settings',
+              notice: { kind: 'err', text: \`切换脚本版本 \${result.ref} 失败，已回退 \${prevLoadedRef}\` },
+              token: handoffToken || \`err_\${Date.now()}\`,
+              at: Date.now(),
+            };
+          }
           if (prevLoadedCode) {
             try {
               if (win?.QuestHelperApp && typeof win.QuestHelperApp.stop === 'function') {
@@ -309,9 +457,10 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
     const preferredRef = customRef || DEFAULT_REF;
 
     try {
-      const result = await fetchByRef(preferredRef);
+      const result = await fetchByRef(preferredRef, { allowDowngrade: Boolean(parseSemver(preferredRef)) });
       remoteState.loadedRef = result.ref;
       remoteState.loadedOrigin = result.origin;
+      remoteState.loadedVersion = result.version || '';
       loadedCode = result.code;
       (0, eval)(result.code);
       return;
@@ -325,6 +474,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
           const fallback = await fetchByRef(DEFAULT_REF);
           remoteState.loadedRef = fallback.ref;
           remoteState.loadedOrigin = fallback.origin;
+          remoteState.loadedVersion = fallback.version || '';
           loadedCode = fallback.code;
           (0, eval)(fallback.code);
           notifyError(
@@ -534,6 +684,7 @@ export async function build() {
     plugins: [virtualPlugin],
     banner: {
       js:
+        `// @version ${SCRIPT_VERSION}\n` +
         '// 命定之诗 · 独立任务助手脚本（不依赖任何命定核心，直接粘贴至酒馆脚本助手即可）\n' +
         '// 项目地址：https://github.com/yue-234/quest-assistant',
     },

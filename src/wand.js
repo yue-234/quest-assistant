@@ -68,6 +68,9 @@ export function mountWand(doc, win, { onOpen } = {}) {
   let currentUnread = false;
   let itemEl = null;
   let observer = null;
+  let observeTimer = null;
+  let observingBodySubtree = false;
+  let observedMenu = null;
 
   const triggerOpen = () => {
     if (destroyed) return;
@@ -114,6 +117,69 @@ export function mountWand(doc, win, { onOpen } = {}) {
     return item;
   };
 
+  const ObserverCtor = win?.MutationObserver || globalThis.MutationObserver;
+
+  const bindScopedObserver = () => {
+    if (destroyed || typeof ObserverCtor !== 'function') return;
+    const menu = doc.getElementById(WAND_MENU_ID);
+    if (observer && menu && !observingBodySubtree && observedMenu === menu) {
+      return;
+    }
+    if (observer && !menu && observingBodySubtree) {
+      return;
+    }
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    const scheduleReattach = () => {
+      if (destroyed || observeTimer) return;
+      const curMenu = doc.getElementById(WAND_MENU_ID);
+      const existing = doc.getElementById(WAND_ITEM_ID);
+      const menuChanged = (!observingBodySubtree && curMenu !== observedMenu) || (observingBodySubtree && !!curMenu);
+      if (existing && existing.isConnected && !menuChanged) return;
+      observeTimer = setTimeout(() => {
+        observeTimer = null;
+        if (destroyed) return;
+        const latestMenu = doc.getElementById(WAND_MENU_ID);
+        const cur = doc.getElementById(WAND_ITEM_ID);
+        if (!cur || !cur.isConnected || (latestMenu && cur.parentElement !== latestMenu)) {
+          attach();
+        }
+        if ((!observingBodySubtree && latestMenu !== observedMenu) || (observingBodySubtree && latestMenu)) {
+          bindScopedObserver();
+        }
+      }, 60);
+    };
+
+    observer = new ObserverCtor(scheduleReattach);
+    if (menu) {
+      observingBodySubtree = false;
+      observedMenu = menu;
+      // 仅观察 #extensionsMenu 及其祖先链直接子节点，避开 doc.body subtree 流式更新回调
+      const seen = new Set();
+      let cur = menu;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        try {
+          observer.observe(cur, { childList: true });
+        } catch {
+          /* 忽略受限节点 */
+        }
+        if (cur === doc.body || cur === doc.documentElement) break;
+        cur = cur.parentElement;
+      }
+    } else if (doc.body) {
+      observingBodySubtree = true;
+      observedMenu = null;
+      try {
+        observer.observe(doc.body, { childList: true, subtree: true });
+      } catch {
+        /* 忽略受限节点 */
+      }
+    }
+  };
+
   const attach = () => {
     if (destroyed) return;
     const menu = doc.getElementById(WAND_MENU_ID);
@@ -122,33 +188,17 @@ export function mountWand(doc, win, { onOpen } = {}) {
     if (existing && existing.parentElement === menu) {
       itemEl = existing;
       itemEl.classList.toggle('has-unread', currentUnread);
+      if (observingBodySubtree || observedMenu !== menu) bindScopedObserver();
       return;
     }
     if (existing) existing.remove();
     itemEl = buildItem();
     menu.append(itemEl);
+    if (observingBodySubtree || observedMenu !== menu) bindScopedObserver();
   };
 
   attach();
-
-  // 若宿主扩展菜单尚未创建或后续被重建，自动补挂菜单项（带轻量节流避免流式高频回调）
-  let observeTimer = null;
-  const ObserverCtor = win?.MutationObserver || globalThis.MutationObserver;
-  if (typeof ObserverCtor === 'function') {
-    observer = new ObserverCtor(() => {
-      if (destroyed || observeTimer) return;
-      const existing = doc.getElementById(WAND_ITEM_ID);
-      if (existing && existing.isConnected) return;
-      observeTimer = setTimeout(() => {
-        observeTimer = null;
-        if (destroyed) return;
-        const cur = doc.getElementById(WAND_ITEM_ID);
-        if (cur && cur.isConnected) return;
-        attach();
-      }, 60);
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
-  }
+  bindScopedObserver();
 
   const onDocClick = (e) => {
     if (destroyed) return;
@@ -170,6 +220,12 @@ export function mountWand(doc, win, { onOpen } = {}) {
     },
     destroy() {
       destroyed = true;
+      observingBodySubtree = false;
+      observedMenu = null;
+      if (observeTimer) {
+        clearTimeout(observeTimer);
+        observeTimer = null;
+      }
       if (observer) {
         observer.disconnect();
         observer = null;

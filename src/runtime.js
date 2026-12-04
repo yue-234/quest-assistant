@@ -27,8 +27,13 @@ import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesS
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
+  isMutableScriptRef,
   normalizeScriptRef,
+  parseSemverTag,
+  persistHostScriptRef,
   readScriptRef,
+  resolveSwitchMinVersion,
+  scanHostScriptEntry,
   writeScriptRef,
 } from './scriptRef.js';
 import {
@@ -58,6 +63,9 @@ function panelDocument() {
 
 let stops = [];
 let api = null;
+let selfSwitchingPromise = null;
+let selfSwitchEpoch = 0;
+let uiHandoffSeq = 0;
 
 export function start() {
   if (api) return api;
@@ -166,6 +174,7 @@ export function start() {
 
   let openSeq = 0;
   let pendingSelfBoot = null;
+  let pendingBootTimer = 0;
 
   const applyPendingSelfBoot = () => {
     if (!pendingSelfBoot || stopped || win.__QuestHelperRemoteLoader) return false;
@@ -197,6 +206,13 @@ export function start() {
     if (closeOpts?.focusInputBox) {
       host.focusInput?.();
       lastFocus = null;
+      if (pendingSelfBoot) {
+        clearTimeout(pendingBootTimer);
+        pendingBootTimer = setTimeout(() => {
+          pendingBootTimer = 0;
+          applyPendingSelfBoot();
+        }, 0);
+      }
       return;
     }
     if (lastFocus) {
@@ -208,8 +224,69 @@ export function start() {
     }
     lastFocus = null;
     if (pendingSelfBoot) {
-      setTimeout(() => { applyPendingSelfBoot(); }, 0);
+      clearTimeout(pendingBootTimer);
+      pendingBootTimer = setTimeout(() => {
+        pendingBootTimer = 0;
+        applyPendingSelfBoot();
+      }, 0);
     }
+  };
+
+  const consumeUiHandoff = () => {
+    try {
+      const handoff = win.__QuestHelperUiHandoff;
+      if (!handoff || typeof handoff !== 'object') return null;
+      delete win.__QuestHelperUiHandoff;
+      if (handoff.at && Date.now() - handoff.at > 30000) return null;
+      return handoff;
+    } catch {
+      return null;
+    }
+  };
+
+  const saveUiHandoff = (payload) => {
+    const token = `${Date.now()}_${++uiHandoffSeq}`;
+    try {
+      win.__QuestHelperUiHandoff = { ...payload, token, at: Date.now() };
+    } catch {
+      /* 忽略 */
+    }
+    return token;
+  };
+
+  const clearUiHandoff = (token = '') => {
+    if (!token) return;
+    try {
+      if (win.__QuestHelperUiHandoff?.token === token) {
+        delete win.__QuestHelperUiHandoff;
+      }
+    } catch {
+      /* 忽略 */
+    }
+  };
+
+  // getScriptId / getIframeName 只能从当前脚本自身作用域读取，切勿从宿主父窗口误读
+  const getOwnScriptIdFn = () => (typeof globalThis.getScriptId === 'function' ? globalThis.getScriptId : null);
+  const getOwnIframeNameFn = () => (typeof globalThis.getIframeName === 'function' ? globalThis.getIframeName : null);
+
+  const scanHostScript = () => scanHostScriptEntry({
+    getScriptIdFn: getOwnScriptIdFn(),
+    getIframeNameFn: getOwnIframeNameFn(),
+    getScriptTreesFn: host.helper('getScriptTrees'),
+  });
+
+  const persistHostScript = async (targetRef) => {
+    const res = await persistHostScriptRef(targetRef, {
+      getScriptIdFn: getOwnScriptIdFn(),
+      getIframeNameFn: getOwnIframeNameFn(),
+      getScriptTreesFn: host.helper('getScriptTrees'),
+      updateScriptTreesWithFn: host.helper('updateScriptTreesWith'),
+    });
+    const isOffline = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
+    if (res?.ok && !win.__QuestHelperRemoteLoader && !isOffline && readScriptRef(host.readStorage)) {
+      writeScriptRef(host.writeStorage, '');
+    }
+    return res;
   };
 
   const open = async (openOpts = null) => {
@@ -219,6 +296,8 @@ export function start() {
       toast('页面还没准备好，稍后再试');
       return;
     }
+    const handoff = !openOpts ? consumeUiHandoff() : null;
+    const effectiveOpenOpts = openOpts || (handoff ? { tab: handoff.tab, notice: handoff.notice } : undefined);
     lastFocus = doc.activeElement;
     try {
       let panel = null;
@@ -246,12 +325,24 @@ export function start() {
       };
       panel.onUnreadSync = () => syncEntryUnread();
       panel.getScriptMeta = getScriptMeta;
-      panel.onScriptRefChange = async (nextRef) => {
+      panel.scanHostScript = scanHostScript;
+      panel.persistHostScript = persistHostScript;
+      panel.onScriptRefChange = async (nextRef, switchOpts = {}) => {
+        const cleanNext = normalizeScriptRef(nextRef) || DEFAULT_SCRIPT_REF;
+        const handoffToken = saveUiHandoff({
+          tab: switchOpts?.returnTab || 'settings',
+          notice: { kind: 'ok', text: `已切换并运行版本 ${cleanNext}` },
+        });
         const loader = win.__QuestHelperRemoteLoader;
-        if (loader && typeof loader.switchRef === 'function') {
-          return loader.switchRef(nextRef, { reopen: true });
+        try {
+          if (loader && typeof loader.switchRef === 'function') {
+            return await loader.switchRef(nextRef, { reopen: true, handoffToken });
+          }
+          return await switchSelfRef(nextRef, { reopen: true, handoffToken });
+        } catch (err) {
+          clearUiHandoff(handoffToken);
+          throw err;
         }
-        return switchSelfRef(nextRef, { reopen: true });
       };
       panelOpened = true;
       setFrameVisible(el, true);
@@ -266,7 +357,7 @@ export function start() {
       } catch {
         /* 忽略 */
       }
-      panel.open(openOpts || undefined);
+      panel.open(effectiveOpenOpts || undefined);
     } catch (error) {
       if (!stopped && frame === el && !panelOpened) {
         el.remove();
@@ -286,57 +377,89 @@ export function start() {
     const loader = win.__QuestHelperRemoteLoader;
     const selfBoot = win.__QuestHelperSelfBoot;
     const remoteManaged = !!(loader && typeof loader.switchRef === 'function');
+    const offlineBundle = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
+    const isolateOverride = offlineBundle || (remoteManaged && loader?.defaultRef !== 'main');
     return {
       remoteManaged,
+      offlineBundle,
       canSwitchVersion: true,
       scriptVersion: SCRIPT_VERSION,
       worldbookVersion: WORLDBOOK_VERSION,
       defaultRef: loader?.defaultRef || DEFAULT_SCRIPT_REF,
       loadedRef: loader?.loadedRef || selfBoot?.ref || SCRIPT_VERSION,
       loadedOrigin: loader?.loadedOrigin || selfBoot?.origin || '',
-      overrideRef: readScriptRef(host.readStorage),
+      overrideRef: isolateOverride ? '' : readScriptRef(host.readStorage),
       selfBooted: !remoteManaged && !!selfBoot?.ref,
     };
   };
 
-  const switchSelfRef = async (nextRef, { reopen = false } = {}) => {
-    const normalized = normalizeScriptRef(nextRef);
-    const targetRef = normalized || DEFAULT_SCRIPT_REF;
-    const prevOverride = readScriptRef(host.readStorage);
-    const prevSelfBoot = win.__QuestHelperSelfBoot;
-    const prevBootstrappedRef = win.__QuestHelperBootstrappedRef;
-    const result = await fetchScriptByRef(targetRef, {
-      fetchFn: win.fetch || globalThis.fetch,
-      readStorage: host.readStorage,
-      writeStorage: host.writeStorage,
-    });
-    if (stopped) return { ref: result.ref, origin: result.origin };
-    const storedRef = !win.__QuestHelperRemoteLoader
-      ? targetRef
-      : (normalized === DEFAULT_SCRIPT_REF ? '' : normalized);
-    writeScriptRef(host.writeStorage, storedRef);
-    win.__QuestHelperSelfBoot = { ref: result.ref, origin: result.origin };
-    win.__QuestHelperBootstrappedRef = result.ref;
-    stop();
-    try {
-      (0, eval)(result.code);
-      if (reopen && win.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
-        void win.QuestHelperApp.open();
-      }
-    } catch (error) {
-      writeScriptRef(host.writeStorage, prevOverride);
-      if (prevSelfBoot) win.__QuestHelperSelfBoot = prevSelfBoot;
-      else delete win.__QuestHelperSelfBoot;
-      if (prevBootstrappedRef !== undefined) win.__QuestHelperBootstrappedRef = prevBootstrappedRef;
-      else delete win.__QuestHelperBootstrappedRef;
-      start();
-      if (reopen && win.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
-        void win.QuestHelperApp.open();
-      }
-      toast(`脚本版本切换失败，已回退原版本：${error && error.message ? error.message : error}`);
-      throw error;
+  const switchSelfRef = async (nextRef, { reopen = false, handoffToken = '' } = {}) => {
+    if (selfSwitchingPromise) {
+      throw new Error('正在切换脚本版本，请稍等片刻');
     }
-    return { ref: result.ref, origin: result.origin };
+    const myEpoch = ++selfSwitchEpoch;
+    const runSwitch = (async () => {
+      const normalized = normalizeScriptRef(nextRef);
+      const targetRef = normalized || DEFAULT_SCRIPT_REF;
+      const isOffline = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
+      const prevOverride = readScriptRef(host.readStorage);
+      const prevSelfBoot = win.__QuestHelperSelfBoot;
+      const prevBootstrappedRef = win.__QuestHelperBootstrappedRef;
+      const allowDowngrade = Boolean(parseSemverTag(targetRef));
+      const minVer = resolveSwitchMinVersion({
+        targetRef,
+        currentVersion: SCRIPT_VERSION,
+        loadedRef: win.__QuestHelperSelfBoot?.ref || '',
+        defaultRef: win.__QuestHelperRemoteLoader?.defaultRef || DEFAULT_SCRIPT_REF,
+      });
+      const result = await fetchScriptByRef(targetRef, {
+        fetchFn: win.fetch || globalThis.fetch,
+        readStorage: host.readStorage,
+        writeStorage: host.writeStorage,
+        currentVersion: minVer,
+        allowDowngrade,
+      });
+      if (stopped || myEpoch !== selfSwitchEpoch) {
+        clearUiHandoff(handoffToken);
+        throw new Error('脚本版本切换已取消');
+      }
+      if (!isOffline) {
+        const storedRef = !win.__QuestHelperRemoteLoader
+          ? targetRef
+          : (normalized === DEFAULT_SCRIPT_REF ? '' : normalized);
+        writeScriptRef(host.writeStorage, storedRef);
+      }
+      win.__QuestHelperSelfBoot = { ref: result.ref, origin: result.origin };
+      win.__QuestHelperBootstrappedRef = result.ref;
+      stop();
+      try {
+        (0, eval)(result.code);
+        if (reopen && win.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
+          void win.QuestHelperApp.open();
+        }
+      } catch (error) {
+        if (!isOffline) writeScriptRef(host.writeStorage, prevOverride);
+        if (prevSelfBoot) win.__QuestHelperSelfBoot = prevSelfBoot;
+        else delete win.__QuestHelperSelfBoot;
+        if (prevBootstrappedRef !== undefined) win.__QuestHelperBootstrappedRef = prevBootstrappedRef;
+        else delete win.__QuestHelperBootstrappedRef;
+        saveUiHandoff({
+          tab: 'settings',
+          notice: { kind: 'err', text: `脚本版本切换失败，已回退原版本：${error && error.message ? error.message : error}` },
+        });
+        start();
+        if (reopen && win.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
+          void win.QuestHelperApp.open();
+        }
+        toast(`脚本版本切换失败，已回退原版本：${error && error.message ? error.message : error}`);
+        throw error;
+      }
+      return { ref: result.ref, origin: result.origin };
+    })();
+    selfSwitchingPromise = runSwitch.finally(() => {
+      selfSwitchingPromise = null;
+    });
+    return selfSwitchingPromise;
   };
 
   const mountActiveEntry = (mode = entryMode) => {
@@ -835,12 +958,48 @@ export function start() {
     stops.push(() => window.removeEventListener('pagehide', onPageHide));
   }
 
+  // 实例级祖先链直接子节点监听（不开 subtree）：宿主销毁脚本 iframe 或整块容器时即刻清除顶层面板，防死遮罩
+  const selfFrame = (() => {
+    try {
+      return typeof window !== 'undefined' ? window.frameElement || null : null;
+    } catch {
+      return null;
+    }
+  })();
+  const FrameObserverCtor = win?.MutationObserver || globalThis.MutationObserver;
+  if (selfFrame && typeof FrameObserverCtor === 'function') {
+    const frameObs = new FrameObserverCtor(() => {
+      if (stopped) return;
+      try {
+        if (!selfFrame.isConnected) stop();
+      } catch {
+        stop();
+      }
+    });
+    const watched = new Set();
+    let cur = selfFrame.parentNode || selfFrame.parentElement;
+    while (cur && !watched.has(cur)) {
+      watched.add(cur);
+      try {
+        frameObs.observe(cur, { childList: true });
+      } catch {
+        /* 忽略受限祖先 */
+      }
+      cur = cur.parentNode || cur.parentElement;
+    }
+    stops.push(() => frameObs.disconnect());
+  }
+
   const stop = () => {
+    if (stopped) return;
     stopped = true;
     panelOpened = false;
+    pendingSelfBoot = null;
     clearTimeout(bgTimer);
     clearTimeout(genDoneTimer);
+    clearTimeout(pendingBootTimer);
     genDoneTimer = 0;
+    pendingBootTimer = 0;
     entryControl?.destroy();
     entryControl = null;
     for (const off of stops) {
@@ -869,6 +1028,7 @@ export function start() {
   };
 
   const surface = {
+    version: SCRIPT_VERSION,
     open,
     close,
     stop,
@@ -897,13 +1057,26 @@ export function start() {
 
   // 若使用单行 import 启动且曾切换固定版本，后台自动拉取目标版本接管（单会话防循环；本地离线版显式免疫，避免被正式版旧锁版键劫持）
   const isOfflineBundle = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
-  const overrideRef = readScriptRef(host.readStorage);
+  let overrideRef = readScriptRef(host.readStorage);
+  if (!win.__QuestHelperRemoteLoader && !isOfflineBundle && overrideRef) {
+    const hostScan = scanHostScript();
+    if (hostScan?.currentRef && hostScan.currentRef === overrideRef) {
+      writeScriptRef(host.writeStorage, '');
+      overrideRef = '';
+    }
+  }
   if (!win.__QuestHelperRemoteLoader && !isOfflineBundle && overrideRef && win.__QuestHelperBootstrappedRef !== overrideRef) {
     win.__QuestHelperBootstrappedRef = overrideRef;
+    const bootMinVer = resolveSwitchMinVersion({
+      targetRef: overrideRef,
+      currentVersion: SCRIPT_VERSION,
+    });
     void fetchScriptByRef(overrideRef, {
       fetchFn: win.fetch || globalThis.fetch,
       readStorage: host.readStorage,
       writeStorage: host.writeStorage,
+      currentVersion: isMutableScriptRef(overrideRef) ? bootMinVer : '',
+      allowDowngrade: Boolean(parseSemverTag(overrideRef)),
     })
       .then((result) => {
         if (stopped || win.__QuestHelperRemoteLoader) return;
@@ -917,8 +1090,7 @@ export function start() {
         (0, eval)(result.code);
       })
       .catch((err) => {
-        const msg = err && err.message ? err.message : String(err || '');
-        if (/404|未找到|无效|格式/.test(msg)) {
+        if (err?.allNotFound === true) {
           if (readScriptRef(host.readStorage) === overrideRef) {
             writeScriptRef(host.writeStorage, '');
           }

@@ -6,6 +6,20 @@
 
 ## 2026-12-04
 
+### 待发布开发进展（`main`）
+
+#### 优化
+- **【设置页版本区单卡收敛与交互优化】**（本次提交）【需更新脚本】：
+  - 在 [src/panel.js](src/panel.js)、[src/panel.css](src/panel.css) 将原世界书检查与脚本切换双框收敛为单张紧凑卡片，提供唯一动态主快捷按钮并将手动切换版本号、复制 `import` 代码、固定版本至酒馆脚本等低频操作收进受控折叠工具区（保留面板重绘时的展开状态）；检查更新成功改为轻量提示并按错误来源隔离状态，断网重检失败时保留已缓存远端版本标签，切换提交时通过 `readOnly` 保焦并为长报错 URL 容器配置 `min-width: 0` 与 `overflow-wrap: anywhere`。
+- **【魔法棒监听降耗与 CDN 刷新校核】**（本次提交）：
+  - 在 [src/wand.js](src/wand.js) 将 `#extensionsMenu` 补挂观察改为沿菜单元素祖先链逐级监听直接子节点 `childList`，减少流式回复高频触发开销；在 [tools/purge-cdn.mjs](tools/purge-cdn.mjs) 新增多 ref 刷新与 `--verify` 远端 `@version` 校核参数。
+
+#### 修复
+- **【远端检查更新 `data.jsdelivr.com` 纠偏、次级限流退避与三级容错回退】**（本次提交）【需更新脚本】：
+  - 在 [src/scriptRef.js](src/scriptRef.js) 修复 jsDelivr 包版本接口域名为 `data.jsdelivr.com`，并兼容省略前导 `v` 的预发布版本号归一化；补充 GitHub `403` / `429` 次级限流 `retry-after` 识别退避与 `15s` 失败短重试冷却；新增受总时间预算约束的静态 CDN 文本兜底通道（跳过 `gcore`，先后从 `@main/CHANGELOG.md` 与 `@main/src/data.js` 提取版本）；在远端检测不可达但本地世界书高于当前脚本且支持热切时，按本地世界书推算目标切换版本。
+- **【写库清锁防重复自举、通道隔离与 `hidden` 布尔属性修复】**（本次提交）【需更新脚本】：
+  - 在 [src/runtime.js](src/runtime.js) 与 [build.mjs](build.mjs) 实现宿主脚本写库成功及启动 `scanHostScript()?.currentRef === overrideRef` 自洁清锁，防止刷新后重复 CDN 自举或旧锁反向降级；隔离非 `main` 测试通道及独立 UUID 离线包对正式锁定键的读取，对齐远程加载器与主脚本的预发布分段数值比较；修复 [src/panelViews.js](src/panelViews.js) `el()` 构造器对 `hidden` 布尔属性的处理并在 [test.mjs](test.mjs) 补齐 DOM Mock 保真断言与全链路回归用例。
+
 ### `v3.2.0`（`255e57c` ~ 本次发版）
 
 > **兼容提示**：本版本同步升级了世界书提示词规则与数据口径（行动笔记素纸备忘四态模型与生长式记事、条件门控委托权责三层常识、`单轮步幅` 防连跨与防代演精明、防未查实剧透与 NPC 不主动点名边界、建板 `更新日` 必填及同城子地点补充）与前端交互（外部抽屉快跳导航条、线索提示气泡、忽略二次确认与手机端拖动修复），**须导入新版 `v3.2.0` 世界书（[命定任务助手世界书v3.2.0.json](命定任务助手世界书v3.2.0.json)）并升级前端脚本至 `v3.2.0`**。
