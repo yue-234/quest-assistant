@@ -6,6 +6,36 @@
 
 ## 2026-12-05
 
+### `v3.5.0`（`ee47740` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书架构、词条协议与前端交互（新增角色羁绊 50 突破锁 × 100 终章篇与角色视角日记、委托定制宽幅三级页与命名方案、地域左到右逐步下钻解析及防套娃/短标题规则），**须导入新版 `v3.5.0` 世界书（[命定任务助手世界书v3.5.0.json](命定任务助手世界书v3.5.0.json)）并升级前端脚本至 `v3.5.0`**。
+
+#### 重要更新
+- **【角色羁绊专属任务线（50 突破锁 × 100 终章篇）】**（`69fe34f`、`d7ef6c9`、`afff860`、`f404afb`）【需更新世界书】【需更新脚本】：
+  - 新增 [src/bond.js](src/bond.js)、[worldbook/45-bond-state.js](worldbook/45-bond-state.js) 与手记「羁绊任务」分页（[src/panelViews.js](src/panelViews.js)、[src/panel.js](src/panel.js)、[src/panel.css](src/panel.css)、[src/actions.js](src/actions.js)、[src/runtime.js](src/runtime.js)）：遵循原版 `/关系列表` 字段白名单约束，所有状态统一保存在 `/事件/任务情报板/羁绊`；提供「50 破冰 / 溯心篇」（2~4 回合轻体量）与「100 终章 / 归宿篇」（5~10+ 回合三幕长线，与原版 `命定契约` 严格解耦），不套用常规 21 骨架 × 23 微词条与 6 栏物质掉落表，绝不预建闲置任务且全局至多激活 1 条。
+  - 实现双层 50 单向硬锁（只锁上限、放行下降），自动放行手动改数、`命定契约` 跃迁、外力暴涨（`≥65`）与老存档高好感角色（记入 `跳级50` 并提供可选「溯心补完篇」，直冲 `100` 自动收束 50 档）；并在「设置」页提供「全局 50 硬锁 / 无锁模式」开关与修改模式手动解锁/中止安全阀。
+  - 联动 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)：支持间章轻引子单人择优、开启 50 线动态延展间章（`+8` 消息，结案收束 `+2`）与 100 线结案新开 `+6` 余韵、单角色 `×` 二次确认永久关闭与折叠恢复、多元关系自然收束防单一模板，以及结案以角色第一人称写入「冒险日记」（`类别: 角色羁绊`）与 `角色附记`（离场 0 Token，仅在场按角色提取最新 1 条并附双向好感校准回喂）；同步在 `qa_event_hooks` 新增 `bond` 接管与放行协议。
+- **【「委托定制」宽幅三级页与自定义命名方案导入导出】**（`ac5ea77`）【需更新脚本】：
+  - 将原内嵌在二级页底部的词条明细升级为独立宽幅三级页（移动端提供「← 返回上一级」独立视图），平铺展示 21 骨架 × 23 微词条并与二级页实时共享草稿、4 套一键预设与底线校验；在 [src/questPrefs.js](src/questPrefs.js) 新增最多 24 套自定义命名方案保存、改名、二次确认删除及单套/全套 JSON 导入导出。
+
+#### 优化
+- **【地域左到右逐步下钻解析与独立地标豁免】**（`eef7aa5`、`ccaea54`）【需更新世界书】【需更新脚本】：
+  - 同步升级 [src/state.js](src/state.js) 与 [worldbook/10-utils-region.js](worldbook/10-utils-region.js) 共 7 组地域正则与层级解析流程：按分隔符从左到右逐级向下识别大区、省域、聚落与同城子地点，扩充子地点后缀并加入独立地标白名单豁免，防止同城地点微调或近郊地标误判为跨区迁城。
+- **【防套娃集邮、因果引爆规范补齐与任务短标题约束】**（`dcd6b9e`、`d7ef6c9`、`13b562f`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 收紧防连续收集套娃与单次交付同场加派同类委托约束，移除因预期收益仍有未发栏位而强行拖延回合的条件，并对齐常规轮 `剧情追加` 与 `因果引爆` 的字段、数组收益和 100 终章静默前缀。
+  - 将任务 `标题` 规范由软性避重升级为 **`4~10` 字纯任务名（优选 `6~8` 字）**，禁止用「与/和/及/、」串联两个对象或多层「的」字长定语（因果二段关联标题放宽到 `12` 字），且日常 0 接取态保持 `+0 Token`。
+- **【羁绊任务页签与按钮文案简化】**（`afff860`、`f404afb`）【需更新脚本】：
+  - 在 [src/panel.js](src/panel.js) 与 [src/panelViews.js](src/panelViews.js) 将顶部页签宽屏名调整为 `羁绊任务`（窄屏与手机端维持 `羁绊` 简写）并同步提示/设置文案，将开启主按钮简化为 `开启专属任务`（悬停 `title` 保留阶段与写入草稿说明）。
+
+#### 修复
+- **【地域解析边界与因果引爆/100终章静默细节修复】**（`ccaea54`、`d7ef6c9`）【需更新世界书】【需更新脚本】：
+  - 修补左到右逐步下钻地域解析在边界分隔与省级后缀上的特殊用例；修复 100 档终章进行中常规轮仍输出「除因果引爆」前缀及常规轮因果引爆提示词缺失字符串数组收益提醒的问题。
+
+#### 其他
+- **【文档归档、接口手册更新与 `v3.5.0` 正式打包验证】**（`ee47740` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 归档历史路线图草案至 [docs/archive-roadmap-drafts.md](docs/archive-roadmap-drafts.md)，更新 [docs/roadmap.md](docs/roadmap.md)、[docs/event-chain-integration.md](docs/event-chain-integration.md)（模板 6 与 `qa_event_hooks.bond`）、[README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.5.0`，运行 `node build.mjs` 生成全套正式产物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.5.0.json](命定任务助手脚本-本地版-v3.5.0.json)、[命定任务助手世界书v3.5.0.json](命定任务助手世界书v3.5.0.json)）并自动清理旧版 `v3.4.0` 产物，补全单测后执行 `node --test test.mjs` 验证通过。
+
 ### `v3.4.0`（`3f28aea` ~ 本次发版）
 
 > **兼容提示**：本版本同步升级了世界书词条协议与建板规则（21 骨架 × 23 微词条、生成偏好与推荐组合引擎、三类任务奖励品质梯度统一及建板防错加固）与前端交互（「委托定制」二级页与异常偏好自动自愈），**须导入新版 `v3.4.0` 世界书（[命定任务助手世界书v3.4.0.json](命定任务助手世界书v3.4.0.json)）并升级前端脚本至 `v3.4.0`**。
