@@ -586,7 +586,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '事件链配置'];
+const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置'];
 const _preservedSkipSet = new Set([..._qbBaseKeys, '待重扫', ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : [])]);
 const _existingPreservedKeys = _hasQb
   ? [
@@ -695,8 +695,24 @@ const _qbHasLocked = _qbItems.some((it) => it.intent);
 const _qbHasAnyAccepted = _qbItems.some((it) => it.accepted) || _qbHasFormalOnlyActive;
 const _qbHasAcceptedStory = _qbItems.some((it) => it.accepted && !it.isEventChain && it.category === '剧情任务');
 const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory;
+const _hasActiveBondInBoard = (() => {
+  if (!_hasQb || !_qb['羁绊'] || typeof _qb['羁绊'] !== 'object' || Array.isArray(_qb['羁绊'])) return false;
+  const bd = _qb['羁绊'];
+  const act = bd['进行中'];
+  if (!act || typeof act !== 'object' || Array.isArray(act)) return false;
+  const ch = _txt(act['角色']).trim();
+  if (!ch) return false;
+  const rawTier = act['档位'];
+  const tier = (rawTier === 100 || rawTier === '100' || /100|终章|归宿/.test(_txt(rawTier)))
+    ? 100
+    : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(_txt(rawTier))) ? 50 : 0);
+  if (!tier) return false;
+  if (Array.isArray(bd['已关闭']) && bd['已关闭'].some((x) => _txt(x).trim() === ch)) return false;
+  if (tier === 100 && Array.isArray(bd['结案100']) && bd['结案100'].some((x) => _txt(x).trim() === ch)) return false;
+  return true;
+})();
 const _dueLead = (() => {
-  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || !_rawLeads.length) return null;
+  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || _hasActiveBondInBoard || !_rawLeads.length) return null;
   for (let i = 0; i < _rawLeads.length; i += 1) {
     const ld = _obj(_rawLeads[i]);
     const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();

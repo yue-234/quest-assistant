@@ -325,6 +325,7 @@ const _qbShowDiaryRule = _emitUpdate && (
   || _qbHasFormalOnlyActive
   || (_mainEventActive && !_mainEventDiaryOff)
   || _hookForceDiary.length > 0
+  || Boolean(_bondActive)
   || _qbItems.some((it) => it.mentioned)
 );
 const _advTargetLabel = _hasNonRaceDue && _hasRaceDue
@@ -468,6 +469,18 @@ for (const hk of _activeEventHooks) {
     rows: hk.notes.rows,
     nextKey: hk.notes.nextKey,
     nextKeys: hk.notes.nextKeys,
+    pendingAccept: false,
+  });
+}
+if (_bondActive && _bondActive.tier === 100 && !_seenNoteKeys.has(_bondActive.notesKey)) {
+  _seenNoteKeys.add(_bondActive.notesKey);
+  _qbNoteTargets.push({
+    title: `${_bondActive.character} · ${_bondActive.title}`,
+    notesKey: _bondActive.notesKey,
+    hasBucket: _bondActive.hasNotesBucket,
+    rows: _bondActive.notesRows,
+    nextKey: _bondActive.nextNoteKeys[0] || 'c1',
+    nextKeys: _bondActive.nextNoteKeys,
     pendingAccept: false,
   });
 }

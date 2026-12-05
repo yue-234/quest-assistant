@@ -1098,6 +1098,7 @@ export function renderDiaryView(
           el('div', 'qh-diary-index-title', entry.displayTitle || entry.title || '无题随笔'),
           el('div', 'qh-diary-index-foot', [
             out ? el('span', `qh-wax-mini ${out.cls}`, out.text) : null,
+            entry.bondNote ? el('span', 'qh-diary-bond-chip', `羁绊 · ${entry.bondNote.character}视角`) : null,
             entry.mood ? el('span', 'qh-diary-mood-chip', entry.mood) : null,
             sequels.length > 0 ? el('span', 'qh-diary-seq-chip', `+${sequels.length} 续篇`) : null,
           ]),
@@ -1124,6 +1125,9 @@ export function renderDiaryView(
       activeEntry.date ? el('span', 'qh-diary-meta-pill', activeEntry.date) : null,
       activeEntry.region ? el('span', 'qh-diary-meta-pill is-region', activeEntry.region) : null,
       activeEntry.category ? el('span', 'qh-diary-meta-pill', activeEntry.category) : null,
+      activeEntry.bondNote
+        ? el('span', 'qh-diary-meta-pill is-bond-pov', `${activeEntry.bondNote.character}第一视角`)
+        : null,
       out ? el('span', `qh-wax-stamp ${out.cls}`, out.text) : null,
       activeEntry.mood ? el('span', 'qh-diary-mood-stamp', `心境 · ${activeEntry.mood}`) : null,
     ]);
@@ -1148,6 +1152,29 @@ export function renderDiaryView(
         el('aside', 'qh-diary-margin-note', [
           el('span', 'qh-diary-margin-label', '页边角注'),
           el('p', 'qh-diary-margin-text', activeEntry.note),
+        ]),
+      );
+    }
+
+    if (activeEntry.bondNote) {
+      const bn = activeEntry.bondNote;
+      const tierBadge = bn.tier === 100 ? '100 终章' : (bn.tier === 50 ? '50 破冰' : '羁绊附记');
+      page.append(
+        el('aside', 'qh-diary-bond-note', [
+          el('div', 'qh-diary-bond-head', [
+            el('span', `qh-diary-bond-tier ${bn.tier === 100 ? 'is-100' : 'is-50'}`, tierBadge),
+            el('span', 'qh-diary-bond-who', `${bn.character} · 内心评价`),
+            activeEntry.date ? el('span', 'qh-diary-bond-date', activeEntry.date) : null,
+          ]),
+          bn.thought
+            ? el('p', 'qh-diary-bond-thought', `“${bn.thought}”`)
+            : null,
+          bn.attitude
+            ? el('div', 'qh-diary-bond-attitude', [
+                el('span', 'qh-diary-bond-att-label', '关系定义'),
+                el('span', 'qh-diary-bond-att-text', bn.attitude),
+              ])
+            : null,
         ]),
       );
     }
@@ -2194,5 +2221,510 @@ export function renderQuestCustomizeView({
       el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
       el('section', 'qh-page-sheet qh-page-right', [prefsSection]),
     ]),
+  ]);
+}
+
+/** 渲染「羁绊」页（50 突破锁 × 100 终章篇；PC 双页档案，Mobile 列表/详情切换）。 */
+export function renderBondView(
+  qb,
+  {
+    selectedChar = '',
+    compact = false,
+    mobileDetailOpen = false,
+    disabledOpen = false,
+    confirmDisableChar = '',
+    confirmAbandon = false,
+    editMode = false,
+    onSelectChar,
+    onBackMobileList,
+    onStartBond,
+    onCancelPending,
+    onInsertDraft,
+    onRequestDisable,
+    onConfirmDisable,
+    onCancelDisable,
+    onRestoreChar,
+    onToggleDisabledOpen,
+    onManualUnlock50,
+    onRequestAbandon,
+    onConfirmAbandon,
+    onCancelAbandon,
+    onJumpDiary,
+    onJumpSettings,
+  } = {},
+) {
+  const bond = qb?.bond || {
+    lockEnabled: true,
+    active: null,
+    pendingStart: null,
+    characters: [],
+    disabledCharacters: [],
+    hasAnyTrackable: false,
+  };
+  const chars = Array.isArray(bond.characters) ? bond.characters : [];
+  const disabledChars = Array.isArray(bond.disabledCharacters) ? bond.disabledCharacters : [];
+
+  if (!bond.hasAnyTrackable) {
+    const emptyLeft = el('div', 'qh-parchment-empty qh-bond-empty', [
+      el('div', 'qh-parchment-empty-seal is-world', '绊'),
+      el('div', 'qh-parchment-empty-title', '尚未记录同伴羁绊'),
+      el(
+        'p',
+        'qh-parchment-empty-desc',
+        '当你在旅途中结识伙伴并记入原版关系列表后，这里会自动同步各自的好感里程碑（50 破冰 / 100 终章），不预建任何闲置任务。',
+      ),
+    ]);
+    const emptyRight = el('div', 'qh-diary-preface', [
+      el('div', 'qh-sheet-kicker', 'COMPANION BONDS · 羁绊说明'),
+      el('h2', 'qh-sheet-title', '两道节点，一段真心'),
+      el('p', 'qh-diary-preface-p', '• 好感升至 50 时进入破冰节点（默认开启单向硬锁，仅锁上限、放行下降），完成破冰篇即可开放通往 100 的成长。'),
+      el('p', 'qh-diary-preface-p', '• 好感达到 100 时开放终章篇，按角色自身人设与共同经历自然定格关系归宿，与原版命定契约互不绑死。'),
+      el('p', 'qh-diary-preface-p', '• 可随时点击单角色 × 永久关闭其专属线（同步解 50 锁），或在设置页关闭全局 50 硬锁切换无锁模式。'),
+    ]);
+    if (compact) {
+      return el('div', 'qh-mobile-scroll qh-pocket-bond', [emptyLeft, emptyRight]);
+    }
+    return el('div', 'qh-spread qh-spread--bond', [
+      el('section', 'qh-page-sheet qh-page-left', [emptyLeft]),
+      el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
+      el('section', 'qh-page-sheet qh-page-right', [emptyRight]),
+    ]);
+  }
+
+  let selected = chars.find((c) => c.name === selectedChar) || null;
+  if (!selected && bond.active) {
+    selected = chars.find((c) => c.name === bond.active.character) || null;
+  }
+  if (!selected && bond.pendingStart) {
+    selected = chars.find((c) => c.name === bond.pendingStart.character) || null;
+  }
+  if (!selected && chars.length > 0) {
+    selected = chars[0];
+  }
+
+  const stageToneClass = (stage) => {
+    if (stage === 'active') return 'is-active-quest';
+    if (stage === 'pending') return 'is-pending';
+    if (stage === 'ready_100') return 'is-ready-100';
+    if (stage === 'locked_50') return 'is-locked-50';
+    if (stage === 'skipped_50') return 'is-skipped-50';
+    if (stage === 'done_100') return 'is-done-100';
+    if (stage === 'hook_managed') return 'is-hook';
+    if (stage === 'unlocked_50') return 'is-unlocked-50';
+    return 'is-growing';
+  };
+
+  const renderConfirmDisableBox = (charName) => el('div', 'qh-bond-confirm', [
+    el(
+      'div',
+      'qh-bond-confirm-text',
+      `关闭后将不再触发「${charName}」的专属任务线，同时解除其 50 好感上限锁定，确定吗？`,
+    ),
+    el('div', 'qh-bond-confirm-actions', [
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--danger',
+        '确认关闭',
+        { type: 'button', 'data-bond-confirm-disable': charName },
+        { click: () => onConfirmDisable?.(charName) },
+      ),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--paper',
+        '取消',
+        { type: 'button' },
+        { click: () => onCancelDisable?.() },
+      ),
+    ]),
+  ]);
+
+  const buildActiveBanner = () => {
+    if (bond.active) {
+      const a = bond.active;
+      const tierLabel = a.tier === 100 ? '100 终章篇' : (a.type === '溯心' ? '50 溯心补完篇' : '50 破冰篇');
+      const isConfirmThis = confirmDisableChar === a.character && (compact || !selected || selected.name !== a.character);
+      return el('section', `qh-bond-active-card ${a.tier === 100 ? 'is-100' : 'is-50'}`, [
+        el('div', 'qh-bond-active-top', [
+          el('div', 'qh-bond-active-badges', [
+            el('span', `qh-bond-tier-pill ${a.tier === 100 ? 'is-100' : 'is-50'}`, tierLabel),
+            el('span', 'qh-bond-stage-pill', a.stage || '进行中'),
+          ]),
+          el(
+            'button',
+            'qh-bond-close-x',
+            '×',
+            { type: 'button', title: `永久关闭「${a.character}」专属任务线`, 'aria-label': `关闭 ${a.character} 专属任务线` },
+            { click: () => onRequestDisable?.(a.character) },
+          ),
+        ]),
+        el('div', 'qh-bond-active-title', `${a.character} · ${a.title}`),
+        a.summary ? el('p', 'qh-bond-active-desc', a.summary) : null,
+        a.guide ? el('div', 'qh-bond-active-guide', `当前线索：${a.guide}`) : null,
+        editMode
+          ? (confirmAbandon
+            ? el('div', 'qh-bond-confirm is-inline', [
+                el('div', 'qh-bond-confirm-text', `中止「${a.character}」当前进行中的羁绊任务？（不会永久关闭该角色线）`),
+                el('div', 'qh-bond-confirm-actions', [
+                  el('button', 'qh-btn qh-btn--sm qh-btn--danger', '确认中止', { type: 'button' }, { click: () => onConfirmAbandon?.() }),
+                  el('button', 'qh-btn qh-btn--sm qh-btn--paper', '取消', { type: 'button' }, { click: () => onCancelAbandon?.() }),
+                ]),
+              ])
+            : el('div', 'qh-bond-active-foot', [
+                el('button', 'qh-btn qh-btn--sm qh-btn--ghost-ink', '修改模式 · 中止本次', { type: 'button' }, { click: () => onRequestAbandon?.() }),
+              ]))
+          : null,
+        isConfirmThis ? renderConfirmDisableBox(a.character) : null,
+      ]);
+    }
+    if (bond.pendingStart) {
+      const p = bond.pendingStart;
+      const tierLabel = p.tier === 100 ? '100 终章篇' : (p.type === '溯心' ? '50 溯心补完篇' : '50 破冰篇');
+      return el('section', 'qh-bond-pending-card', [
+        el('div', 'qh-bond-active-top', [
+          el('span', 'qh-bond-tier-pill is-pending', `已预约 · ${tierLabel}`),
+          el('span', 'qh-bond-pending-who', p.character),
+        ]),
+        el('p', 'qh-bond-active-desc', `下一轮对话时将自然切入「${p.character}」的${tierLabel}（也可点下方按钮写入搭话草稿）。`),
+        el('div', 'qh-bond-pending-actions', [
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--teal',
+            '写入搭话草稿',
+            { type: 'button' },
+            { click: () => onInsertDraft?.(p.character, p.tier, p.type) },
+          ),
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '取消预约',
+            { type: 'button' },
+            { click: () => onCancelPending?.() },
+          ),
+        ]),
+      ]);
+    }
+    return null;
+  };
+
+  const buildListColumn = () => {
+    const head = el('div', 'qh-sheet-head', [
+      el('div', 'qh-sheet-head-main', [
+        el('div', 'qh-sheet-kicker', 'COMPANION BONDS · 同伴羁绊'),
+        el('h2', 'qh-sheet-title', '角色羁绊名录'),
+      ]),
+      el(
+        'button',
+        'qh-bond-lock-chip' + (bond.lockEnabled ? ' is-on' : ' is-off'),
+        bond.lockEnabled ? '50硬锁：开' : '50硬锁：关',
+        { type: 'button', title: '前往设置页切换全局 50 好感硬锁开关' },
+        { click: () => onJumpSettings?.() },
+      ),
+    ]);
+
+    const listWrap = el('div', 'qh-bond-list');
+    if (chars.length === 0) {
+      listWrap.append(
+        el('div', 'qh-bond-list-empty', '所有已结识角色的专属线均已关闭，可在下方折叠区随时恢复。'),
+      );
+    } else {
+      chars.forEach((c) => {
+        const isSel = selected && selected.name === c.name;
+        const pct = Math.max(0, Math.min(100, c.affection));
+        const row = el(
+          'button',
+          `qh-bond-row ${stageToneClass(c.stage)}${isSel ? ' is-selected' : ''}`,
+          [
+            el('div', 'qh-bond-row-top', [
+              el('span', 'qh-bond-row-name', [
+                c.present ? el('span', 'qh-bond-present-dot', null, { title: '当前在场', 'aria-label': '在场' }) : null,
+                c.name,
+              ]),
+              el(
+                'span',
+                'qh-bond-row-aff' + (c.isLock50Effective ? ' is-locked' : ''),
+                c.isLock50Effective ? `${c.affection} 锁` : String(c.affection),
+              ),
+            ]),
+            el('div', 'qh-bond-meter', [
+              el('span', 'qh-bond-meter-fill', null, { style: `width:${pct}%` }),
+              el('span', 'qh-bond-meter-mark is-50', null, { 'aria-hidden': 'true' }),
+            ]),
+            el('div', 'qh-bond-row-foot', [
+              el('span', `qh-bond-status-tag ${stageToneClass(c.stage)}`, c.stageLabel),
+              c.relation ? el('span', 'qh-bond-row-rel', c.relation) : null,
+            ]),
+          ],
+          {
+            type: 'button',
+            'data-bond-char': c.name,
+            'aria-current': isSel ? 'true' : 'false',
+          },
+          {
+            click: () => onSelectChar?.(c.name),
+          },
+        );
+        listWrap.append(row);
+      });
+    }
+
+    const disabledSection = disabledChars.length > 0
+      ? el('div', 'qh-bond-disabled-wrap', [
+          el(
+            'button',
+            'qh-bond-disabled-toggle' + (disabledOpen ? ' is-open' : ''),
+            [
+              el('span', null, `已关闭的角色线（${disabledChars.length}）`),
+              el('span', 'qh-bond-disabled-caret', disabledOpen ? '▴' : '▾'),
+            ],
+            { type: 'button', 'aria-expanded': disabledOpen ? 'true' : 'false' },
+            { click: () => onToggleDisabledOpen?.() },
+          ),
+          disabledOpen
+            ? el(
+                'div',
+                'qh-bond-disabled-list',
+                disabledChars.map((dc) => el('div', 'qh-bond-disabled-row', [
+                  el('div', 'qh-bond-disabled-info', [
+                    el('span', 'qh-bond-disabled-name', dc.name),
+                    el('span', 'qh-bond-disabled-aff', `好感 ${dc.affection}`),
+                  ]),
+                  el(
+                    'button',
+                    'qh-btn qh-btn--sm qh-btn--paper',
+                    '恢复',
+                    { type: 'button', 'data-bond-restore': dc.name },
+                    { click: () => onRestoreChar?.(dc.name) },
+                  ),
+                ])),
+              )
+            : null,
+        ])
+      : null;
+
+    return [head, buildActiveBanner(), listWrap, disabledSection];
+  };
+
+  const buildDetailColumn = () => {
+    if (!selected) {
+      return el('div', 'qh-bond-detail-empty', '在左侧选择一位同伴，查看其 50 破冰与 100 终章进度。');
+    }
+    const c = selected;
+    const pct = Math.max(0, Math.min(100, c.affection));
+    const hasGlobalActive = Boolean(bond.active);
+    const isThisActive = Boolean(bond.active && bond.active.character === c.name);
+    const isThisPending = Boolean(bond.pendingStart && bond.pendingStart.character === c.name);
+    const isConfirmDisable = confirmDisableChar === c.name;
+
+    const headRow = el('div', 'qh-bond-detail-head', [
+      el('div', 'qh-bond-detail-title-wrap', [
+        el('div', 'qh-bond-detail-kicker', [
+          c.present ? el('span', 'qh-bond-chip is-present', '当前在场') : el('span', 'qh-bond-chip is-away', '不在场'),
+          c.contracted ? el('span', 'qh-bond-chip is-contract', '已缔结命定契约') : null,
+          c.lifeTier > 0 ? el('span', 'qh-bond-chip', `${c.lifeTier}层 · 上限${c.qualityCap}`) : null,
+        ]),
+        el('h2', 'qh-bond-detail-name', c.name),
+        (c.relation || c.identity)
+          ? el('div', 'qh-bond-detail-sub', [c.relation, c.identity].filter(Boolean).join(' · '))
+          : null,
+      ]),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost-ink qh-bond-disable-btn',
+        '× 关闭角色线',
+        { type: 'button', title: '永久关闭该角色的专属任务线并解除 50 锁', 'data-bond-disable': c.name },
+        { click: () => onRequestDisable?.(c.name) },
+      ),
+    ]);
+
+    const progressBox = el('div', 'qh-bond-progress-box', [
+      el('div', 'qh-bond-progress-top', [
+        el('span', 'qh-bond-progress-label', '当前好感度'),
+        el('span', 'qh-bond-progress-val' + (c.isLock50Effective ? ' is-locked' : ''), [
+          `${c.affection} / 100`,
+          c.isLock50Effective ? '（50 瓶颈锁定中）' : '',
+        ]),
+      ]),
+      el('div', 'qh-bond-meter is-lg', [
+        el('span', 'qh-bond-meter-fill', null, { style: `width:${pct}%` }),
+        el('span', 'qh-bond-meter-mark is-50', null, { 'aria-hidden': 'true' }),
+      ]),
+      el('div', 'qh-bond-meter-scale', [
+        el('span', null, '0'),
+        el('span', 'is-mid', '50 · 破冰'),
+        el('span', null, '100 · 终章'),
+      ]),
+    ]);
+
+    // 两档里程碑卡
+    const tier50State = c.hook50
+      ? `由外部事件链「${c.hook50.title}」接管`
+      : (isThisActive && bond.active.tier === 50
+        ? '进行中'
+        : (c.isUnlocked50
+          ? '已完成破冰（已解锁至 100）'
+          : (c.isSkipped50
+            ? '已跳过 50 锁 · 可选「溯心补完篇」'
+            : (c.affection >= 50
+              ? (c.isLock50Effective ? '已达 50 瓶颈 · 等待破冰解锁' : '已达 50 · 可随时开启')
+              : `好感达 50 后开放（还差 ${Math.max(0, 50 - c.affection)}）`))));
+
+    const tier100State = c.hook100
+      ? `由外部事件链「${c.hook100.title}」接管`
+      : (isThisActive && bond.active.tier === 100
+        ? '进行中'
+        : (c.isDone100
+          ? '终章已定格'
+          : (c.affection >= 100
+            ? '已达 100 · 可开启终章篇'
+            : `好感达 100 后开放（还差 ${Math.max(0, 100 - c.affection)}）`)));
+
+    const milestones = el('div', 'qh-bond-milestones', [
+      el('div', `qh-bond-milestone ${c.isUnlocked50 ? 'is-done' : (c.affection >= 50 ? 'is-open' : 'is-wait')}`, [
+        el('div', 'qh-bond-ms-head', [
+          el('span', 'qh-bond-ms-badge is-50', '50 破冰 / 溯心篇'),
+          el('span', 'qh-bond-ms-state', tier50State),
+        ]),
+        el('p', 'qh-bond-ms-desc', '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并收获专属信物与角色附记。'),
+      ]),
+      el('div', `qh-bond-milestone ${c.isDone100 ? 'is-done' : (c.affection >= 100 ? 'is-open' : 'is-wait')}`, [
+        el('div', 'qh-bond-ms-head', [
+          el('span', 'qh-bond-ms-badge is-100', '100 终章 / 归宿篇'),
+          el('span', 'qh-bond-ms-state', tier100State),
+        ]),
+        el('p', 'qh-bond-ms-desc', '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并领悟专属技能或终章信物（与命定契约解耦）。'),
+      ]),
+    ]);
+
+    // 操作区
+    const actionNodes = [];
+    if (isThisPending) {
+      actionNodes.push(
+        el('div', 'qh-bond-action-row', [
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--teal',
+            '写入搭话草稿',
+            { type: 'button' },
+            { click: () => onInsertDraft?.(c.name, bond.pendingStart.tier, bond.pendingStart.type) },
+          ),
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '取消预约',
+            { type: 'button' },
+            { click: () => onCancelPending?.() },
+          ),
+        ]),
+      );
+    } else if (!isThisActive && c.primaryAction) {
+      const act = c.primaryAction;
+      actionNodes.push(
+        el('div', 'qh-bond-action-row', [
+          el(
+            'button',
+            `qh-btn qh-btn--sm ${act.tier === 100 ? 'qh-btn--seal' : 'qh-btn--teal'}`,
+            `${act.label}（预约并写草稿）`,
+            { type: 'button', disabled: hasGlobalActive, 'data-bond-start': `${c.name}:${act.tier}:draft` },
+            { click: () => onStartBond?.(c.name, act.tier, act.type, { appendDraft: true }) },
+          ),
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '仅预约（自行对话）',
+            { type: 'button', disabled: hasGlobalActive, 'data-bond-start': `${c.name}:${act.tier}:only` },
+            { click: () => onStartBond?.(c.name, act.tier, act.type, { appendDraft: false }) },
+          ),
+        ]),
+      );
+      if (hasGlobalActive) {
+        actionNodes.push(
+          el('div', 'qh-setting-hint', `当前正在进行「${bond.active.character}」的专属线，全局同时仅激活 1 条，结束后即可开启。`),
+        );
+      }
+      if (c.secondaryAction) {
+        const sec = c.secondaryAction;
+        actionNodes.push(
+          el('div', 'qh-bond-secondary-row', [
+            el(
+              'button',
+              'qh-bond-link-btn',
+              `或 ${sec.label}（开 100 前可选补演）`,
+              { type: 'button', disabled: hasGlobalActive },
+              { click: () => onStartBond?.(c.name, sec.tier, sec.type, { appendDraft: true }) },
+            ),
+          ]),
+        );
+      }
+    }
+
+    if (editMode && !c.isUnlocked50 && !c.isDone100) {
+      actionNodes.push(
+        el('div', 'qh-bond-edit-valve', [
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '修改模式 · 手动解除 50 锁',
+            { type: 'button', 'data-bond-unlock50': c.name },
+            { click: () => onManualUnlock50?.(c.name) },
+          ),
+        ]),
+      );
+    }
+
+    const noteCard = c.latestBondNote
+      ? el('aside', 'qh-diary-bond-note is-in-bond', [
+          el('div', 'qh-diary-bond-head', [
+            el('span', `qh-diary-bond-tier ${c.latestBondNote.tier === 100 ? 'is-100' : 'is-50'}`, c.latestBondNote.tier === 100 ? '100 终章附记' : '50 破冰附记'),
+            c.latestBondNote.date ? el('span', 'qh-diary-bond-date', c.latestBondNote.date) : null,
+            el(
+              'button',
+              'qh-bond-link-btn',
+              '翻看原日记 →',
+              { type: 'button' },
+              { click: () => onJumpDiary?.(c.latestBondNote.diaryIndex) },
+            ),
+          ]),
+          c.latestBondNote.thought ? el('p', 'qh-diary-bond-thought', `“${c.latestBondNote.thought}”`) : null,
+          c.latestBondNote.attitude
+            ? el('div', 'qh-diary-bond-attitude', [
+                el('span', 'qh-diary-bond-att-label', '关系定义'),
+                el('span', 'qh-diary-bond-att-text', c.latestBondNote.attitude),
+              ])
+            : null,
+        ])
+      : null;
+
+    return el('div', 'qh-bond-detail', [
+      headRow,
+      isConfirmDisable ? renderConfirmDisableBox(c.name) : null,
+      progressBox,
+      milestones,
+      actionNodes.length ? el('div', 'qh-bond-actions-box', actionNodes) : null,
+      noteCard,
+    ]);
+  };
+
+  if (compact) {
+    if (mobileDetailOpen && selected) {
+      return el('div', 'qh-mobile-scroll qh-pocket-bond', [
+        el('div', 'qh-diary-mobile-bar', [
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '← 返回角色列表',
+            { type: 'button' },
+            { click: () => onBackMobileList?.() },
+          ),
+        ]),
+        buildDetailColumn(),
+      ]);
+    }
+    return el('div', 'qh-mobile-scroll qh-pocket-bond', buildListColumn());
+  }
+
+  return el('div', 'qh-spread qh-spread--bond', [
+    el('section', 'qh-page-sheet qh-page-left', buildListColumn()),
+    el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
+    el('section', 'qh-page-sheet qh-page-right', [buildDetailColumn()]),
   ]);
 }

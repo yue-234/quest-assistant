@@ -29,6 +29,12 @@ import {
   readStoredQuestPrefs,
 } from './questPrefs.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
+import {
+  clampPendingBond50Stat,
+  enforceBond50OnMvuEnded,
+  filterBondAffectionCommands,
+  readBondLockEnabled,
+} from './bond.js';
 import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesSeen } from './notesSeen.js';
 import {
   DEFAULT_SCRIPT_REF,
@@ -110,6 +116,9 @@ export function start() {
   let clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
   let motionEnabled = readMotionEnabled(host.readStorage);
   let themePref = readThemePref(host.readStorage);
+  let bondLockEnabled = readBondLockEnabled(host.readStorage);
+  let lastMvuBeforeCache = null;
+  let pendingBondClamp = null;
   let entryControl = null;
   const resolvedTheme = () => resolveTheme(themePref, typeof win.matchMedia === 'function' ? (q) => win.matchMedia(q) : null);
 
@@ -328,6 +337,17 @@ export function start() {
       panel.onThemeChange = (nextPref, resolved) => {
         themePref = normalizeThemePref(nextPref);
         entryControl?.setTheme?.(resolved || resolvedTheme());
+      };
+      panel.onBondLockChange = (enabled) => {
+        bondLockEnabled = Boolean(enabled);
+      };
+      panel.hasPendingBondClamp = () => {
+        const curCid = host.readChatId();
+        return Boolean(
+          pendingBondClamp
+          && pendingBondClamp.chars.length > 0
+          && (!curCid || !pendingBondClamp.chatId || pendingBondClamp.chatId === curCid),
+        );
       };
       panel.onUnreadSync = () => syncEntryUnread();
       panel.getScriptMeta = getScriptMeta;
@@ -565,6 +585,7 @@ export function start() {
         eventHooks: readHostEventHooks(),
         chat,
         nullCore: host.isNullCore(),
+        bondLockEnabled,
       });
       const qb = st && st.questBoard ? st.questBoard : null;
       const sig = qb ? (qb.progressSignature || '') : '';
@@ -777,15 +798,21 @@ export function start() {
     syncEntryUnread(stat, { allowBubble: bubbleAllowed });
 
     const board = stat['事件'] && stat['事件'][BOARD_KEY];
-    if (!board || typeof board !== 'object') {
-      refreshOpenPanel();
-      return;
-    }
-
+    const hasBoardObj = Boolean(board && typeof board === 'object');
     const chatSnapshot = readHostChat();
     const curFloor = readHostFloor();
     const curCount = effectiveChatCount(chatSnapshot);
     const curChatId = host.readChatId();
+    const hasActivePendingClamp = Boolean(
+      pendingBondClamp
+      && pendingBondClamp.chars.length > 0
+      && (!curChatId || !pendingBondClamp.chatId || pendingBondClamp.chatId === curChatId),
+    );
+    if (!hasBoardObj && !hasActivePendingClamp) {
+      refreshOpenPanel();
+      return;
+    }
+
     const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
     if (settleWaitMs > 0) {
       if (bubbleAllowed) pendingAllowBubble = true;
@@ -798,11 +825,12 @@ export function start() {
 
     const storedPrefs = readStoredQuestPrefs(host.readStorage);
     const shouldSeedPrefs = Boolean(
-      curChatId
+      hasBoardObj
+      && curChatId
       && !hasChatPrefsSeeded(host.readStorage, curChatId)
       && !isDefaultQuestGenPrefs(storedPrefs),
     );
-    if (!hasPendingMaintenance(stat, {
+    if (!hasActivePendingClamp && !hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
       chat: chatSnapshot,
@@ -810,6 +838,7 @@ export function start() {
       eventHooks: readHostEventHooks(),
       defaultGenPrefs: storedPrefs,
       seedGenPrefs: shouldSeedPrefs,
+      bondLockEnabled,
     })) {
       if (curChatId && !shouldSeedPrefs) markChatPrefsSeeded(host.writeStorage, curChatId);
       refreshOpenPanel();
@@ -818,7 +847,50 @@ export function start() {
 
     bgSweeping = true;
     let committedSeedPrefs = false;
+    let clampedPersisted = false;
     try {
+      // 若第二层 VARIABLE_UPDATE_ENDED 检测到绕过第一层的 51~64 常规溢出，先于常规维护确认落盘钳回 50，防止被误记为 跳级50
+      if (hasActivePendingClamp) {
+        const clampBatch = pendingBondClamp;
+        pendingBondClamp = null;
+        const clampRes = await commit(
+          (statNow) => clampPendingBond50Stat(statNow, clampBatch.chars, {
+            bondLockEnabled,
+            eventHooks: readHostEventHooks(),
+          }),
+          { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
+        );
+        if (stopped || (curChatId && host.readChatId() !== curChatId)) return;
+        if (clampRes && clampRes.error) {
+          const staleCtx = clampRes.error.includes('已切换') || clampRes.error.includes('已变化');
+          if (!staleCtx) {
+            const merged = pendingBondClamp && pendingBondClamp.chatId === clampBatch.chatId
+              ? Array.from(new Set([...pendingBondClamp.chars, ...clampBatch.chars]))
+              : clampBatch.chars.slice();
+            pendingBondClamp = { chatId: clampBatch.chatId, chars: merged };
+          }
+          if (clampRes.error.includes('生成')) {
+            if (bubbleAllowed) pendingAllowBubble = true;
+            if (graceRetry < 60) {
+              graceRetry += 1;
+              clearTimeout(bgTimer);
+              bgTimer = setTimeout(() => {
+                void runQuestBoardMaintenance();
+              }, graceRetry <= 20 ? 1500 : 5000);
+            }
+          }
+          return;
+        }
+        clampedPersisted = Boolean(clampRes && !clampRes.error && !clampRes.skipped);
+        if (!hasBoardObj) {
+          if (clampedPersisted) {
+            syncEntryUnread(null, { allowBubble: bubbleAllowed });
+            refreshOpenPanel();
+          }
+          bgCooldownUntil = Date.now() + 1500;
+          return;
+        }
+      }
       const result = await commit(
         (statNow) => {
           // 在写锁回调内重读最新宿主页快照与存储态，防止排队期间聊天变化或用户刚修改偏好
@@ -840,6 +912,7 @@ export function start() {
             eventHooks: readHostEventHooks(),
             defaultGenPrefs: liveStoredPrefs,
             seedGenPrefs: liveShouldSeed,
+            bondLockEnabled,
           });
         },
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
@@ -856,8 +929,11 @@ export function start() {
         }
         return;
       }
-      if (result && !result.error && !result.skipped) {
-        if (committedSeedPrefs && curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+      const maintPersisted = Boolean(result && !result.error && !result.skipped);
+      if (maintPersisted && committedSeedPrefs && curChatId) {
+        markChatPrefsSeeded(host.writeStorage, curChatId);
+      }
+      if (maintPersisted || clampedPersisted) {
         syncEntryUnread(null, { allowBubble: bubbleAllowed });
         refreshOpenPanel();
       }
@@ -898,6 +974,8 @@ export function start() {
     lastClueQuests = [];
     lastNotesSnapshot = null;
     lastNotesChatId = '';
+    lastMvuBeforeCache = null;
+    pendingBondClamp = null;
     entryControl?.clearClueBubble?.();
     entryControl?.setClueQuests?.([]);
     try {
@@ -921,6 +999,7 @@ export function start() {
       chat,
       geoData: readHostGeoData(),
       eventHooks: readHostEventHooks(),
+      bondLockEnabled,
     });
   };
   const onPassiveRefresh = (clearSettle = false) => {
@@ -958,8 +1037,56 @@ export function start() {
     if (applyPendingSelfBoot()) return;
     scheduleMaintenance(false);
   });
-  // 主模型输出 <UpdateVariable> 后 MVU 解析完成也会发出该事件，用于提前结束防抢跑缓冲
-  listen(win.Mvu?.events?.VARIABLE_UPDATE_ENDED || 'mag_variable_update_ended', () => scheduleMaintenance(true));
+  // 第一层 50 单向硬锁：在 MVU 执行命令前原地封顶或丢弃常规 51~64 溢出，防止修改日志闪跳；并缓存更新前快照供第二层兜底
+  listen(win.Mvu?.events?.COMMAND_PARSED || 'mag_command_parsed', (variables, commands) => {
+    try {
+      const preSd = variables?.stat_data ?? null;
+      if (preSd && typeof preSd === 'object') {
+        lastMvuBeforeCache = {
+          chatId: String(host.readChatId?.() || ''),
+          stat: JSON.parse(JSON.stringify(preSd)),
+          at: Date.now(),
+        };
+      }
+      filterBondAffectionCommands(variables, commands, {
+        bondLockEnabled,
+        eventHooks: readHostEventHooks(),
+      });
+    } catch {
+      /* 静默降级，不阻断原版 MVU 链路 */
+    }
+  });
+  // 主模型输出 <UpdateVariable> 后 MVU 解析完成也会发出该事件，同步做第二层 50 硬锁兜底并提前结束防抢跑缓冲
+  listen(win.Mvu?.events?.VARIABLE_UPDATE_ENDED || 'mag_variable_update_ended', (data, before) => {
+    try {
+      const cached = lastMvuBeforeCache;
+      lastMvuBeforeCache = null;
+      const curCid = String(host.readChatId?.() || '');
+      const fallbackBefore = cached
+        && (!curCid || !cached.chatId || cached.chatId === curCid)
+        && (Date.now() - cached.at < 30000)
+        ? cached.stat
+        : null;
+      const resolvedBefore = (before?.stat_data && typeof before.stat_data === 'object')
+        ? before.stat_data
+        : fallbackBefore;
+      if (data && typeof data === 'object' && data.stat_data) {
+        const clampRes = enforceBond50OnMvuEnded(data.stat_data, resolvedBefore, {
+          bondLockEnabled,
+          eventHooks: readHostEventHooks(),
+        });
+        if (clampRes.clamped && clampRes.clampedChars.length) {
+          const merged = pendingBondClamp && pendingBondClamp.chatId === curCid
+            ? Array.from(new Set([...pendingBondClamp.chars, ...clampRes.clampedChars]))
+            : clampRes.clampedChars.slice();
+          pendingBondClamp = { chatId: curCid, chars: merged };
+        }
+      }
+    } catch {
+      /* 忽略兜底异常 */
+    }
+    scheduleMaintenance(true);
+  });
   listen(stEvents && stEvents.MESSAGE_SWIPED ? stEvents.MESSAGE_SWIPED : 'message_swiped', onSwipeRefresh);
   listen(stEvents && stEvents.MESSAGE_EDITED ? stEvents.MESSAGE_EDITED : 'message_edited', () => onPassiveRefresh(false));
   listen(stEvents && stEvents.MESSAGE_DELETED ? stEvents.MESSAGE_DELETED : 'message_deleted', () => onPassiveRefresh(true));
@@ -1021,6 +1148,8 @@ export function start() {
     stopped = true;
     panelOpened = false;
     pendingSelfBoot = null;
+    lastMvuBeforeCache = null;
+    pendingBondClamp = null;
     clearTimeout(bgTimer);
     clearTimeout(genDoneTimer);
     clearTimeout(pendingBootTimer);

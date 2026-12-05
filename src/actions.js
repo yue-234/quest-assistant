@@ -22,6 +22,13 @@ import {
   summarizeQuestGenPrefs,
   isDefaultQuestGenPrefs,
 } from './questPrefs.js';
+import {
+  BOND_UNSAFE_KEYS,
+  buildBondTalkDraft,
+  computeBondMaintenance,
+  parseActiveBondTask,
+  readBondNode,
+} from './bond.js';
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? JSON.parse(JSON.stringify(v)) : {});
 const text = (v) => String(v ?? '');
@@ -1431,10 +1438,11 @@ function parseHookMap(raw) {
   return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
 }
 
-/** 原版主线事件进行中或任意活跃 qa_event_hooks 声明 yieldMainBoard 时暂缓导演引信过期销毁（短事件期保护，超长事件结束后按原绝对窗口自然淡出）。 */
+/** 原版主线事件进行中、活跃 qa_event_hooks 声明 yieldMainBoard 或角色羁绊线进行中时暂缓导演引信过期销毁。 */
 function isMainEventYielding(stat, current = {}) {
   const ev = obj(obj(stat)['事件']);
   if (ev['开启'] === true && ev['结束'] !== true) return true;
+  if (parseActiveBondTask(readBondNode(stat)['进行中'])) return true;
   const hooks = parseHookMap(current?.eventHooks) || parseHookMap(boardNode(stat)['事件链配置']);
   if (!hooks) return false;
   const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
@@ -2622,6 +2630,10 @@ function computeNotesMaintenance(stat, { eventHooks = null } = {}) {
         }
       }
     }
+    const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
+    if (activeBond && trimmed === `bond_${activeBond.character}`) {
+      return { entry: null, stableId: trimmed, category: '剧情任务' };
+    }
     return null;
   };
 
@@ -2834,10 +2846,230 @@ export function refineProvinceRegion(stat, { geoData = null } = {}) {
   return { stat: next, done: `已细化当前驻地区域至「${region.name || region.key}」` };
 }
 
+/** 角色羁绊线动态调整间章（extend: 开启 50 线延至 +8；wrap: 50 线结案收束至 +2；open: 100 线结案新开 +6）。 */
+function applyBondInterludeAction(board, action, currentCount) {
+  if (!action || !action.mode || !Number.isFinite(Number(action.until))) return false;
+  const targetUntil = Math.floor(Number(action.until));
+  if (targetUntil <= 0) return false;
+  const rawDirector = board['导演状态'];
+  const hadDirector = !!(rawDirector && typeof rawDirector === 'object' && !Array.isArray(rawDirector));
+  const director = hadDirector ? obj(rawDirector) : {};
+  const prevInfo = parseDirectorInterludeUntil(director);
+  const prevUntil = prevInfo.valid ? prevInfo.until : 0;
+
+  let nextUntil = prevUntil;
+  if (action.mode === 'extend' || action.mode === 'open') {
+    if (targetUntil <= prevUntil) return false;
+    nextUntil = targetUntil;
+  } else if (action.mode === 'wrap') {
+    if (prevUntil <= targetUntil) return false;
+    nextUntil = targetUntil;
+  } else {
+    return false;
+  }
+
+  director['间章至消息数'] = nextUntil;
+  if ((action.mode === 'extend' || action.mode === 'open') && Array.isArray(director['待引爆'])) {
+    director['待引爆'] = director['待引爆'].map((x) => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+      const copy = { ...x };
+      deferLeadPastInterlude(copy, currentCount, nextUntil);
+      return copy;
+    });
+  }
+  board['导演状态'] = director;
+  return true;
+}
+
+function cleanBondList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const x of raw) {
+    const s = safeStr(x).trim();
+    if (!s || BOND_UNSAFE_KEYS.has(s) || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return out;
+}
+
+function writeCleanBond(board, bondObj) {
+  const cleaned = {};
+  for (const k of ['解锁50', '跳级50', '结案100', '已关闭']) {
+    const arr = cleanBondList(bondObj[k]);
+    if (arr.length) cleaned[k] = arr;
+  }
+  if (bondObj['进行中'] && typeof bondObj['进行中'] === 'object' && !Array.isArray(bondObj['进行中'])) {
+    cleaned['进行中'] = bondObj['进行中'];
+  }
+  if (bondObj['待开启'] && typeof bondObj['待开启'] === 'object' && !Array.isArray(bondObj['待开启'])) {
+    cleaned['待开启'] = bondObj['待开启'];
+  }
+  if (bondObj['已结算间章'] && typeof bondObj['已结算间章'] === 'object' && !Array.isArray(bondObj['已结算间章'])) {
+    cleaned['已结算间章'] = bondObj['已结算间章'];
+  }
+  if (bondObj['待完结Hook'] && typeof bondObj['待完结Hook'] === 'object' && !Array.isArray(bondObj['待完结Hook']) && Object.keys(bondObj['待完结Hook']).length > 0) {
+    cleaned['待完结Hook'] = bondObj['待完结Hook'];
+  }
+  if (Object.keys(cleaned).length > 0) board['羁绊'] = cleaned;
+  else delete board['羁绊'];
+}
+
+/** 在羁绊页预约开启指定角色的 50 破冰/溯心篇或 100 终章篇。 */
+export function startBondQuestRequest(stat, characterName, tier, { type = '', chatCount = null, chat = null } = {}) {
+  const name = safeStr(characterName).trim();
+  const numTier = Number(tier) === 100 ? 100 : (Number(tier) === 50 ? 50 : 0);
+  if (!name || BOND_UNSAFE_KEYS.has(name) || !numTier) {
+    return { error: '无效的角色或羁绊档位' };
+  }
+  const curBond = readBondNode(stat);
+  const existingActive = parseActiveBondTask(curBond['进行中']);
+  if (existingActive) {
+    return { error: `当前正在进行「${existingActive.character}」的专属任务线，结束后再开启下一条` };
+  }
+  const disabled = cleanBondList(curBond['已关闭']);
+  if (disabled.includes(name)) {
+    return { error: `「${name}」的角色线已关闭，请先在底部折叠区恢复` };
+  }
+  const done100 = cleanBondList(curBond['结案100']);
+  const unlocked50Existing = cleanBondList(curBond['解锁50']);
+  if (done100.includes(name)) {
+    return { error: `「${name}」的 100 终章篇已经结案，不再重复开启羁绊线` };
+  }
+  if (numTier === 50 && unlocked50Existing.includes(name)) {
+    return { error: `「${name}」已完成 50 破冰篇，无需重复开启` };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  const skipped50 = cleanBondList(bondObj['跳级50']);
+  const unlocked50 = cleanBondList(bondObj['解锁50']);
+  const effType = numTier === 100
+    ? '终章'
+    : (type === '溯心' || skipped50.includes(name) ? '溯心' : '破冰');
+  // 一旦开启 100 终章线，自动收束 50 档（移入 解锁50、清出 跳级50），不再倒车弹出 50 线
+  if (numTier === 100) {
+    if (!unlocked50.includes(name)) unlocked50.push(name);
+    bondObj['解锁50'] = unlocked50;
+    bondObj['跳级50'] = skipped50.filter((n) => n !== name);
+  }
+  const effCount = effectiveChatCount(chat, chatCount);
+  const pend = { 角色: name, 档位: numTier, 类型: effType };
+  if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
+    pend['消息数'] = Math.floor(Number(effCount));
+  }
+  bondObj['待开启'] = pend;
+  writeCleanBond(board, bondObj);
+  const label = numTier === 100 ? '100 终章篇' : (effType === '溯心' ? '50 溯心补完篇' : '50 破冰篇');
+  return {
+    stat: next,
+    done: `已预约与「${name}」开启${label}`,
+    draftText: buildBondTalkDraft(name, numTier, effType),
+  };
+}
+
+/** 取消羁绊页的待开启预约。 */
+export function cancelBondQuestRequest(stat) {
+  const curBond = readBondNode(stat);
+  if (!curBond['待开启']) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  delete bondObj['待开启'];
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: '已取消本次羁绊线预约' };
+}
+
+/** 永久关闭单个角色的专属任务线，并同步解除其 50 好感上限硬锁（底部折叠区可随时恢复）。 */
+export function disableCharacterBond(stat, characterName, { chatCount = null, chat = null } = {}) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要关闭的角色' };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  const disabled = cleanBondList(bondObj['已关闭']);
+  if (!disabled.includes(name)) disabled.push(name);
+  bondObj['已关闭'] = disabled;
+
+  const active = parseActiveBondTask(bondObj['进行中']);
+  if (active && active.character === name) {
+    delete bondObj['进行中'];
+    if (active.tier === 50) {
+      const effCount = effectiveChatCount(chat, chatCount);
+      if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
+        const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
+        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(effCount)) + wrap }, effCount);
+      }
+    }
+  }
+  if (bondObj['待开启'] && safeStr(bondObj['待开启']['角色']).trim() === name) {
+    delete bondObj['待开启'];
+  }
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已关闭「${name}」的专属任务线并解除 50 锁` };
+}
+
+/** 从底部折叠区恢复已关闭的角色专属任务线。 */
+export function restoreCharacterBond(stat, characterName) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要恢复的角色' };
+  }
+  const curBond = readBondNode(stat);
+  const disabled = cleanBondList(curBond['已关闭']);
+  if (!disabled.includes(name)) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  bondObj['已关闭'] = disabled.filter((n) => n !== name);
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已恢复「${name}」的专属任务线` };
+}
+
+/** 修改模式安全阀：手动解除某角色的 50 好感硬锁（写入 解锁50）。 */
+export function manualUnlockBond50(stat, characterName) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要解锁的角色' };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  const unlocked50 = cleanBondList(bondObj['解锁50']);
+  if (!unlocked50.includes(name)) unlocked50.push(name);
+  bondObj['解锁50'] = unlocked50;
+  bondObj['跳级50'] = cleanBondList(bondObj['跳级50']).filter((n) => n !== name);
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已手动解除「${name}」的 50 好感上限锁` };
+}
+
+/** 修改模式安全阀：中止当前进行中的角色羁绊任务（不关闭该角色后续线，50 线同步收束间章）。 */
+export function abandonActiveBondQuest(stat, { chatCount = null, chat = null } = {}) {
+  const curBond = readBondNode(stat);
+  const active = parseActiveBondTask(curBond['进行中']);
+  if (!active) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  delete bondObj['进行中'];
+  if (active.tier === 50) {
+    const effCount = effectiveChatCount(chat, chatCount);
+    if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
+      const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
+      applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(effCount)) + wrap }, effCount);
+    }
+  }
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已中止「${active.character}」当前进行中的羁绊任务` };
+}
+
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -2854,13 +3086,18 @@ export function hasPendingMaintenance(
   if (hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant })) return true;
   if (hasMalformedGenPrefs(stat)) return true;
   if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
+  const effCount = effectiveChatCount(chat, chatCount);
+  const resolvedPrev = findImmediatePrevStat(stat, { chat, historyStats });
+  if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: effCount, eventHooks, bondLockEnabled }).changed) {
+    return true;
+  }
   return false;
 }
 
-/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执，无改动时返回 { skip: true }。 */
+/** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执 → 羁绊状态维护与间章动态延展，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -2871,6 +3108,7 @@ export function maintainQuestBoard(
     changed = true;
     rescanCleared = true;
   }
+  const prevInterludeBeforeSweep = parseDirectorInterludeUntil(boardNode(cur)['导演状态']).until;
   if (hasAiRemovedClosedEntries(cur, { chat, historyStats, prevStat: resolvedPrevStat })) {
     const capRes = captureAiRemovedReceipts(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat });
     if (capRes && capRes.stat) {
@@ -2882,6 +3120,8 @@ export function maintainQuestBoard(
     cur = sweepClosedQuests(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat, eventHooks }).stat;
     changed = true;
   }
+  const interludeAfterSweep = parseDirectorInterludeUntil(boardNode(cur)['导演状态']).until;
+  const storyInterludeOpenedThisTick = interludeAfterSweep > prevInterludeBeforeSweep;
   if (boardNode(cur)['列表'] && needsQuestAcceptedRecord(cur)) {
     cur = recordAcceptedQuests(cur).stat;
     changed = true;
@@ -2944,6 +3184,27 @@ export function maintainQuestBoard(
       cur = seedRes.stat;
       changed = true;
     }
+  }
+  const effCountForBond = effectiveChatCount(chat, chatCount);
+  const bondPlan = computeBondMaintenance(cur, {
+    prevStat: resolvedPrevStat,
+    chatCount: effCountForBond,
+    eventHooks,
+    bondLockEnabled,
+    skipBond50Wrap: storyInterludeOpenedThisTick,
+  });
+  if (bondPlan.changed) {
+    const next = draft(cur);
+    const nextBoard = ensureBoard(next);
+    if (bondPlan.bondChanged) {
+      if (bondPlan.nextBond) nextBoard['羁绊'] = bondPlan.nextBond;
+      else delete nextBoard['羁绊'];
+    }
+    if (bondPlan.interludeAction) {
+      applyBondInterludeAction(nextBoard, bondPlan.interludeAction, effCountForBond);
+    }
+    cur = next;
+    changed = true;
   }
   if (!changed) return { skip: true };
   return { stat: cur, done: '已完成任务情报板后台维护' };

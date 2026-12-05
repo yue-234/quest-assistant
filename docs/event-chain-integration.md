@@ -74,6 +74,7 @@ _%>
 | `diary` | `string` | 否 | `'auto'` | 控制任务日记写入：`'auto'`（按默认节点规则） / `'force'`（本阶段写入 1 篇 `<user>` 第一人称任务日记） / `'off'`（本阶段不写任务日记） |
 | `aftermath` | `string` | 否 | `'auto'` | 控制余波词条更新：`'auto'` / `'region'`（更新当前区域词条） / `'world'`（更新 `世界` 词条） / `'off'`（本事件链本阶段不触发词条改写） |
 | `notes` | `boolean \| object` | 否 | `false` | 按需开启任务「行动笔记」（默认关闭，+0 Token）。填 `true` 或 `{ enabled: true, preset?: [...] }` 后，该事件链在面板中支持「委托详情 / 行动笔记」双页签，模型可向 `/事件/任务情报板/笔记/<hookId>` 写入四态笔记（`备忘` / `已核实` / `已准备` / `已推翻`）；可选 `preset` 传入最多 8 条初始只读预设项（每条 `{ 来源?, 标签, 状态?, 内容, 原说法?, 推翻理由?, 用完? }`，状态缺省为 `备忘`，兼容 `待核实` / `待准备`） |
+| `bond` | `object` | 否 | 不启用 | 角色羁绊专属任务线兼容与接管协议（供自带角色专属线的 MOD 或事件链使用）：<br>• `character`: `string`，关联 `/关系列表/<角色名>`<br>• `tier`: `50 \| 100 \| 'all'`，声明由本事件链接管对应档位角色线，任务助手不再生成通用线<br>• `bypass50Lock`: `boolean`，设为 `true` 时豁免该角色 50 好感上限硬锁（防止作者自写的 `60 / 75 / 80` 好感 EJS 触发节点被卡住）<br>• `unlock50OnDone`: `boolean`，设为 `true` 时，待本 Hook `active` 转为 `false` 完结（或显式设 `done: true`）后自动写入 `解锁50` 无缝释放 50 上限 |
 | `yieldMainBoard` | `boolean` | 否 | `false` | 设为 `true` 时，本阶段暂缓任务助手常规任务的搁置演进与因果引爆，避免干扰主线推进 |
 
 ---
@@ -219,6 +220,38 @@ if (typeof setvar === 'function' && typeof getvar === 'function') {
           { 来源: '值班学徒', 标签: '反锁塔门', 状态: '备忘', 内容: '学徒坚称昨晚塔门一直从内部反锁，没有外人进入。' },
           { 来源: '现场目击', 标签: '高处防滑', 状态: '备忘', 内容: '钟室铁梯结满油霜，登顶前最好准备防滑或稳固落脚的办法。' },
         ],
+      },
+    },
+  }, { scope: 'local' });
+}
+_%>
+```
+
+### 模板 6：角色专属事件链接管 50/100 羁绊线或豁免 50 好感硬锁
+
+```ejs
+<%_
+if (typeof setvar === 'function' && typeof getvar === 'function') {
+  // 以下两行仅为示例占位，请替换为角色卡自身的阶段条件
+  const questActive = true;
+  const questDone = false;
+
+  const rawHooks = getvar('qa_event_hooks', { noCache: true, scope: 'local' });
+  let parsedHooks = rawHooks;
+  if (typeof parsedHooks === 'string') { try { parsedHooks = JSON.parse(parsedHooks); } catch { parsedHooks = null; } }
+  const prev = (parsedHooks && typeof parsedHooks === 'object' && !Array.isArray(parsedHooks)) ? parsedHooks : {};
+  setvar('qa_event_hooks', {
+    ...prev,
+    'elara_personal_arc': {
+      active: questActive && !questDone,
+      title: '艾拉的旧信',
+      stage: '重返旧钟楼',
+      bond: {
+        character: '艾拉',
+        tier: 50,            // 可填 50 / 100 / 'all'
+        bypass50Lock: true,  // 豁免 50 好感硬锁，允许原卡 60/75 触发节点正常推进
+        unlock50OnDone: true, // active 转为 false 完结后自动写入「解锁50」
+        done: questDone,
       },
     },
   }, { scope: 'local' });

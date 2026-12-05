@@ -18,7 +18,18 @@ import {
   markReceiptsRead,
   dismissReceipt,
   maintainQuestBoard,
+  startBondQuestRequest,
+  cancelBondQuestRequest,
+  disableCharacterBond,
+  restoreCharacterBond,
+  manualUnlockBond50,
+  abandonActiveBondQuest,
 } from './actions.js';
+import {
+  buildBondTalkDraft,
+  readBondLockEnabled,
+  writeBondLockEnabled,
+} from './bond.js';
 import { commit, generating, replySettleRemainingMs } from './commit.js';
 import * as host from './host.js';
 import {
@@ -80,6 +91,7 @@ import {
   renderQuestNotesPane,
   renderNotesStickyBar,
   renderQuestCustomizeView,
+  renderBondView,
 } from './panelViews.js';
 import {
   readNotesSeen,
@@ -93,6 +105,7 @@ const DIARY_SEEN_KEY = 'quest_helper_seen_diary_v1';
 const TAG_CHECK_TTL_MS = 5 * 60 * 1000;
 const TABS = [
   { id: 'board', label: '委托板', shortLabel: '委托' },
+  { id: 'bond', label: '羁绊', shortLabel: '羁绊' },
   { id: 'lore', label: '风物志', shortLabel: '风物' },
   { id: 'diary', label: '冒险日记', shortLabel: '日记' },
   { id: 'settings', label: '设置', shortLabel: '设置' },
@@ -147,6 +160,12 @@ const ui = {
   prefsDetailOpen: false,
   focusDraftText: null,
   focusDraftMode: null,
+  bondLockEnabled: true,
+  selectedBondChar: '',
+  mobileBondDetailOpen: false,
+  bondDisabledOpen: false,
+  confirmDisableBond: '',
+  confirmAbandonBond: false,
 };
 
 let tagFetchPromise = null;
@@ -459,6 +478,8 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmDeleteLore = '';
   ui.confirmDeleteNote = '';
   ui.confirmIgnoreQuest = '';
+  ui.confirmDisableBond = '';
+  ui.confirmAbandonBond = false;
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
   focusComposing = false;
@@ -470,6 +491,7 @@ function switchTab(nextTab, { diaryIndex } = {}) {
     clearReceiptRetry();
     ui.mobileExpandedQuestKey = '';
   }
+  if (valid === 'bond') ui.mobileBondDetailOpen = false;
   if (valid === 'lore') ui.mobileLoreView = 'overview';
   if (valid === 'settings') {
     const persistedNotice = consumePersistNotice();
@@ -2368,16 +2390,25 @@ function switchEditMode(enabled) {
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    ui.confirmAbandonBond = false;
   }
   render();
   if (changed) {
     toast(
       next
-        ? '已开启修改模式：可前往「委托板」调整收益或「风物志」删除词条（合上手记自动关闭）'
+        ? '已开启修改模式：可前往「委托板」调整收益、「羁绊」解 50 锁或「风物志」删除词条（合上手记自动关闭）'
         : '已关闭修改模式',
       'ok',
     );
   }
+}
+
+function switchBondLock(enabled) {
+  const next = writeBondLockEnabled(host.writeStorage, enabled);
+  ui.bondLockEnabled = next;
+  app?.onBondLockChange?.(next);
+  toast(next ? '已开启角色 50 好感上限硬锁' : '已切换为无锁模式（羁绊页仍保留任务入口）', 'ok');
+  render();
 }
 
 function renderSettingsView({ compact }) {
@@ -2809,6 +2840,45 @@ function renderSettingsView({ compact }) {
       'qh-setting-hint',
       '开启后，已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。',
     ),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '角色 50 好感上限硬锁'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.bondLockEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启硬锁'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '好感升至 50 暂停上浮（放行下降与契约/外力跃迁），完成破冰后开放至 100'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.bondLockEnabled ? 'true' : 'false',
+          'data-bond-lock': 'on',
+        },
+        { click: () => switchBondLock(true) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.bondLockEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '无锁模式'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '不限制好感数值成长，到 50 / 100 时「羁绊」页仍照常开放专属任务入口'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.bondLockEnabled ? 'true' : 'false',
+          'data-bond-lock': 'off',
+        },
+        { click: () => switchBondLock(false) },
+      ),
+    ]),
   ]);
 
   if (compact) {
@@ -2858,6 +2928,11 @@ function syncTabBar(stateNow) {
         badge.textContent = boardHasReceipt ? `+${receipts.length}` : '';
         badge.hidden = !boardHasReceipt;
         badge.classList.toggle('is-alert', (qb.unreadReceiptCount || 0) > 0);
+      } else if (id === 'bond') {
+        const bondCount = qb.bond ? (qb.bond.actionableCount || 0) : 0;
+        badge.textContent = bondCount > 0 ? String(bondCount) : '';
+        badge.hidden = bondCount === 0;
+        badge.classList.toggle('is-alert', Boolean(qb.bond?.active));
       } else if (id === 'lore') {
         badge.textContent = loreCount > 0 ? String(loreCount) : '';
         badge.hidden = loreCount === 0;
@@ -2904,6 +2979,7 @@ function render(options = {}) {
   if (
     !sweeping &&
     !generating() &&
+    !app?.hasPendingBondClamp?.() &&
     !replySettleRemainingMs({ chatCount: curCount, chatId: curChatId }) &&
     hasPendingMaintenance(stat, {
       floor: curFloor,
@@ -2911,6 +2987,7 @@ function render(options = {}) {
       chat: chatSnapshot,
       geoData: currentGeoData(),
       eventHooks: currentEventHooks(),
+      bondLockEnabled: ui.bondLockEnabled,
     })
   ) {
     sweeping = true;
@@ -2925,6 +3002,7 @@ function render(options = {}) {
           chat: liveChat,
           geoData: currentGeoData(),
           eventHooks: currentEventHooks(),
+          bondLockEnabled: ui.bondLockEnabled,
         });
       },
       { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
@@ -2985,6 +3063,7 @@ function render(options = {}) {
       chat: chatSnapshot,
       nullCore: host.isNullCore(),
       generating: generating(),
+      bondLockEnabled: ui.bondLockEnabled,
     });
     const qb = stateNow.questBoard || {
       regionName: '',
@@ -3009,7 +3088,144 @@ function render(options = {}) {
     };
     const regionDisplay = qb.regionName || qb.boardRegionName || '未识别区域';
 
-    if (ui.activeTab === 'lore') {
+    if (ui.activeTab === 'bond') {
+      view = renderBondView(qb, {
+        selectedChar: ui.selectedBondChar,
+        compact,
+        mobileDetailOpen: ui.mobileBondDetailOpen,
+        disabledOpen: ui.bondDisabledOpen,
+        confirmDisableChar: ui.confirmDisableBond,
+        confirmAbandon: ui.confirmAbandonBond,
+        editMode: ui.questEditRewards,
+        onSelectChar: (name) => {
+          ui.selectedBondChar = name || '';
+          ui.confirmDisableBond = '';
+          ui.confirmAbandonBond = false;
+          if (compact) ui.mobileBondDetailOpen = true;
+          render({ resetScroll: compact });
+        },
+        onBackMobileList: () => {
+          ui.mobileBondDetailOpen = false;
+          ui.confirmDisableBond = '';
+          render({ resetScroll: true });
+        },
+        onStartBond: (name, tier, type, opts = {}) => {
+          void run(
+            '已预约角色羁绊线',
+            (s) => startBondQuestRequest(s, name, tier, { type, chat: chatArray(), chatCount: chatCount() }),
+            {
+              redraw: false,
+              after: () => {
+                ui.selectedBondChar = name;
+                ui.confirmDisableBond = '';
+                if (opts.appendDraft) {
+                  const draftStr = buildBondTalkDraft(name, tier, type);
+                  void host.appendInput(draftStr).then((res) => {
+                    if (res?.mode === 'appended') {
+                      toast('已写入搭话草稿到输入框，发送即可开启', 'ok');
+                      app.close({ focusInputBox: true });
+                    } else if (res?.mode === 'clipboard') {
+                      toast('已复制搭话草稿到剪贴板，粘贴发送即可开启', 'ok');
+                    } else {
+                      toast('预约已保存，写入输入框失败，请手动输入搭话内容', 'warn');
+                    }
+                  }).catch(() => {
+                    toast('预约已保存，写入输入框失败，请手动输入搭话内容', 'warn');
+                  });
+                }
+              },
+            },
+          );
+        },
+        onCancelPending: () => {
+          void run('已取消羁绊线预约', (s) => cancelBondQuestRequest(s), { redraw: false });
+        },
+        onInsertDraft: (name, tier, type) => {
+          const draftStr = buildBondTalkDraft(name, tier, type);
+          void host.appendInput(draftStr).then((res) => {
+            if (res?.mode === 'appended') {
+              toast('已追加搭话草稿到输入框', 'ok');
+              app.close({ focusInputBox: true });
+            } else if (res?.mode === 'clipboard') {
+              toast('已复制搭话草稿到剪贴板', 'ok');
+            } else {
+              toast('写入输入框失败，请手动输入搭话内容', 'warn');
+            }
+          }).catch(() => {
+            toast('写入输入框失败，请手动输入搭话内容', 'warn');
+          });
+        },
+        onRequestDisable: (name) => {
+          ui.confirmDisableBond = ui.confirmDisableBond === name ? '' : name;
+          ui.confirmAbandonBond = false;
+          render();
+        },
+        onCancelDisable: () => {
+          ui.confirmDisableBond = '';
+          render();
+        },
+        onConfirmDisable: (name) => {
+          void run(
+            `已关闭「${name}」角色线`,
+            (s) => disableCharacterBond(s, name, { chat: chatArray(), chatCount: chatCount() }),
+            {
+              redraw: false,
+              after: () => {
+                ui.confirmDisableBond = '';
+                if (ui.selectedBondChar === name) ui.selectedBondChar = '';
+                ui.mobileBondDetailOpen = false;
+              },
+            },
+          );
+        },
+        onRestoreChar: (name) => {
+          void run(
+            `已恢复「${name}」角色线`,
+            (s) => restoreCharacterBond(s, name),
+            {
+              redraw: false,
+              after: () => {
+                ui.selectedBondChar = name;
+              },
+            },
+          );
+        },
+        onToggleDisabledOpen: () => {
+          ui.bondDisabledOpen = !ui.bondDisabledOpen;
+          render();
+        },
+        onManualUnlock50: (name) => {
+          void run(`已解除「${name}」50 锁`, (s) => manualUnlockBond50(s, name), { redraw: false });
+        },
+        onRequestAbandon: () => {
+          ui.confirmAbandonBond = !ui.confirmAbandonBond;
+          ui.confirmDisableBond = '';
+          render();
+        },
+        onCancelAbandon: () => {
+          ui.confirmAbandonBond = false;
+          render();
+        },
+        onConfirmAbandon: () => {
+          void run(
+            '已中止当前羁绊任务',
+            (s) => abandonActiveBondQuest(s, { chat: chatArray(), chatCount: chatCount() }),
+            {
+              redraw: false,
+              after: () => {
+                ui.confirmAbandonBond = false;
+              },
+            },
+          );
+        },
+        onJumpDiary: (diaryIdx) => {
+          jumpToDiary(typeof diaryIdx === 'number' && diaryIdx >= 0 ? diaryIdx : -1);
+        },
+        onJumpSettings: () => {
+          switchTab('settings');
+        },
+      });
+    } else if (ui.activeTab === 'lore') {
       view = renderLoreView(qb, {
         regionDisplay,
         selectedRegionKey: ui.selectedLoreRegion,
@@ -3535,6 +3751,9 @@ app = {
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    ui.confirmDisableBond = '';
+    ui.confirmAbandonBond = false;
+    ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.pendingOpenTarget = null;
     ui.lastViewedClueQuest = null;
@@ -3550,6 +3769,7 @@ app = {
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
+    ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
     ui.verNotice = consumePersistNotice();
@@ -3616,6 +3836,9 @@ app = {
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    ui.confirmDisableBond = '';
+    ui.confirmAbandonBond = false;
+    ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     const finish = () => {
@@ -3625,6 +3848,9 @@ app = {
       ui.confirmDeleteLore = '';
       ui.confirmDeleteNote = '';
       ui.confirmIgnoreQuest = '';
+      ui.confirmDisableBond = '';
+      ui.confirmAbandonBond = false;
+      ui.mobileBondDetailOpen = false;
       ui.boardSubPage = '';
       ui.prefsDraft = null;
       ui.prefsDetailOpen = false;
@@ -3688,6 +3914,9 @@ app = {
     ui.confirmDeleteLore = '';
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    ui.confirmDisableBond = '';
+    ui.confirmAbandonBond = false;
+    ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     ui.boardSubPage = '';
@@ -3732,6 +3961,11 @@ app = {
     ui.questEditRewards = false;
     ui.confirmDeleteTrait = '';
     ui.confirmDeleteLore = '';
+    ui.selectedBondChar = '';
+    ui.mobileBondDetailOpen = false;
+    ui.bondDisabledOpen = false;
+    ui.confirmDisableBond = '';
+    ui.confirmAbandonBond = false;
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
