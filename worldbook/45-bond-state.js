@@ -276,8 +276,8 @@ const _bondUpdatePatchGuide = (() => {
       const bgOp = target.rel.hasBg ? 'replace' : 'insert';
       parts.push(
         bgOp === 'replace'
-          ? `并在保留原有内容的前提下，用 \`replace\` 向 \`/关系列表/${ptrCh}/背景故事\` 末尾追加 1 句本次形成的默契或关系归宿`
-          : `并用 \`insert\` 向 \`/关系列表/${ptrCh}/背景故事\` 写入 1 句本次形成的默契或关系归宿`,
+          ? `并在保留原有内容的前提下，用 \`replace\` 向 \`/关系列表/${ptrCh}/背景故事\` 末尾追加 1 句本次形成的默契、共识或当前关系定位`
+          : `并用 \`insert\` 向 \`/关系列表/${ptrCh}/背景故事\` 写入 1 句本次形成的默契、共识或当前关系定位`,
       );
     }
   }

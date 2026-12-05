@@ -11257,7 +11257,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   assert.match(updIdle, /保持未接取、不写入 `\/任务列表`/);
   assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制规则原话，以及未查实的作案定性或未出现的特定证据形态/);
   assert.match(updIdle, /默认保持未接取；正文已写入 `\/任务列表` 的新任务保持同 `标题`/);
-  assert.match(updIdle, /补全基础字段与 `预期收益`（标题写单个可见表象，与摘要不泄露真相）/);
+  assert.match(updIdle, /补全基础字段与 `预期收益`（字符串数组，标题与摘要不泄露真相）/);
   assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
   assert.match(updIdle, /在板待接（仅作原标题对照，未达「接取」条件不写入 `\/任务列表`）: \[剧情\|C\]老磨坊铜轴短缺、\[主线\|C\]东郊浅林酒糟抢运、\[支线\|D\]缓丘草药采集、\[支线\|D\]南边麦田夜巡/);
   assert.doesNotMatch(plotIdle, antiArchaicRe);
@@ -12998,8 +12998,22 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.doesNotMatch(sidePlot, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
   const updateTpl = buildWorldbookJson(assembleWorldbookSource(), WORLDBOOK_VERSION).entries['1'].content;
   const sideUpd = renderEjs(sideOnlyStat, { source: updateTpl });
-  assert.match(sideUpd, /除「因果引爆」按到期引信写入外[\s\S]*不在单次交付或清剿完结时同场追加同类委托[\s\S]*集齐多枚钥匙解锁封印/);
+  assert.doesNotMatch(sideUpd, /除「因果引爆」按到期引信写入外/, '无到期引信时不应多余输出因果引爆豁免前缀');
+  assert.match(sideUpd, /不在单次交付或清剿完结时同场追加同类委托[\s\S]*集齐多枚钥匙解锁封印/);
   assert.doesNotMatch(sideUpd, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
+  const sideMaintainDueStat = JSON.parse(JSON.stringify(sideOnlyStat));
+  sideMaintainDueStat.事件.任务情报板.列表.push(
+    { id: 'q_sd2', 类别: '支线任务', 等级: 'D', 标题: '采集草药', 方式: '委托', 预期收益: ['60Z', '药草'] },
+    { id: 'q_sd3', 类别: '支线任务', 等级: 'D', 标题: '清点柴火', 方式: '委托', 预期收益: ['50Z', '面包'] },
+    { id: 'q_sd4', 类别: '支线任务', 等级: 'D', 标题: '修补栅栏', 方式: '委托', 预期收益: ['70Z', '木料'] },
+    { id: 'q_sd5', 类别: '本地主线', 等级: 'C', 标题: '南门检修', 方式: '委托', 预期收益: ['铁钳', '120Z', '人情'] },
+  );
+  sideMaintainDueStat.事件.任务情报板.导演状态 = {
+    待引爆: [{ 标题: '水闸失修', 类型: '假象余震', 引信: '闸门渗黑水', 区域: '风车镇', 触发后消息数: 1, 过期消息数: 20 }],
+  };
+  const chatForDue = Array.from({ length: 4 }, (_, i) => ({ is_user: i % 2 === 0, mes: '继续' }));
+  const sideDueUpd = renderEjs(sideMaintainDueStat, { chat: chatForDue, source: updateTpl });
+  assert.match(sideDueUpd, /除「因果引爆」按到期引信写入外[\s\S]*不在单次交付或清剿完结时同场追加同类委托[\s\S]*按对应栏数写字符串数组，不用接取 `奖励` 概括句/);
 
   // 5) 挂载 [择时取舍] 微词条时验证团队分工与具体细节降维提示，且 0 接取态不额外增加字符
   const microChoiceStat = JSON.parse(JSON.stringify(activeStoryStat));
@@ -14707,7 +14721,10 @@ test('世界书 EJS 角色羁绊全链路：零闲置 +0 Token、间章轻引子
   const act100Upd = renderEjs(active100Stat, { chat: chat10, source: updateSrc });
   assert.match(act100Plot, /终章静默/);
   assert.match(act100Plot, /与原版「命定契约」解耦/);
+  assert.match(act100Plot, /恋人、挚友、战友、死党、同盟或共担秘密的同道都可以.*不强求表白式誓言/);
   assert.doesNotMatch(act100Plot, /异常细节/, '100 终章进行中必须屏蔽导演伏笔引爆');
+  assert.doesNotMatch(act100Upd, /除「因果引爆」按到期引信写入外/, '100 终章进行中时剧情追加不应保留因果引爆豁免前缀');
+  assert.match(act100Upd, /战友、死党、同盟或恋人都可以/);
   assert.match(act100Upd, /行动笔记对象[\s\S]*bond_艾拉/, '100 终章应复用行动笔记设施');
   assert.match(act100Upd, /结案100/);
 
