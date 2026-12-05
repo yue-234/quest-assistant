@@ -115,7 +115,7 @@ const DIARY_SEEN_KEY = 'quest_helper_seen_diary_v1';
 const TAG_CHECK_TTL_MS = 5 * 60 * 1000;
 const TABS = [
   { id: 'board', label: '委托板', shortLabel: '委托' },
-  { id: 'bond', label: '羁绊', shortLabel: '羁绊' },
+  { id: 'bond', label: '羁绊任务', shortLabel: '羁绊' },
   { id: 'lore', label: '风物志', shortLabel: '风物' },
   { id: 'diary', label: '冒险日记', shortLabel: '日记' },
   { id: 'settings', label: '设置', shortLabel: '设置' },
@@ -2464,7 +2464,7 @@ function switchEditMode(enabled) {
   if (changed) {
     toast(
       next
-        ? '已开启修改模式：可前往「委托板」调整收益、「羁绊」解 50 锁或「风物志」删除词条（合上手记自动关闭）'
+        ? '已开启修改模式：可前往「委托板」调整收益、「羁绊任务」解 50 锁或「风物志」删除词条（合上手记自动关闭）'
         : '已关闭修改模式',
       'ok',
     );
@@ -2475,7 +2475,7 @@ function switchBondLock(enabled) {
   const next = writeBondLockEnabled(host.writeStorage, enabled);
   ui.bondLockEnabled = next;
   app?.onBondLockChange?.(next);
-  toast(next ? '已开启角色 50 好感上限硬锁' : '已切换为无锁模式（羁绊页仍保留任务入口）', 'ok');
+  toast(next ? '已开启角色 50 好感上限硬锁' : '已切换为无锁模式（羁绊任务页仍保留任务入口）', 'ok');
   render();
 }
 
@@ -2936,7 +2936,7 @@ function renderSettingsView({ compact }) {
           el('div', 'qh-setting-choice-top', [
             el('span', 'qh-setting-choice-name', '无锁模式'),
           ]),
-          el('div', 'qh-setting-choice-desc', '不限制好感数值成长，到 50 / 100 时「羁绊」页仍照常开放专属任务入口'),
+          el('div', 'qh-setting-choice-desc', '不限制好感数值成长，到 50 / 100 时「羁绊任务」页仍照常开放专属任务入口'),
         ],
         {
           type: 'button',
