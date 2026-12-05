@@ -61,9 +61,9 @@ const _day = _normalizeDay(_world['时间']);
 // 区域识别（与 src/state.js 的 resolveRegionText 保持一致）
 const _normGeo = (v) => _txt(v).trim().toLowerCase().replace(/\s+/g, '');
 const _splitLoc = (v) => _txt(v).split(/[-－—>＞/／,，、;；·•・\n]+/).map((s) => s.trim()).filter(Boolean);
-const _subPlaceRe = /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵)$/;
+const _subPlaceRe = /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/;
 const _independentLandmarkRe = /^(?:白石修道院|苍籁剧场|凛冬大学)$/;
-const _independentLandmarkLabelRe = /(?:城镇|城市|城邦|主城|王都|都市|村庄|村镇|村落|聚落|港口|要塞|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)/;
+const _independentLandmarkLabelRe = /^(?:城镇|城市|城邦|主城|王都|都市|大型村庄|大型城邦|港口城市|村镇|村落|聚落|港口|要塞|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
@@ -78,80 +78,6 @@ const _geoData = (() => {
   } catch (e) {}
   return {};
 })();
-const _resolveRegionText = (rawText) => {
-  if (typeof rawText !== 'string') return { key: '', name: '', raw: '' };
-  const raw = rawText.trim();
-  if (!raw) return { key: '', name: '', raw: '' };
-  const places = Array.isArray(_geoData.places) ? _geoData.places : [];
-  if (places.length) {
-    const byId = Object.create(null);
-    places.forEach((p) => { if (p && p.id) byId[p.id] = p; });
-    const depthOf = (p) => {
-      let d = 0, cur = p;
-      const seen = new Set();
-      while (cur && cur.parent && !seen.has(cur.parent) && byId[cur.parent]) {
-        seen.add(cur.parent); cur = byId[cur.parent]; d += 1;
-      }
-      return d;
-    };
-    const cmp = (a, b) => { for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) return a[i] - b[i]; } return 0; };
-    const nQuery = _normGeo(raw);
-    const rawSegs = _splitLoc(raw);
-    const segs = rawSegs.map(_normGeo).filter(Boolean);
-    const allPrefixMacro = (idx) => idx > 0 && rawSegs.slice(0, idx).every((s) => _macroRegionRe.test(s));
-    const macroTwoSeg = rawSegs.length === 2 && _macroRegionRe.test(rawSegs[0]);
-    const isMacroZone = (s) => /(?:核心区|自治区|特区|战区|行政区)$/.test(s);
-    let bestPlace = null, bestScore = null;
-    for (const place of places) {
-      if (!place || place.is_geographic === false) continue;
-      const placeNameRaw = _txt(place.name).trim();
-      const normName = _normGeo(placeNameRaw);
-      const normId = _normGeo(place.id);
-      const tokens = [place.id, place.name, ...(Array.isArray(place.keywords) ? place.keywords : [])].map(_normGeo).filter(Boolean);
-      const d = depthOf(place), imp = Number.isFinite(Number(place.importance)) ? Number(place.importance) : 0;
-      const placeIsLandmark = (!!placeNameRaw && _independentLandmarkRe.test(placeNameRaw))
-        || (Array.isArray(place.labels) && place.labels.some((l) => _independentLandmarkLabelRe.test(_txt(l).trim())));
-      const placeIsSub = !macroTwoSeg && !!placeNameRaw && !placeIsLandmark && _subPlaceRe.test(placeNameRaw) && !isMacroZone(placeNameRaw);
-      for (const tk of tokens) {
-        const isPrimaryTk = tk === normName || tk === normId;
-        let sc = null;
-        if (nQuery === tk) sc = [2, placeIsSub ? 0 : 1, 4, d, segs.length, imp, tk.length];
-        for (let i = 0; i < segs.length; i += 1) {
-          const segMatchLandmark = (placeIsLandmark && isPrimaryTk && segs[i] === tk) || _independentLandmarkRe.test(rawSegs[i]);
-          const segIsSub = !macroTwoSeg && !allPrefixMacro(i) && !segMatchLandmark && _subPlaceRe.test(rawSegs[i]) && !isMacroZone(rawSegs[i]);
-          const nonSub = (!placeIsSub || allPrefixMacro(i)) && !segIsSub ? 1 : 0;
-          let cur = null;
-          if (segs[i] === tk) cur = [2, nonSub, 3, d, i, imp, tk.length];
-          else if (segs[i].includes(tk)) {
-            if (isPrimaryTk) cur = [2, nonSub, 2, d, i, imp, tk.length];
-            else if (tk.length >= 2) cur = [2, nonSub, 1, d, i, imp, tk.length];
-          }
-          if (cur && (!sc || cmp(cur, sc) > 0)) sc = cur;
-        }
-        if (!sc && nQuery.includes(tk)) sc = [1, placeIsSub ? 0 : 1, isPrimaryTk ? 2 : 1, d, 0, imp, tk.length];
-        if (sc && (!bestScore || cmp(sc, bestScore) > 0)) { bestScore = sc; bestPlace = place; }
-      }
-    }
-    if (bestPlace) {
-      const name = _txt(bestPlace.name).trim() || _txt(bestPlace.id).trim();
-      return { key: _txt(bestPlace.id).trim() || _normGeo(name), name, raw };
-    }
-  }
-  const parts = _splitLoc(raw);
-  if (!parts.length) return { key: _normGeo(raw), name: raw, raw };
-  let trimmed = parts.slice(0, Math.min(parts.length, 4));
-  while (
-    trimmed.length > 1
-    && _subPlaceRe.test(trimmed[trimmed.length - 1])
-    && !_independentLandmarkRe.test(trimmed[trimmed.length - 1])
-    && !/(?:核心区|自治区|特区|战区|行政区)$/.test(trimmed[trimmed.length - 1])
-    && !(trimmed.length === 2 && _macroRegionRe.test(trimmed[0]))
-  ) trimmed = trimmed.slice(0, -1);
-  const name = trimmed[trimmed.length - 1];
-  return { key: _normGeo(name), name, raw };
-};
-const _region = _resolveRegionText(_world['地点']);
-const _worldTime = _txt(_world['时间']).trim();
 const _isProvincePlace = (place, fallbackName = '') => {
   const name = _txt(place && place.name).trim() || _txt(fallbackName).trim();
   const labels = Array.isArray(place && place.labels) ? place.labels : [];
@@ -160,6 +86,119 @@ const _isProvincePlace = (place, fallbackName = '') => {
   if (name && _provinceRegionRe.test(name)) return true;
   return labels.some((l) => _provinceLabelRe.test(_txt(l).trim()));
 };
+const _resolveRegionText = (rawText) => {
+  if (typeof rawText !== 'string') return { key: '', name: '', raw: '' };
+  const raw = rawText.trim();
+  if (!raw) return { key: '', name: '', raw: '' };
+  const rawSegs = _splitLoc(raw);
+  if (!rawSegs.length) return { key: _normGeo(raw), name: raw, raw };
+  const segs = rawSegs.map(_normGeo).filter(Boolean);
+  const isMacroZone = (s) => /(?:核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区)$/.test(s);
+  const allPrefixMacro = (idx) => idx > 0 && rawSegs.slice(0, idx).every((s) => _macroRegionRe.test(s));
+  const macroTwoSeg = rawSegs.length === 2 && _macroRegionRe.test(rawSegs[0]);
+  const isSubPlaceSeg = (idx) => {
+    const seg = rawSegs[idx];
+    if (!seg || idx === 0) return false;
+    if (_independentLandmarkRe.test(seg) || isMacroZone(seg)) return false;
+    if (idx === 1 && _macroRegionRe.test(rawSegs[0])) return false;
+    if (allPrefixMacro(idx)) return false;
+    return _subPlaceRe.test(seg);
+  };
+
+  const places = Array.isArray(_geoData.places) ? _geoData.places : [];
+  if (places.length) {
+    const byId = Object.create(null);
+    places.forEach((p) => { if (p && p.id) byId[p.id] = p; });
+    const isDescendant = (place, ancId) => {
+      let cur = place;
+      const seen = new Set();
+      while (cur && cur.parent && !seen.has(cur.parent)) {
+        if (cur.parent === ancId) return true;
+        seen.add(cur.parent);
+        cur = byId[cur.parent];
+      }
+      return false;
+    };
+    const isLandmarkPlace = (place) => {
+      const pname = _txt(place && place.name).trim();
+      if (pname && _independentLandmarkRe.test(pname)) return true;
+      return Array.isArray(place && place.labels)
+        && place.labels.some((l) => _independentLandmarkLabelRe.test(_txt(l).trim()));
+    };
+    const matchSegInPool = (segIdx, pool) => {
+      const segRaw = rawSegs[segIdx];
+      const segNorm = segs[segIdx];
+      if (!segNorm) return null;
+      const segSubCandidate = !macroTwoSeg && !allPrefixMacro(segIdx) && _subPlaceRe.test(segRaw) && !isMacroZone(segRaw);
+      let best = null, bestRank = -1;
+      for (const place of pool) {
+        if (!place || place.is_geographic === false) continue;
+        const pname = _txt(place.name).trim();
+        const pnorm = _normGeo(pname);
+        const idnorm = _normGeo(place.id);
+        const landmark = isLandmarkPlace(place);
+        const placeIsSub = !macroTwoSeg && !!pname && !landmark && _subPlaceRe.test(pname) && !isMacroZone(pname);
+        const allowSubExact = landmark && (segNorm === pnorm || segNorm === idnorm);
+        if (placeIsSub && !allPrefixMacro(segIdx)) continue;
+        if (segSubCandidate && !allowSubExact && !(segIdx === 0 && segNorm === pnorm)) continue;
+        let rank = -1;
+        if (segNorm === pnorm || segNorm === idnorm) rank = landmark ? 5 : 4;
+        else if (!segSubCandidate && pnorm && ((pname.length >= 2 && segNorm.includes(pnorm)) || (pname.length >= 3 && pnorm.includes(segNorm)))) rank = 3;
+        else if (!segSubCandidate && Array.isArray(place.keywords)) {
+          const hitKw = place.keywords.some((kw) => {
+            const kn = _normGeo(kw);
+            return kn && (segNorm === kn || (kn.length >= 2 && segNorm.includes(kn)));
+          });
+          if (hitKw) rank = 2;
+        }
+        if (rank > bestRank || (rank === bestRank && best && pname.length > _txt(best.name).trim().length)) { bestRank = rank; best = place; }
+      }
+      return best ? { place: best, rank: bestRank } : null;
+    };
+
+    let curPlace = null, anchorIdx = -1, weakAnchor = null;
+    for (let i = 0; i < rawSegs.length; i += 1) {
+      if (i > 0 && isSubPlaceSeg(i)) break;
+      const hit = matchSegInPool(i, places);
+      if (!hit) continue;
+      if (hit.rank >= 4) { curPlace = hit.place; anchorIdx = i; break; }
+      if (!weakAnchor || hit.rank > weakAnchor.rank) weakAnchor = { place: hit.place, idx: i, rank: hit.rank };
+    }
+    if (!curPlace && weakAnchor) { curPlace = weakAnchor.place; anchorIdx = weakAnchor.idx; }
+    if (curPlace) {
+      let fallbackName = '';
+      for (let i = anchorIdx + 1; i < rawSegs.length; i += 1) {
+        const descendants = places.filter((p) => p && p.is_geographic !== false && isDescendant(p, curPlace.id));
+        const childHit = descendants.length ? matchSegInPool(i, descendants) : null;
+        if (childHit) { curPlace = childHit.place; fallbackName = ''; continue; }
+        if (isSubPlaceSeg(i)) break;
+        const parentIsUpper = !fallbackName && (_isProvincePlace(curPlace) || _macroRegionRe.test(_txt(curPlace.name).trim()));
+        if (parentIsUpper && _settlementNameRe.test(rawSegs[i])) { fallbackName = rawSegs[i]; continue; }
+        if (_macroRegionRe.test(rawSegs[i]) || _provinceRegionRe.test(rawSegs[i]) || isMacroZone(rawSegs[i])) continue;
+        break;
+      }
+      if (fallbackName) return { key: _normGeo(fallbackName), name: fallbackName, raw };
+      const name = _txt(curPlace.name).trim() || _txt(curPlace.id).trim();
+      return { key: _txt(curPlace.id).trim() || _normGeo(name), name, raw };
+    }
+  }
+
+  let endIdx = 0;
+  for (let i = 1; i < rawSegs.length; i += 1) {
+    if (isSubPlaceSeg(i)) break;
+    if (
+      i >= 4
+      && !_macroRegionRe.test(rawSegs[i - 1])
+      && !_provinceRegionRe.test(rawSegs[i - 1])
+      && !_independentLandmarkRe.test(rawSegs[i])
+    ) break;
+    endIdx = i;
+  }
+  const name = rawSegs[endIdx];
+  return { key: _normGeo(name), name, raw };
+};
+const _region = _resolveRegionText(_world['地点']);
+const _worldTime = _txt(_world['时间']).trim();
 const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
   if (!region || (!region.key && !region.name)) return false;
   if (!bKeyRaw && !bNameRaw) return false;

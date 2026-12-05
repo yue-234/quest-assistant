@@ -7737,16 +7737,23 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   );
   assert.doesNotMatch(silverStay, /跨区域迁移|白石修道院/, '白石高架街不得因 keywords 短词子串或子场所误判成白石修道院');
 
-  // 校验 state.js SUB_PLACE_SUFFIX / INDEPENDENT_LANDMARK_RE 与世界书 _subPlaceRe / _independentLandmarkRe 字面严格同步
+  // 校验 state.js 与世界书两端全部地名后缀/地标/标签正则字面严格同步
   const stateSrcForRe = fs.readFileSync(path.join(__dirname, 'src/state.js'), 'utf8');
-  const stateSubMatch = stateSrcForRe.match(/const SUB_PLACE_SUFFIX =\s*(\/\(\?:[^;]+\$\/);/);
-  const ejsSubMatch = ejsSource.match(/const _subPlaceRe =\s*(\/\(\?:[^;]+\$\/);/);
-  assert.ok(stateSubMatch && ejsSubMatch, '应能提取两端 _subPlaceRe / SUB_PLACE_SUFFIX');
-  assert.equal(stateSubMatch[1], ejsSubMatch[1], 'src/state.js 与任务助手-世界书.ejs 的子地点后缀正则必须保持完全同步');
-  const stateIndMatch = stateSrcForRe.match(/const INDEPENDENT_LANDMARK_RE =\s*(\/\^[^;]+\$\/);/);
-  const ejsIndMatch = ejsSource.match(/const _independentLandmarkRe =\s*(\/\^[^;]+\$\/);/);
-  assert.ok(stateIndMatch && ejsIndMatch, '应能提取两端 _independentLandmarkRe / INDEPENDENT_LANDMARK_RE');
-  assert.equal(stateIndMatch[1], ejsIndMatch[1], 'src/state.js 与任务助手-世界书.ejs 的独立地标例外正则必须保持完全同步');
+  for (const [stName, ejsName, reBody] of [
+    ['SUB_PLACE_SUFFIX', '_subPlaceRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['INDEPENDENT_LANDMARK_RE', '_independentLandmarkRe', '(\\/\\^[^;]+\\$\\/)'],
+    ['INDEPENDENT_LANDMARK_LABEL_RE', '_independentLandmarkLabelRe', '(\\/\\^[^;]+\\$\\/)'],
+    ['MACRO_REGION_SUFFIX', '_macroRegionRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['PROVINCE_REGION_SUFFIX', '_provinceRegionRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['SETTLEMENT_NAME_SUFFIX', '_settlementNameRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['SETTLEMENT_LABEL_RE', '_settlementLabelRe', '(\\/\\^[^;]+\\$\\/)'],
+    ['PROVINCE_LABEL_RE', '_provinceLabelRe', '(\\/\\^[^;]+\\/)'],
+  ]) {
+    const m1 = stateSrcForRe.match(new RegExp(`const ${stName} =\\s*${reBody};`));
+    const m2 = ejsSource.match(new RegExp(`const ${ejsName} =\\s*${reBody};`));
+    assert.ok(m1 && m2, `应能提取两端 ${ejsName} / ${stName}`);
+    assert.equal(m1[1], m2[1], `src/state.js(${stName}) 与任务助手-世界书.ejs(${ejsName}) 必须保持字面同步`);
+  }
 
   for (const [loc, expectRegion] of [
     ['阿斯塔利亚大陆-雾晶港-学院下水道-古代地牢', '雾晶港'],
@@ -7775,6 +7782,11 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     ['风车镇-白石修道院', '白石修道院'],
     ['赛瑞利亚-苍籁剧场', '苍籁剧场'],
     ['艾尔登大陆-凛冬大学', '凛冬大学'],
+    ['阿斯塔利亚大陆中东部-奥古斯提姆帝国-艾瑟尼亚省-艾瑟嘉德-商业区-金狮商会分部仓库外侧', '艾瑟嘉德'],
+    ['艾瑟尼亚省-艾瑟嘉德-商业区-金狮商会分部仓库外侧', '艾瑟嘉德'],
+    ['艾瑟嘉德-商业区-神秘未收录角落', '艾瑟嘉德'],
+    ['暮林城-西门', '暮林城'],
+    ['某世界-阿斯塔利亚大陆-奥古斯提姆帝国-红丘省-风车镇-南门外', '风车镇'],
     ['风车镇·东郊驿站', '风车镇'],
     ['黑帆货栈', '黑帆货栈'],
   ]) {
@@ -7803,6 +7815,60 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   };
   assert.equal(resolveRegionText('圣辉王都-皇家魔法学院', customAcademyGeo).name, '皇家魔法学院');
   assert.equal(resolveRegionText('圣辉王都-街头圣光学院', customAcademyGeo).name, '圣辉王都');
+
+  // 左→右逐步下钻验证：同表存在同名/短关键词（如遥远“金狮镇”）、子区复合标签（城市商业区）及中间宏区过渡时，双端均精确停在艾瑟嘉德不丢失 id
+  const treeWalkGeo = {
+    places: [
+      { id: 'augustium_empire', name: '奥古斯提姆帝国', labels: ['帝国'], is_geographic: true, parent: '' },
+      { id: 'aesnia_province', name: '艾瑟尼亚省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'aesgard', name: '艾瑟嘉德', labels: ['城市'], is_geographic: true, parent: 'aesnia_province' },
+      { id: 'aesgard_biz', name: '商业区', labels: ['城市商业区'], is_geographic: true, parent: 'aesgard' },
+      { id: 'far_lion_town', name: '金狮镇', labels: ['城镇'], is_geographic: true, parent: 'augustium_empire', keywords: ['金狮'] },
+      { id: 'short_east', name: '东', labels: ['城镇'], is_geographic: true, parent: '' },
+      { id: 'redhill_province', name: '红丘省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'silver_coast', name: '银湾海岸', labels: ['港口'], is_geographic: true, parent: '' },
+    ],
+  };
+  const screenshotLoc = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-艾瑟尼亚省-艾瑟嘉德-商业区-金狮商会分部仓库外侧';
+  assert.equal(resolveRegionText(screenshotLoc, treeWalkGeo).name, '艾瑟嘉德');
+  assert.equal(resolveRegionText('阿斯塔利亚大陆金狮东岸-奥古斯提姆帝国-艾瑟尼亚省-艾瑟嘉德-商业区', treeWalkGeo).name, '艾瑟嘉德');
+  assert.equal(resolveRegionText('奥古斯提姆帝国-东境山林区-艾瑟尼亚省-艾瑟嘉德', treeWalkGeo).key, 'aesgard');
+  assert.equal(resolveRegionText('红丘省-东境山林区-枯木林中', treeWalkGeo).name, '红丘省');
+  assert.equal(resolveRegionText('奥古斯提姆帝国-艾瑟尼亚省-星月镇-商业区-仓库', treeWalkGeo).name, '星月镇');
+  assert.equal(resolveRegionText('银湾海岸-星月镇', treeWalkGeo).name, '银湾海岸', 'labels 为港口的聚落不得因名称含海岸而回退成未收录镇');
+
+  const fourDummy = [
+    { id: 'q1', 类别: '剧情任务', 等级: 'C', 标题: '仓库巡检', 预期收益: ['金币 ×10'] },
+    { id: 'q2', 类别: '本地主线', 等级: 'D', 标题: '街道巡防', 预期收益: ['金币 ×10'] },
+    { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 预期收益: ['金币 ×10'] },
+    { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '整理账簿', 预期收益: ['金币 ×10'] },
+  ];
+  const treeStay = renderEjs(
+    {
+      世界: { 地点: screenshotLoc, 时间: '复兴纪元488年-3月-15日-周一-12:30' },
+      事件: { 任务情报板: { 区域键: 'aesgard', 区域: '艾瑟嘉德', 列表: fourDummy } },
+    },
+    { chat: chat2, lastUserMessageId: 1, geoData: treeWalkGeo, source: updateSrc },
+  );
+  assert.match(treeStay, /本轮指令（艾瑟嘉德｜.*同区域常规停留/);
+  assert.doesNotMatch(treeStay, /跨区域迁移|金狮镇|金狮商会分部仓库外侧|商业区/);
+
+  // 世界书端对照验证：银湾海岸（港口标签）不误跳星月镇；未收录星月镇正常落定
+  const coastEjs = renderEjs(
+    {
+      世界: { 地点: '银湾海岸-星月镇', 时间: '复兴纪元488年-3月-15日' },
+      事件: { 任务情报板: { 区域键: 'silver_coast', 区域: '银湾海岸', 列表: fourDummy } },
+    },
+    { chat: chat2, lastUserMessageId: 1, geoData: treeWalkGeo, source: updateSrc },
+  );
+  assert.match(coastEjs, /本轮指令（银湾海岸｜.*同区域常规停留/);
+  assert.doesNotMatch(coastEjs, /跨区域迁移|星月镇/);
+
+  const starEjs = renderEjs(
+    { 世界: { 地点: '奥古斯提姆帝国-艾瑟尼亚省-星月镇-商业区-仓库', 时间: '复兴纪元488年-3月-15日' }, 事件: {} },
+    { chat: chat2, lastUserMessageId: 1, geoData: treeWalkGeo, source: updateSrc },
+  );
+  assert.match(starEjs, /本轮指令（星月镇｜/);
 
   // 2) _isIsolatedLoc 复合聚落与地下封闭空间判定
   const makeIsoStat = (loc) => ({
