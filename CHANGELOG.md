@@ -6,27 +6,36 @@
 
 ## 2026-12-05
 
-### 阶段更新（`dev` 留档 · 暂基于 `v3.3.0`）
+### `v3.4.0`（`3f28aea` ~ 本次发版）
 
-> **说明**：本阶段涉及世界书词条协议（21 骨架 × 23 微词条、`生成偏好` 字段与推荐组合引擎）及前端「委托定制」升级，先行留档于 `dev` 分支验证（暂未升版本号或发版）。
+> **兼容提示**：本版本同步升级了世界书词条协议与建板规则（21 骨架 × 23 微词条、生成偏好与推荐组合引擎、三类任务奖励品质梯度统一及建板防错加固）与前端交互（「委托定制」二级页与异常偏好自动自愈），**须导入新版 `v3.4.0` 世界书（[命定任务助手世界书v3.4.0.json](命定任务助手世界书v3.4.0.json)）并升级前端脚本至 `v3.4.0`**。
 
 #### 重要更新
-- **【任务生成风格偏好与「委托定制」二级页】**【需更新世界书】【需更新脚本】：
+- **【任务生成风格偏好与「委托定制」二级页】**（`3f28aea`）【需更新世界书】【需更新脚本】：
   - 新增 [src/questPrefs.js](src/questPrefs.js) 与面板「委托定制」二级页（[src/panelViews.js](src/panelViews.js)、[src/panel.js](src/panel.js)、[src/panel.css](src/panel.css)、[src/actions.js](src/actions.js)、[src/runtime.js](src/runtime.js)）：支持「战斗对抗 / 生产建造 / 探索守防 / 悬疑交涉」四大风格模式切换（关闭 / 常规 / 偏好）、4 套一键预设与展开明细对单个骨架和正交微词条单独启停；支持偏好跨会话持久化、新存档自动单次播种至 `/事件/任务情报板/生成偏好`，且非生成回合保持零额外注入开销。
   - 重构「骨架与微词条」双端目录至 **21 骨架 × 23 微词条**（[worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js)、[src/questPrefs.js](src/questPrefs.js)）：大幅充实战斗（`正面强攻`、`悬赏狩猎`、`围点打援`、`断后掩护`、`斩首行动`）与生产建造（`珍稀采集`、`打造试制`、`工程修筑`、`活体驯养`、`重振产业` 与 4 项精干生产词条）方向，将 `隐蔽潜入` 更名为 `隐秘行动` 并整合封存显眼强装与伪装混入机制，合并 `原料完好` 至通用 `严防破损`，统一去古风造词并消除善恶阵营偏向；双端保留 `_oldSkeletonAliases` / `_oldMicroAliases`（及 `OLD_*_ALIASES`）兼容老存档标签与偏好。
   - 落地「正交微词条与大类关闭解耦」与「推荐组合引擎」重构（[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)）：关闭大类仅停用对应主轴骨架，微词条可独立单选混搭（前后端校验分离为骨架 ≥2 大类/≥2 跨城/≥2 本地，微词条 ≥6 个/≥2 阶段且存在兼容配对）；推荐引擎新增多 `prefer` 组轮转、跨剧情/本地组互补、微词条四维亲和加权（`大类偏好 × 骨架亲和 × 黄金协同 × 跨槽去重`）与 `off` 组微词条自动降权（手工精留 `≤2` 个时适度提权以便动作手法偶发）。
+- **【三类任务奖励品质三阶梯统一】**（`ed595e5`、`251578f`）【需更新世界书】【需更新脚本】：
+  - 同步统一 [src/rewardDisplay.js](src/rewardDisplay.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 的奖励品质阶梯：剧情任务（6 栏）核心 `+1` 档（C~S 级，最高神话）/ 中坚 `+0` / 基础 `-1` 档；本地主线（3 栏）核心 `+0` / 中坚 `-1` 档 / 基础 `-2` 档；支线任务（2 栏）第 1 栏 `+0` / 第 2 栏 `-1` 档（全部最低普通），同步对齐非建板轮「剧情追加」品质口径。
+  - 放开个人 C 级本地主线第 1 栏可放至多 1 件实用工具（仍严禁武器与防具），并约束每栏预期收益只写 1 个独立品类（禁同栏并写多物）。
 
 #### 优化
-- **【预设配方对齐与多阵营提示词联动】**【需更新世界书】【需更新脚本】：
-  - 为 `战斗 + 生产爽刷`、`纯正冒险（关阴谋）`、`硬核推理交涉` 三套预设配置精准的禁用骨架与微词条清单（[src/questPrefs.js](src/questPrefs.js)），同步兼顾黑市/反派玩法核心手法；面板按钮明细切换、组卡片角标统计与解耦说明同步完善。
+- **【预设配方对齐、互斥收紧与多阵营提示词联动】**（`3f28aea`、`b1ac290`）【需更新世界书】【需更新脚本】：
+  - 为 `战斗 + 生产爽刷`、`纯正冒险（关阴谋）`、`硬核推理交涉` 三套预设配置精准的禁用骨架与微词条清单（[src/questPrefs.js](src/questPrefs.js)），同步兼顾黑市/反派玩法核心手法；将 `【断后掩护】` 收归本地作用域（`scope: 'local'`），为 `【灾变探索】` 补入 `击倒头目` 互斥并精简 `[击倒头目]` 生成描述。
   - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 为支线引导补入 `查访交涉`、为关闭悬疑交涉时保留的动作微词条增加战术语义锚定与 `<user>` 主动反派行动直推保护，并按当前启用骨架同步过滤稀缺伏笔槽宿主名单；[src/state.js](src/state.js) 与 [worldbook/30-rewards.js](worldbook/30-rewards.js) 动态同步后台标签正则。
+- **【建板规则防错加固与动态控制键保护】**（`b1ac290`、`ed595e5`、`251578f`）【需更新世界书】：
+  - 在 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 改为动态检测实际存在的控制键并在未涉及本轮定向更新时保持原样（禁止覆写或误删，且不预先创建空字段）；同步加固建板 `语体`、`方式`（单选不拼斜杠）、`地点`（禁 `→` 串站、支线不跨镇）、`时限`（总计 `0~2` 条且支线默认不设、本地主线仅限时骨架/词条或急件设 `3~15` 天）、`外部事件隔离` 及 `区域访问日` 同步写入约束，并清理重复短句与半文言回潮。
 
 #### 修复
-- **【交互边界与组内全停兜底修复】**：
+- **【异常 `生成偏好` 自动无损自愈】**（`ed595e5`、`251578f`）【需更新脚本】：
+  - 在 [src/actions.js](src/actions.js) 新增 `isMalformedGenPrefsValue`、`findPrevValidGenPrefs`、`hasMalformedGenPrefs` 与 `repairMalformedGenPrefs` 接入维护队列：可识别非对象、空对象、未知键对象及校验不通过（四类全关等）的脏偏好值，支持跨多轮跳过连续脏层无损还原至最近有效偏好；遇到用户已主动清空为默认态的历史层时立即停止回溯（不复活旧偏好），并消除无历史层时的自引用隐患。
+- **【交互边界与组内全停兜底修复】**（`3f28aea`）：
   - 修复 [src/panel.js](src/panel.js) 在定制页 `focus` 输入框按 `Esc` 时误清空未保存偏好草稿的问题；修复 [src/questPrefs.js](src/questPrefs.js) `isMatchingPreset` 按数组下标比对导致先启后停时预设高亮脱落的问题；补齐 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) `_sideFocusKinds` / `_sideExploreText` 的 `_hasAllowedSkInGroup` 守卫，消除手写全禁同组骨架时的前后文冲突。
 
 #### 其他
-- **【接入文档同步与全量回归覆盖】**：同步更新 [docs/event-chain-integration.md](docs/event-chain-integration.md) 第 4 节 21 骨架 × 23 微词条及别名兼容说明；在 [test.mjs](test.mjs) 补齐目录一致/去古风检查、解耦校验、推荐抽签统计、旧名兼容性与定制页 DOM 交互测试，全量 `83/83` 通过。
+- **【接入文档同步与 `v3.4.0` 正式打包验证】**（`3f28aea` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 同步更新 [docs/event-chain-integration.md](docs/event-chain-integration.md) 第 4 节 21 骨架 × 23 微词条及别名兼容说明，在 [test.mjs](test.mjs) 补齐目录一致/去古风检查、解耦校验、推荐抽签统计、旧名兼容、定制页 DOM 交互、三阶梯奖励推算与脏生成偏好全场景回溯回归测试。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.4.0`，运行 `node build.mjs` 生成全套正式交付物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.4.0.json](命定任务助手脚本-本地版-v3.4.0.json)、[命定任务助手世界书v3.4.0.json](命定任务助手世界书v3.4.0.json)）并自动清理旧版 `v3.3.0` 产物，同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 并通过全量 `84/84` 单元测试。
 
 ---
 
