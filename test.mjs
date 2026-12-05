@@ -233,14 +233,24 @@ import {
   SKELETON_CATALOG,
   MICRO_CATALOG,
   PREF_PRESETS,
+  QUEST_CUSTOM_PRESETS_LIMIT,
+  QUEST_CUSTOM_PRESETS_STORAGE_KEY,
+  QUEST_PREF_EXPORT_FORMAT,
   defaultQuestGenPrefs,
+  deleteCustomQuestPreset,
+  exportQuestPrefsBundle,
   normalizeQuestGenPrefs,
   isDefaultQuestGenPrefs,
+  isMatchingQuestPrefs,
   serializeQuestGenPrefs,
   validateQuestGenPrefs,
   isMatchingPreset,
+  parseImportedQuestPrefs,
   summarizeQuestGenPrefs,
+  readCustomQuestPresets,
   readStoredQuestPrefs,
+  upsertCustomQuestPreset,
+  writeCustomQuestPresets,
   writeStoredQuestPrefs,
   hasChatPrefsSeeded,
   markChatPrefsSeeded,
@@ -5046,7 +5056,16 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
         },
         get innerHTML() { return this._rawHtml || ''; },
         classList: null,
-        focus() {},
+        focus() { doc.activeElement = this; },
+        dispatchEvent(ev) {
+          const event = ev && typeof ev === 'object' ? ev : { type: String(ev || '') };
+          if (!event.target) event.target = this;
+          event.currentTarget = this;
+          if (typeof event.preventDefault !== 'function') event.preventDefault = () => {};
+          if (typeof event.stopPropagation !== 'function') event.stopPropagation = () => {};
+          for (const fn of this._listeners.get(event.type) || []) fn(event);
+          return !event.defaultPrevented;
+        },
         closest(sel) {
           let cur = this;
           while (cur) {
@@ -5143,8 +5162,24 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
         return n;
       },
       createTextNode: (t) => ({ nodeType: 3, textContent: String(t ?? ''), remove() {} }),
-      addEventListener() {},
-      removeEventListener() {},
+      _listeners: new Map(),
+      addEventListener(type, fn) {
+        if (!this._listeners.has(type)) this._listeners.set(type, []);
+        this._listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = this._listeners.get(type);
+        if (list) this._listeners.set(type, list.filter((x) => x !== fn));
+      },
+      dispatchEvent(ev) {
+        const event = ev && typeof ev === 'object' ? ev : { type: String(ev || '') };
+        if (!event.target) event.target = this.body;
+        event.currentTarget = this;
+        if (typeof event.preventDefault !== 'function') event.preventDefault = () => {};
+        if (typeof event.stopPropagation !== 'function') event.stopPropagation = () => {};
+        for (const fn of this._listeners.get(event.type) || []) fn(event);
+        return !event.defaultPrevented;
+      },
       querySelector(sel) { return this.body.querySelector(sel); },
       querySelectorAll(sel) { return this.body.querySelectorAll(sel); },
     };
@@ -5690,11 +5725,243 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   assert.equal(envSelfClean.lsMap.get('quest_helper_script_ref_v1'), '', 'hostScan.currentRef 与 overrideRef 一致时启动应自清锁');
   assert.equal(redundantFetchCount, 0, '自清锁后不得发起冗余 CDN 自举拉取');
 
+  // 6g) 真实 panel.js 委托定制二/三级页流转、共享草稿、Escape 分级退出与关闭动画期防护
+  const envCustE2E = makeRuntimeEnv({
+    realPanel: true,
+    fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
+  });
+  let e2eStat = {
+    主角: { 名称: '测试冒险者' },
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: { 任务情报板: { 区域: '艾瑟嘉德', 区域键: '艾瑟嘉德', 任务列表: [] } },
+  };
+  envCustE2E.hostWin.SillyTavern = {
+    getContext: () => ({
+      chatId: 'cust-e2e-chat',
+      chat: [{
+        swipe_id: 0,
+        variables: [{ stat_data: e2eStat }],
+      }],
+    }),
+  };
+  envCustE2E.hostWin.Mvu = {
+    getMvuData: () => ({ stat_data: e2eStat }),
+    replaceMvuData: (next) => {
+      if (next && next.stat_data) e2eStat = next.stat_data;
+    },
+  };
+  vm.runInNewContext(builtDistCode, envCustE2E.ctx);
+  await envCustE2E.hostWin.QuestHelperApp.open({ tab: 'board' });
+  await new Promise((r) => setTimeout(r, 40));
+  const custDoc = envCustE2E.createdNodes.get('quest-helper-studio').contentWindow.document;
+  const custRoot = custDoc.querySelector('.qh');
+  const openCustBtn = custDoc.querySelector('.qh-focus-toggle');
+  assert.ok(openCustBtn, '任务板页应渲染「委托定制」入口按钮');
+  openCustBtn.click();
+  assert.ok(custDoc.querySelector('.qh-spread--customize'), '点击后应进入委托定制二级页');
+
+  const nodeText = (n) => (n ? `${n.textContent || ''}${(n.children || []).map(nodeText).join('')}` : '');
+  // 在二级页输入未提交的关注方向草稿并切换大类草稿，随后进入三级页
+  const focusInputEl = custDoc.querySelector('.qh-focus-input');
+  focusInputEl.value = '潜入北港黑市';
+  focusInputEl.dispatchEvent({ type: 'input' });
+  custDoc.querySelectorAll('.qh-focus-mode')[1].click(); // 切换为「仅本次重扫」
+  custDoc.querySelector('.qh-cust-group-card').querySelectorAll('.qh-cust-mode-btn')
+    .find((b) => b.classList.contains('is-prefer'))
+    .click(); // 制造未保存风格草稿
+  custDoc.querySelector('.qh-cust-detail-entry').click();
+  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'), '点击词条明细入口应进入宽幅三级页');
+
+  // 在三级页点选关闭单个正交微词条，验证与二级页草稿共享
+  const stealthChipBtn = custDoc.querySelector('.qh-page-right').querySelectorAll('.qh-cust-tag-chip')
+    .find((n) => nodeText(n).includes('隐秘行动'));
+  assert.ok(stealthChipBtn, '三级页右栏应渲染「隐秘行动」微词条芯片');
+  stealthChipBtn.click();
+  assert.equal(
+    nodeText(custDoc.querySelector('.qh-page-right').querySelector('.qh-cust-count-badge')),
+    '已启用 22/23',
+    '停用 1 枚微词条后右栏计数徽章应同步更新为 22/23',
+  );
+
+  // 关闭动画期（.qh-closing）按下 Escape 不得触发三级页退回重建
+  custRoot.classList.add('qh-closing');
+  custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'), '.qh-closing 动画期按 Escape 不得重建退回二级页');
+  custRoot.classList.remove('qh-closing');
+
+  // 正常态在三级页按 Escape：先退回二级页（非直接退回委托板）、保留关注方向与风格草稿，并恢复焦点到入口按钮
+  custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(custDoc.querySelector('.qh-spread--cust-detail'), null, 'Escape 应先退出三级页');
+  assert.ok(custDoc.querySelector('.qh-spread--customize'), '退出三级页后应停留在委托定制二级页');
+  assert.equal(custDoc.querySelector('.qh-focus-input').value, '潜入北港黑市', '返回二级页后关注方向输入草稿不得丢失');
+  assert.equal(custDoc.querySelectorAll('.qh-focus-mode')[1].classList.contains('is-active'), true, '返回二级页后模式草稿不得丢失');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-topbar-pill')), /风格有未保存调整/, '三级页的风格变更草稿应延续至二级页');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-detail-entry-sub')), /22\/23 正交微词条/, '返回二级页后入口副标题统计应即时反映三级页修改');
+  assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'), '退回二级页后焦点应恢复到词条明细入口按钮');
+
+  // 再次进入三级页点「← 返回上一级」并继续按 Escape 退回委托板，验证逐级导航完整闭环
+  custDoc.querySelector('.qh-cust-detail-entry').click();
+  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'));
+  custDoc.querySelector('.qh-cust-detail-back-btn').click();
+  assert.equal(custDoc.querySelector('.qh-spread--cust-detail'), null, '点击「← 返回上一级」应返回二级页');
+  assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'));
+  custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(custDoc.querySelector('.qh-spread--customize'), null, '在二级页按 Escape 应退出定制页回到委托板');
+  assert.ok(custDoc.querySelector('.qh-focus-toggle'), '退出定制页后应恢复委托板视图');
+
+  // 6h) 真实 panel.js 自定义命名方案持久化（模拟浏览器刷新不重置）+ 导入导出 + 改名/两步删除闭环
+  custDoc.querySelector('.qh-focus-toggle').click();
+  custDoc.querySelector('.qh-cust-group-card').querySelectorAll('.qh-cust-mode-btn')
+    .find((b) => b.classList.contains('is-prefer'))
+    .click();
+  custDoc.querySelector('.qh-cust-save-named-btn').click();
+  const nameInpEl = custDoc.querySelector('.qh-cust-name-input');
+  assert.ok(nameInpEl, '点击 + 存当前 后应展开命名输入框');
+  nameInpEl.value = '黑市潜行流';
+  nameInpEl.dispatchEvent({ type: 'input' });
+  custDoc.querySelector('.qh-cust-name-confirm').click();
+  assert.ok(envCustE2E.lsMap.get(QUEST_CUSTOM_PRESETS_STORAGE_KEY), '命名方案应立即持久化至浏览器 localStorage');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-mypresets-list')), /黑市潜行流/);
+
+  // 触发导出并校验导出 JSON 含方案名，切换 single ↔ all 模式，以及切换预设/恢复均衡时预览不滞留旧缓存
+  custDoc.querySelector('.qh-cust-export-open-btn').click();
+  const exportCode = custDoc.querySelector('.qh-cust-io-textarea').value;
+  assert.match(exportCode, /"format":\s*"qa-quest-prefs-v1"/);
+  assert.match(exportCode, /黑市潜行流/);
+  const exportModeBtns = custDoc.querySelectorAll('.qh-cust-export-mode-btn');
+  assert.equal(exportModeBtns.length, 2, '存在命名方案时应提供当前方案 / 全部命名方案切换按钮');
+  exportModeBtns[1].click();
+  assert.match(custDoc.querySelector('.qh-cust-io-textarea').value, /"presets":\s*\[/, '切换为全部命名方案时预览应即时切换为包结构');
+  custDoc.querySelectorAll('.qh-cust-export-mode-btn')[0].click();
+  assert.doesNotMatch(custDoc.querySelector('.qh-cust-io-textarea').value, /"presets":/, '切回当前方案应恢复单套结构');
+  // 打开导出框期间点击「恢复全部均衡」，导出预览应立刻刷新而非残留旧方案
+  custDoc.querySelector('.qh-cust-reset-btn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.doesNotMatch(custDoc.querySelector('.qh-cust-io-textarea').value, /黑市潜行流/, '恢复全部均衡后导出预览必须刷新同步');
+  assert.match(custDoc.querySelector('.qh-cust-io-textarea').value, /全部均衡/, '重置后单套导出应采用当前草稿摘要「全部均衡」而非旧缓存');
+
+  // 切换到导入弹窗：文件超 512KB 拦截、非法 JSON 报错保留、Escape 优先收起弹窗
+  custDoc.querySelector('.qh-cust-import-open-btn').click();
+  const fileInp = custDoc.querySelector('.qh-cust-import-file-input');
+  assert.ok(fileInp, '导入框应渲染隐藏文件选择器');
+  fileInp.files = [{ size: 600 * 1024, text: async () => '{}' }];
+  fileInp.dispatchEvent({ type: 'change' });
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-io-error')), /512 KB/, '超过 512KB 的导入文件必须直接拦截提示');
+  custDoc.querySelector('.qh-cust-io-textarea').value = '{"bad":1}';
+  custDoc.querySelector('.qh-cust-import-submit').click();
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-io-error')), /未识别到有效的偏好配置字段/, '非法导入应显示清晰错误且保留弹窗');
+  // 模拟导入弹窗打开时按 Escape 优先关闭弹窗而非直接退出定制页
+  custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(custDoc.querySelector('.qh-cust-io-box'), null, 'Escape 应优先收起导入导出弹窗');
+  assert.ok(custDoc.querySelector('.qh-spread--customize'), '收起小弹窗后仍应停留在定制页');
+
+  // 测试 .json 文件异步读取导入与旧版中文键迁移，以及测试满 24 上限正序截断保留首套
+  custDoc.querySelector('.qh-cust-import-open-btn').click();
+  const fileInp2 = custDoc.querySelector('.qh-cust-import-file-input');
+  fileInp2.files = [{
+    size: 120,
+    text: async () => JSON.stringify({
+      名称: '旧版迁移流',
+      配置: { 大类: { 战斗讨伐: '偏好', 生产营造: '常规', 探索护防: '常规', 悬疑博弈: '关闭' }, 禁用骨架: ['护送破局'], 禁用微词条: ['弱点破袭'] },
+    }),
+  }];
+  fileInp2.dispatchEvent({ type: 'change' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-mypresets-list')), /旧版迁移流/, '通过 .json 文件导入的旧版别名配置应迁移成功并存入方案库');
+
+  // 批量导入超过 24 套上限时应优先保留靠前条目（含第 1 套），丢弃超出上限的末位条目
+  let seedMany = [];
+  for (let i = 1; i <= 21; i += 1) {
+    seedMany = upsertCustomQuestPreset(seedMany, { name: `占位${i}`, prefs: defaultQuestGenPrefs() }).list;
+  }
+  writeCustomQuestPresets((k, v) => envCustE2E.lsMap.set(k, v), seedMany); // 当前列表已有 21 套（剩余 3 个空槽）
+  custDoc.querySelector('.qh-cust-import-open-btn').click();
+  custDoc.querySelector('.qh-cust-io-textarea').value = JSON.stringify({
+    format: 'qa-quest-prefs-v1',
+    presets: [
+      { name: '首套优先保留', prefs: { groups: { combat: 'prefer', craft: 'normal', explore: 'normal', mystery: 'off' } } },
+      { name: '第二套保留', prefs: { groups: { combat: 'normal', craft: 'prefer', explore: 'normal', mystery: 'off' } } },
+      { name: '第三套保留', prefs: { groups: { combat: 'normal', craft: 'normal', explore: 'prefer', mystery: 'off' } } },
+      { name: '第四套越界丢弃', prefs: { groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'prefer' } } },
+    ],
+  });
+  custDoc.querySelector('.qh-cust-import-submit').click();
+  const afterOverflowText = nodeText(custDoc.querySelector('.qh-cust-mypresets-list'));
+  assert.match(afterOverflowText, /首套优先保留/, '超限批量导入时第 1 套必须优先保留');
+  assert.doesNotMatch(afterOverflowText, /第四套越界丢弃/, '超限批量导入时越界的末位条目应被截断丢弃');
+  // 还原仅保留「黑市潜行流」干净进入后续刷新检查
+  writeCustomQuestPresets((k, v) => envCustE2E.lsMap.set(k, v), upsertCustomQuestPreset([], {
+    name: '黑市潜行流',
+    prefs: { groups: { combat: 'prefer', craft: 'normal', explore: 'normal', mystery: 'normal' } },
+  }).list);
+
+  // 再次打开导入粘贴另一套方案（带旧名迁移与多套验证）并保存为当前存档默认值
+  custDoc.querySelector('.qh-cust-import-open-btn').click();
+  const importedPayload = exportQuestPrefsBundle({
+    name: '探索刷图流',
+    prefs: {
+      groups: { combat: 'normal', craft: 'prefer', explore: 'prefer', mystery: 'off' },
+      disabledSkeletons: ['断后掩护'],
+      disabledMicros: ['契约漏洞'],
+    },
+  });
+  custDoc.querySelector('.qh-cust-io-textarea').value = importedPayload;
+  custDoc.querySelector('.qh-cust-import-submit').click();
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-mypresets-list')), /探索刷图流/);
+  custDoc.querySelector('.qh-cust-save-btn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(envCustE2E.lsMap.get('quest_helper_gen_prefs_v1'), '保存风格偏好后应写入全局浏览器默认缓存');
+
+  // 模拟浏览器 F5 刷新：仅共用同一份 lsMap 重新创建宿主环境运行脚本，验证全局默认偏好与自定义命名方案均完整留存
+  const refreshedLsMap = new Map(envCustE2E.lsMap);
+  const envRefreshed = makeRuntimeEnv({
+    realPanel: true,
+    storageInit: Array.from(refreshedLsMap.entries()),
+    fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
+  });
+  envRefreshed.hostWin.SillyTavern = {
+    getContext: () => ({
+      chatId: 'cust-e2e-fresh-chat',
+      chat: [{
+        variables: [{
+          stat_data: {
+            主角: { 名称: '测试冒险者' },
+            世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+            事件: { 任务情报板: { 区域: '艾瑟嘉德', 区域键: '艾瑟嘉德', 任务列表: [] } },
+          },
+        }],
+      }],
+    }),
+  };
+  vm.runInNewContext(builtDistCode, envRefreshed.ctx);
+  await envRefreshed.hostWin.QuestHelperApp.open({ tab: 'board' });
+  await new Promise((r) => setTimeout(r, 40));
+  const refDoc = envRefreshed.createdNodes.get('quest-helper-studio').contentWindow.document;
+  refDoc.querySelector('.qh-focus-toggle').click();
+  const refPresetListText = nodeText(refDoc.querySelector('.qh-cust-mypresets-list'));
+  assert.match(refPresetListText, /黑市潜行流/, '刷新浏览器后自定义命名方案1须保留');
+  assert.match(refPresetListText, /探索刷图流/, '刷新浏览器后自定义命名方案2须保留');
+  const activeMyBtn = refDoc.querySelectorAll('.qh-cust-my-preset-btn').find((b) => b.classList.contains('is-active'));
+  assert.equal(nodeText(activeMyBtn), '探索刷图流', '新聊天刷新打开应继承上次保存的浏览器全局默认偏好并亮起对应命名方案');
+  // 改名 + 两步删除验证
+  refDoc.querySelector('.qh-cust-my-preset-rename').click();
+  refDoc.querySelector('.qh-cust-name-input').value = '探索刷图改名版';
+  refDoc.querySelector('.qh-cust-name-confirm').click();
+  assert.match(nodeText(refDoc.querySelector('.qh-cust-mypresets-list')), /探索刷图改名版/);
+  const findFirstDangerBtn = () => refDoc.querySelector('.qh-cust-mypreset-group').querySelectorAll('.qh-cust-my-preset-op')
+    .find((b) => b.classList.contains('is-danger'));
+  findFirstDangerBtn().click();
+  assert.equal(nodeText(findFirstDangerBtn()), '删?', '第一次点删应进入确认态');
+  findFirstDangerBtn().click();
+  assert.doesNotMatch(nodeText(refDoc.querySelector('.qh-cust-mypresets-list')), /探索刷图改名版/, '二次点击确认删除后应移除方案并写回存储');
+  envRefreshed.hostWin.QuestHelperApp?.stop();
+
   const panelCssRaw = fs.readFileSync(path.join(__dirname, 'src', 'panel.css'), 'utf8');
   assert.match(panelCssRaw, /\.qh-setting-ver-actions\[hidden\][\s\S]*?display:\s*none/i);
   assert.match(panelCssRaw, /\.qh-setting-ver-adv-body\[hidden\][\s\S]*?display:\s*none/i);
   assert.match(panelCssRaw, /\.qh-setting-wb-compat-row\[hidden\][\s\S]*?display:\s*none/i);
 
+  envCustE2E.hostWin.QuestHelperApp?.stop();
   envSelfClean.hostWin.QuestHelperApp?.stop();
   envPersistE2E.hostWin.QuestHelperApp?.stop();
   envDevChannel.hostWin.QuestHelperApp?.stop();
@@ -13231,7 +13498,7 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
   assert.ok(hmMysteryMicroCount >= Math.floor(hmTotalMicroCount * 0.45), `硬核推理交涉抽出的侦察交涉词条应占比领先（当前 ${hmMysteryMicroCount}/${hmTotalMicroCount}）`);
 });
 
-test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换、明细抽屉不含余震与底部校验拦截', () => {
+test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单页、预设切换、计数角标与底部校验拦截', () => {
   const prevDoc = globalThis.document;
   const makeNode = (tag) => {
     const listeners = new Map();
@@ -13319,29 +13586,74 @@ test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换�
     let detailOpen = false;
     let savedResult = null;
     let backed = false;
+    let backedDetail = false;
     let focusSaved = null;
 
-    const pcTree = renderQuestCustomizeView({
+    // 1) 二级页渲染：关注方向 + 4 大风格分组卡 + 词条明细入口（不含内嵌 44 枚芯片）
+    const pcLevel2Tree = renderQuestCustomizeView({
       focus: { text: '魔物巢穴', mode: 'long', active: true },
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: draft,
-      prefsDetailOpen: true,
+      prefsDetailOpen: false,
       hasUnsavedPrefs: false,
       compact: false,
       onBack: () => { backed = true; },
       onFocusSave: (t, m) => { focusSaved = { t, m }; },
-      onUpdateDraftPrefs: (p) => { draft = p; },
       onApplyPreset: (p) => { draft = normalizeQuestGenPrefs(p); },
       onToggleDetail: () => { detailOpen = !detailOpen; },
+    });
+
+    const level2Text = collectText(pcLevel2Tree);
+    assert.doesNotMatch(level2Text, /余震/, '前端定制二级页绝不能出现任何「余震」字样');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-spread--customize')).length, 1, 'PC 二级页应渲染双页布局');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-group-card')).length, 4, '二级页应展示 4 大风格分组卡');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-tag-chip')).length, 0, '二级页不再内嵌折叠词条芯片，改由入口跳转三级页');
+    assert.match(level2Text, /当前启用 21\/21 主轴骨架 · 23\/23 正交微词条/);
+    findAll(pcLevel2Tree, (n) => n.classList.contains('qh-focus-save'))[0].click();
+    assert.deepEqual(focusSaved, { t: '魔物巢穴', m: 'long' });
+    findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-detail-entry'))[0].click();
+    assert.equal(detailOpen, true, '点击词条明细入口应切换到三级页');
+    findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-back-btn'))[0].click();
+    assert.equal(backed, true, '二级页返回按钮应触发返回委托板');
+
+    // 2) PC 宽幅三级页渲染：左栏 21 骨架、右栏 23 微词条、顶部内置 4 套一键预设与保存栏、返回上一级入口
+    const pcDetailTree = renderQuestCustomizeView({
+      focus: { text: '魔物巢穴', mode: 'long', active: true },
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: draft,
+      prefsDetailOpen: true,
+      hasUnsavedPrefs: true,
+      compact: false,
+      onBackDetail: () => { backedDetail = true; },
+      onUpdateDraftPrefs: (p) => { draft = p; },
+      onApplyPreset: (p) => { draft = normalizeQuestGenPrefs(p); },
       onSavePrefs: (p) => { savedResult = p; },
     });
 
-    const fullText = collectText(pcTree);
-    assert.doesNotMatch(fullText, /余震/, '前端定制页绝不能出现任何「余震」字样');
-    assert.equal(findAll(pcTree, (n) => n.classList.contains('qh-spread--customize')).length, 1, 'PC 端应渲染双页布局');
-    assert.equal(findAll(pcTree, (n) => n.classList.contains('qh-cust-group-card')).length, 4, '应展示 4 大风格分组卡');
-    const chipNodes = findAll(pcTree, (n) => n.classList.contains('qh-cust-tag-chip'));
-    assert.equal(chipNodes.length, 44, '明细抽屉应展示 21 骨架 + 23 微词条 = 44 枚词条芯片');
+    const fullText = collectText(pcDetailTree);
+    assert.doesNotMatch(fullText, /余震/, '前端定制三级页绝不能出现任何「余震」字样');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-spread--cust-detail')).length, 1, 'PC 三级页应渲染宽幅左右双栏');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-detail-toolbar')).length, 1, '三级页顶部应有预设与操作工具栏');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-preset-btn')).length, 4, '三级页顶部应内置 4 套一键预设');
+    assert.match(fullText, /← 返回上一级/);
+    const leftCol = findAll(pcDetailTree, (n) => n.classList.contains('qh-page-left'))[0];
+    const rightCol = findAll(pcDetailTree, (n) => n.classList.contains('qh-page-right'))[0];
+    const leftBadge = findAll(leftCol, (n) => n.classList.contains('qh-cust-count-badge'))[0];
+    const rightBadge = findAll(rightCol, (n) => n.classList.contains('qh-cust-count-badge'))[0];
+    assert.equal(collectText(leftBadge), '已启用 21/21');
+    assert.equal(leftBadge.classList.contains('is-warn'), false);
+    assert.equal(collectText(rightBadge), '已启用 23/23');
+    assert.equal(rightBadge.classList.contains('is-warn'), false);
+    const resetBtnDirty = findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-reset-btn'))[0];
+    assert.equal(resetBtnDirty.disabled, false, '有未保存调整时「恢复全部均衡」按钮不应禁用');
+    const pcCleanLevel2ResetBtn = findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-reset-btn'))[0];
+    assert.equal(pcCleanLevel2ResetBtn.disabled, true, '默认均衡且无未保存调整时「恢复全部均衡」按钮应禁用');
+    const leftChips = findAll(leftCol, (n) => n.classList.contains('qh-cust-tag-chip'));
+    const rightChips = findAll(rightCol, (n) => n.classList.contains('qh-cust-tag-chip'));
+    assert.equal(leftChips.length, 21, '三级页左栏应展示全部 21 个主轴骨架');
+    assert.equal(rightChips.length, 23, '三级页右栏应展示全部 23 个正交微词条');
+    const chipNodes = findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-tag-chip'));
+    assert.equal(chipNodes.length, 44, '三级页共应展示 21 骨架 + 23 微词条 = 44 枚词条芯片');
     const renderedChipNames = new Set(
       chipNodes.map((n) => collectText(findAll(n, (c) => c.classList.contains('qh-cust-tag-name'))[0])),
     );
@@ -13350,7 +13662,7 @@ test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换�
     assert.match(fullText, /战斗对抗.*生产建造.*探索守防.*悬疑交涉/);
     assert.match(fullText, /侦察与交涉词条/);
 
-    // 禁用 1 骨架 + 2 微词条时，顶部大类卡片角标只统计骨架（「已停 1 骨架」），不计入微词条
+    // 禁用 1 骨架 + 2 微词条时，二级页大类卡片角标只统计骨架（「已停 1 骨架」），入口副标题精准统计启用数
     const badgeTestTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: {
@@ -13363,15 +13675,16 @@ test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换�
     const badgeText = collectText(badgeTestTree);
     assert.match(badgeText, /已停 1 骨架/);
     assert.doesNotMatch(badgeText, /已停 [23]/);
+    assert.match(badgeText, /当前启用 20\/21 主轴骨架 · 21\/23 正交微词条/);
 
-    // 点返回、应用方向与预设
-    findAll(pcTree, (n) => n.classList.contains('qh-cust-back-btn'))[0].click();
-    assert.equal(backed, true);
-    findAll(pcTree, (n) => n.classList.contains('qh-focus-save'))[0].click();
-    assert.deepEqual(focusSaved, { t: '魔物巢穴', m: 'long' });
-    findAll(pcTree, (n) => n.classList.contains('qh-cust-preset-btn'))[1].click();
+    // 在三级页内点击「← 返回上一级」、切换预设、点击保存
+    findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-detail-back-btn'))[0].click();
+    assert.equal(backedDetail, true, '三级页「← 返回上一级」应触发返回二级页回调');
+    findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-preset-btn'))[1].click();
     assert.equal(draft.groups.combat, 'prefer');
     assert.equal(draft.groups.mystery, 'off');
+    findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-save-btn'))[0].click();
+    assert.ok(savedResult, '三级页应支持直接点击保存风格偏好');
 
     // 触发大类 off 时：1) 对应分组的微词条仍保持独立可单选且不被 disabled；2) 单点明细骨架芯片只点亮被点击骨架
     let toggleDraft = {
@@ -13401,19 +13714,154 @@ test('委托定制二级页 DOM 交互：PC双页与手机单页、预设切换�
     assert.equal(toggleDraft.disabledSkeletons.includes('正面强攻'), false, '被点击的骨架应处于启用态');
     assert.equal(toggleDraft.disabledSkeletons.includes('悬赏狩猎'), true, '同组未被点击的骨架应保持停用');
 
-    // 触发底线拦截（只留 1 个启用大类）：保存按钮禁用且弹出 warn 提示
-    const invalidTree = renderQuestCustomizeView({
+    // 移动端二级页 + 移动端独立三级页（顶栏「← 返回上一级」与底线拦截）
+    const mobileLevel2Tree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
-      draftPrefs: { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } },
+      draftPrefs: defaultQuestGenPrefs(),
+      prefsDetailOpen: false,
       compact: true,
     });
-    assert.equal(findAll(invalidTree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端应渲染单页竖排布局');
-    const saveBtn = findAll(invalidTree, (n) => n.classList.contains('qh-cust-save-btn'))[0];
-    assert.equal(saveBtn.disabled, true, '违反底线时保存按钮必须禁用');
-    assert.match(collectText(invalidTree), /至少保留 2 个启用中的风格大类/);
+    assert.equal(findAll(mobileLevel2Tree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端二级页应渲染单页竖排布局');
+
+    let mobileBackDetail = false;
+    const invalidMobileDetailTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } },
+      prefsDetailOpen: true,
+      compact: true,
+      onToggleDetail: () => { mobileBackDetail = true; },
+    });
+    assert.equal(findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-pocket-cust-detail')).length, 1, '手机端三级页应渲染独立竖排视图');
+    assert.match(collectText(invalidMobileDetailTree), /← 返回上一级/);
+    findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-detail-back-btn'))[0].click();
+    assert.equal(mobileBackDetail, true, '未单独传 onBackDetail 时「← 返回上一级」应兜底触发 onToggleDetail');
+    const saveBtn = findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-save-btn'))[0];
+    assert.equal(saveBtn.disabled, true, '违反底线时三级页保存按钮必须禁用');
+    assert.match(collectText(invalidMobileDetailTree), /至少保留 2 个启用中的风格大类/);
+    const invalidBadges = findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-count-badge'));
+    assert.equal(invalidBadges[0].classList.contains('is-warn'), true, '主轴骨架不足 2 组时左栏计数徽章应高亮 .is-warn');
+
+    // 微词条少于 6 个时右栏计数徽章高亮 .is-warn 且禁保存
+    const microInvalidTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: {
+        groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+        disabledSkeletons: [],
+        disabledMicros: MICRO_CATALOG.slice(5).map((m) => m.tag),
+      },
+      prefsDetailOpen: true,
+      compact: false,
+    });
+    const microBadRightBadge = findAll(
+      findAll(microInvalidTree, (n) => n.classList.contains('qh-page-right'))[0],
+      (n) => n.classList.contains('qh-cust-count-badge'),
+    )[0];
+    assert.equal(collectText(microBadRightBadge), '已启用 5/23');
+    assert.equal(microBadRightBadge.classList.contains('is-warn'), true, '微词条不足 6 个时右栏计数徽章应高亮 .is-warn');
+    assert.equal(findAll(microInvalidTree, (n) => n.classList.contains('qh-cust-save-btn'))[0].disabled, true);
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('自定义命名方案与导入导出：持久化往返、同名覆盖、上限拦截、底线拒绝与多套导入去重', () => {
+  const store = new Map();
+  const readFn = (k) => store.get(k) ?? null;
+  const writeFn = (k, v) => {
+    if (!v) store.delete(k);
+    else store.set(k, String(v));
+  };
+
+  // 1) 新建、同名覆盖、改名防撞与刷新往返读取
+  let list = [];
+  const samplePrefsA = {
+    groups: { combat: 'prefer', craft: 'normal', explore: 'normal', mystery: 'off' },
+    disabledSkeletons: ['正面强攻'],
+    disabledMicros: ['契约漏洞'],
+  };
+  const r1 = upsertCustomQuestPreset(list, { name: '  种田  养猫流 \n ', prefs: samplePrefsA });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.mode, 'created');
+  assert.equal(r1.preset.name, '种田 养猫流');
+  list = r1.list;
+
+  const rDup = upsertCustomQuestPreset(list, { name: '种田 养猫流', prefs: defaultQuestGenPrefs() });
+  assert.equal(rDup.ok, true);
+  assert.equal(rDup.mode, 'updated', '同名称新建应覆盖更新原方案');
+  assert.equal(rDup.list.length, 1);
+  assert.equal(isMatchingQuestPrefs(rDup.list[0].prefs, defaultQuestGenPrefs()), true);
+  list = rDup.list;
+
+  const r2 = upsertCustomQuestPreset(list, { name: '硬核战法', prefs: samplePrefsA });
+  list = r2.list;
+  const rRenameClash = upsertCustomQuestPreset(list, { id: r2.preset.id, name: '种田 养猫流', prefs: samplePrefsA });
+  assert.equal(rRenameClash.ok, false);
+  assert.match(rRenameClash.error, /已有同名方案/);
+
+  // 写入 localStorage 并在读回时过滤脏数据、验证持久化（含全部均衡方案往返）
+  writeCustomQuestPresets(writeFn, list);
+  const reloaded = readCustomQuestPresets(readFn);
+  assert.equal(reloaded.length, 2);
+  assert.equal(reloaded[0].name, '硬核战法');
+  assert.equal(isMatchingQuestPrefs(reloaded[0].prefs, samplePrefsA), true);
+  assert.equal(reloaded[1].name, '种田 养猫流');
+  assert.equal(isMatchingQuestPrefs(reloaded[1].prefs, defaultQuestGenPrefs()), true, '覆盖为全均衡的自定义方案读回后仍应完整保留');
+
+  // 2) 底线不合法与超过上限拦截
+  const badRes = upsertCustomQuestPreset(list, {
+    name: '全关坏档',
+    prefs: { groups: { combat: 'off', craft: 'off', explore: 'off', mystery: 'off' } },
+  });
+  assert.equal(badRes.ok, false);
+  assert.match(badRes.error, /至少保留 2 个/);
+
+  let fullList = [];
+  for (let i = 0; i < QUEST_CUSTOM_PRESETS_LIMIT; i += 1) {
+    fullList = upsertCustomQuestPreset(fullList, { name: `方案${i + 1}`, prefs: samplePrefsA }).list;
+  }
+  const overflowRes = upsertCustomQuestPreset(fullList, { name: '第25套', prefs: samplePrefsA });
+  assert.equal(overflowRes.ok, false);
+  assert.match(overflowRes.error, new RegExp(`最多保存 ${QUEST_CUSTOM_PRESETS_LIMIT} 套`));
+
+  // 3) 导出 & 导入协议（单套、多套去重、老版本中文别名及错误输入拒绝）
+  const singleJson = exportQuestPrefsBundle({ mode: 'single', name: '导出测试', prefs: samplePrefsA });
+  const parsedSingle = parseImportedQuestPrefs(singleJson);
+  assert.equal(parsedSingle.ok, true);
+  assert.equal(parsedSingle.kind, 'single');
+  assert.equal(parsedSingle.name, '导出测试');
+  assert.equal(isMatchingQuestPrefs(parsedSingle.prefs, samplePrefsA), true);
+
+  const bundleJson = exportQuestPrefsBundle({ mode: 'all', presets: reloaded });
+  const parsedBundle = parseImportedQuestPrefs(bundleJson);
+  assert.equal(parsedBundle.ok, true);
+  assert.equal(parsedBundle.kind, 'bundle');
+  assert.equal(parsedBundle.presets.length, 2);
+
+  // 老版本中文别名迁移 + 多套导入重名自动去重加 (2)
+  const legacyAndDupBundle = parseImportedQuestPrefs(JSON.stringify([
+    { 名称: '同心协力', 配置: { 大类: { 战斗讨伐: '偏好' }, 禁用骨架: ['护送破局'], 禁用微词条: ['弱点破袭'] } },
+    { 名称: '同心协力', 配置: { 大类: { combat: 'normal' } } },
+  ]));
+  assert.equal(legacyAndDupBundle.ok, true);
+  assert.equal(legacyAndDupBundle.presets[0].prefs.groups.combat, 'prefer');
+  assert.deepEqual(legacyAndDupBundle.presets[0].prefs.disabledSkeletons, ['护送突围']);
+  assert.deepEqual(legacyAndDupBundle.presets[0].prefs.disabledMicros, ['攻打弱点']);
+  assert.equal(legacyAndDupBundle.presets[1].name, '同心协力 (2)');
+
+  // 拒绝无偏好字段对象（含空 groups / 空数组）及违规配置
+  assert.equal(parseImportedQuestPrefs('not json').ok, false);
+  assert.equal(parseImportedQuestPrefs('{"foo": 123}').ok, false);
+  assert.equal(parseImportedQuestPrefs('{"name": "空壳", "prefs": {"groups": {}}}').ok, false);
+  assert.equal(parseImportedQuestPrefs('[]').ok, false);
+  assert.equal(parseImportedQuestPrefs('{"presets": []}').ok, false);
+  assert.equal(parseImportedQuestPrefs(JSON.stringify({
+    name: '违规导入',
+    prefs: { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } },
+  })).ok, false);
+
+  // 删除
+  const afterDel = deleteCustomQuestPreset(reloaded, r2.preset.id);
+  assert.equal(afterDel.length, 1);
 });
 
 test('建板防错增强回归：动态保留控制键、断后掩护本地化、灾变探索互斥击倒头目、奖励防具与基础品质及防矛盾规则', () => {

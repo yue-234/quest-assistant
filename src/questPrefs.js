@@ -3,6 +3,9 @@
 
 export const QUEST_PREF_STORAGE_KEY = 'quest_helper_gen_prefs_v1';
 export const QUEST_PREF_SEED_PREFIX = 'quest_helper_gen_prefs_seeded_v1:';
+export const QUEST_CUSTOM_PRESETS_STORAGE_KEY = 'quest_helper_custom_presets_v1';
+export const QUEST_CUSTOM_PRESETS_LIMIT = 24;
+export const QUEST_PREF_EXPORT_FORMAT = 'qa-quest-prefs-v1';
 
 export const PREF_GROUP_MODES = {
   OFF: 'off',
@@ -319,18 +322,21 @@ export function validateQuestGenPrefs(prefs) {
   return { ok: true };
 }
 
+export function isMatchingQuestPrefs(a, b) {
+  const normA = normalizeQuestGenPrefs(a);
+  const normB = normalizeQuestGenPrefs(b);
+  const skSet = new Set(normA.disabledSkeletons);
+  const mcSet = new Set(normA.disabledMicros);
+  return PREF_GROUPS.every((g) => normA.groups[g.key] === normB.groups[g.key])
+    && skSet.size === normB.disabledSkeletons.length
+    && mcSet.size === normB.disabledMicros.length
+    && normB.disabledSkeletons.every((t) => skSet.has(t))
+    && normB.disabledMicros.every((t) => mcSet.has(t));
+}
+
 export function isMatchingPreset(prefs, presetKey) {
-  const norm = normalizeQuestGenPrefs(prefs);
   const preset = PREF_PRESETS.find((p) => p.key === presetKey);
-  if (!preset) return false;
-  const pNorm = normalizeQuestGenPrefs(preset.prefs);
-  const skSet = new Set(norm.disabledSkeletons);
-  const mcSet = new Set(norm.disabledMicros);
-  return PREF_GROUPS.every((g) => norm.groups[g.key] === pNorm.groups[g.key])
-    && skSet.size === pNorm.disabledSkeletons.length
-    && mcSet.size === pNorm.disabledMicros.length
-    && pNorm.disabledSkeletons.every((t) => skSet.has(t))
-    && pNorm.disabledMicros.every((t) => mcSet.has(t));
+  return preset ? isMatchingQuestPrefs(prefs, preset.prefs) : false;
 }
 
 export function summarizeQuestGenPrefs(prefs) {
@@ -388,4 +394,245 @@ export function markChatPrefsSeeded(writeStorage, chatId) {
   } catch {
     // ignore storage errors
   }
+}
+
+export function normalizeCustomPresetName(raw) {
+  return String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+}
+
+function makeCustomPresetId(seed = '') {
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const base = seed ? String(seed).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) : '';
+  return `cp_${Date.now().toString(36)}${base ? `_${base}` : ''}_${suffix}`;
+}
+
+function hasExplicitPrefShape(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const gObj = raw.groups ?? raw['大类'];
+  if (
+    gObj
+    && typeof gObj === 'object'
+    && !Array.isArray(gObj)
+    && Object.keys(gObj).some((k) => GROUP_KEY_SET.has(GROUP_ALIASES[String(k).trim()]))
+  ) {
+    return true;
+  }
+  const skRaw = raw.disabledSkeletons ?? raw['禁用骨架'];
+  if (Array.isArray(skRaw) && skRaw.length > 0) return true;
+  const mcRaw = raw.disabledMicros ?? raw['禁用微词条'];
+  if (Array.isArray(mcRaw) && mcRaw.length > 0) return true;
+  return false;
+}
+
+function normalizeCustomPresetEntry(raw, fallbackIdx = 0) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = normalizeCustomPresetName(raw.name ?? raw['名称']);
+  const prefSrc = raw.prefs ?? raw['偏好'] ?? raw['配置'];
+  if (!name || !hasExplicitPrefShape(prefSrc)) return null;
+  const prefs = normalizeQuestGenPrefs(prefSrc);
+  if (!validateQuestGenPrefs(prefs).ok) return null;
+  const idRaw = String(raw.id || '').trim();
+  const updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : (Date.now() - fallbackIdx);
+  return {
+    id: idRaw || makeCustomPresetId(String(fallbackIdx)),
+    name,
+    prefs,
+    updatedAt,
+  };
+}
+
+export function readCustomQuestPresets(readStorage) {
+  try {
+    if (typeof readStorage !== 'function') return [];
+    const raw = readStorage(QUEST_CUSTOM_PRESETS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    for (let i = 0; i < parsed.length; i += 1) {
+      const entry = normalizeCustomPresetEntry(parsed[i], i);
+      if (!entry || seenIds.has(entry.id) || seenNames.has(entry.name)) continue;
+      seenIds.add(entry.id);
+      seenNames.add(entry.name);
+      out.push(entry);
+      if (out.length >= QUEST_CUSTOM_PRESETS_LIMIT) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function writeCustomQuestPresets(writeStorage, list) {
+  try {
+    if (typeof writeStorage !== 'function') return false;
+    if (!Array.isArray(list) || list.length === 0) {
+      writeStorage(QUEST_CUSTOM_PRESETS_STORAGE_KEY, '');
+      return true;
+    }
+    const clean = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    for (let i = 0; i < list.length; i += 1) {
+      const entry = normalizeCustomPresetEntry(list[i], i);
+      if (!entry || seenIds.has(entry.id) || seenNames.has(entry.name)) continue;
+      seenIds.add(entry.id);
+      seenNames.add(entry.name);
+      clean.push({
+        id: entry.id,
+        name: entry.name,
+        prefs: serializeQuestGenPrefs(entry.prefs) || { 大类: { ...entry.prefs.groups } },
+        updatedAt: entry.updatedAt,
+      });
+      if (clean.length >= QUEST_CUSTOM_PRESETS_LIMIT) break;
+    }
+    writeStorage(QUEST_CUSTOM_PRESETS_STORAGE_KEY, clean.length ? JSON.stringify(clean) : '');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function upsertCustomQuestPreset(list, { id = '', name = '', prefs = null } = {}) {
+  const safeList = Array.isArray(list) ? list.slice() : [];
+  const cleanName = normalizeCustomPresetName(name);
+  if (!cleanName) return { ok: false, error: '请输入方案名称' };
+  const normPrefs = normalizeQuestGenPrefs(prefs);
+  const val = validateQuestGenPrefs(normPrefs);
+  if (!val.ok) return { ok: false, error: val.error };
+  const now = Date.now();
+  const targetId = String(id || '').trim();
+
+  if (targetId) {
+    const curIdx = safeList.findIndex((p) => p && p.id === targetId);
+    if (curIdx < 0) return { ok: false, error: '未找到要修改的方案' };
+    if (safeList.some((p, idx) => idx !== curIdx && p && p.name === cleanName)) {
+      return { ok: false, error: `已有同名方案「${cleanName}」，请换一个名称` };
+    }
+    const updated = { id: targetId, name: cleanName, prefs: normPrefs, updatedAt: now };
+    const nextList = safeList.map((p, idx) => (idx === curIdx ? updated : p));
+    return { ok: true, mode: 'updated', preset: updated, list: nextList };
+  }
+
+  const sameNameIdx = safeList.findIndex((p) => p && p.name === cleanName);
+  if (sameNameIdx >= 0) {
+    const existing = safeList[sameNameIdx];
+    const updated = { id: existing.id, name: cleanName, prefs: normPrefs, updatedAt: now };
+    const nextList = [updated, ...safeList.filter((_, idx) => idx !== sameNameIdx)];
+    return { ok: true, mode: 'updated', preset: updated, list: nextList };
+  }
+
+  if (safeList.length >= QUEST_CUSTOM_PRESETS_LIMIT) {
+    return { ok: false, error: `自定义方案最多保存 ${QUEST_CUSTOM_PRESETS_LIMIT} 套，请先删除不用的旧方案` };
+  }
+  const created = { id: makeCustomPresetId(), name: cleanName, prefs: normPrefs, updatedAt: now };
+  return { ok: true, mode: 'created', preset: created, list: [created, ...safeList] };
+}
+
+export function deleteCustomQuestPreset(list, id) {
+  const targetId = String(id || '').trim();
+  const safeList = Array.isArray(list) ? list : [];
+  return safeList.filter((p) => p && p.id !== targetId);
+}
+
+function toExportPrefObject(prefs) {
+  const norm = normalizeQuestGenPrefs(prefs);
+  const compact = { groups: { ...norm.groups } };
+  if (norm.disabledSkeletons.length) compact.disabledSkeletons = [...norm.disabledSkeletons];
+  if (norm.disabledMicros.length) compact.disabledMicros = [...norm.disabledMicros];
+  return compact;
+}
+
+export function exportQuestPrefsBundle({ mode = 'single', name = '', prefs = null, presets = [] } = {}) {
+  if (mode === 'all') {
+    const safePresets = Array.isArray(presets) ? presets : [];
+    const items = safePresets
+      .map((p, idx) => normalizeCustomPresetEntry(p, idx))
+      .filter(Boolean)
+      .map((p) => ({
+        name: p.name,
+        prefs: toExportPrefObject(p.prefs),
+      }));
+    return JSON.stringify(
+      {
+        format: QUEST_PREF_EXPORT_FORMAT,
+        presets: items,
+      },
+      null,
+      2,
+    );
+  }
+  const cleanName = normalizeCustomPresetName(name) || '自定义委托方案';
+  return JSON.stringify(
+    {
+      format: QUEST_PREF_EXPORT_FORMAT,
+      name: cleanName,
+      prefs: toExportPrefObject(prefs),
+    },
+    null,
+    2,
+  );
+}
+
+export function parseImportedQuestPrefs(rawText) {
+  const txt = String(rawText ?? '').trim();
+  if (!txt) return { ok: false, error: '请先粘贴配置代码或选择导出文件' };
+  let parsed;
+  try {
+    parsed = JSON.parse(txt);
+  } catch {
+    return { ok: false, error: 'JSON 格式有误，请确认粘贴了完整的配置内容' };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: '配置格式无效，应为方案对象或方案列表' };
+  }
+
+  const rawItems = Array.isArray(parsed)
+    ? parsed
+    : (Array.isArray(parsed.presets) ? parsed.presets : null);
+
+  if (rawItems) {
+    if (rawItems.length === 0) return { ok: false, error: '导入的方案列表为空' };
+    const validItems = [];
+    const seenNames = new Set();
+    let firstErr = '';
+    for (let i = 0; i < rawItems.length; i += 1) {
+      const it = rawItems[i];
+      if (!it || typeof it !== 'object') continue;
+      const prefSrc = it.prefs ?? it['偏好'] ?? it['配置'] ?? (hasExplicitPrefShape(it) ? it : null);
+      if (!hasExplicitPrefShape(prefSrc)) continue;
+      const norm = normalizeQuestGenPrefs(prefSrc);
+      const val = validateQuestGenPrefs(norm);
+      if (!val.ok) {
+        if (!firstErr) firstErr = val.error;
+        continue;
+      }
+      let baseName = normalizeCustomPresetName(it.name ?? it['名称']) || `导入方案 ${i + 1}`;
+      let finalName = baseName;
+      let suffixNum = 2;
+      while (seenNames.has(finalName)) {
+        const suf = ` (${suffixNum})`;
+        finalName = normalizeCustomPresetName(`${baseName.slice(0, 24 - suf.length)}${suf}`);
+        suffixNum += 1;
+      }
+      seenNames.add(finalName);
+      validItems.push({ name: finalName, prefs: norm });
+    }
+    if (validItems.length === 0) {
+      return { ok: false, error: firstErr || '未识别到有效的委托定制方案，请检查格式' };
+    }
+    return { ok: true, kind: 'bundle', presets: validItems };
+  }
+
+  const prefSrc = parsed.prefs ?? parsed['偏好'] ?? parsed['配置'] ?? parsed;
+  if (!hasExplicitPrefShape(prefSrc)) {
+    return { ok: false, error: '未识别到有效的偏好配置字段，请确认导出文件内容' };
+  }
+  const norm = normalizeQuestGenPrefs(prefSrc);
+  const val = validateQuestGenPrefs(norm);
+  if (!val.ok) return { ok: false, error: val.error };
+  const name = normalizeCustomPresetName(parsed.name ?? parsed['名称']) || '导入方案';
+  return { ok: true, kind: 'single', name, prefs: norm };
 }

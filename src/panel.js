@@ -62,13 +62,23 @@ import {
   worldbookCompatibilityBadge,
 } from './scriptRef.js';
 import {
+  QUEST_CUSTOM_PRESETS_LIMIT,
   defaultQuestGenPrefs,
+  deleteCustomQuestPreset,
+  exportQuestPrefsBundle,
   hasChatPrefsSeeded,
   isDefaultQuestGenPrefs,
+  isMatchingQuestPrefs,
   markChatPrefsSeeded,
   normalizeQuestGenPrefs,
+  parseImportedQuestPrefs,
+  readCustomQuestPresets,
   readStoredQuestPrefs,
   serializeQuestGenPrefs,
+  summarizeQuestGenPrefs,
+  upsertCustomQuestPreset,
+  validateQuestGenPrefs,
+  writeCustomQuestPresets,
   writeStoredQuestPrefs,
 } from './questPrefs.js';
 import {
@@ -158,6 +168,13 @@ const ui = {
   boardSubPage: '',
   prefsDraft: null,
   prefsDetailOpen: false,
+  custPresetPanel: '',
+  custPresetNameDraft: '',
+  custRenamingId: '',
+  custExportMode: 'single',
+  custIoText: '',
+  custIoError: '',
+  custConfirmDeleteId: '',
   focusDraftText: null,
   focusDraftMode: null,
   bondLockEnabled: true,
@@ -234,18 +251,67 @@ function isCompactViewport() {
   );
 }
 
+function clearCustomPresetPanelUi() {
+  ui.custPresetPanel = '';
+  ui.custPresetNameDraft = '';
+  ui.custRenamingId = '';
+  ui.custExportMode = 'single';
+  ui.custIoText = '';
+  ui.custIoError = '';
+  ui.custConfirmDeleteId = '';
+}
+
+function downloadJsonTextFile(filename, content) {
+  try {
+    if (typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function') return false;
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    try {
+      a.click();
+    } finally {
+      a.remove();
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          /* 忽略 */
+        }
+      }, 1000);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resetTransientFocusUi({ focusToggle = false, collapse = true } = {}) {
   if (collapse) ui.boardSubPage = '';
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
   ui.prefsDraft = null;
   ui.prefsDetailOpen = false;
+  clearCustomPresetPanelUi();
   focusComposing = false;
   pendingDeferredRefresh = false;
   render({ force: true, skipInputRestore: true, resetScroll: collapse });
   if (focusToggle && root) {
     const toggleBtn = root.querySelector('.qh-focus-toggle');
     if (toggleBtn && typeof toggleBtn.focus === 'function') host.safeFocus(toggleBtn);
+  }
+}
+
+function exitCustDetailToLevel2({ restoreFocus = true } = {}) {
+  ui.prefsDetailOpen = false;
+  clearCustomPresetPanelUi();
+  render({ resetScroll: true });
+  if (restoreFocus && !host.isCoarsePointer?.() && root) {
+    const entryBtn = root.querySelector('.qh-cust-detail-entry');
+    if (entryBtn && typeof entryBtn.focus === 'function') host.safeFocus(entryBtn);
   }
 }
 
@@ -474,6 +540,7 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   ui.boardSubPage = '';
   ui.prefsDraft = null;
   ui.prefsDetailOpen = false;
+  clearCustomPresetPanelUi();
   ui.confirmDeleteTrait = '';
   ui.confirmDeleteLore = '';
   ui.confirmDeleteNote = '';
@@ -607,6 +674,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
           ui.focusDraftMode = focus.active && focus.mode === 'once' ? 'once' : 'long';
           ui.prefsDraft = normalizeQuestGenPrefs(initialPrefs);
           ui.prefsDetailOpen = false;
+          clearCustomPresetPanelUi();
           focusComposing = false;
           render({ resetScroll: true });
         },
@@ -2952,6 +3020,8 @@ function render(options = {}) {
   const activeEl = doc?.activeElement;
   const activeIsFocusInput = !!(activeEl && activeEl.classList?.contains('qh-focus-input'));
   const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input'));
+  const activeIsCustNameInput = !!(activeEl && activeEl.classList?.contains('qh-cust-name-input'));
+  const activeIsCustIoTextarea = !!(activeEl && activeEl.classList?.contains('qh-cust-io-textarea') && !activeEl.readOnly);
 
   if (
     !options.force &&
@@ -3021,18 +3091,20 @@ function render(options = {}) {
 
   let selStart = null;
   let selEnd = null;
-  if ((activeIsFocusInput || activeIsVerInput) && !options.skipInputRestore) {
+  if ((activeIsFocusInput || activeIsVerInput || activeIsCustNameInput || activeIsCustIoTextarea) && !options.skipInputRestore) {
     try {
       selStart = activeEl.selectionStart;
       selEnd = activeEl.selectionEnd;
-      if (activeIsFocusInput) ui.focusDraftText = activeEl.value;
-      if (activeIsVerInput) ui.verDraftText = activeEl.value;
+      if (activeIsFocusInput && ui.boardSubPage === 'customize' && !ui.prefsDetailOpen) ui.focusDraftText = activeEl.value;
+      if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
+      if (activeIsCustNameInput && ui.custPresetPanel === 'save') ui.custPresetNameDraft = activeEl.value;
+      if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
     } catch {
       /* 忽略 */
     }
   }
 
-  const viewKey = `${ui.activeTab}:${ui.activeTab === 'board' ? ui.boardSubPage : ''}`;
+  const viewKey = `${ui.activeTab}:${ui.activeTab === 'board' ? `${ui.boardSubPage}:${ui.prefsDetailOpen ? 'detail' : ''}` : ''}`;
   const body = root.querySelector('.qh-body');
   const preserveScroll = !options.resetScroll && lastRenderedTab === viewKey;
   const prevScroll = preserveScroll
@@ -3330,6 +3402,73 @@ function render(options = {}) {
           : boardPrefs));
       const hasUnsavedPrefs = JSON.stringify(serializeQuestGenPrefs(draftPrefs))
         !== JSON.stringify(serializeQuestGenPrefs(boardPrefs));
+      const customPresets = readCustomQuestPresets(host.readStorage);
+      const copyExportPayload = async (payload, silentPrefix = '') => {
+        const copied = (await host.copyToClipboard?.(payload)) || (await copyTextToClipboard(payload));
+        if (copied) {
+          toast(silentPrefix || '已复制配置代码到剪贴板', 'ok');
+        } else {
+          toast('已生成配置代码（请手动全选复制或点击下载 .json 文件）', 'info');
+        }
+      };
+      const applyCustomImport = (rawText) => {
+        const res = parseImportedQuestPrefs(rawText);
+        if (!res.ok) {
+          ui.custIoError = res.error;
+          render();
+          return;
+        }
+        let listNow = readCustomQuestPresets(host.readStorage);
+        if (res.kind === 'single') {
+          const up = upsertCustomQuestPreset(listNow, { name: res.name, prefs: res.prefs });
+          if (up.ok) writeCustomQuestPresets(host.writeStorage, up.list);
+          ui.prefsDraft = normalizeQuestGenPrefs(res.prefs);
+          clearCustomPresetPanelUi();
+          render({ skipInputRestore: true });
+          if (up.ok) {
+            toast(`已导入并应用方案「${res.name}」（点击保存风格偏好后写入当前存档）`, 'ok');
+          } else {
+            toast(`已直接应用配置到当前草稿（${up.error}）`, 'warn');
+          }
+          return;
+        }
+        const existingNames = new Set(listNow.map((p) => p.name));
+        let remainingSlots = Math.max(0, QUEST_CUSTOM_PRESETS_LIMIT - listNow.length);
+        const planned = [];
+        let skippedCount = 0;
+        for (const item of res.presets) {
+          if (existingNames.has(item.name)) {
+            planned.push(item);
+          } else if (remainingSlots > 0) {
+            planned.push(item);
+            existingNames.add(item.name);
+            remainingSlots -= 1;
+          } else {
+            skippedCount += 1;
+          }
+        }
+        let addedOrUpdated = 0;
+        for (let i = planned.length - 1; i >= 0; i -= 1) {
+          const item = planned[i];
+          const up = upsertCustomQuestPreset(listNow, { name: item.name, prefs: item.prefs });
+          if (up.ok) {
+            listNow = up.list;
+            addedOrUpdated += 1;
+          }
+        }
+        if (addedOrUpdated > 0) writeCustomQuestPresets(host.writeStorage, listNow);
+        if (res.presets[0]) ui.prefsDraft = normalizeQuestGenPrefs(res.presets[0].prefs);
+        clearCustomPresetPanelUi();
+        render({ skipInputRestore: true });
+        if (skippedCount > 0 && addedOrUpdated === 0) {
+          toast(`已应用首套配置到草稿；自定义方案已达 ${QUEST_CUSTOM_PRESETS_LIMIT} 套上限，未能存入方案库`, 'warn');
+        } else if (skippedCount > 0) {
+          toast(`已导入前 ${addedOrUpdated} 套方案并应用「${res.presets[0]?.name || '首套'}」（末 ${skippedCount} 套因达 ${QUEST_CUSTOM_PRESETS_LIMIT} 上限未存入）`, 'warn');
+        } else {
+          toast(`已导入 ${addedOrUpdated} 套命名方案并应用「${res.presets[0]?.name || '首套'}」`, 'ok');
+        }
+      };
+
       view = renderQuestCustomizeView({
         focus: qb.focus || { text: '', mode: 'long', active: false },
         focusDraftText: ui.focusDraftText,
@@ -3339,14 +3478,26 @@ function render(options = {}) {
         prefsDetailOpen: ui.prefsDetailOpen,
         hasUnsavedPrefs,
         compact,
+        customPresets,
+        custPresetPanel: ui.custPresetPanel,
+        custPresetNameDraft: ui.custPresetNameDraft,
+        custRenamingId: ui.custRenamingId,
+        custExportMode: ui.custExportMode,
+        custIoText: ui.custIoText,
+        custIoError: ui.custIoError,
+        custConfirmDeleteId: ui.custConfirmDeleteId,
         onBack: () => {
           ui.boardSubPage = '';
           ui.focusDraftText = null;
           ui.focusDraftMode = null;
           ui.prefsDraft = null;
           ui.prefsDetailOpen = false;
+          clearCustomPresetPanelUi();
           focusComposing = false;
           render({ resetScroll: true });
+        },
+        onBackDetail: () => {
+          exitCustDetailToLevel2({ restoreFocus: true });
         },
         onFocusDraftChange: (val) => {
           ui.focusDraftText = val;
@@ -3414,15 +3565,184 @@ function render(options = {}) {
         },
         onUpdateDraftPrefs: (nextPrefs) => {
           ui.prefsDraft = normalizeQuestGenPrefs(nextPrefs);
+          ui.custConfirmDeleteId = '';
+          if (ui.custPresetPanel === 'export') ui.custIoText = '';
           render();
         },
         onApplyPreset: (presetPrefs) => {
           ui.prefsDraft = normalizeQuestGenPrefs(presetPrefs);
+          ui.custConfirmDeleteId = '';
+          if (ui.custPresetPanel === 'export') ui.custIoText = '';
           render();
         },
         onToggleDetail: () => {
           ui.prefsDetailOpen = !ui.prefsDetailOpen;
+          clearCustomPresetPanelUi();
+          render({ resetScroll: true });
+        },
+        onOpenCustomPanel: (panelMode, opts = {}) => {
+          ui.custPresetPanel = panelMode || '';
+          ui.custRenamingId = opts.renamingId || '';
+          ui.custPresetNameDraft = typeof opts.name === 'string' ? opts.name : '';
+          ui.custExportMode = 'single';
+          ui.custIoText = '';
+          ui.custIoError = '';
+          ui.custConfirmDeleteId = '';
+          if (ui.custPresetPanel === 'export') {
+            const matchedCp = customPresets.find((cp) => cp && isMatchingQuestPrefs(draftPrefs, cp.prefs));
+            const fallbackName = opts.name || matchedCp?.name || summarizeQuestGenPrefs(draftPrefs) || '自定义委托方案';
+            const payload = exportQuestPrefsBundle({
+              mode: 'single',
+              name: fallbackName,
+              prefs: draftPrefs,
+              presets: customPresets,
+            });
+            ui.custIoText = payload;
+            if (validateQuestGenPrefs(draftPrefs).ok) {
+              void copyExportPayload(payload, '已生成导出配置并复制到剪贴板');
+            }
+          }
           render();
+          if (!host.isCoarsePointer?.() && root) {
+            if (ui.custPresetPanel === 'save') {
+              const inp = root.querySelector('.qh-cust-name-input');
+              if (inp) host.safeFocus(inp);
+            } else if (ui.custPresetPanel === 'import') {
+              const ta = root.querySelector('.qh-cust-io-textarea');
+              if (ta) host.safeFocus(ta);
+            }
+          }
+        },
+        onCustomNameDraftChange: (val) => {
+          ui.custPresetNameDraft = val;
+        },
+        onCustomPresetSave: (nameVal, renamingId) => {
+          const listNow = readCustomQuestPresets(host.readStorage);
+          const targetPrefs = renamingId
+            ? (listNow.find((p) => p.id === renamingId)?.prefs || draftPrefs)
+            : draftPrefs;
+          const res = upsertCustomQuestPreset(listNow, { id: renamingId, name: nameVal, prefs: targetPrefs });
+          if (!res.ok) {
+            ui.custIoError = res.error;
+            render();
+            return;
+          }
+          writeCustomQuestPresets(host.writeStorage, res.list);
+          clearCustomPresetPanelUi();
+          render({ skipInputRestore: true });
+          if (renamingId) toast(`已重命名方案为「${res.preset.name}」`, 'ok');
+          else toast(res.mode === 'updated' ? `已覆盖更新方案「${res.preset.name}」` : `已保存命名方案「${res.preset.name}」`, 'ok');
+        },
+        onCustomPresetApply: (cp) => {
+          if (!cp || !cp.prefs) return;
+          ui.prefsDraft = normalizeQuestGenPrefs(cp.prefs);
+          ui.custConfirmDeleteId = '';
+          if (ui.custPresetPanel === 'export') {
+            ui.custExportMode = 'single';
+            ui.custIoText = exportQuestPrefsBundle({
+              mode: 'single',
+              name: cp.name,
+              prefs: ui.prefsDraft,
+              presets: readCustomQuestPresets(host.readStorage),
+            });
+          }
+          render();
+          toast(`已切换草稿至「${cp.name}」（点击保存风格偏好后生效）`, 'ok');
+        },
+        onCustomPresetDeleteRequest: (id) => {
+          ui.custConfirmDeleteId = id || '';
+          render();
+        },
+        onCustomPresetDeleteConfirm: (id) => {
+          const cur = readCustomQuestPresets(host.readStorage);
+          const target = cur.find((p) => p.id === id);
+          const nextList = deleteCustomQuestPreset(cur, id);
+          writeCustomQuestPresets(host.writeStorage, nextList);
+          ui.custConfirmDeleteId = '';
+          if (ui.custRenamingId === id) {
+            clearCustomPresetPanelUi();
+          } else if (ui.custPresetPanel === 'export') {
+            if (nextList.length === 0) ui.custExportMode = 'single';
+            ui.custIoText = '';
+          }
+          render();
+          toast(target ? `已删除方案「${target.name}」` : '已删除命名方案', 'ok');
+        },
+        onCustomExportModeChange: (mode) => {
+          ui.custExportMode = mode === 'all' ? 'all' : 'single';
+          ui.custConfirmDeleteId = '';
+          const listNow = readCustomQuestPresets(host.readStorage);
+          const matchedCp = listNow.find((cp) => cp && isMatchingQuestPrefs(draftPrefs, cp.prefs));
+          ui.custIoText = exportQuestPrefsBundle({
+            mode: ui.custExportMode,
+            name: matchedCp?.name || summarizeQuestGenPrefs(draftPrefs) || '自定义委托方案',
+            prefs: draftPrefs,
+            presets: listNow,
+          });
+          render();
+        },
+        onCustomExportCopy: (payload) => {
+          void copyExportPayload(payload);
+        },
+        onCustomExportDownload: (payload, nameLabel) => {
+          const safeBase = String(nameLabel || '委托方案').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 24) || '委托方案';
+          if (downloadJsonTextFile(`命定任务助手-${safeBase}.json`, payload)) {
+            toast(`已导出命定任务助手-${safeBase}.json`, 'ok');
+          } else {
+            void copyExportPayload(payload, '当前环境不支持直接下载文件，已改复制到剪贴板');
+          }
+        },
+        onCustomIoTextChange: (val) => {
+          ui.custIoText = val;
+        },
+        onCustomImportSubmit: (rawText) => {
+          applyCustomImport(rawText);
+        },
+        onCustomImportFile: (file) => {
+          if (!file) return;
+          if (typeof file.size === 'number' && file.size > 512 * 1024) {
+            ui.custIoError = '文件超过 512 KB，请确认选择的是委托定制导出文件';
+            render();
+            return;
+          }
+          const expectedEpoch = chatEpoch;
+          const readPromise = typeof file.text === 'function'
+            ? file.text()
+            : new Promise((resolve, reject) => {
+              if (typeof FileReader !== 'function') {
+                reject(new Error('当前环境不支持读取文件'));
+                return;
+              }
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => reject(reader.error || new Error('读取文件失败'));
+              reader.readAsText(file);
+            });
+          void readPromise.then((txt) => {
+            if (
+              chatEpoch !== expectedEpoch
+              || !root?.classList.contains('qh-open')
+              || ui.activeTab !== 'board'
+              || ui.boardSubPage !== 'customize'
+              || ui.custPresetPanel !== 'import'
+            ) {
+              return;
+            }
+            ui.custIoText = txt;
+            applyCustomImport(txt);
+          }).catch(() => {
+            if (
+              chatEpoch !== expectedEpoch
+              || !root?.classList.contains('qh-open')
+              || ui.activeTab !== 'board'
+              || ui.boardSubPage !== 'customize'
+              || ui.custPresetPanel !== 'import'
+            ) {
+              return;
+            }
+            ui.custIoError = '文件读取失败，请改用复制粘贴导入';
+            render();
+          });
         },
         onSavePrefs: (prefsToSave) => void run(
           '已保存风格偏好',
@@ -3434,6 +3754,7 @@ function render(options = {}) {
               writeStoredQuestPrefs(host.writeStorage, normSaved);
               if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
               ui.prefsDraft = null;
+              ui.custConfirmDeleteId = '';
             },
           },
         ),
@@ -3448,6 +3769,8 @@ function render(options = {}) {
                 writeStoredQuestPrefs(host.writeStorage, def);
                 if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
                 ui.prefsDraft = null;
+                ui.custConfirmDeleteId = '';
+                if (ui.custPresetPanel === 'export') ui.custIoText = '';
               },
             },
           );
@@ -3495,6 +3818,18 @@ function render(options = {}) {
       host.safeFocus(nextVer);
       if (typeof selStart === 'number' && typeof selEnd === 'number') {
         try { nextVer.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
+      }
+    }
+  } else if (
+    ((activeIsCustNameInput && ui.custPresetPanel === 'save') || (activeIsCustIoTextarea && ui.custPresetPanel === 'import'))
+    && !options.skipInputRestore
+  ) {
+    const targetCls = activeIsCustNameInput ? '.qh-cust-name-input' : '.qh-cust-io-textarea';
+    const nextCustInput = root.querySelector(targetCls);
+    if (nextCustInput && typeof nextCustInput.focus === 'function' && !nextCustInput.readOnly) {
+      host.safeFocus(nextCustInput);
+      if (typeof selStart === 'number' && typeof selEnd === 'number') {
+        try { nextCustInput.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
       }
     }
   }
@@ -3761,6 +4096,7 @@ app = {
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
+    clearCustomPresetPanelUi();
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
@@ -3854,6 +4190,7 @@ app = {
       ui.boardSubPage = '';
       ui.prefsDraft = null;
       ui.prefsDetailOpen = false;
+      clearCustomPresetPanelUi();
       ui.focusDraftText = null;
       ui.focusDraftMode = null;
       ui.verDraftText = null;
@@ -3922,6 +4259,7 @@ app = {
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
+    clearCustomPresetPanelUi();
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
@@ -3969,6 +4307,7 @@ app = {
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
+    clearCustomPresetPanelUi();
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
     ui.verDraftText = null;
@@ -4022,8 +4361,17 @@ export function mount(options = {}) {
   if (!mounted) {
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape' && root && root.classList.contains('qh-open')) {
+      if (e.key === 'Escape' && root && root.classList.contains('qh-open') && !root.classList.contains('qh-closing')) {
         if (ui.activeTab === 'board' && ui.boardSubPage === 'customize') {
+          if (ui.custPresetPanel || ui.custConfirmDeleteId) {
+            clearCustomPresetPanelUi();
+            render({ skipInputRestore: true });
+            return;
+          }
+          if (ui.prefsDetailOpen) {
+            exitCustDetailToLevel2({ restoreFocus: true });
+            return;
+          }
           resetTransientFocusUi({ focusToggle: true });
           return;
         }
