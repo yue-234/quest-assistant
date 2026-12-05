@@ -61,7 +61,9 @@ const _day = _normalizeDay(_world['时间']);
 // 区域识别（与 src/state.js 的 resolveRegionText 保持一致）
 const _normGeo = (v) => _txt(v).trim().toLowerCase().replace(/\s+/g, '');
 const _splitLoc = (v) => _txt(v).split(/[-－—>＞/／,，、;；·•・\n]+/).map((s) => s.trim()).filter(Boolean);
-const _subPlaceRe = /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地)$/;
+const _subPlaceRe = /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵)$/;
+const _independentLandmarkRe = /^(?:白石修道院|苍籁剧场|凛冬大学)$/;
+const _independentLandmarkLabelRe = /(?:城镇|城市|城邦|主城|王都|都市|村庄|村镇|村落|聚落|港口|要塞|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)/;
 const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
@@ -107,13 +109,16 @@ const _resolveRegionText = (rawText) => {
       const normId = _normGeo(place.id);
       const tokens = [place.id, place.name, ...(Array.isArray(place.keywords) ? place.keywords : [])].map(_normGeo).filter(Boolean);
       const d = depthOf(place), imp = Number.isFinite(Number(place.importance)) ? Number(place.importance) : 0;
-      const placeIsSub = !macroTwoSeg && !!placeNameRaw && _subPlaceRe.test(placeNameRaw) && !isMacroZone(placeNameRaw);
+      const placeIsLandmark = (!!placeNameRaw && _independentLandmarkRe.test(placeNameRaw))
+        || (Array.isArray(place.labels) && place.labels.some((l) => _independentLandmarkLabelRe.test(_txt(l).trim())));
+      const placeIsSub = !macroTwoSeg && !!placeNameRaw && !placeIsLandmark && _subPlaceRe.test(placeNameRaw) && !isMacroZone(placeNameRaw);
       for (const tk of tokens) {
         const isPrimaryTk = tk === normName || tk === normId;
         let sc = null;
         if (nQuery === tk) sc = [2, placeIsSub ? 0 : 1, 4, d, segs.length, imp, tk.length];
         for (let i = 0; i < segs.length; i += 1) {
-          const segIsSub = !macroTwoSeg && !allPrefixMacro(i) && _subPlaceRe.test(rawSegs[i]) && !isMacroZone(rawSegs[i]);
+          const segMatchLandmark = (placeIsLandmark && isPrimaryTk && segs[i] === tk) || _independentLandmarkRe.test(rawSegs[i]);
+          const segIsSub = !macroTwoSeg && !allPrefixMacro(i) && !segMatchLandmark && _subPlaceRe.test(rawSegs[i]) && !isMacroZone(rawSegs[i]);
           const nonSub = (!placeIsSub || allPrefixMacro(i)) && !segIsSub ? 1 : 0;
           let cur = null;
           if (segs[i] === tk) cur = [2, nonSub, 3, d, i, imp, tk.length];
@@ -138,6 +143,7 @@ const _resolveRegionText = (rawText) => {
   while (
     trimmed.length > 1
     && _subPlaceRe.test(trimmed[trimmed.length - 1])
+    && !_independentLandmarkRe.test(trimmed[trimmed.length - 1])
     && !/(?:核心区|自治区|特区|战区|行政区)$/.test(trimmed[trimmed.length - 1])
     && !(trimmed.length === 2 && _macroRegionRe.test(trimmed[0]))
   ) trimmed = trimmed.slice(0, -1);

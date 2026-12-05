@@ -7737,11 +7737,16 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
   );
   assert.doesNotMatch(silverStay, /跨区域迁移|白石修道院/, '白石高架街不得因 keywords 短词子串或子场所误判成白石修道院');
 
-  // 校验 state.js SUB_PLACE_SUFFIX 与世界书 _subPlaceRe 字面严格同步，并覆盖常见城内建筑/农作/机构/坡岸后缀
-  const stateSubMatch = fs.readFileSync(path.join(__dirname, 'src/state.js'), 'utf8').match(/const SUB_PLACE_SUFFIX =\s*(\/\(\?:[^;]+\$\/);/);
+  // 校验 state.js SUB_PLACE_SUFFIX / INDEPENDENT_LANDMARK_RE 与世界书 _subPlaceRe / _independentLandmarkRe 字面严格同步
+  const stateSrcForRe = fs.readFileSync(path.join(__dirname, 'src/state.js'), 'utf8');
+  const stateSubMatch = stateSrcForRe.match(/const SUB_PLACE_SUFFIX =\s*(\/\(\?:[^;]+\$\/);/);
   const ejsSubMatch = ejsSource.match(/const _subPlaceRe =\s*(\/\(\?:[^;]+\$\/);/);
   assert.ok(stateSubMatch && ejsSubMatch, '应能提取两端 _subPlaceRe / SUB_PLACE_SUFFIX');
   assert.equal(stateSubMatch[1], ejsSubMatch[1], 'src/state.js 与任务助手-世界书.ejs 的子地点后缀正则必须保持完全同步');
+  const stateIndMatch = stateSrcForRe.match(/const INDEPENDENT_LANDMARK_RE =\s*(\/\^[^;]+\$\/);/);
+  const ejsIndMatch = ejsSource.match(/const _independentLandmarkRe =\s*(\/\^[^;]+\$\/);/);
+  assert.ok(stateIndMatch && ejsIndMatch, '应能提取两端 _independentLandmarkRe / INDEPENDENT_LANDMARK_RE');
+  assert.equal(stateIndMatch[1], ejsIndMatch[1], 'src/state.js 与任务助手-世界书.ejs 的独立地标例外正则必须保持完全同步');
 
   for (const [loc, expectRegion] of [
     ['阿斯塔利亚大陆-雾晶港-学院下水道-古代地牢', '雾晶港'],
@@ -7761,7 +7766,15 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     ['风车镇-草药小院', '风车镇'],
     ['风车镇-南郊药田', '风车镇'],
     ['风车镇-广场钟楼下', '风车镇'],
+    ['风车镇-圣光学院-宿舍', '风车镇'],
+    ['风车镇-城南修道院-礼拜堂', '风车镇'],
+    ['风车镇-北城教堂', '风车镇'],
+    ['风车镇-林荫-石桥', '风车镇'],
+    ['风车镇-护城河-渡口', '风车镇'],
+    ['风车镇-魔法大学-屋顶', '风车镇'],
     ['风车镇-白石修道院', '白石修道院'],
+    ['赛瑞利亚-苍籁剧场', '苍籁剧场'],
+    ['艾尔登大陆-凛冬大学', '凛冬大学'],
     ['风车镇·东郊驿站', '风车镇'],
     ['黑帆货栈', '黑帆货栈'],
   ]) {
@@ -7780,6 +7793,16 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     );
     assert.doesNotMatch(upStay, /跨区域迁移|切换区域键/, `${loc} 不得被误判离开 ${expectRegion}`);
   }
+
+  // geoData 显式注册自定义独立学院（带 labels: ['学院']）应优先保持独立；未在 geoData 注册的城内学院留在所属城镇
+  const customAcademyGeo = {
+    places: [
+      { id: 'capital', name: '圣辉王都', labels: ['王都'], is_geographic: true, parent: '' },
+      { id: 'royal_academy', name: '皇家魔法学院', labels: ['学院'], is_geographic: true, parent: 'capital' },
+    ],
+  };
+  assert.equal(resolveRegionText('圣辉王都-皇家魔法学院', customAcademyGeo).name, '皇家魔法学院');
+  assert.equal(resolveRegionText('圣辉王都-街头圣光学院', customAcademyGeo).name, '圣辉王都');
 
   // 2) _isIsolatedLoc 复合聚落与地下封闭空间判定
   const makeIsoStat = (loc) => ({
