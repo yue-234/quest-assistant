@@ -14518,7 +14518,8 @@ test('冒险日记「角色附记」与羁绊页真实 DOM 渲染交互（PC双�
       onRestoreChar: (name) => { restoredName = name; },
     });
     const bondText = collectText(bondTree);
-    assert.match(bondText, /发起 100 终章篇/);
+    assert.match(bondText, /开启专属任务/);
+    assert.match(bondText, /仅预约（自行对话）/);
     assert.match(bondText, /先补演 50 溯心篇/);
     assert.match(bondText, /关闭后将不再触发「塞琳」的专属任务线，同时解除其 50 好感上限锁定，确定吗/);
     assert.match(bondText, /已关闭的角色线（1）/);

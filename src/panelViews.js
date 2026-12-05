@@ -3023,8 +3023,13 @@ export function renderBondView(
           el(
             'button',
             `qh-btn qh-btn--sm ${act.tier === 100 ? 'qh-btn--seal' : 'qh-btn--teal'}`,
-            `${act.label}（预约并写草稿）`,
-            { type: 'button', disabled: hasGlobalActive, 'data-bond-start': `${c.name}:${act.tier}:draft` },
+            '开启专属任务',
+            {
+              type: 'button',
+              disabled: hasGlobalActive,
+              title: `${act.label}：预约并自动写入开场搭话草稿`,
+              'data-bond-start': `${c.name}:${act.tier}:draft`,
+            },
             { click: () => onStartBond?.(c.name, act.tier, act.type, { appendDraft: true }) },
           ),
           el(
