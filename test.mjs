@@ -2064,7 +2064,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）/);
   assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
-  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），仅在设定确实需要延续或 <user> 主动追查幕后牵连时，再借他们留下的动向或线索按「剧情追加」引出高一级的新任务/);
+  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击）；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
   assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
   assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
   assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
@@ -12972,9 +12972,34 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.match(activePlot, /不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与所属团队成员（如领队、副官、斥候、文书等）按各自职级、性格与专长自主决策、分派、交涉、查证或善后/);
   assert.match(activePlot, /不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工/);
   assert.match(activePlot, /或由同行伙伴分担处理/);
-  assert.match(activePlot, /不在已解决的现场反复制造新变故或新中间人拖延流程/);
-  assert.match(activePlot, /不把局部委托或顺手协助一路拔高成跨国大案；<user> 主动停止追查、表示告一段落或转入休整时，就在该阶段直接收束，不无限向上串联/);
+  assert.match(activePlot, /不在已解决的现场反复制造新变故或新中间人拖延流程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以还有未发栏位、仍有后续或增设多重钥匙封印为由强行续段或追加同类委托/);
+  assert.match(activePlot, /不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
   assert.doesNotMatch(activePlot, antiArchaicRe);
+  assert.doesNotMatch(activePlot, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
+  assert.doesNotMatch(activePlot, /预期收益.*主要部分仍为/);
+
+  // 4b) 仅支线活跃轮 & 变量更新条（防单点交付后顺延加派 + 护住因果引爆）
+  const sideOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
+    任务列表: { 河畔仓库送货: { 状态: '进行中', 进展: '[4月-12日] 搬货出发' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q_sd1', 类别: '支线任务', 等级: 'D', 标题: '河畔仓库送货', 方式: '委托', 预期收益: ['120Z 铜币', '仓库折价券'] },
+        ],
+      },
+    },
+  };
+  const sidePlot = renderEjs(sideOnlyStat, { source: plotTpl });
+  assert.match(sidePlot, /达成单次目标或交付后直接完结，不顺延加派同类委托/);
+  assert.doesNotMatch(sidePlot, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
+  const updateTpl = buildWorldbookJson(assembleWorldbookSource(), WORLDBOOK_VERSION).entries['1'].content;
+  const sideUpd = renderEjs(sideOnlyStat, { source: updateTpl });
+  assert.match(sideUpd, /除「因果引爆」按到期引信写入外[\s\S]*不在单次交付或清剿完结时同场追加同类委托[\s\S]*集齐多枚钥匙解锁封印/);
+  assert.doesNotMatch(sideUpd, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
 
   // 5) 挂载 [择时取舍] 微词条时验证团队分工与具体细节降维提示，且 0 接取态不额外增加字符
   const microChoiceStat = JSON.parse(JSON.stringify(activeStoryStat));
