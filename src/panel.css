@@ -7880,6 +7880,9 @@ button.qh-qbadge--notes.is-clickable:active {
   background: rgba(24, 14, 8, 0.58);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
+}
+
+.qh.qh-open .qh-modal-layer {
   animation: qh-backdrop-in 180ms ease-out both;
 }
 
@@ -7911,6 +7914,9 @@ button.qh-qbadge--notes.is-clickable:active {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.qh.qh-open .qh-prefs-reset-dialog {
   animation: qh-prefs-modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

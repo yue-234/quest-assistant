@@ -4560,10 +4560,14 @@ app = {
     void refreshWorldbookStatus();
     void refreshLatestTag();
 
-    // 桌面端聚焦关闭按钮方便键盘操作，移动端粗指针避免意外拉起软键盘
+    // 桌面端优先聚焦可见的提醒弹窗主按钮，否则聚焦关闭按钮；移动端粗指针避免意外拉起软键盘
     if (!host.isCoarsePointer?.()) {
-      const closeBtn = root.querySelector('.qh-top-close');
-      if (closeBtn) host.safeFocus(closeBtn);
+      const modalLayer = root.querySelector('.qh-modal-layer');
+      const modalConfirmBtn = modalLayer && !modalLayer.hidden
+        ? modalLayer.querySelector('.qh-prefs-reset-confirm')
+        : null;
+      const focusTarget = modalConfirmBtn || root.querySelector('.qh-top-close');
+      if (focusTarget) host.safeFocus(focusTarget);
     }
   },
 
