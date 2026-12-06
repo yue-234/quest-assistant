@@ -4,6 +4,43 @@
 
 ---
 
+## 2026-12-06
+
+### 阶段更新（`dev` 留档 · 暂基于 `v3.5.0`）
+
+> **说明**：本阶段在 `dev` 分支累计了世界书 Token 精简与门控、行动立场与双向余波棋盘、事件链隐藏与普通委托放弃、行动选项防泄题，以及微词条演出强化与 1+1 搭配升级等多组改造（暂未升版本号或正式发版，待实测收敛后统一打包）。
+
+#### 重要更新
+- **【微词条演出强化、剧情任务 `1 演出 + 1 博弈` 搭配与旧偏好全清迁移】**（`7b8692a`）【需更新世界书】【需更新脚本】【不兼容旧定制偏好】：
+  - 保留全部 23 个微词条并为双端目录（[worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js)、[src/questPrefs.js](src/questPrefs.js)）补齐 `演出（11 条）/ 博弈（12 条）` 角色分类；重点精修 7 条词条的生成、剧情与更新文案（强化 `[成品验收]`、`[收尾清理]`、`[击倒头目]`、`[连续作战]`、`[速战速决]` 的场面与 NPC 反应演出锚点；解除 `[攻打弱点]`、`[利用地形]` 的唯解法硬扣分并补齐真实物理/地势反馈），常驻 Token 零净增。
+  - 升级剧情任务推荐抽选引擎（[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)）：双词条剧情任务预筛存在互不互斥搭档的首条微词条，按「自然跨类 → 温和跨类（亲和 `≥0.55` 且非 `off`，防纯文斗悬疑被强塞战斗词条）→ 兜底回退」三层优先配出 `1 演出 + 1 博弈`，取消 `late` 阶段硬截断并改为最终权重温和 `×1.2`，避免 `[控制损失]`、`[遵守禁忌]` 等词条被饿死。
+  - 同步升级前端「委托定制」与协议版本（[src/questPrefs.js](src/questPrefs.js)、[src/panelViews.js](src/panelViews.js)、[src/panel.js](src/panel.js)、[src/panel.css](src/panel.css)、[src/state.js](src/state.js)、[src/actions.js](src/actions.js)、[src/runtime.js](src/runtime.js)）：微词条芯片展示「演出 / 博弈」标识与实时计数（`演出 X/11 · 博弈 Y/12`），底线校验升至微词条总数 `≥10`、每边 `≥5` 且跨城剧情骨架至少能配出 1 对互不互斥的 `1+1` 组合；同步对齐 `action_craft` 预设并启用 `'版本': 2` 强校验（前后端及世界书统一忽略无版本 2 的旧偏好，历史楼层回溯不再复活旧偏好；外部手动导入 JSON 豁免版本号，校验通过后保存时自动补写）。
+  - 上线一次性旧偏好全清迁移与三态提示条（`'' / 'pending' / 'dismissed'`）：升级后自动清空旧版 `localStorage` 默认偏好、旧自定义方案与旧存档 `生成偏好`；仅对原先存过非默认配置的玩家在首次点开「委托定制」顶部弹出一次性说明条，关闭、保存或重置后写入 `dismissed` 态防止重复弹窗。
+- **【当前存档「行动立场」三档、关注方向主导、重扫洗旧剧情与双向余波棋盘】**（`d19c99a`）【需更新世界书】【需更新脚本】：
+  - 新增当前存档专属 `/事件/任务情报板/行动立场`（[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/actions.js](src/actions.js)、[src/state.js](src/state.js) 与 [worldbook/](worldbook/)）：支持 `auto`（随人设自动，缺省删键）、`order`（常规秩序）、`underworld`（地下与反派）三档，仅存当前存档 `stat_data` 不跨会话自动播种；21 骨架保持原权重，按立场切换渠道提示与演绎视角，并拓宽现有 7 类 `方式` 语义覆盖黑市悬赏与无雇主主动机会（非生成回合零增量）。
+  - 提升「关注方向」为主导题材与立场视角，解放支线常规品类硬凑要求；区分跨区 `relocate`（仍保留全部剧情任务）与主动 `rescan`（仅保留已接取与 `★已锁定` 项，刷新未接取未锁定的旧剧情并补出新剧情）；左栏新增立场切换器与便捷重扫卡片，支持未先点应用方向时同事务顺手保存草稿并拦截 IME 组字态误提交。
+  - 重构区域与世界词条棋盘（[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）为中性双向余波规则，支持反派视角利用 `[绿]` 词条、暗面控制记 `[黄]` 及破坏颠覆升 `[黄]/[红]`；外部事件隔离按立场分流，消除 `underworld` 模式下强推「普通民生委托」的冲突，并同步前后端暗面渠道正则（`_privateUnderworldCueRe` / `PRIVATE_UNDERWORLD_CUE_RE`）。
+- **【独立事件链前端隐藏与普通进行中委托放弃】**（`d19c99a`）【需更新脚本】：
+  - 新增 [src/hiddenChains.js](src/hiddenChains.js) 并接入 [src/state.js](src/state.js)、[src/runtime.js](src/runtime.js)、[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/panel.css](src/panel.css)：按 `chatId` 隔离存储独立事件链隐藏列表（不污染 `stat_data`），同步过滤面板展示、任务计数、笔记未读红点与外部悬浮导航线索气泡，并提供折叠区一键恢复。
+  - 在 [src/actions.js](src/actions.js) 新增 `abandonQuest` 动作与二次确认交互：允许放弃普通进行中委托，精准清理 `/任务列表` 对应前缀键（保留空对象）、同步清理情报板条目与控制键并防回执误抓；严格排除事件链与角色羁绊线。
+
+#### 优化
+- **【世界书日常 Token 精简与 10 项条件门控强化】**（`f1eb832`）【需更新世界书】：
+  - 在 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 落地 10 项条件门控与精简：包含词条规则两档切换、冒险日记三分流、剧情/本地主线/支线活跃三档分流（无活跃非事件链任务时不注入冗余推进护栏）、强沉浸紧凑目录、笔记单路径、预计算折损、100 档契约按需裁剪及 `refill` 伏笔门控，并将 `refill` 补板阈值从 `< 4` 收紧至 `< 3`，降低日常非生成轮上下文开销。
+- **【防行动选项泄题、防留白划重点与队友明暗分工理顺】**（`6fb401b`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js)（`[核实真伪]`、`[契约漏洞]`）补全防泄题与防抢跑边界：切分团队分工为「常规与明面分工自主处理」与「暗面伪装与隐藏破绽仅露轻度神态或泛泛直觉，待 `<user>` 主动追问或委托后再细查」，明确委托人与普通 NPC 不主动找出或递上隐藏物证；同步约束第三方预设附带的文末行动选项（含队友/NPC 视角与转场选项）不得引用后台真相与门槛，也不得把正文留白异常直接单列为排查或破局选项。
+
+#### 修复
+- **【`relocate` 事件链判定对齐与冗余变量清理】**（`d19c99a`）【需更新世界书】：
+  - 修正跨区 `relocate` 下仅被提及的事件链剧情任务在 `_qbHasEventChainActive` 与任务日记判定侧的对齐问题，并移除 [worldbook/10-utils-region.js](worldbook/10-utils-region.js) 无用死变量 `_player`。
+
+#### 其他
+- **【设计备忘沉淀与全量回归测试覆盖】**（`f1eb832` ~ `7b8692a`）：
+  - 新增设计备忘 [docs/stance-and-focus-redesign-memo.md](docs/stance-and-focus-redesign-memo.md) 与 [docs/micro-tags-redesign-memo.md](docs/micro-tags-redesign-memo.md)。
+  - 在 [test.mjs](test.mjs) 补齐 10 项条件门控、行动立场与双向余波、事件链隐藏与委托放弃、防选项泄题、微词条 1+1 抽选防饿死、每边 `≥5` 与跨城无互斥校验及旧偏好全清/防复活全链路回归用例（全量 `95/95` 通过），同步更新 `dev` 分支整编与构建产物（未升版本号）。
+
+---
+
 ## 2026-12-05
 
 ### `v3.5.0`（`ee47740` ~ 本次发版）
