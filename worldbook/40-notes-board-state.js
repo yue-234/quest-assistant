@@ -603,7 +603,7 @@ const _qbMode = _qbRescanDue
     ? 'init'
     : (_qbRegionChanged
       ? 'relocate'
-      : (_qbOpenCount < 4 && !_interludeActive
+      : (_qbOpenCount < 3 && !_interludeActive
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 
@@ -682,6 +682,16 @@ const _qbHasAnyActive = _qbHasTracked || _qbShownItems.length > 0 || _qbHasForma
 const _qbHasStoryOrLocalActive = _qbItems.some(
   (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned))
 ) || _qbHasFormalOnlyActive;
+const _qbHasStoryActive = _qbItems.some(
+  (it) => !it.isEventChain && it.category === '剧情任务' && (it.accepted || it.intent || it.mentioned)
+) || _qbHasFormalOnlyActive;
+const _qbHasLocalActive = _qbItems.some(
+  (it) => !it.isEventChain && it.category === '本地主线' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
+);
+const _qbHasSideActive = _qbItems.some(
+  (it) => !it.isEventChain && it.category === '支线任务' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
+);
+const _qbOnlySideActive = _qbHasNonChainActive && !_qbHasStoryOrLocalActive;
 const _qbHasStoryItem = _qbItems.some((it) => it.category === '剧情任务');
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
@@ -996,11 +1006,15 @@ const _hasBoardAftershock = _qbNeedGen && _qbShownItems.some(
     && !_hasAftershockSecondTag(it.truth)
     && !_hasAftershockSecondTag(it.title),
 );
+const _qbShownLocalCount = _qbShownItems.filter(
+  (it) => !it.isEventChain && it.category === '本地主线',
+).length;
 const _allowAftershockSlot = _emitUpdate
   && _qbNeedGen
   && _aftershockCooldown <= 0
   && _validLeadCount === 0
-  && !_hasBoardAftershock;
+  && !_hasBoardAftershock
+  && !(_qbMode === 'refill' && _qbShownLocalCount >= 2);
 const _aftershockHostCombo = _allowAftershockSlot
   ? (() => {
     const hosts = _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng);
