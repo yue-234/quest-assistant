@@ -1868,6 +1868,48 @@ const STANCE_OPTIONS = [
 ];
 
 /** 渲染「委托定制」二级页与「词条明细」宽幅三级页（共享草稿，逐级返回）。 */
+export function renderPrefsResetModal({ onConfirm } = {}) {
+  return el(
+    'div',
+    'qh-prefs-reset-dialog',
+    [
+      el('div', 'qh-prefs-reset-head', [
+        el('span', 'qh-prefs-reset-badge', '重要更新提醒'),
+        el('h2', 'qh-prefs-reset-title', '委托定制规则已升级，原有偏好已重置'),
+      ]),
+      el('div', 'qh-prefs-reset-body', [
+        el(
+          'p',
+          'qh-prefs-reset-lead',
+          '为避免旧版配置与新版生成规则冲突，你原有的默认偏好、自定义命名方案及当前存档的旧偏好已自动恢复为默认均衡。',
+        ),
+        el('div', 'qh-prefs-reset-points', [
+          el(
+            'div',
+            'qh-prefs-reset-point',
+            `微词条现已划分为「演出」与「博弈」两类，剧情任务优先采用 1 演出 + 1 博弈搭配，最低保留调整为总计 ≥ ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}）。`,
+          ),
+          el(
+            'div',
+            'qh-prefs-reset-point',
+            '如需个性化定制，可随时点击委托板右上角的「委托定制」按新分类重新配置。',
+          ),
+        ]),
+      ]),
+      el('div', 'qh-prefs-reset-actions', [
+        el(
+          'button',
+          'qh-btn qh-btn--teal qh-prefs-reset-confirm',
+          '我知道了',
+          { type: 'button', 'aria-label': '我知道了，关闭升级提醒弹窗' },
+          { click: () => onConfirm?.() },
+        ),
+      ]),
+    ],
+    { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': '委托定制规则升级提醒' },
+  );
+}
+
 export function renderQuestCustomizeView({
   focus = { text: '', mode: 'long', active: false },
   focusDraftText = null,
@@ -1879,7 +1921,6 @@ export function renderQuestCustomizeView({
   prefsDetailOpen = false,
   hasUnsavedPrefs = false,
   compact = false,
-  showPrefsResetNotice = false,
   customPresets = [],
   custPresetPanel = '',
   custPresetNameDraft = '',
@@ -1890,7 +1931,6 @@ export function renderQuestCustomizeView({
   custConfirmDeleteId = '',
   onBack,
   onBackDetail,
-  onDismissPrefsResetNotice,
   onStanceChange,
   onFocusDraftChange,
   onFocusModeChange,
@@ -1934,26 +1974,6 @@ export function renderQuestCustomizeView({
   const enabledMcCount = microRoleCounts.total;
   const enabledPerfCount = microRoleCounts.performance;
   const enabledTactCount = microRoleCounts.tactical;
-
-  const makeResetNoticeBanner = () => (showPrefsResetNotice
-    ? el('div', 'qh-cust-reset-notice', [
-      el('div', 'qh-cust-reset-notice-main', [
-        el('div', 'qh-cust-reset-notice-title', '委托定制规则已升级，原有偏好与自定义方案已自动重置'),
-        el(
-          'div',
-          'qh-cust-reset-notice-body',
-          `微词条现已分为「演出」与「博弈」两类，剧情任务优先采用 1 演出 + 1 博弈搭配；最低保留调整为总计 ≥ ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}），请按新分类重新配置。`,
-        ),
-      ]),
-      el(
-        'button',
-        'qh-btn qh-btn--xs qh-btn--paper qh-cust-reset-notice-close',
-        '知道了',
-        { type: 'button', 'aria-label': '关闭旧偏好重置提示' },
-        { click: () => onDismissPrefsResetNotice?.() },
-      ),
-    ], { role: 'status' })
-    : null);
 
   const makeTopBar = (backLabel, titleText, backHandler, extraBackCls = '') => el('div', 'qh-cust-topbar', [
     el(
@@ -2473,7 +2493,6 @@ export function renderQuestCustomizeView({
     if (compact) {
       return el('div', 'qh-mobile-scroll qh-pocket-customize qh-pocket-cust-detail', [
         detailTopBar,
-        makeResetNoticeBanner(),
         detailToolbar,
         el('div', 'qh-cust-detail-pocket-body', [
           skeletonCol,
@@ -2485,7 +2504,6 @@ export function renderQuestCustomizeView({
 
     return el('div', 'qh-customize-wrap qh-customize-detail-wrap', [
       detailTopBar,
-      makeResetNoticeBanner(),
       detailToolbar,
       el('div', 'qh-spread qh-spread--customize qh-spread--cust-detail', [
         el('section', 'qh-page-sheet qh-page-left qh-cust-detail-col', [skeletonCol]),
@@ -2798,7 +2816,6 @@ export function renderQuestCustomizeView({
   if (compact) {
     return el('div', 'qh-mobile-scroll qh-pocket-customize', [
       topBar,
-      makeResetNoticeBanner(),
       stanceSection,
       el('div', 'qh-setting-divider'),
       focusSection,
@@ -2809,7 +2826,6 @@ export function renderQuestCustomizeView({
 
   return el('div', 'qh-customize-wrap', [
     topBar,
-    makeResetNoticeBanner(),
     el('div', 'qh-spread qh-spread--customize', [
       el('section', 'qh-page-sheet qh-page-left', [stanceSection, el('div', 'qh-setting-divider'), focusSection]),
       el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),

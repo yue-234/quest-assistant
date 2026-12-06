@@ -242,7 +242,7 @@ import {
   buildScriptJson,
   buildOfflineScriptJson,
 } from './build.mjs';
-import { renderLoreView, renderQuestRewardsBox, renderQuestCustomizeView } from './src/panelViews.js';
+import { renderLoreView, renderQuestRewardsBox, renderPrefsResetModal, renderQuestCustomizeView } from './src/panelViews.js';
 import {
   PREF_GROUPS,
   PREF_GROUP_MODES,
@@ -16730,26 +16730,31 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   globalThis.document = { createElement: makeNode, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
   try {
     let dismissed = false;
-    const noticeTree = renderQuestCustomizeView({
-      savedPrefs: defaultQuestGenPrefs(),
-      draftPrefs: defaultQuestGenPrefs(),
-      prefsDetailOpen: false,
-      showPrefsResetNotice: true,
-      onDismissPrefsResetNotice: () => { dismissed = true; },
+    const modalNode = renderPrefsResetModal({
+      onConfirm: () => { dismissed = true; },
     });
-    const banner = findAll(noticeTree, (n) => n.classList?.contains('qh-cust-reset-notice'))[0];
-    assert.ok(banner, 'showPrefsResetNotice 为 true 时顶部应渲染一次性重置提示条');
-    assert.match(collectText(banner), /原有偏好与自定义方案已自动重置/);
-    findAll(banner, (n) => n.classList?.contains('qh-cust-reset-notice-close'))[0].click();
-    assert.equal(dismissed, true, '点击「知道了」应触发关闭提示回调');
+    assert.equal(modalNode.classList.contains('qh-prefs-reset-dialog'), true, '应渲染居中大弹窗根节点');
+    assert.equal(modalNode.getAttribute('role'), 'alertdialog');
+    assert.equal(modalNode.getAttribute('aria-modal'), 'true');
+    assert.match(collectText(modalNode), /委托定制规则已升级，原有偏好已重置/);
+    assert.match(collectText(modalNode), /演出.*博弈.*1 演出 \+ 1 博弈/);
+    const confirmBtn = findAll(modalNode, (n) => n.classList?.contains('qh-prefs-reset-confirm'))[0];
+    assert.ok(confirmBtn, '大弹窗应包含确认主按钮');
+    assert.equal(confirmBtn.classList.contains('qh-btn--teal'), true, '确认按钮应带彩色主按钮样式');
+    assert.equal(collectText(confirmBtn).trim(), '我知道了', '确认按钮文案应为「我知道了」');
+    confirmBtn.click();
+    assert.equal(dismissed, true, '点击「我知道了」应触发关闭弹窗回调');
+
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+    assert.match(panelSrc, /el\('div',\s*'qh-modal-layer'/, '冒险手记外壳应挂载居中模态弹窗层');
+    assert.match(panelSrc, /renderPrefsResetModal\(\{/, '进入冒险手记渲染时应直接弹出居中重置大弹窗');
 
     const detailRoleTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: defaultQuestGenPrefs(),
       prefsDetailOpen: true,
-      showPrefsResetNotice: false,
     });
-    assert.equal(findAll(detailRoleTree, (n) => n.classList?.contains('qh-cust-reset-notice')).length, 0, '关闭后不应再渲染重置提示条');
+    assert.equal(findAll(detailRoleTree, (n) => n.classList?.contains('qh-cust-reset-notice')).length, 0, '委托定制页顶部不应再残留旧细提示条');
     const rightCol = findAll(detailRoleTree, (n) => n.classList?.contains('qh-page-right'))[0];
     assert.match(collectText(rightCol), /演出 11\/11/);
     assert.match(collectText(rightCol), /博弈 12\/12/);

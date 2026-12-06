@@ -106,6 +106,7 @@ import {
   defaultNoteActionKind,
   renderQuestNotesPane,
   renderNotesStickyBar,
+  renderPrefsResetModal,
   renderQuestCustomizeView,
   renderBondView,
 } from './panelViews.js';
@@ -3784,9 +3785,6 @@ function render(options = {}) {
         draftPrefs,
         prefsDetailOpen: ui.prefsDetailOpen,
         hasUnsavedPrefs,
-        showPrefsResetNotice: !ui.prefsResetDismissed
-          && !isQuestPrefsResetNoticeDismissed(host.readStorage)
-          && (hasQuestPrefsResetNotice(host.readStorage) || Boolean(qb.hasLegacyPrefs)),
         compact,
         customPresets,
         custPresetPanel: ui.custPresetPanel,
@@ -4116,11 +4114,6 @@ function render(options = {}) {
             render();
           });
         },
-        onDismissPrefsResetNotice: () => {
-          dismissQuestPrefsResetNotice(host.writeStorage);
-          ui.prefsResetDismissed = true;
-          render();
-        },
         onSavePrefs: (prefsToSave) => void run(
           '已保存风格偏好',
           (s) => setQuestGenPrefs(s, prefsToSave),
@@ -4168,6 +4161,32 @@ function render(options = {}) {
   }
 
   if (view) body.append(view);
+
+  // 进入冒险手记即展示一次性旧偏好重置居中大弹窗（仅针对原有非默认偏好/旧方案玩家，确认后持久化 dismissed）
+  const modalLayer = root.querySelector('.qh-modal-layer');
+  if (modalLayer) {
+    const showResetModal = !ui.prefsResetDismissed
+      && !isQuestPrefsResetNoticeDismissed(host.readStorage)
+      && (hasQuestPrefsResetNotice(host.readStorage) || Boolean(stateNow?.questBoard?.hasLegacyPrefs));
+    if (showResetModal) {
+      if (!modalLayer.querySelector('.qh-prefs-reset-dialog')) {
+        modalLayer.innerHTML = '';
+        modalLayer.append(renderPrefsResetModal({
+          onConfirm: () => {
+            dismissQuestPrefsResetNotice(host.writeStorage);
+            ui.prefsResetDismissed = true;
+            render();
+          },
+        }));
+      }
+      modalLayer.hidden = false;
+      modalLayer.removeAttribute?.('hidden');
+    } else if (!modalLayer.hidden || (modalLayer.children?.length || modalLayer.childNodes?.length || 0) > 0) {
+      modalLayer.innerHTML = '';
+      modalLayer.hidden = true;
+      modalLayer.setAttribute?.('hidden', '');
+    }
+  }
 
   // 独立还原左页、右页与移动端容器滚动位置
   if (prevScroll) {
@@ -4404,7 +4423,8 @@ function buildShell() {
   );
 
   const body = el('main', 'qh-body');
-  const bookFrame = el('div', 'qh-book-frame', [padRings, topbar, body]);
+  const modalLayer = el('div', 'qh-modal-layer', null, { hidden: '' });
+  const bookFrame = el('div', 'qh-book-frame', [padRings, topbar, body, modalLayer]);
   room.append(corners, bookFrame);
 
   const toastNode = el('div', 'qh-toast');
