@@ -1661,7 +1661,7 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assert.doesNotMatch(out, /生成规格/);
   assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
   assert.match(out, /单轮步幅:/);
-  assert.match(out, /没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证/);
+  assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
   assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
@@ -11399,7 +11399,9 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   };
   const plotIdle = renderEjs(idleStat, { source: plotTpl });
   const updIdle = renderEjs(idleStat, { source: updTpl });
-  assert.match(plotIdle, /正文与 `<task_info>` 只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
+  assert.match(plotIdle, /正文、`<task_info>` 与文末行动选项（如有）只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
+  assert.doesNotMatch(plotIdle, /选项与选项思考只按公开目标、明面局势/, '日常闲置轮不得注入单轮步幅中的选项思考细则');
+  assert.doesNotMatch(updIdle, /文末行动选项|选项与选项思考/, '变量更新条不得注入行动选项规则');
   assert.match(updIdle, /明确应承、谈妥条件或已在正文对板上目标投入实际行动/);
   assert.match(updIdle, /未追问应承时不写入/);
   assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制原话、未查实的作案定性或未出现的特定证据形态/);
@@ -12694,13 +12696,15 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
 
   for (const out of [mentionPlot, mentionAll]) {
     assert.match(out, /单轮步幅:/);
-    assert.match(out, /没有针对性追问或实地撞见矛盾前，NPC 只按 `幕后真相` 演绎立场、反应与微弱破绽，不主动点名嫌疑人或指向性人证物证/);
+    assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
+    assert.match(out, /如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相` 与 `机制门槛`，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案/);
     assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
-    assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，后续由 <user> 或同行成员核验确认/);
+    assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认/);
   }
-  assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标或角色对话/);
+  assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
+  assert.doesNotMatch(mentionUpd, /选项与选项思考/, '变量更新条不得注入行动选项规则');
   assert.match(mentionUpd, /未查实的作案定性或未出现的特定证据形态/);
   assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
   assert.match(mentionAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
@@ -12761,8 +12765,8 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   assert.match(multiPlot, /【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
   assert.match(multiPlot, /【协同守防】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
   assert.match(multiPlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
-  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不替 <user> 当场点破，后续由 <user> 或同行成员核对、追问或查验/);
-  assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底/);
+  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不直接写出隐藏条款内容，也不替 <user> 当场点破），由 <user> 主动追问、翻看或委托同行成员核对确认/);
+  assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底|直给|暗款|抖出|查核|待 <user>/);
 });
 
 test('间章静默冷却前后端联动、防无限串联、休整保护与小队协作规则回归', () => {
@@ -13117,7 +13121,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
     },
   };
   const activePlot = renderEjs(activeStoryStat, { source: plotTpl });
-  assert.match(activePlot, /不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与所属团队成员（如领队、副官、斥候、文书等）按各自职级、性格与专长自主决策、分派、交涉、查证或善后/);
+  assert.match(activePlot, /不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查/);
   assert.match(activePlot, /不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工/);
   assert.match(activePlot, /或由同行伙伴分担处理/);
   assert.match(activePlot, /不在已解决的现场反复制造新变故或新中间人拖延流程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以还有未发栏位、仍有后续或增设多重钥匙封印为由强行续段或追加同类委托/);
@@ -13169,7 +13173,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   const microChoiceStat = JSON.parse(JSON.stringify(activeStoryStat));
   microChoiceStat.事件.任务情报板.列表[0].真相 = '【护送破局】[择时取舍] 两路时间窗存在冲突。';
   const microChoicePlot = renderEjs(microChoiceStat, { source: plotTpl });
-  assert.match(microChoicePlot, /按职责分工处理，不要求全由 <user> 亲自承担/);
+  assert.match(microChoicePlot, /常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担/);
   assert.match(microChoicePlot, /只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人/);
   assert.doesNotMatch(microChoicePlot, antiArchaicRe);
 });
