@@ -12,6 +12,7 @@ import {
   summarizeQuestGenPrefs,
 } from './questPrefs.js';
 import { readBondState } from './bond.js';
+import { isEventChainHidden } from './hiddenChains.js';
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const text = (v) => String(v ?? '');
@@ -745,6 +746,7 @@ const PRIVATE_WAY_RE = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
 const PUBLIC_WAY_RE = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
 const EXPLICIT_PUBLIC_GUIDE_RE = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
 const PRIVATE_GUIDE_STRONG_RE = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
+const PRIVATE_UNDERWORLD_CUE_RE = /(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/;
 const PRIVATE_GUIDE_WEAK_RE = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
 const PRIVATE_SUMMARY_CUE_RE = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
 
@@ -753,9 +755,11 @@ export function classifyQuestChannel(rawWay, guide = '', summary = '') {
   const g = text(guide);
   const s = text(summary);
   const isPublicWay = PUBLIC_WAY_RE.test(way) && !PRIVATE_WAY_RE.test(way);
+  const isExplicitPublicGuide = EXPLICIT_PUBLIC_GUIDE_RE.test(g);
   const hasStrongPrivate = PRIVATE_GUIDE_STRONG_RE.test(g) || PRIVATE_SUMMARY_CUE_RE.test(s);
-  const hasWeakPrivate = PRIVATE_GUIDE_WEAK_RE.test(g) && !EXPLICIT_PUBLIC_GUIDE_RE.test(g);
-  const isPublic = isPublicWay && !hasStrongPrivate && !hasWeakPrivate;
+  const hasUnderworldCue = (PRIVATE_UNDERWORLD_CUE_RE.test(g) || PRIVATE_UNDERWORLD_CUE_RE.test(s)) && !isExplicitPublicGuide;
+  const hasWeakPrivate = PRIVATE_GUIDE_WEAK_RE.test(g) && !isExplicitPublicGuide;
+  const isPublic = isPublicWay && !hasStrongPrivate && !hasUnderworldCue && !hasWeakPrivate;
   return {
     channelType: isPublic ? 'public' : 'private',
     channelLabel: isPublic ? '公开告示' : '非公开线索',
@@ -972,6 +976,41 @@ function cleanFocusText(raw) {
     .trim()
     .slice(0, FOCUS_MAX_LEN)
     .trim();
+}
+
+export const QUEST_STANCE_VALUES = {
+  AUTO: 'auto',
+  ORDER: 'order',
+  UNDERWORLD: 'underworld',
+};
+
+export const QUEST_STANCE_META = {
+  auto: {
+    key: 'auto',
+    label: '随人设自动',
+    shortLabel: '随人设',
+    hint: '按上下文中的角色身份、职业专长与近期实际行事倾向自然切换明面或地下视角',
+  },
+  order: {
+    key: 'order',
+    label: '常规秩序',
+    shortLabel: '常规秩序',
+    hint: '以当地明面公告、守序冒险与常规地区委托生态为主',
+  },
+  underworld: {
+    key: 'underworld',
+    label: '地下与反派',
+    shortLabel: '地下反派',
+    hint: '强制切向黑市悬赏、地下密托、无雇主主动机会与双向词条颠覆',
+  },
+};
+
+/** 归一化当前存档「行动立场」（仅存当前聊天 stat_data，不跨存档继承）。 */
+export function normalizeQuestStance(raw) {
+  const s = text(raw).trim().toLowerCase();
+  if (s === 'order' || s === '常规秩序' || s === '秩序' || s === '正派') return QUEST_STANCE_VALUES.ORDER;
+  if (s === 'underworld' || s === '地下与反派' || s === '反派' || s === '地下') return QUEST_STANCE_VALUES.UNDERWORLD;
+  return QUEST_STANCE_VALUES.AUTO;
 }
 
 /** 归一化任务情报板「关注方向」设置，兼容对象形态与纯字符串形态。 */
@@ -2195,6 +2234,7 @@ export function questBoardState(stat, current = {}) {
       if (existing) {
         const isSyntheticMain = existing.id.startsWith('event-chain:');
         existing.isEventChain = true;
+        existing.eventHookId = hookId;
         existing.accepted = true;
         existing.fromFormalOnly = true;
         existing.staleRegion = false;
@@ -2232,6 +2272,7 @@ export function questBoardState(stat, current = {}) {
         const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle);
         eventChainOnlyItems.push({
           id: `event-hook:${hookId}`,
+          eventHookId: hookId,
           hasExplicitId: true,
           stableNoteId: hookId,
           notesKey: hookNotesData ? hookNotesData.notesKey : '',
@@ -2274,7 +2315,7 @@ export function questBoardState(stat, current = {}) {
     }
   }
 
-  const items = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].sort((a, b) => {
+  const allItems = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].sort((a, b) => {
     if (a.isEventChain !== b.isEventChain) return a.isEventChain ? -1 : 1;
     const ca = QUEST_CATEGORY_ORDER[a.category] ?? 9;
     const cb = QUEST_CATEGORY_ORDER[b.category] ?? 9;
@@ -2283,6 +2324,22 @@ export function questBoardState(stat, current = {}) {
     if (a.intent !== b.intent) return a.intent ? -1 : 1;
     return 0;
   });
+
+  // 前端事件链隐藏过滤（纯展示侧过滤，不改动原事件链变量；仅统计当前仍活跃的隐藏项）
+  const rawHiddenChains = current?.hiddenChains;
+  const hiddenChainSet = rawHiddenChains instanceof Set
+    ? rawHiddenChains
+    : (Array.isArray(rawHiddenChains) && rawHiddenChains.length ? new Set(rawHiddenChains) : null);
+  const hiddenEventChains = [];
+  const items = [];
+  for (let i = 0; i < allItems.length; i += 1) {
+    const it = allItems[i];
+    if (hiddenChainSet && it.isEventChain && isEventChainHidden(it, hiddenChainSet)) {
+      hiddenEventChains.push(it);
+    } else {
+      items.push(it);
+    }
+  }
 
   const progressSignature = items
     .filter((x) => x.progress)
@@ -2299,6 +2356,7 @@ export function questBoardState(stat, current = {}) {
     intent: items.filter((x) => x.intent && !x.accepted).length,
     progressed: items.filter((x) => x.progress).length,
     notesTotal: items.reduce((sum, x) => sum + (x.noteCount || 0), 0),
+    hiddenEventChains: hiddenEventChains.length,
   };
 
   const focusInfo = normalizeQuestFocus(board['关注方向']);
@@ -2307,6 +2365,7 @@ export function questBoardState(stat, current = {}) {
     mode: focusInfo.mode,
     active: !!focusInfo.text && !isOnceFocusExpired(board, current),
   };
+  const stance = normalizeQuestStance(board['行动立场']);
   const genPrefs = normalizeQuestGenPrefs(board['生成偏好']);
   const hasCustomPrefs = !isDefaultQuestGenPrefs(genPrefs);
   const genPrefsSummary = summarizeQuestGenPrefs(genPrefs);
@@ -2331,6 +2390,7 @@ export function questBoardState(stat, current = {}) {
     rescanInFlight: rescanInFlight(obj(board['待重扫']), current),
     rescanFp: DATA.questBoard.rescanFp,
     focus,
+    stance,
     genPrefs,
     hasCustomPrefs,
     genPrefsSummary,
@@ -2346,6 +2406,7 @@ export function questBoardState(stat, current = {}) {
     receipts,
     unreadReceiptCount,
     items,
+    hiddenEventChains,
     counts,
   };
 }

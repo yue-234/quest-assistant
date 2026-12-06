@@ -586,7 +586,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置'];
+const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置'];
 const _preservedSkipSet = new Set([..._qbBaseKeys, '待重扫', ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : [])]);
 const _existingPreservedKeys = _hasQb
   ? [
@@ -653,7 +653,8 @@ const _visitPatchHint = (() => {
 const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
 const _qbNeedAdv = _storyDue.length > 0;
 const _qbTouchBoard = _qbNeedGen;
-const _keepInReset = (it) => it.category === '剧情任务' || it.accepted || it.intent;
+const _keepStoryOnReset = _qbMode === 'relocate';
+const _keepInReset = (it) => it.accepted || it.intent || (_keepStoryOnReset && it.category === '剧情任务');
 const _qbNeedResetList = _qbMode === 'relocate' || _qbMode === 'rescan';
 const _qbShownItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
@@ -673,17 +674,17 @@ const _qbHasFormalOnlyActive = _formalTasks.some(
   (t) => (!t.status || !_closedTaskRe.test(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t)
 );
 const _qbHasEventChainActive = _qbItems.some(
-  (it) => it.isEventChain && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
+  (it) => it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
 );
 const _qbHasNonChainActive = _qbItems.some(
-  (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned))
+  (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
 ) || _qbHasFormalOnlyActive;
 const _qbHasAnyActive = _qbHasTracked || _qbShownItems.length > 0 || _qbHasFormalOnlyActive;
 const _qbHasStoryOrLocalActive = _qbItems.some(
-  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned))
+  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
 ) || _qbHasFormalOnlyActive;
 const _qbHasStoryActive = _qbItems.some(
-  (it) => !it.isEventChain && it.category === '剧情任务' && (it.accepted || it.intent || it.mentioned)
+  (it) => !it.isEventChain && it.category === '剧情任务' && (it.accepted || it.intent || ((!_qbNeedResetList || _keepStoryOnReset) && it.mentioned))
 ) || _qbHasFormalOnlyActive;
 const _qbHasLocalActive = _qbItems.some(
   (it) => !it.isEventChain && it.category === '本地主线' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
@@ -692,7 +693,7 @@ const _qbHasSideActive = _qbItems.some(
   (it) => !it.isEventChain && it.category === '支线任务' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
 );
 const _qbOnlySideActive = _qbHasNonChainActive && !_qbHasStoryOrLocalActive;
-const _qbHasStoryItem = _qbItems.some((it) => it.category === '剧情任务');
+const _qbHasStoryItem = (_qbNeedResetList ? _qbShownItems : _qbItems).some((it) => it.category === '剧情任务');
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
   : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
@@ -1046,7 +1047,11 @@ const _recChannelHint = (c) => {
   if (ch === 'private') return '｜非公开·私下接洽（周旋/调查）';
   if (ch === 'clue') return '｜非公开·传闻线索（调查/周旋）';
   if (ch === 'field') return '｜非公开·实地异象（异象/危机）';
-  if (ch === 'either') return '｜公开或非公开（委托或周旋/调查）';
+  if (ch === 'either') {
+    if (_qbStance === 'underworld') return '｜黑市接洽或主动机会（周旋/悬赏/探索/危机）';
+    return '｜公开或非公开（委托或周旋/调查）';
+  }
+  if (_qbStance === 'underworld') return '｜黑市/地下或主动机会（悬赏/周旋/探索/危机）';
   return '｜公开（委托/悬赏）';
 };
 const _recDeadlineHint = (c) => {

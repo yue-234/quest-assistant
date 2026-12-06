@@ -36,6 +36,7 @@ import {
   readBondLockEnabled,
 } from './bond.js';
 import { buildNotesSnapshot, countAllUnreadNotes, diffNotesSnapshots, readNotesSeen } from './notesSeen.js';
+import { readHiddenChains } from './hiddenChains.js';
 import {
   DEFAULT_SCRIPT_REF,
   fetchScriptByRef,
@@ -578,11 +579,14 @@ export function start() {
         return;
       }
       const chat = readHostChat();
+      const curChatId = String(host.readChatId?.() || '');
+      const hiddenChains = readHiddenChains(host.readStorage, curChatId);
       const st = readState(stat, {
         floor: readHostFloor(),
         chatCount: chat ? chat.length : null,
         geoData: readHostGeoData(),
         eventHooks: readHostEventHooks(),
+        hiddenChains,
         chat,
         nullCore: host.isNullCore(),
         bondLockEnabled,
@@ -604,8 +608,10 @@ export function start() {
       entryControl?.setUnread(lastUnread);
 
       const items = Array.isArray(qb?.items) ? qb.items : [];
-      const curChatId = String(host.readChatId?.() || '');
-      const nextSnapshot = buildNotesSnapshot(items);
+      const hiddenItems = Array.isArray(qb?.hiddenEventChains) ? qb.hiddenEventChains : [];
+      // 气泡差分仅针对当前可见 items（绝不为已隐藏事件链弹气泡），基线快照则保留全量指纹防止恢复显示时将旧笔记误判为新增
+      const visibleSnapshot = buildNotesSnapshot(items);
+      const fullSnapshot = hiddenItems.length ? buildNotesSnapshot([...items, ...hiddenItems]) : visibleSnapshot;
       const clueQuests = buildClueQuestsList(items);
       lastClueQuests = clueQuests;
 
@@ -618,13 +624,13 @@ export function start() {
 
       if (lastNotesSnapshot === null || curChatId !== lastNotesChatId) {
         lastNotesChatId = curChatId;
-        lastNotesSnapshot = nextSnapshot;
+        lastNotesSnapshot = fullSnapshot;
         entryControl?.setClueQuests?.(clueQuests, prefOpts);
         return;
       }
 
-      const diff = diffNotesSnapshots(lastNotesSnapshot, nextSnapshot);
-      lastNotesSnapshot = nextSnapshot;
+      const diff = diffNotesSnapshots(lastNotesSnapshot, visibleSnapshot);
+      lastNotesSnapshot = fullSnapshot;
       if (allowBubble && diff.hasChange) {
         entryControl?.setClueQuests?.(clueQuests, {
           preferredQuestKey: diff.primaryQuestKey,

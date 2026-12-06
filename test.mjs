@@ -12,6 +12,7 @@ import {
   stripQuestBackendTags,
   effectiveChatCount,
   normalizeQuestFocus,
+  normalizeQuestStance,
   isOnceFocusExpired,
   rescanFresh,
   rescanInFlight,
@@ -46,6 +47,7 @@ import {
 import {
   toggleQuestIntent,
   ignoreQuest,
+  abandonQuest,
   toggleQuestRewardClaimed,
   cycleQuestRewardState,
   deleteAftermathEntry,
@@ -57,6 +59,7 @@ import {
   deleteQuestNote,
   hasExpiredAftermath,
   sweepExpiredAftermath,
+  setQuestStance,
   setQuestFocus,
   setQuestGenPrefs,
   hasExpiredOnceFocus,
@@ -146,6 +149,19 @@ import {
   buildNotesSnapshot,
   diffNotesSnapshots,
 } from './src/notesSeen.js';
+import {
+  HIDDEN_CHAINS_KEY,
+  hiddenChainsStorageKey,
+  eventChainHideKey,
+  eventChainMatchKeys,
+  parseHiddenChains,
+  readHiddenChains,
+  writeHiddenChains,
+  isEventChainHidden,
+  hideEventChain,
+  unhideEventChain,
+  clearHiddenChains,
+} from './src/hiddenChains.js';
 import {
   REWARD_DISPLAY_KEY,
   REWARD_DISPLAY_MODES,
@@ -453,7 +469,7 @@ test('EJS refill 模式：未接取不足 3 条时触发补足空缺，满 3 条
   assert.doesNotMatch(outThree, /补足空缺/);
 });
 
-test('EJS rescan 模式：100 FP 地区情报重扫（仅保留剧情/已接取/锁定，隐藏待淘汰旧任务）', () => {
+test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定，未接取未锁定旧剧情与旧任务一并隐藏刷新）', () => {
   const stat = {
     主角: { 等级: 5 },
     世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-3月-11日-10:00' },
@@ -479,12 +495,13 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留剧情/已接取/
   const out = renderEjs(stat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
   assertCleanOutput(out, 'rescan');
   assert.match(out, /已支付 100 FP 启动地区情报重扫/);
-  assert.match(out, /群山远征/);
+  assert.doesNotMatch(out, /群山远征/, '未接取且未锁定的旧剧情任务在主动重扫时应被隐藏刷新');
+  assert.match(out, /没有保留剧情任务时全新生成 1 条剧情任务/);
   assert.match(out, /已锁定支线/);
   assert.match(out, /进行中主线/);
   assert.doesNotMatch(out, /旧委托/);
   assert.match(out, /保持原 `id`\/等级\/内容\/更新日不变，不重编、不新增 `进展`/);
-  assert.match(out, /未列出的旧未接取未锁定本地任务不保留，整个列表用 `replace` 写入 `列表`/);
+  assert.match(out, /未列出的旧未接取未锁定任务不保留，整个列表用 `replace` 写入 `列表`/);
   assert.match(out, /未接取时不写 `进展` 字段/);
   assert.match(out, /同步附 `更新日`（填 `复兴纪元488年-3月-11日`，不留空，支线不写）/);
   const noDayInitOut = renderEjs({ 世界: { 地点: '铁炉堡-东区' }, 事件: {} });
@@ -1111,7 +1128,7 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assert.match(outActiveFullAftermath, /禁止以 <user> 或冒险者为主语写战绩记录/);
   assert.match(outActiveFullAftermath, /支线任务与日常琐事不改写词条/);
   assert.match(outActiveFullAftermath, /非任务的重大剧情与事件链变故（如敌对势力袭击城镇/);
-  assert.match(outActiveFullAftermath, /并随局势同步升降色阶（恶化转黄或升红，好转降黄或转绿/);
+  assert.match(outActiveFullAftermath, /并随实际客观后果双向升降色阶（仅当公开秩序与民生实质恢复时才由红转黄或转绿/);
   assert.match(outActiveFullAftermath, /`世界` 词条保存在 `余波` 下的 `世界` 键（用 `\[绿\/黄\/红\]` 色阶），记录已改写多地常态的持续世界格局，不是新闻快讯或传闻播报，默认不写；只在剧情任务、重大剧情或外部事件落地为既成事实，并实质改变多个大区或全大陆客观常态时写入或改写/);
   assert.match(outActiveFullAftermath, /传闻、前兆、倒计时预告、征召令、单城\/单省封锁、局部物价波动由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或无关区域词条/);
 
@@ -1613,9 +1630,9 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
-  assert.match(out, /优先从当前驻地现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
+  assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
   assert.doesNotMatch(out, /本区与世界现有/);
-  assert.match(out, /可在对应区域同步写入 1 条 `\[黄\]` 隐患词条/);
+  assert.match(out, /完结写 `\[绿\]` 且 `真相` 留有受损势力或权力真空时可同步写 1 条 `\[黄\]` 隐患词条/);
 });
 
 test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁空降反派且不引入选择题', () => {
@@ -1997,7 +2014,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
-  assert.match(initOut, /委托\/悬赏保持可公开张贴的直白措辞，写法上与普通支线保持一致，不泄露幕后真相；涉及护物、限损、活捉、场所禁忌或事后善后等委托方明面要求时，正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
+  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞，无雇主的主动机会直接交代目标动向、戒备情况与潜在收获（回报来自现场劫掠、秘藏或黑市变现），不强设委托方；涉及护物、限损、活捉、场所禁忌或事后善后等明面要求时正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
@@ -3888,8 +3905,8 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.doesNotMatch(updateOut, /^variables_update_rules:/m);
   assert.doesNotMatch(updateOut, /波折节拍:|演化与完结:|层级与串联:|层级护栏:/);
   assert.match(updateOut, /潮汐后续/);
-  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后保留剧情任务、已接取与 `★已锁定` 项，按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
-  assert.match(updateOut, /没有剧情任务时补 1 条剧情任务/);
+  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(updateOut, /没有保留剧情任务时全新生成 1 条剧情任务/);
   assert.match(updateOut, /为当前区域写入 3 条差异化色阶的初始常驻词条/);
   assert.match(updateOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
   assert.match(updateOut, /禁止预设固定线性步骤或唯一解法/);
@@ -5768,8 +5785,9 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   });
   let e2eStat = {
     主角: { 名称: '测试冒险者' },
+    命运点数: 260,
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
-    事件: { 任务情报板: { 区域: '艾瑟嘉德', 区域键: '艾瑟嘉德', 任务列表: [] } },
+    事件: { 任务情报板: { 区域: '艾瑟嘉德', 区域键: '艾瑟嘉德', 列表: [] } },
   };
   envCustE2E.hostWin.SillyTavern = {
     getContext: () => ({
@@ -5948,7 +5966,89 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await new Promise((r) => setTimeout(r, 30));
   assert.ok(envCustE2E.lsMap.get('quest_helper_gen_prefs_v1'), '保存风格偏好后应写入全局浏览器默认缓存');
 
-  // 模拟浏览器 F5 刷新：仅共用同一份 lsMap 重新创建宿主环境运行脚本，验证全局默认偏好与自定义命名方案均完整留存
+  // 6i) 定制页「行动立场」三档切换（严禁跨会话写入 localStorage）+ 便捷重扫顺手保存未应用关注方向草稿防呆
+  assert.ok(custDoc.querySelector('.qh-stance-switch'), '定制页左栏应渲染三档「行动立场」切换器');
+  const underStanceBtn = custDoc.querySelectorAll('.qh-stance-btn').find((b) => b.classList.contains('is-underworld'));
+  assert.ok(underStanceBtn, '应渲染「地下与反派」立场按钮');
+  const lsBeforeStance = Array.from(envCustE2E.lsMap.entries()).sort();
+  underStanceBtn.click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(e2eStat.事件.任务情报板.行动立场, 'underworld', '点击「地下与反派」应写入当前存档 stat_data');
+  assert.deepEqual(
+    Array.from(envCustE2E.lsMap.entries()).sort(),
+    lsBeforeStance,
+    '切换行动立场不得改动任何 localStorage 键值',
+  );
+  const custFocusInp = custDoc.querySelector('.qh-focus-input');
+  const custRescanBtn0 = custDoc.querySelector('.qh-cust-rescan-btn');
+  assert.ok(custFocusInp && custRescanBtn0);
+  assert.match(nodeText(custRescanBtn0), /立即重扫 · 100 FP/);
+  // IME 组字态下点击便捷重扫或应用方向必须被拦截，不得写入未上屏拼音
+  custFocusInp.dispatchEvent({ type: 'compositionstart' });
+  custFocusInp.value = 'wanglingfashi';
+  custFocusInp.dispatchEvent({ type: 'input' });
+  custRescanBtn0.click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(e2eStat.命运点数, 260, 'IME 组字态点击便捷重扫不得扣 FP');
+  assert.equal(e2eStat.事件.任务情报板.待重扫, undefined, 'IME 组字态点击便捷重扫不得写入待重扫');
+  assert.equal(e2eStat.事件.任务情报板.关注方向, undefined, 'IME 组字态点击便捷重扫不得写入未上屏拼音');
+  custFocusInp.value = '亡灵法师黑市盗掘';
+  custFocusInp.dispatchEvent({ type: 'compositionend' });
+  assert.match(nodeText(custRescanBtn0), /保存方向并重扫 · 100 FP/, '输入方向草稿后便捷重扫按钮文案应实时切换');
+  custDoc.querySelectorAll('.qh-focus-mode')[1].click(); // 切换为「仅本次重扫」
+  const custRescanBtnReady = custDoc.querySelector('.qh-cust-rescan-btn');
+  assert.match(nodeText(custRescanBtnReady), /保存方向并重扫 · 100 FP/);
+  // 故意不点「应用方向」，直接点便捷重扫 -> 一次原子提交同时保存关注方向草稿与待重扫
+  custRescanBtnReady.click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(e2eStat.命运点数, 160, '便捷重扫应正常扣除 100 FP');
+  assert.ok(e2eStat.事件.任务情报板.待重扫, '便捷重扫应成功写入待重扫');
+  assert.deepEqual(JSON.parse(JSON.stringify(e2eStat.事件.任务情报板.关注方向)), {
+    文本: '亡灵法师黑市盗掘',
+    模式: 'once',
+    消息数: '1',
+  }, '直接点击便捷重扫必须顺手保存未应用的关注方向草稿与模式');
+  assert.equal(e2eStat.事件.任务情报板.行动立场, 'underworld', '便捷重扫后当前存档行动立场不得丢失');
+  const custToastEl = custDoc.querySelector('.qh-toast');
+  if (custToastEl) {
+    assert.match(nodeText(custToastEl), /已同步保存关注方向/, '直接点便捷重扫顺手保存草稿时 toast 应明确反馈已同步保存关注方向');
+  }
+  const custCancelRescanBtn = custDoc.querySelector('.qh-cust-rescan-btn');
+  assert.match(nodeText(custCancelRescanBtn), /取消预约重扫/);
+  custCancelRescanBtn.click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(e2eStat.命运点数, 260, '定制页取消预约重扫应原路退还 100 FP');
+  assert.equal(e2eStat.事件.任务情报板.待重扫, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(e2eStat.事件.任务情报板.关注方向)), {
+    文本: '亡灵法师黑市盗掘',
+    模式: 'once',
+    消息数: '1',
+  }, '取消预约重扫只退还 FP 与撤回待重扫，不撤回已顺手保存的关注方向');
+
+  // 同一存档刷新后「行动立场: underworld」必须完好留存
+  const envSameChatRefresh = makeRuntimeEnv({
+    realPanel: true,
+    storageInit: Array.from(envCustE2E.lsMap.entries()),
+    fetchHandler: async () => ({ ok: false, status: 503, text: async () => '' }),
+  });
+  envSameChatRefresh.hostWin.SillyTavern = {
+    getContext: () => ({
+      chatId: 'cust-e2e-chat',
+      chat: [{ variables: [{ stat_data: JSON.parse(JSON.stringify(e2eStat)) }] }],
+    }),
+  };
+  vm.runInNewContext(builtDistCode, envSameChatRefresh.ctx);
+  await envSameChatRefresh.hostWin.QuestHelperApp.open({ tab: 'board' });
+  await new Promise((r) => setTimeout(r, 30));
+  const sameRefDoc = envSameChatRefresh.createdNodes.get('quest-helper-studio').contentWindow.document;
+  sameRefDoc.querySelector('.qh-focus-toggle').click();
+  assert.equal(
+    sameRefDoc.querySelectorAll('.qh-stance-btn').find((b) => b.classList.contains('is-underworld'))?.classList.contains('is-active'),
+    true,
+    '同一存档刷新打开时应完整保留其已设置的「地下与反派」行动立场',
+  );
+
+  // 模拟浏览器 F5 刷新：仅共用同一份 lsMap 重新创建宿主环境运行脚本，验证全局默认偏好与自定义命名方案均完整留存，但「行动立场」绝不跨存档继承
   const refreshedLsMap = new Map(envCustE2E.lsMap);
   const envRefreshed = makeRuntimeEnv({
     realPanel: true,
@@ -5979,6 +6079,16 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   assert.match(refPresetListText, /探索刷图流/, '刷新浏览器后自定义命名方案2须保留');
   const activeMyBtn = refDoc.querySelectorAll('.qh-cust-my-preset-btn').find((b) => b.classList.contains('is-active'));
   assert.equal(nodeText(activeMyBtn), '探索刷图流', '新聊天刷新打开应继承上次保存的浏览器全局默认偏好并亮起对应命名方案');
+  const refStanceBtns = refDoc.querySelectorAll('.qh-stance-btn');
+  assert.equal(
+    refStanceBtns.find((b) => b.classList.contains('is-auto'))?.classList.contains('is-active'),
+    true,
+    '新存档刷新打开时行动立场必须保持默认「随人设自动」，绝不被上一个反派存档跨会话污染',
+  );
+  assert.equal(
+    refStanceBtns.find((b) => b.classList.contains('is-underworld'))?.classList.contains('is-active'),
+    false,
+  );
   // 改名 + 两步删除验证
   refDoc.querySelector('.qh-cust-my-preset-rename').click();
   refDoc.querySelector('.qh-cust-name-input').value = '探索刷图改名版';
@@ -6258,7 +6368,7 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assertCleanOutput(genOut, 'gen-focus-skeleton');
   assert.equal((genOut.match(/\*\*[^*]+\*\*/g) || []).length, 1);
   assert.match(genOut, /关注方向（经营魔药铺）:/);
-  assert.match(genOut, /支线任务安排 1~2 条贴合该方向，至少保留 1 条常规本地委托/);
+  assert.match(genOut, /作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的剧情任务、本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）/);
   assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
   assert.match(genOut, /已有控制键「关注方向」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(genOut, /已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
@@ -7189,7 +7299,7 @@ test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束'
   assert.match(initUpdateOut, /在生成任务列表前，先按当前世界书设定与近期剧情为当前区域默认写入 3 条常驻词条/);
   assert.match(initUpdateOut, /不复述待生成任务摘要/);
   assert.match(initUpdateOut, /"余波": \{ "雾晶港": \[ "\[绿\/黄\/红\]【短标签】\.\.\." \] \}, "列表": \[ \.\.\. \]/);
-  assert.match(initUpdateOut, /本轮先写出本区 `余波` 词条，再从其中 `\[黄\]\/\[红\]` 词条展开任务），再按当地风土与局势原创；新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
+  assert.match(initUpdateOut, /本轮先写出本区 `余波` 词条，再从中展开任务），再按当地风土与局势原创；新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
   assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 1 条剧情任务 \+ 1~2 条本地主线 \+ 2~3 条支线任务/);
 
   // 2) _allowAftershockSlot === true（冷却归零、无活跃引信、无在板余震）时：双向封堵非兼容骨架与鉴伪/善后/保护词条，且支持 5 个正面宿主
@@ -10070,7 +10180,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
     事件: {},
   }, { source: updateSrc });
   assertCleanOutput(initOut, 'channel-init-update');
-  assert.match(initOut, /单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、查证、探索或突发目击选周旋、调查、探索、危机或异象/);
+  assert.match(initOut, /单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、黑市悬赏、查证、探索或无雇主的主动机会与突发目击按形态选悬赏、周旋、调查、探索、危机或异象/);
   assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
   const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位|均无/;
   assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
@@ -10277,7 +10387,7 @@ test('旅途见闻同区同代不重复分类、事件链防照抄剧透与 qa_e
   assert.match(initOut, /外部事件隔离: 上下文中通过 `<event>` 或其他世界书事件条目注入/);
   assert.match(initOut, /禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）/);
   assert.match(initOut, /未达上方 `世界` 词条门槛的远方事件、传闻、前兆或局部战事，由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或当前驻地区域词条，也不得转为板上任务；即使达标写入 `世界` 词条，也不从 `世界` 词条或远方事件衍生远程任务/);
-  assert.match(initOut, /关注方向（商队护卫）: 按「当前驻地现有 \[黄\]\/\[红\] 词条矛盾 > 关注方向 > 常规原创」的优先级适度侧重/);
+  assert.match(initOut, /关注方向（商队护卫）: 作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条/);
   assert.doesNotMatch(initOut, /已激活事件链 >|至多承接 1 条/);
   const initPlotOut = renderEjs(initFocusStat, { source: plotSrc });
   assert.doesNotMatch(initPlotOut, /外部事件隔离:|关注方向（/, 'plot 剧情引导条不应泄漏变量更新侧的生成隔离细则');
@@ -14851,7 +14961,7 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   assert.doesNotMatch(idlePlot, /层级护栏:/);
   assert.doesNotMatch(idleUpd, /都属于后台推演指令/);
   assert.doesNotMatch(idleUpd, /列表形态：数组|已兑现键：0|已失效键：0/);
-  assert.match(idleUpd, /绿利好\/黄隐患\/红危机；限时在色阶后附 `\[至YYYY年-M月-D日\]`/);
+  assert.match(idleUpd, /绿安定\/黄隐患或暗面渗透\/红危机动荡；限时在色阶后附 `\[至YYYY年-M月-D日\]`/);
   assert.match(idleUpd, /常驻最多 3 条、超出替换最旧项/);
   assert.match(idleUpd, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
   assert.doesNotMatch(idleUpd, /传闻、前兆、倒计时预告、征召令/);
@@ -15078,4 +15188,1175 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   const refill1LocalUpd = renderEjs(refill1LocalStat, { source: updSrc });
   assert.match(refill1LocalUpd, /补足空缺/);
   assert.match(refill1LocalUpd, /稀缺伏笔槽/, 'refill 仅 1 条本地主线时应照常开放稀缺伏笔槽');
+});
+
+test('事件链前端隐藏与红点气泡过滤：稳定键优先级、chatId隔离、仅统计活跃隐藏项、笔记未读与气泡同步过滤与一键恢复', () => {
+  const store = new Map();
+  const readStorage = (k) => store.get(k) ?? null;
+  const writeStorage = (k, v) => {
+    if (!v) store.delete(k);
+    else store.set(k, String(v));
+  };
+
+  assert.equal(hiddenChainsStorageKey('chat-a'), `${HIDDEN_CHAINS_KEY}:chat-a`);
+  assert.equal(hiddenChainsStorageKey(''), HIDDEN_CHAINS_KEY);
+  assert.deepEqual(
+    parseHiddenChains(JSON.stringify(['event-hook:lunar', '__proto__', 'constructor', '  ', 'event-hook:lunar', 'title:血姬'])),
+    ['event-hook:lunar', 'title:血姬'],
+    '应剔除原型污染键、空键与重复键',
+  );
+
+  // 稳定键优先级：event-hook:<hid> > 显式 id > 归一化标题
+  assert.equal(
+    eventChainHideKey({ id: 'event-hook:lunar_choice', hasExplicitId: true, title: '裂月的选择', isEventChain: true }),
+    'event-hook:lunar_choice',
+  );
+  assert.equal(
+    eventChainHideKey({ id: 'chain_09', hasExplicitId: true, title: '【事件链】锈钟', isEventChain: true }),
+    'id:chain_09',
+  );
+  assert.equal(
+    eventChainHideKey({ id: 'event-chain:血姬', hasExplicitId: false, displayTitle: '血姬', title: '血姬', isEventChain: true }),
+    'title:血姬',
+  );
+  assert.deepEqual(
+    eventChainMatchKeys({ id: 'event-hook:lunar_choice', hasExplicitId: true, displayTitle: '裂月的选择', isEventChain: true }),
+    ['event-hook:lunar_choice'],
+    '有稳定 Hook ID 的事件链必须仅按稳定主键匹配，避免被无 ID 同名键误藏',
+  );
+  // 坏 JSON 容错
+  store.set(hiddenChainsStorageKey('chat-corrupt'), '{bad json');
+  assert.deepEqual(readHiddenChains(readStorage, 'chat-corrupt'), []);
+
+  // 无 ID 同名键 title:裂月的选择 不得误藏拥有稳定 Hook ID 的独立事件链
+  assert.equal(
+    isEventChainHidden(
+      { id: 'event-hook:lunar_choice', hasExplicitId: true, displayTitle: '裂月的选择', title: '裂月的选择', isEventChain: true },
+      ['title:裂月的选择'],
+    ),
+    false,
+    '无 ID 事件链的 title 键绝不能误藏独立稳定 ID 的同名事件链',
+  );
+
+  const stat = {
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      港口查账: { 状态: '进行中', 进展: '已核对南货栈账册。' },
+    },
+    事件: {
+      开启: true,
+      结束: false,
+      标题: '血姬之夜',
+      阶段: '序幕 · 红月升起',
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        更新日: '复兴纪元488年-4月-14日',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '港口查账', 方式: '调查', 摘要: '核对商栈旧账。', 预期收益: ['银币 ×100', '药膏 ×2', '徽章 ×1'] },
+        ],
+        笔记: {
+          lunar_choice: {
+            c1: { 来源: '线人', 标签: '月影密信', 状态: '备忘', 内容: '千里之外的旧信提到裂月祭坛。' },
+          },
+          q1: {
+            c1: { 来源: '账房', 标签: '缺页', 状态: '备忘', 内容: '三月份的运费少了两页。' },
+          },
+        },
+      },
+    },
+  };
+  const eventHooks = {
+    lunar_choice: {
+      active: true,
+      title: '裂月的选择',
+      stage: '千里传闻',
+      summary: '远方传来的事件链。',
+      rewards: ['星纹信物 ×1'],
+      notes: { enabled: true },
+    },
+    finished_arc: {
+      active: false,
+      title: '已结束旧事件',
+      stage: '完结',
+    },
+  };
+
+  // 未隐藏前：2 条事件链 + 1 条普通任务，共 3 条进行中
+  const qbBefore = questBoardState(stat, { eventHooks });
+  assert.equal(qbBefore.counts.total, 3);
+  assert.equal(qbBefore.counts.accepted, 3);
+  assert.equal(qbBefore.hiddenEventChains.length, 0);
+  const lunarItem = qbBefore.items.find((x) => x.id === 'event-hook:lunar_choice');
+  const normalItem = qbBefore.items.find((x) => x.id === 'q1');
+  assert.ok(lunarItem && lunarItem.isEventChain && lunarItem.noteCount === 1);
+  assert.ok(normalItem && !normalItem.isEventChain);
+
+  // 禁止把普通任务写入隐藏事件链
+  const denyNormal = hideEventChain(readStorage, writeStorage, 'chat-a', normalItem);
+  assert.equal(denyNormal.changed, false);
+  assert.equal(isEventChainHidden(normalItem, ['id:q1', 'title:港口查账']), false);
+
+  // 隐藏 lunar_choice，并人为混入一条已结束事件链的旧隐藏键（验证 N 只统计当前仍活跃项）
+  const hideRes = hideEventChain(readStorage, writeStorage, 'chat-a', lunarItem);
+  assert.equal(hideRes.changed, true);
+  assert.equal(hideRes.hideKey, 'event-hook:lunar_choice');
+  writeHiddenChains(writeStorage, 'chat-a', [...readHiddenChains(readStorage, 'chat-a'), 'event-hook:finished_arc']);
+
+  // chat-b 完全隔离，不受 chat-a 影响
+  assert.deepEqual(readHiddenChains(readStorage, 'chat-b'), []);
+
+  const hiddenKeysA = readHiddenChains(readStorage, 'chat-a');
+  const qbAfter = questBoardState(stat, { eventHooks, hiddenChains: hiddenKeysA });
+  assert.equal(qbAfter.counts.total, 2, '隐藏 1 条事件链后主列表计数应从 3 降为 2');
+  assert.equal(qbAfter.counts.accepted, 2, '进行中计数应排除已隐藏事件链');
+  assert.equal(qbAfter.counts.notesTotal, 1, '笔记总数应排除已隐藏事件链的笔记');
+  assert.equal(qbAfter.counts.hiddenEventChains, 1, '已隐藏事件链计数只应统计当前仍活跃的 1 条，忽略已结束的 finished_arc');
+  assert.equal(qbAfter.hiddenEventChains.length, 1);
+  assert.equal(qbAfter.hiddenEventChains[0].id, 'event-hook:lunar_choice');
+  assert.equal(qbAfter.items.some((x) => x.id === 'event-hook:lunar_choice'), false);
+  assert.doesNotMatch(qbAfter.progressSignature, /event-hook:lunar_choice|千里传闻/, 'progressSignature 应排除已隐藏事件链以免误亮红点');
+
+  // 关联笔记未读（含预置已读 seenMap 递减验证）与外部气泡差分同步过滤已隐藏事件链
+  const seenEmpty = {};
+  assert.equal(countAllUnreadNotes(seenEmpty, qbBefore.items), 2);
+  assert.equal(countAllUnreadNotes(seenEmpty, qbAfter.items), 1, '魔法棒笔记未读统计应排除已隐藏事件链');
+  const seenQ1 = { q1: { c1: `${normalItem.notes[0].tag}|${normalItem.notes[0].status}|${normalItem.notes[0].content.length}` } };
+  assert.equal(countAllUnreadNotes(seenQ1, qbBefore.items), 1, '预置 q1 已读后隐藏前应仅剩事件链 1 条未读');
+  assert.equal(countAllUnreadNotes(seenQ1, qbAfter.items), 0, '隐藏事件链后已读过滤叠加应精准归零');
+  const snap1 = buildNotesSnapshot(qbAfter.items);
+  stat.事件.任务情报板.笔记.lunar_choice.c2 = { 来源: '密探', 标签: '新异动', 状态: '备忘', 内容: '隐藏事件链新增线索。' };
+  const qbAfterNewNote = questBoardState(stat, { eventHooks, hiddenChains: hiddenKeysA });
+  const snap2 = buildNotesSnapshot(qbAfterNewNote.items);
+  const diffHidden = diffNotesSnapshots(snap1, snap2);
+  assert.equal(diffHidden.hasChange, false, '隐藏事件链新增笔记时外部气泡差分必须为 false');
+
+  // 原版主线事件链（stat.事件.开启 / event-chain:血姬之夜）隐藏、恢复及事件变量零改动
+  const mainChainItem = qbBefore.items.find((x) => x.id === 'event-chain:血姬之夜');
+  assert.ok(mainChainItem && mainChainItem.isEventChain);
+  const hideMainRes = hideEventChain(readStorage, writeStorage, 'chat-a', mainChainItem);
+  assert.equal(hideMainRes.changed, true);
+  assert.equal(hideMainRes.hideKey, 'title:血姬之夜');
+  const qbHideBoth = questBoardState(stat, { eventHooks, hiddenChains: readHiddenChains(readStorage, 'chat-a') });
+  assert.equal(qbHideBoth.counts.total, 1, '同时隐藏两条事件链后应仅剩 1 条普通任务');
+  assert.equal(qbHideBoth.hiddenEventChains.length, 2);
+  assert.equal(stat.事件.开启, true, '隐藏原版主线事件链绝不改动 stat.事件.开启');
+  assert.equal(stat.事件.结束, false, '隐藏原版主线事件链绝不改动 stat.事件.结束');
+  unhideEventChain(readStorage, writeStorage, 'chat-a', mainChainItem);
+  assert.equal(questBoardState(stat, { eventHooks, hiddenChains: readHiddenChains(readStorage, 'chat-a') }).hiddenEventChains.length, 1);
+
+  // qa_event_hooks 与 /任务列表 或 stat.事件 同标题合并时，eventHookId 必须稳定保持 event-hook:<hid> 主键不漂移
+  const mergedStat = structuredClone(stat);
+  mergedStat.任务列表['裂月的选择'] = { 状态: '进行中', 进展: '已写入原版列表。' };
+  const qbMergedHidden = questBoardState(mergedStat, { eventHooks, hiddenChains: ['event-hook:lunar_choice'] });
+  assert.equal(qbMergedHidden.items.some((x) => x.title === '裂月的选择'), false, '同标题 hook 合并 formal 条目后已隐藏事件链不得复活');
+  assert.equal(qbMergedHidden.hiddenEventChains.length, 1);
+  assert.equal(qbMergedHidden.hiddenEventChains[0].eventHookId, 'lunar_choice');
+  assert.equal(eventChainHideKey(qbMergedHidden.hiddenEventChains[0]), 'event-hook:lunar_choice');
+
+  // 原事件链变量与 eventHooks 零修改
+  assert.equal(stat.事件.开启, true);
+  assert.equal(eventHooks.lunar_choice.active, true);
+
+  // 单条恢复显示
+  const unhideRes = unhideEventChain(readStorage, writeStorage, 'chat-a', lunarItem);
+  assert.equal(unhideRes.changed, true);
+  const qbRestored = questBoardState(stat, { eventHooks, hiddenChains: readHiddenChains(readStorage, 'chat-a') });
+  assert.equal(qbRestored.counts.total, 3);
+  assert.equal(qbRestored.hiddenEventChains.length, 0);
+  assert.equal(qbRestored.items.some((x) => x.id === 'event-hook:lunar_choice'), true);
+
+  // 全部清空恢复
+  hideEventChain(readStorage, writeStorage, 'chat-a', lunarItem);
+  assert.equal(clearHiddenChains(writeStorage, 'chat-a'), true);
+  assert.deepEqual(readHiddenChains(readStorage, 'chat-a'), []);
+});
+
+test('普通进行中委托放弃（abandonQuest）：真实前缀键删除并保留空对象、数组/对象列表与控制键清壳、防回执误抓及严格排除事件链与羁绊线', () => {
+  // 1) 数组型列表 + /任务列表 带前缀差异键名 + 成为空对象时必须保留 stat.任务列表 = {}
+  const prevStat = {
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      '【主线】港口查账': { 状态: '进行中', 进展: '已入港核查。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        更新日: '复兴纪元488年-4月-14日',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '港口查账', 方式: '调查', 摘要: '核对旧账。', 预期收益: ['账簿 ×1', '200Z', '印信 ×1'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '清点缆绳', 方式: '委托', 摘要: '清点码头仓库。', 预期收益: ['100Z', '干粮 ×2'] },
+        ],
+        意向: ['q1'],
+        已兑现: { q1: [2] },
+        已失效: { q1: [3] },
+        竞速暂存: { q1: { 待失效: [1] } },
+        笔记: { q1: { c1: { 标签: '账目', 状态: '备忘', 内容: '少了三页。' } } },
+        曾接取: ['港口查账'],
+      },
+    },
+  };
+
+  // 故意不传 formalTaskName，验证 abandonQuest 内部按真实前缀键名删除且绝不就地修改 prevStat
+  const prevStatSnapshot = structuredClone(prevStat);
+  const res1 = abandonQuest(prevStat, 'q1', '港口查账');
+  assert.deepEqual(prevStat, prevStatSnapshot, 'abandonQuest 严禁就地修改入参 prevStat');
+  assert.ok(res1.stat && !res1.error, res1.error);
+  assert.match(res1.done, /已放弃委托「港口查账」/);
+  assert.ok(Object.prototype.hasOwnProperty.call(res1.stat, '任务列表'), '任务列表清空后不得删除顶级节点 stat.任务列表');
+  assert.deepEqual(res1.stat['任务列表'], {}, '带前缀真实键【主线】港口查账必须被精准删除且保留 {} 空对象');
+  assert.equal(res1.stat.事件.任务情报板.列表.length, 1);
+  assert.equal(res1.stat.事件.任务情报板.列表[0].id, 'q2');
+  assert.equal(res1.stat.事件.任务情报板['意向'], undefined, '空壳意向应被清理');
+  assert.equal(res1.stat.事件.任务情报板['已兑现'], undefined, '空壳已兑现应被清理');
+  assert.equal(res1.stat.事件.任务情报板['已失效'], undefined, '空壳已失效应被清理');
+  assert.equal(res1.stat.事件.任务情报板['竞速暂存'], undefined, '空壳竞速暂存应被清理');
+  assert.equal(res1.stat.事件.任务情报板['笔记'], undefined, '空壳笔记应被清理');
+  assert.equal(res1.stat.事件.任务情报板['曾接取'], undefined, '空壳曾接取应被清理');
+  assert.ok(res1.stat.事件.任务情报板['忽略'].includes('港口查账'), '应记入忽略防止刷新重出与回执误抓');
+
+  // 验证不会以「剧情同步」复活，也不会被后台维护误捕成待阅结案回执
+  const qbAfter1 = questBoardState(res1.stat);
+  assert.equal(qbAfter1.items.some((x) => x.title.includes('港口查账')), false, '放弃后绝不得以剧情同步复活');
+  assert.equal(hasAiRemovedClosedEntries(res1.stat, { prevStat }), false, '玩家主动放弃后不得触发后台补捕回执');
+
+  // 2) 对象型列表 + 带前后空格正式键 + 仅存在于原版 /任务列表 的「剧情同步」普通任务
+  const objStat = {
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      ' 夜探盐仓 ': { 状态: '进行中', 进展: '刚到盐仓外。' },
+      护送药商: { 状态: '进行中', 详情: '普通支线护送', 奖励: '150Z' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: {
+          k_salt: { 类别: '本地主线', 等级: 'C', 标题: '夜探盐仓', 方式: '调查', 摘要: '排查盐仓。', 预期收益: ['100Z', '盐晶 ×2', '钥匙 ×1'] },
+          k_keep: { 类别: '支线任务', 等级: 'D', 标题: '修补渔网', 方式: '委托', 摘要: '帮老渔夫补网。', 预期收益: ['80Z', '干鱼 ×2'] },
+        },
+        笔记: {
+          k_salt: { c1: { 标签: '脚印', 状态: '备忘', 内容: '西墙外有湿脚印。' } },
+          k_keep: { c1: { 标签: '麻绳', 状态: '备忘', 内容: '需三卷细麻绳。' } },
+        },
+      },
+    },
+  };
+  const resObj = abandonQuest(objStat, 'k_salt', '夜探盐仓');
+  assert.ok(resObj.stat && !resObj.error, resObj.error);
+  assert.equal(Object.keys(resObj.stat.任务列表).some((k) => k.includes('夜探盐仓')), false, '带首尾空格的真实键也应被准确删除');
+  assert.ok(resObj.stat.任务列表['护送药商'], '其他进行中任务必须保持完好');
+  assert.equal(resObj.stat.事件.任务情报板.列表.k_salt, undefined);
+  assert.ok(resObj.stat.事件.任务情报板.列表.k_keep, '对象型列表中其余项必须保留');
+  assert.equal(resObj.stat.事件.任务情报板.笔记.k_salt, undefined);
+  assert.ok(resObj.stat.事件.任务情报板.笔记.k_keep, '其他任务的笔记必须保留');
+
+  // 放弃仅在原版 /任务列表 的剧情同步普通任务（formal:护送药商）
+  const resFormal = abandonQuest(resObj.stat, 'formal:护送药商', '护送药商', { formalTaskName: '护送药商' });
+  assert.ok(resFormal.stat && !resFormal.error, resFormal.error);
+  assert.deepEqual(resFormal.stat.任务列表, {}, '删空后仍应保留 {} 空对象');
+  assert.equal(hasAiRemovedClosedEntries(resFormal.stat, { prevStat: resObj.stat }), false, '放弃剧情同步普通任务后不得误补回执');
+
+  // 2b) 高度相似标题不连带误删 + 已结案项不误删 + q1/q2 混合控制键仅删 q1 保留 q2 + 无显式 ID 数组项仅传位置号拒绝误删
+  const siblingStat = {
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      调查废弃矿洞: { 状态: '进行中', 进展: '已到矿口。' },
+      调查废弃矿洞深处: { 状态: '进行中', 进展: '另一条矿脉任务。' },
+      调查废弃矿洞群: { 状态: '进行中', 进展: '矿区总览。' },
+      '【旧档】调查废弃矿洞': { 状态: '已完成', 进展: '早先已结案。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '调查废弃矿洞', 方式: '调查', 摘要: '排查废矿。', 预期收益: ['矿石 ×2', '150Z', '地图 ×1'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '调查废弃矿洞深处', 方式: '探索', 摘要: '深入矿脉。', 预期收益: ['晶核 ×1', '200Z', '手套 ×1'] },
+          { 类别: '支线任务', 等级: 'D', 标题: '运送火把', 方式: '委托', 摘要: '送一捆火把。', 预期收益: ['60Z', '火油 ×1'] },
+        ],
+        意向: ['q1', 'q2'],
+        已兑现: { q1: [2], q2: [2] },
+        已失效: { q1: [3], q2: [3] },
+        竞速暂存: { q1: { 待失效: [1] }, q2: { 待失效: [1] } },
+        笔记: {
+          q1: { c1: { 标签: '矿口', 状态: '备忘', 内容: '塌方痕迹。' } },
+          q2: { c1: { 标签: '深层', 状态: '备忘', 内容: '蓝光晶脉。' } },
+        },
+        曾接取: ['调查废弃矿洞', '调查废弃矿洞深处'],
+      },
+    },
+  };
+  const resSib = abandonQuest(siblingStat, 'q1', '调查废弃矿洞');
+  assert.ok(resSib.stat && !resSib.error, resSib.error);
+  assert.equal(resSib.stat.任务列表['调查废弃矿洞'], undefined, '目标任务必须被删除');
+  assert.ok(resSib.stat.任务列表['调查废弃矿洞深处'], '高度相似标题兄弟任务绝不可被模糊匹配连带误删');
+  assert.ok(resSib.stat.任务列表['调查废弃矿洞群'], '近形兄弟任务绝不可被连带误删');
+  assert.ok(resSib.stat.任务列表['【旧档】调查废弃矿洞'], '已结案同名记录绝不可被误删');
+  assert.deepEqual(resSib.stat.事件.任务情报板['意向'], ['q2'], '混合意向应仅删 q1 并保留 q2');
+  assert.deepEqual(resSib.stat.事件.任务情报板['已兑现'], { q2: [2] }, '混合已兑现应仅删 q1 并保留 q2');
+  assert.deepEqual(resSib.stat.事件.任务情报板['已失效'], { q2: [3] }, '混合已失效应仅删 q1 并保留 q2');
+  assert.deepEqual(resSib.stat.事件.任务情报板['竞速暂存'], { q2: { 待失效: [1] } }, '混合竞速暂存应仅删 q1 并保留 q2');
+  assert.ok(resSib.stat.事件.任务情报板['笔记'].q2 && !resSib.stat.事件.任务情报板['笔记'].q1, '混合笔记应仅删 q1 并保留 q2');
+  assert.deepEqual(resSib.stat.事件.任务情报板['曾接取'], ['调查废弃矿洞深处'], '混合曾接取应仅删 q1 并保留 q2');
+
+  // 无显式 ID 的数组项仅传真实所在位置号（siblingStat 下标 2 即 q3；posOnlyRes.stat 下标 0 即 q1）且无标题时必须拒绝误删
+  const posNoIdOn3 = abandonQuest(siblingStat, 'q3', '');
+  assert.ok(posNoIdOn3.error && !posNoIdOn3.stat, '无显式 ID 的第 3 项仅传位置号 q3 且无标题时必须拒绝删除');
+  const posOnlyRes = abandonQuest(resSib.stat, 'q2', '');
+  assert.ok(posOnlyRes.stat && posOnlyRes.stat.事件.任务情报板.列表.length === 1 && posOnlyRes.stat.事件.任务情报板.列表[0].标题 === '运送火把', '按显式 id q2 应仅删 q2 而保留无显式 ID 的运送火把');
+  const posNoIdOn1 = abandonQuest(posOnlyRes.stat, 'q1', '');
+  assert.ok(posNoIdOn1.error && !posNoIdOn1.stat, '仅剩 1 条无显式 ID 的数组项时仅传位置号 q1 且无标题必须拒绝删除');
+
+  // 3) 严格排除所有形态事件链与进行中角色羁绊线（并断言原状态零改动）
+  const guardedStat = {
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      血姬之夜: { 状态: '进行中' },
+      裂月的选择: { 状态: '进行中' },
+      钟楼暗语: { 状态: '进行中' },
+      晨光誓言: { 状态: '进行中' },
+    },
+    事件: {
+      开启: true,
+      结束: false,
+      标题: '血姬之夜',
+      阶段: '序幕',
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'A', 标题: '钟楼暗语', 来源: '事件链', 真相: '【事件链】原事件真相', 摘要: '钟声异响。', 预期收益: [] },
+        ],
+        羁绊: {
+          进行中: { 角色: '艾拉', 档位: 100, 类型: '终章', 标题: '晨光誓言', 阶段: '开端' },
+        },
+      },
+    },
+  };
+  const guardedHooks = {
+    lunar_choice: { active: true, title: '裂月的选择', stage: '千里传闻' },
+  };
+  const guardedSnapshot = structuredClone(guardedStat);
+  for (const [label, res] of [
+    ['event-chain id', abandonQuest(guardedStat, 'event-chain:血姬之夜', '血姬之夜', { eventHooks: guardedHooks })],
+    ['event-hook id', abandonQuest(guardedStat, 'event-hook:lunar_choice', '裂月的选择', { eventHooks: guardedHooks })],
+    ['main event title', abandonQuest(guardedStat, 'formal:血姬之夜', '血姬之夜', { formalTaskName: '血姬之夜', eventHooks: guardedHooks })],
+    ['active hook title', abandonQuest(guardedStat, 'formal:裂月的选择', '裂月的选择', { formalTaskName: '裂月的选择', eventHooks: guardedHooks })],
+    ['board event chain', abandonQuest(guardedStat, 'ec1', '钟楼暗语', { eventHooks: guardedHooks })],
+    ['active bond quest', abandonQuest(guardedStat, 'formal:晨光誓言', '晨光誓言', { formalTaskName: '晨光誓言', eventHooks: guardedHooks })],
+  ]) {
+    assert.ok(res.error && !res.stat, `${label} 必须被 abandonQuest 严格拦截拒绝`);
+  }
+  assert.deepEqual(guardedStat, guardedSnapshot, '拦截拒绝后 guardedStat 必须保持零改动');
+});
+
+test('事件链隐藏与普通委托放弃真实 DOM 交互：PC双页选态落位、二次确认不串位、事件链绝不渲染放弃按钮、折叠拉回与外部悬浮导航同步过滤', async () => {
+  const builtDistCode = fs.readFileSync(path.join(__dirname, 'dist', 'quest-assistant.js'), 'utf8');
+  const storage = new Map();
+  let latestStat = {
+    主角: { 等级: 5 },
+    命运点数: 200,
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {
+      '【主线】港口查账': { 状态: '进行中', 进展: '已核查货栈。' },
+      巡逻护送: { 状态: '进行中', 详情: '日常巡逻', 奖励: '120Z' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        更新日: '复兴纪元488年-4月-14日',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '港口查账', 方式: '调查', 摘要: '核对旧账。', 预期收益: ['账簿 ×1', '200Z', '印信 ×1'] },
+        ],
+        笔记: {
+          lunar_choice: {
+            c1: { 来源: '线人', 标签: '月影密信', 状态: '备忘', 内容: '裂月祭坛线索。' },
+          },
+          q1: {
+            c1: { 来源: '账房', 标签: '缺页', 状态: '备忘', 内容: '运费账少了两页。' },
+          },
+        },
+        曾接取: ['港口查账'],
+      },
+    },
+  };
+  const liveEventHooks = {
+    lunar_choice: {
+      active: true,
+      title: '裂月的选择',
+      stage: '千里传闻',
+      summary: '独立事件链测试。',
+      rewards: ['星纹信物 ×1'],
+      notes: { enabled: true },
+    },
+  };
+
+  const createIframePanelDom = () => {
+    const matchSel = (node, sel) => {
+      if (!node || typeof node !== 'object' || node.nodeType === 3 || !node._classes) return false;
+      const s = sel.trim();
+      if (s.startsWith('#')) return node.id === s.slice(1);
+      if (s.startsWith('.')) return node._classes.has(s.slice(1));
+      return node.tagName === s.toUpperCase();
+    };
+    const collectAll = (rootNode, sel, out = []) => {
+      for (const c of rootNode.children || []) {
+        if (matchSel(c, sel)) out.push(c);
+        collectAll(c, sel, out);
+      }
+      return out;
+    };
+    const mk = (tag) => {
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        _id: '',
+        _classes: new Set(),
+        _attrs: new Map(),
+        _listeners: new Map(),
+        children: [],
+        parentElement: null,
+        ownerDocument: null,
+        hidden: false,
+        disabled: false,
+        value: '',
+        textContent: '',
+        dataset: {},
+        style: {},
+        scrollTop: 0,
+        offsetWidth: 100,
+        get id() { return this._id; },
+        set id(v) { this._id = String(v || ''); },
+        get className() { return Array.from(this._classes).join(' '); },
+        set className(v) { this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+        get isConnected() {
+          let cur = this;
+          while (cur) {
+            if (cur === doc.documentElement) return true;
+            cur = cur.parentElement;
+          }
+          return false;
+        },
+        set innerHTML(v) {
+          if (!v) this.children = [];
+          this._rawHtml = String(v || '');
+        },
+        get innerHTML() { return this._rawHtml || ''; },
+        classList: null,
+        focus() { doc.activeElement = this; },
+        dispatchEvent(ev) {
+          const event = ev && typeof ev === 'object' ? ev : { type: String(ev || '') };
+          if (!event.target) event.target = this;
+          event.currentTarget = this;
+          if (typeof event.preventDefault !== 'function') event.preventDefault = () => {};
+          if (typeof event.stopPropagation !== 'function') event.stopPropagation = () => {};
+          for (const fn of this._listeners.get(event.type) || []) fn(event);
+          return !event.defaultPrevented;
+        },
+        closest(sel) {
+          let cur = this;
+          while (cur) {
+            if (matchSel(cur, sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        setAttribute(k, v) {
+          const val = String(v);
+          if (k === 'id') this.id = val;
+          else {
+            this._attrs.set(k, val);
+            if (k === 'hidden') this.hidden = true;
+          }
+        },
+        getAttribute(k) {
+          if (k === 'id') return this.id || null;
+          return this._attrs.has(k) ? this._attrs.get(k) : null;
+        },
+        removeAttribute(k) {
+          if (k === 'id') this.id = '';
+          else this._attrs.delete(k);
+          if (k === 'hidden') this.hidden = false;
+        },
+        append(...items) {
+          for (const it of items) {
+            if (it == null || it === false) continue;
+            if (typeof it === 'string' || typeof it === 'number') {
+              this.children.push({ nodeType: 3, textContent: String(it), parentElement: this });
+            } else {
+              it.parentElement = this;
+              it.ownerDocument = doc;
+              this.children.push(it);
+            }
+          }
+        },
+        appendChild(child) { this.append(child); return child; },
+        remove() {
+          if (this.parentElement) {
+            this.parentElement.children = this.parentElement.children.filter((x) => x !== this);
+            this.parentElement = null;
+          }
+        },
+        addEventListener(type, fn) {
+          if (!this._listeners.has(type)) this._listeners.set(type, new Set());
+          this._listeners.get(type).add(fn);
+        },
+        removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); },
+        click() { this.dispatchEvent({ type: 'click' }); },
+        querySelector(sel) { return collectAll(this, sel)[0] || null; },
+        querySelectorAll(sel) { return collectAll(this, sel); },
+        getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800 }; },
+      };
+      Object.defineProperty(node, 'textContent', {
+        get() {
+          if (this.children.length) return this.children.map((c) => c.textContent || '').join('');
+          return this._text || '';
+        },
+        set(v) {
+          this.children = [];
+          this._text = String(v ?? '');
+        },
+      });
+      node.classList = {
+        add: (...cs) => cs.forEach((c) => c && node._classes.add(c)),
+        remove: (...cs) => cs.forEach((c) => node._classes.delete(c)),
+        toggle: (c, force) => {
+          const on = force === undefined ? !node._classes.has(c) : Boolean(force);
+          if (on) node._classes.add(c); else node._classes.delete(c);
+          return on;
+        },
+        contains: (c) => node._classes.has(c),
+      };
+      return node;
+    };
+    const doc = {
+      readyState: 'complete',
+      activeElement: null,
+      _listeners: new Map(),
+      head: null,
+      body: null,
+      documentElement: null,
+      createElement: (t) => mk(t),
+      createElementNS: (_ns, t) => mk(t),
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t ?? ''), parentElement: null }),
+      getElementById(id) { return collectAll(doc.documentElement, `#${id}`)[0] || null; },
+      querySelector(sel) { return collectAll(doc.documentElement, sel)[0] || null; },
+      querySelectorAll(sel) { return collectAll(doc.documentElement, sel); },
+      addEventListener(type, fn) {
+        if (!this._listeners.has(type)) this._listeners.set(type, new Set());
+        this._listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); },
+    };
+    doc.documentElement = mk('html');
+    doc.head = mk('head');
+    doc.body = mk('body');
+    doc.documentElement.append(doc.head, doc.body);
+    return doc;
+  };
+
+  const createdNodes = new Map();
+  const hostDocListeners = new Map();
+  const stEventListeners = new Map();
+  const matchHostSel = (node, sel) => {
+    if (!node || typeof node !== 'object' || node.nodeType === 3 || !node._classes) return false;
+    const s = sel.trim();
+    if (s.startsWith('#')) return node.id === s.slice(1);
+    if (s.startsWith('.')) return node._classes.has(s.slice(1));
+    return node.tagName === s.toUpperCase();
+  };
+  const collectHostAll = (rootNode, sel, out = []) => {
+    for (const c of rootNode.children || []) {
+      if (matchHostSel(c, sel)) out.push(c);
+      collectHostAll(c, sel, out);
+    }
+    return out;
+  };
+  const makeHostEl = (tag) => {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      id: '',
+      isConnected: true,
+      _classes: new Set(),
+      _text: '',
+      _rawHtml: '',
+      hidden: false,
+      style: {
+        setProperty(k, v) { this[k] = v; },
+        removeProperty(k) { delete this[k]; },
+      },
+      children: [],
+      _attrs: new Map(),
+      _listeners: new Map(),
+      contentWindow: null,
+      get className() { return Array.from(this._classes).join(' '); },
+      set className(v) { this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+      get innerHTML() { return this._rawHtml; },
+      set innerHTML(v) {
+        if (!v) this.children = [];
+        this._rawHtml = String(v || '');
+      },
+      get textContent() {
+        if (this.children.length) return this.children.map((c) => c.textContent || '').join('');
+        return this._text || '';
+      },
+      set textContent(v) {
+        this.children = [];
+        this._text = String(v ?? '');
+      },
+      setAttribute(k, v) {
+        const val = String(v);
+        if (k === 'id') this.id = val;
+        else {
+          this._attrs.set(k, val);
+          if (k === 'hidden') this.hidden = true;
+        }
+      },
+      getAttribute(k) { return k === 'id' ? (this.id || null) : (this._attrs.get(k) || null); },
+      removeAttribute(k) {
+        if (k === 'id') this.id = '';
+        else this._attrs.delete(k);
+        if (k === 'hidden') this.hidden = false;
+      },
+      addEventListener(type, fn) {
+        if (!this._listeners.has(type)) this._listeners.set(type, new Set());
+        this._listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); },
+      append(...xs) {
+        for (const x of xs) {
+          if (x == null || x === false) continue;
+          if (typeof x === 'string' || typeof x === 'number') {
+            this.children.push({ nodeType: 3, textContent: String(x), parentElement: this });
+          } else if (typeof x === 'object') {
+            x.parentElement = this;
+            this.children.push(x);
+            if (x.id) createdNodes.set(x.id, x);
+          }
+        }
+      },
+      appendChild(x) { this.append(x); return x; },
+      remove() { if (this.id) createdNodes.delete(this.id); },
+      querySelector(sel) { return collectHostAll(this, sel)[0] || null; },
+      querySelectorAll(sel) { return collectHostAll(this, sel); },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800 }; },
+      classList: null,
+    };
+    el.classList = {
+      add: (...cs) => cs.forEach((c) => c && el._classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => el._classes.delete(c)),
+      toggle: (c, force) => {
+        const on = force === undefined ? !el._classes.has(c) : Boolean(force);
+        if (on) el._classes.add(c); else el._classes.delete(c);
+        return on;
+      },
+      contains: (c) => el._classes.has(c),
+    };
+    return el;
+  };
+  const hostDoc = {
+    readyState: 'complete',
+    documentElement: Object.assign(makeHostEl('html'), { clientWidth: 1200, clientHeight: 800 }),
+    head: makeHostEl('head'),
+    body: makeHostEl('body'),
+    createElement(tag) {
+      const node = makeHostEl(tag);
+      if (String(tag).toLowerCase() === 'iframe') {
+        Object.defineProperty(node, 'srcdoc', {
+          set(html) {
+            this._srcdoc = String(html || '');
+            const iDoc = createIframePanelDom();
+            const iWin = {
+              document: iDoc,
+              parent: hostWin,
+              top: hostWin,
+              innerWidth: 1200,
+              innerHeight: 800,
+              localStorage: hostWin.localStorage,
+              addEventListener: () => {},
+              removeEventListener: () => {},
+              matchMedia: (q) => ({
+                matches: String(q).includes('max-width: 768px') ? iWin.innerWidth <= 768 : false,
+                addEventListener() {},
+                removeEventListener() {},
+              }),
+              requestAnimationFrame: (cb) => setTimeout(cb, 0),
+              cancelAnimationFrame: (id) => clearTimeout(id),
+              setTimeout,
+              clearTimeout,
+              Promise,
+              URL,
+              Blob,
+            };
+            iWin.window = iWin;
+            iWin.self = iWin;
+            node.contentWindow = iWin;
+            const scriptMatch = this._srcdoc.match(/<script>([\s\S]*)<\/script>/i);
+            if (scriptMatch) {
+              const iCtx = vm.createContext(iWin);
+              vm.runInContext(scriptMatch[1], iCtx);
+            }
+            setTimeout(() => {
+              for (const fn of node._listeners.get('load') || []) fn({ target: node });
+            }, 0);
+          },
+          get() { return this._srcdoc || ''; },
+        });
+      }
+      return node;
+    },
+    getElementById(id) { return createdNodes.get(id) || null; },
+    querySelector() { return null; },
+    addEventListener(t, fn) {
+      if (!hostDocListeners.has(t)) hostDocListeners.set(t, new Set());
+      hostDocListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) { hostDocListeners.get(t)?.delete(fn); },
+  };
+  const origBodyAppend = hostDoc.body.append.bind(hostDoc.body);
+  hostDoc.body.append = (...xs) => {
+    for (const x of xs) if (x && x.id) createdNodes.set(x.id, x);
+    return origBodyAppend(...xs);
+  };
+  hostDoc.body.appendChild = (x) => { hostDoc.body.append(x); return x; };
+
+  const chatMessages = [
+    { is_user: false, swipe_id: 0, variables: [{ stat_data: latestStat }] },
+  ];
+  let replaceMvuDataCalls = 0;
+  const hostWin = {
+    document: hostDoc,
+    innerWidth: 1200,
+    innerHeight: 800,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    SillyTavern: {
+      getContext: () => ({
+        chatId: 'dom-chat-1',
+        chat: chatMessages,
+        eventSource: {
+          on(ev, fn) {
+            if (!stEventListeners.has(ev)) stEventListeners.set(ev, new Set());
+            stEventListeners.get(ev).add(fn);
+          },
+          removeListener(ev, fn) { stEventListeners.get(ev)?.delete(fn); },
+        },
+        eventTypes: { MESSAGE_RECEIVED: 'message_received' },
+      }),
+    },
+    Mvu: {
+      getMvuData: () => ({ stat_data: JSON.parse(JSON.stringify(latestStat)) }),
+      replaceMvuData: async (data) => {
+        replaceMvuDataCalls += 1;
+        if (data && data.stat_data) {
+          latestStat = JSON.parse(JSON.stringify(data.stat_data));
+          chatMessages[0].variables[0].stat_data = latestStat;
+        }
+      },
+    },
+    TavernHelper: {
+      getVariables: (opts = {}) => {
+        if (opts && opts.type === 'chat') return { qa_event_hooks: JSON.parse(JSON.stringify(liveEventHooks)) };
+        return { stat_data: JSON.parse(JSON.stringify(latestStat)) };
+      },
+      updateVariablesWith: async (updater) => {
+        const cloned = { stat_data: JSON.parse(JSON.stringify(latestStat)) };
+        const updated = await updater(cloned);
+        if (updated && updated.stat_data) {
+          latestStat = updated.stat_data;
+          chatMessages[0].variables[0].stat_data = latestStat;
+        }
+        return updated;
+      },
+      getLastMessageId: () => 0,
+      getChatMessages: () => chatMessages,
+    },
+    toastr: { success() {}, info() {}, warning() {}, error() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (cb) => setTimeout(cb, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    Promise,
+  };
+  hostWin.window = hostWin;
+  hostWin.top = hostWin;
+  hostWin.parent = hostWin;
+  const ctx = vm.createContext({
+    ...hostWin,
+    console,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Set,
+    Map,
+    RegExp,
+    Error,
+    TypeError,
+    Number,
+    String,
+    Boolean,
+    Symbol,
+    URL,
+    Blob,
+  });
+
+  vm.runInContext(builtDistCode, ctx);
+  await hostWin.QuestHelperApp.open({ tab: 'board' });
+  await new Promise((r) => setTimeout(r, 40));
+
+  const pDoc = createdNodes.get('quest-helper-studio').contentWindow.document;
+  const fabEl = createdNodes.get('quest-helper-fab');
+  assert.ok(fabEl, '应挂载外部悬浮导航入口');
+  assert.match(fabEl.querySelector('.qh-fab-drawer')?.textContent || '', /裂月的选择/, '隐藏前外部悬浮抽屉应包含带笔记的事件链');
+
+  // 1) 首条默认选中事件链「裂月的选择」：只渲染「隐藏」按钮，绝不渲染「放弃委托」
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择');
+  assert.ok(pDoc.querySelector('.qh-btn--chain-hide'), '事件链详情底栏应渲染「隐藏」按钮');
+  assert.equal(pDoc.querySelector('.qh-btn--quest-abandon'), null, '事件链绝不能渲染「放弃委托」按钮');
+  assert.equal(pDoc.querySelector('.qh-hidden-chains'), null, '无隐藏项时不显示底部折叠条');
+
+  // 点击隐藏 -> 进入二次确认 -> 点确认隐藏
+  pDoc.querySelector('.qh-btn--chain-hide').click();
+  assert.ok(pDoc.querySelector('.qh-btn--chain-hide-confirm'), '点击隐藏后应进入二次确认态');
+  pDoc.querySelector('.qh-btn--chain-hide-confirm').click();
+
+  // 外部悬浮导航抽屉应实时滤掉已隐藏的事件链，仅保留普通任务「港口查账」
+  const fabDrawerAfterHide = fabEl.querySelector('.qh-fab-drawer')?.textContent || '';
+  assert.doesNotMatch(fabDrawerAfterHide, /裂月的选择/, '隐藏后外部悬浮导航抽屉必须实时排除该事件链');
+  assert.match(fabDrawerAfterHide, /港口查账/, '隐藏事件链不应影响其他正常任务的外部抽屉入口');
+
+  // 选态自动落位到下一条可见任务「港口查账」，确认态已彻底清空不串位，底部出现「已隐藏事件链 (1)」
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '港口查账', '隐藏后右页应自动落位到下一条可见任务');
+  assert.equal(pDoc.querySelector('.qh-btn--chain-hide-confirm'), null, '确认态必须清空');
+  assert.equal(pDoc.querySelector('.qh-btn--quest-abandon-confirm'), null, '确认框绝不可串到下一条任务上');
+  assert.ok(pDoc.querySelector('.qh-btn--quest-abandon'), '落位到普通已接取任务后应显示「放弃委托」按钮');
+  const drawerToggle = pDoc.querySelector('.qh-hidden-chains-toggle');
+  assert.ok(drawerToggle, '存在已隐藏事件链时底部应出现折叠入口');
+  assert.match(drawerToggle.textContent, /已隐藏事件链 \(1\)/);
+  assert.equal(liveEventHooks.lunar_choice.active, true, '前端隐藏绝不修改原事件链变量');
+
+  // 2) 在普通已接取任务「港口查账」点「放弃委托」-> 二次确认 -> 同步删带前缀的 /任务列表 与板上条目并落位「巡逻护送」
+  pDoc.querySelector('.qh-btn--quest-abandon').click();
+  assert.ok(pDoc.querySelector('.qh-btn--quest-abandon-confirm'), '点击放弃委托应进入二次确认态');
+  pDoc.querySelector('.qh-btn--quest-abandon-confirm').click();
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(replaceMvuDataCalls, 1, '放弃委托必须真实通过 replaceMvuData 持久化写回');
+  assert.equal(latestStat.事件.任务情报板['待阅回执'], undefined, '玩家主动放弃不得弹出多余结案回执');
+  assert.equal(latestStat.任务列表['【主线】港口查账'], undefined, '带前缀真实键必须被删除');
+  assert.equal(latestStat.事件.任务情报板.列表.length, 0, '情报板列表应同步移出');
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '巡逻护送', '放弃后右页应自动落位到剩余剧情同步任务');
+  assert.equal(pDoc.querySelector('.qh-btn--quest-abandon-confirm'), null, '放弃后确认态应清空不串位');
+  assert.ok(pDoc.querySelector('.qh-btn--quest-abandon'), '剧情同步普通任务也应支持放弃委托');
+
+  // 继续放弃「巡逻护送」-> /任务列表 变空但保留 {} 空对象，右页落入空态，底部「已隐藏事件链 (1)」仍可展开恢复
+  pDoc.querySelector('.qh-btn--quest-abandon').click();
+  pDoc.querySelector('.qh-btn--quest-abandon-confirm').click();
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(replaceMvuDataCalls, 2, '放弃剧情同步普通任务也必须真实持久化写回');
+  assert.ok(Object.prototype.hasOwnProperty.call(latestStat, '任务列表'));
+  assert.deepEqual(JSON.parse(JSON.stringify(latestStat.任务列表)), {}, '删完最后一条普通任务后必须保留 {} 空对象');
+  assert.ok(pDoc.querySelector('.qh-dossier-empty'), '全部清空后右页应落回空态不留残影');
+
+  // 3) 切到「支线任务」空分类下展开折叠条并点击「恢复显示」，自动切回「全部」且选中展示
+  const sidePill = pDoc.querySelectorAll('.qh-quest-pill').find((b) => b.textContent.includes('支线'));
+  assert.ok(sidePill, '分类筛选栏应渲染「支线」按钮');
+  sidePill.click();
+  pDoc.querySelector('.qh-hidden-chains-toggle').click();
+  const restoreBtn = pDoc.querySelector('.qh-hidden-chains-restore-btn');
+  assert.ok(restoreBtn, '展开后应看到恢复显示按钮');
+  restoreBtn.click();
+  assert.equal(pDoc.querySelector('.qh-hidden-chains'), null, '恢复完毕后底部折叠条应自动消失');
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择', '恢复显示后应自动切回全部并选中展示');
+
+  // 3b) 外部气泡/闪字基线联动：关闭面板后隐藏事件链 -> 隐藏期间新增笔记 c2 不提示且纳入 fullSnapshot -> 恢复后不把旧 c2 误报为新线索 -> 恢复后再新增 c3 正常触发提示
+  pDoc.querySelector('.qh-btn--chain-hide').click();
+  pDoc.querySelector('.qh-btn--chain-hide-confirm').click();
+  hostWin.QuestHelperApp.close();
+  latestStat.事件.任务情报板.笔记.lunar_choice.c2 = { 来源: '密探', 标签: '隐藏期密信', 状态: '备忘', 内容: '隐藏期间产生的新笔记。' };
+  const fireMessageReceived = async (waitMs = 500) => {
+    for (const fn of stEventListeners.get('message_received') || []) fn();
+    await new Promise((r) => setTimeout(r, waitMs));
+  };
+  const bubbleEl = fabEl.querySelector('.qh-fab-bubble');
+  const hasCluePrompt = () => Boolean(
+    bubbleEl?.classList?.contains('is-visible')
+    || /获得 \d+ 条线索/.test(fabEl.textContent || ''),
+  );
+  await fireMessageReceived(500);
+  assert.equal(hasCluePrompt(), false, '隐藏期间事件链新增笔记严禁触发外部线索提示');
+  // 即使不经过 onUnreadSync 直接在本地恢复（模拟跨窗口/并发），fullSnapshot 仍已记录 c2，恢复后下一轮也不误报旧 c2
+  storage.delete(`${HIDDEN_CHAINS_KEY}:dom-chat-1`);
+  await fireMessageReceived(500);
+  assert.equal(hasCluePrompt(), false, '恢复显示后 fullSnapshot 基线应拦截旧笔记 c2 防止误报新线索');
+  // 恢复之后再产生真正的新笔记 c3 -> 正常触发外部线索提示（展开态原位闪字或收起态气泡）
+  latestStat.事件.任务情报板.笔记.lunar_choice.c3 = { 来源: '密探', 标签: '恢复后新情报', 状态: '备忘', 内容: '恢复显示后新增的线索。' };
+  await fireMessageReceived(500);
+  assert.equal(hasCluePrompt(), true, '恢复显示后产生的新笔记应正常触发外部线索提示');
+  assert.match(fabEl.textContent || '', /获得 1 条线索/);
+  await hostWin.QuestHelperApp.open({ tab: 'board' });
+  await new Promise((r) => setTimeout(r, 40));
+
+  // 4) 同时隐藏 2 条事件链后在「支线任务」分类下点「全部恢复」，验证自动切回「全部」不落空
+  latestStat.事件.开启 = true;
+  latestStat.事件.结束 = false;
+  latestStat.事件.标题 = '血姬之夜';
+  latestStat.事件.阶段 = '序幕';
+  createdNodes.get('quest-helper-studio').contentWindow.questHelperPanel.refresh();
+  pDoc.querySelector('.qh-btn--chain-hide').click();
+  pDoc.querySelector('.qh-btn--chain-hide-confirm').click();
+  pDoc.querySelector('.qh-btn--chain-hide').click();
+  pDoc.querySelector('.qh-btn--chain-hide-confirm').click();
+  assert.match(pDoc.querySelector('.qh-hidden-chains-toggle')?.textContent || '', /已隐藏事件链 \(2\)/);
+  const sidePill2 = pDoc.querySelectorAll('.qh-quest-pill').find((b) => b.textContent.includes('支线'));
+  assert.ok(sidePill2, '分类筛选栏应渲染「支线」按钮');
+  sidePill2.click();
+  pDoc.querySelector('.qh-hidden-chains-toggle').click();
+  const restoreAllBtn = pDoc.querySelector('.qh-hidden-chains-restore-all');
+  assert.ok(restoreAllBtn, '存在 >= 2 条隐藏事件链时应显示全部恢复按钮');
+  restoreAllBtn.click();
+  assert.equal(pDoc.querySelector('.qh-hidden-chains'), null);
+  assert.ok(pDoc.querySelector('.qh-quest-title'), '在空分类下全部恢复后应自动切回全部并显示右页，不得落空');
+
+  // 5) 手机端 compact 模式（窄屏 390px）：进入事件链二级详情点隐藏后自动退回列表并显示折叠条
+  const iframeWin = createdNodes.get('quest-helper-studio').contentWindow;
+  iframeWin.innerWidth = 390;
+  hostWin.innerWidth = 390;
+  iframeWin.questHelperPanel.refresh();
+  const mobileCardHead = pDoc.querySelector('.qh-pocket-card-head');
+  assert.ok(mobileCardHead, '窄屏应切入移动端卡片列表');
+  mobileCardHead.click();
+  assert.ok(pDoc.querySelector('.qh-mobile-detail-bar'), '点击卡片应进入移动端二级详情页');
+  pDoc.querySelector('.qh-btn--chain-hide').click();
+  pDoc.querySelector('.qh-btn--chain-hide-confirm').click();
+  assert.equal(pDoc.querySelector('.qh-mobile-detail-bar'), null, '手机端确认隐藏事件链后应自动退回一级列表');
+  assert.match(pDoc.querySelector('.qh-hidden-chains-toggle')?.textContent || '', /已隐藏事件链 \(1\)/);
+
+  hostWin.QuestHelperApp.stop();
+});
+
+test('行动立场三档隔离、双向词条棋盘、渠道松绑与 rescan 刷新未接取旧剧情回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updSrc = dual.entries['1'].content;
+
+  // 1) normalizeQuestStance & setQuestStance 仅存当前存档，默认态清键不留脏字段
+  assert.equal(normalizeQuestStance(undefined), 'auto');
+  assert.equal(normalizeQuestStance(''), 'auto');
+  assert.equal(normalizeQuestStance('地下与反派'), 'underworld');
+  assert.equal(normalizeQuestStance('反派'), 'underworld');
+  assert.equal(normalizeQuestStance('常规秩序'), 'order');
+  assert.equal(normalizeQuestStance('未知乱写'), 'auto');
+
+  const baseStat = {
+    世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-4月-14日' },
+    命运点数: 300,
+    事件: { 任务情报板: { 区域键: '铁炉堡', 区域: '铁炉堡', 列表: [] } },
+  };
+  const setUnder = setQuestStance(baseStat, 'underworld');
+  assert.equal(setUnder.stat.事件.任务情报板.行动立场, 'underworld');
+  assert.equal(readState(setUnder.stat).questBoard.stance, 'underworld');
+  const setAuto = setQuestStance(setUnder.stat, 'auto');
+  assert.equal(Object.prototype.hasOwnProperty.call(setAuto.stat.事件.任务情报板, '行动立场'), false, '恢复随人设自动时应移除冗余键');
+  assert.equal(readState(setAuto.stat).questBoard.stance, 'auto');
+
+  // 2) 三档立场（auto / order / underworld）建板渲染对比：渠道切换、双向词条、支线解放与 plot 轻透传
+  const initOrderUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'order' } },
+  }, { source: updSrc });
+  const initOrderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'order' } },
+  }, { source: plotSrc });
+  assertCleanOutput(initOrderUpd, 'stance-order-upd');
+  assert.match(initOrderUpd, /立场视角（常规秩序）:/);
+  assert.match(initOrderUpd, /常规生成优先从当前驻地现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
+  assert.doesNotMatch(initOrderUpd, /｜黑市\/地下或主动机会/);
+  assert.doesNotMatch(initOrderPlot, /刷新情报板，正文氛围自然呼应/);
+
+  const initAutoUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: {},
+  }, { source: updSrc });
+  assertCleanOutput(initAutoUpd, 'stance-auto-upd');
+  assert.match(initAutoUpd, /立场视角（随人设自动）:/);
+  assert.match(initAutoUpd, /地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
+  assert.match(initAutoUpd, /如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类/);
+  assert.doesNotMatch(initAutoUpd, /｜常规公开（/, 'auto 档不应在每条推荐组合重复膨胀短签');
+
+  const initUnderUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  }, { source: updSrc });
+  const initUnderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  }, { source: plotSrc });
+  assertCleanOutput(initUnderUpd, 'stance-underworld-upd');
+  assert.doesNotMatch(initUnderPlot, /\/事件\/任务情报板/, 'plot 剧情引导条不应泄漏变量路径');
+  assert.match(initUnderUpd, /立场视角（地下与反派）:/);
+  assert.match(initUnderUpd, /｜黑市\/地下或主动机会（悬赏\/周旋\/探索\/危机）|｜黑市接洽或主动机会（周旋\/悬赏\/探索\/危机）/);
+  assert.match(initUnderUpd, /已有控制键「行动立场」未涉及本轮定向更新时保持原样/);
+  assert.match(initUnderPlot, /本轮按地下与反派立场刷新情报板，正文氛围自然呼应/);
+  assert.equal((initUnderPlot.match(/\*\*[^*]+\*\*/g) || []).length, 0);
+
+  // 非建板轮（maintain）下 plot 严格 0 额外立场透传
+  const maintainUnderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        行动立场: 'underworld',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '黑市秘藏', 方式: '周旋', 引导: '码头地下渠道中间人', 摘要: '暗中交易。', 预期收益: ['金币 ×100'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '城门巡查', 方式: '委托', 引导: '地下城入口公告板', 摘要: '常规巡逻。', 预期收益: ['金币 ×40'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '夜探旧墓', 方式: '探索', 引导: '墓园西墙戒备漏洞', 摘要: '无人看守。', 预期收益: ['骨粉 ×2'] },
+        ],
+      },
+    },
+  }, { source: plotSrc });
+  assert.doesNotMatch(maintainUnderPlot, /刷新情报板，正文氛围自然呼应/);
+  // 渠道前后端同源校验：地下渠道/戒备漏洞/summary 黑市中间人判非公开；显式公开告示（地下城入口公告板、市政布告清剿黑市、公告板清理暗渠）不被误杀
+  assert.match(maintainUnderPlot, /\[主线\|C\|非公开\] 黑市秘藏/);
+  assert.match(maintainUnderPlot, /\[支线\|D\|公开\] 城门巡查/);
+  assert.match(maintainUnderPlot, /\[支线\|D\|非公开\] 夜探旧墓/);
+  assert.equal(classifyQuestChannel('悬赏', '码头地下渠道中间人', '黑市悬赏').channelType, 'private');
+  assert.equal(classifyQuestChannel('委托', '地下城入口公告板', '清理史莱姆').channelType, 'public');
+  assert.equal(classifyQuestChannel('悬赏', '墓园西墙戒备漏洞', '趁夜潜入').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '市政布告：悬赏清剿黑市团伙', '协助治安队端掉城西黑市据点').channelType, 'public');
+  assert.equal(classifyQuestChannel('委托', '公会公告板招募清理城下暗渠', '清理排水暗渠魔物').channelType, 'public');
+  assert.equal(classifyQuestChannel('悬赏', '码头旧货栈', '黑市中间人找人截货').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '旧墓巷冷窖看门人捎话', '收一批无名坟骨料，不问来路').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '下水道口附近的掮客木牌', '高价收腐鼬腺体').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '熄灯香料铺后间贴出私活', '试制压尸臭的骨胶').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '市政公告板通缉黑市掮客', '协助治安队查抄非法收赃窝点').channelType, 'public');
+  // underworld 外部事件隔离不出现「普通民生委托」矛盾；关注方向明确保留已接取与 ★已锁定项
+  assert.doesNotMatch(initUnderUpd, /普通民生委托/, 'underworld 档外部事件隔离不得再要求衍生普通民生委托');
+  assert.match(initUnderUpd, /暗面控制下的表面稳定仍记 `\[黄\]`/);
+  assert.match(initUnderUpd, /单点闭环委托或主动机会/);
+  const underWithFocusUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld', 关注方向: { 文本: '黑市盗掘', 模式: 'long' } } },
+  }, { source: updSrc });
+  assert.match(underWithFocusUpd, /已接取与 `★已锁定` 项照常保留/);
+
+  // 3) 21 骨架原权保留验证：underworld 档下多轮抽签仍能正常抽到协同守防/护送突围/活体驯养，无隐式黑名单
+  const seenTags = new Set();
+  for (let d = 1; d <= 28; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `测试城${d}`, 时间: `复兴纪元488年-4月-${d}日` },
+      事件: { 任务情报板: { 行动立场: 'underworld' } },
+    }, { source: updSrc });
+    for (const tag of ['协同守防', '护送突围', '活体驯养']) {
+      if (out.includes(`【${tag}】`)) seenTags.add(tag);
+    }
+  }
+  assert.ok(seenTags.has('协同守防'), 'underworld 档应保留【协同守防】原权重不被硬禁用');
+  assert.ok(seenTags.has('护送突围'), 'underworld 档应保留【护送突围】原权重不被硬禁用');
+  assert.ok(seenTags.has('活体驯养'), 'underworld 档应保留【活体驯养】原权重不被硬禁用');
+
+  // 4) rescan vs relocate 区分验证：relocate 保留未接取旧剧情，rescan 刷新未接取未锁定旧剧情但保留已锁定/已接取剧情
+  const storyItems = [
+    { id: 's_open', 类别: '剧情任务', 等级: 'B', 标题: '圣殿护送旧线', 方式: '委托', 预期收益: ['稀有药剂 ×1'] },
+    { id: 's_lock', 类别: '剧情任务', 等级: 'A', 标题: '已锁定暗线', 方式: '周旋', 预期收益: ['史诗法器 ×1'] },
+    { id: 's_acc', 类别: '剧情任务', 等级: 'A', 标题: '进行中秘仪', 方式: '探索', 预期收益: ['史诗符文 ×1'] },
+  ];
+  const relocateOut = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    任务列表: { 进行中秘仪: { 状态: '进行中', 进展: '[4月-15日] 已启程' } },
+    事件: { 任务情报板: { 区域键: '风语港', 区域: '风语港', 意向: ['s_lock'], 列表: storyItems } },
+  }, { source: updSrc });
+  assert.match(relocateOut, /圣殿护送旧线/, '跨区 relocate 仍应保留未接取剧情任务');
+  assert.match(relocateOut, /已锁定暗线/);
+  assert.match(relocateOut, /进行中秘仪/);
+
+  const rescanKeepLockedOut = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-16日' },
+    任务列表: { 进行中秘仪: { 状态: '进行中', 进展: '[4月-15日] 已启程' } },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        意向: ['s_lock'],
+        待重扫: { 楼层: '4', 消息数: '5' },
+        列表: storyItems,
+      },
+    },
+  }, { chat: new Array(6).fill({}), lastUserMessageId: 5, source: updSrc });
+  assert.doesNotMatch(rescanKeepLockedOut, /圣殿护送旧线/, '主动 rescan 应刷新未接取且未锁定的旧剧情任务');
+  assert.match(rescanKeepLockedOut, /已锁定暗线/, '主动 rescan 应保留 ★已锁定 剧情任务');
+  assert.match(rescanKeepLockedOut, /进行中秘仪/, '主动 rescan 应保留已接取剧情任务');
+  assert.doesNotMatch(rescanKeepLockedOut, /没有保留剧情任务时全新生成 1 条剧情任务/, '仍有已锁定/已接取剧情任务时不重复补剧情');
+
+  // 5) relocate 下仅被提及的事件链剧情任务应计入活跃事件链（触发事件链豁免）
+  const relocateChainPlot = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'A', 标题: '古神回响', 方式: '事件链', 来源: '事件链', 预期收益: ['史诗遗物 ×1'] },
+        ],
+      },
+    },
+  }, { chat: [{ is_user: true, mes: '我想打听古神回响的最新线索' }], lastUserMessageId: 0, source: plotSrc });
+  assert.match(relocateChainPlot, /事件链豁免/, 'relocate 保留的未接取但被提及的事件链剧情任务须在剧情引导条激活事件链豁免');
+  const relocateChainUpd = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'A', 标题: '古神回响', 方式: '事件链', 来源: '事件链', 预期收益: ['史诗遗物 ×1'] },
+        ],
+      },
+    },
+  }, { chat: [{ is_user: true, mes: '我想打听古神回响的最新线索' }], lastUserMessageId: 0, source: updSrc });
+  assert.match(relocateChainUpd, /任务日记:/, 'relocate 保留的未接取但被提及的事件链剧情任务须在变量更新条同步激活任务日记规则');
+
+  // 6) requestQuestRescan 四个失败分支原子性回归（FP 不足 / nullCore 缺世界时间 / 重复预约 / genPrefs 非法）
+  const failCases = [
+    {
+      name: 'FP不足',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 50, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: 'nullCore缺世界时间',
+      stat: { 世界: { 地点: '风语港' }, 命运点数: 0, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { nullCore: true, focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: '重复预约',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 300, 事件: { 任务情报板: { 行动立场: 'underworld', 待重扫: { 楼层: '2', 消息数: '3' } } } },
+      opts: { focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: 'genPrefs非法全关',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 300, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { focusText: '黑市', focusMode: 'once', genPrefs: { groups: { combat: 'off', craft: 'off', explore: 'off', mystery: 'off' } } },
+    },
+  ];
+  for (const fc of failCases) {
+    const before = JSON.parse(JSON.stringify(fc.stat));
+    const res = requestQuestRescan(fc.stat, 2, 3, fc.opts);
+    assert.ok(res.error, `${fc.name} 应返回 error`);
+    assert.equal(res.stat, undefined, `${fc.name} 失败时不应返回 stat`);
+    assert.deepEqual(fc.stat, before, `${fc.name} 失败时严禁就地污染原 stat（含命运点数/待重扫/关注方向/行动立场）`);
+  }
 });

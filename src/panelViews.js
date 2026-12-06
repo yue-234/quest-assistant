@@ -1835,10 +1835,30 @@ export function renderNotesStickyBar({
 }
 
 const FOCUS_QUICK_IDEAS = [
+  '黑市地下悬赏',
+  '反派劫掠渗透',
   '清剿魔物巢穴',
   '稀材采掘锻造',
   '秘境异常探索',
   '工坊商贸经营',
+];
+
+const STANCE_OPTIONS = [
+  {
+    key: 'auto',
+    label: '随人设自动',
+    hint: '按当前角色身份、职业专长与近期实际行事倾向自然切换明面委托或地下机会（新档默认）',
+  },
+  {
+    key: 'order',
+    label: '常规秩序',
+    hint: '锁定城镇公开告示、守序冒险与常规地区委托生态',
+  },
+  {
+    key: 'underworld',
+    label: '地下与反派',
+    hint: '强制切向黑市悬赏、地下密托、无雇主主动机会与双向词条颠覆（21 骨架全保留，仅切渠道与演绎视角）',
+  },
 ];
 
 /** 渲染「委托定制」二级页与「词条明细」宽幅三级页（共享草稿，逐级返回）。 */
@@ -1846,6 +1866,8 @@ export function renderQuestCustomizeView({
   focus = { text: '', mode: 'long', active: false },
   focusDraftText = null,
   focusDraftMode = null,
+  stance = 'auto',
+  rescanState = null,
   savedPrefs,
   draftPrefs,
   prefsDetailOpen = false,
@@ -1861,11 +1883,14 @@ export function renderQuestCustomizeView({
   custConfirmDeleteId = '',
   onBack,
   onBackDetail,
+  onStanceChange,
   onFocusDraftChange,
   onFocusModeChange,
   onFocusCompose,
   onFocusSave,
   onFocusClear,
+  onRescanFromCustomize,
+  onCancelRescanFromCustomize,
   onUpdateDraftPrefs,
   onApplyPreset,
   onToggleDetail,
@@ -2423,6 +2448,7 @@ export function renderQuestCustomizeView({
   const topBar = makeTopBar('← 返回委托板', '委托定制 · 方向与风格偏好', onBack);
 
   let clearFocusBtn = null;
+  let syncCustRescanBtnLabel = null;
   const focusInput = el(
     'input',
     'qh-focus-input',
@@ -2431,7 +2457,7 @@ export function renderQuestCustomizeView({
       type: 'text',
       maxlength: '40',
       value: curFocusText,
-      placeholder: '如：经营魔药铺 / 讨伐黑林魔兽（留空=通用）',
+      placeholder: '如：亡灵法师黑市 / 反派劫掠 / 经营魔药铺（留空=通用）',
       'aria-label': '关注方向输入',
     },
     {
@@ -2439,10 +2465,12 @@ export function renderQuestCustomizeView({
       compositionend: (ev) => {
         onFocusCompose?.(false, ev.target.value);
         if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);
+        syncCustRescanBtnLabel?.(ev.target.value);
       },
       input: (ev) => {
         onFocusDraftChange?.(ev.target.value);
         if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);
+        syncCustRescanBtnLabel?.(ev.target.value);
       },
       keydown: (ev) => {
         if (ev.isComposing || ev.keyCode === 229) {
@@ -2492,13 +2520,123 @@ export function renderQuestCustomizeView({
   );
   if (!(curFocusText.trim() || focus.active)) clearFocusBtn.hidden = true;
 
-  const focusSection = el('section', 'qh-setting-group qh-cust-section', [
-    el('div', 'qh-sheet-kicker', 'QUEST FOCUS · 关注方向'),
-    el('h2', 'qh-sheet-title', '关注方向（题材引导）'),
+  const activeStance = STANCE_OPTIONS.some((o) => o.key === stance) ? stance : 'auto';
+  const activeStanceOpt = STANCE_OPTIONS.find((o) => o.key === activeStance) || STANCE_OPTIONS[0];
+  const stanceSection = el('section', 'qh-setting-group qh-cust-section qh-stance-section', [
+    el('div', 'qh-sheet-kicker', 'ACTION STANCE · 当前存档立场'),
+    el('h2', 'qh-sheet-title', '行动立场（仅当前存档）'),
     el(
       'div',
       'qh-setting-hint',
-      '写入当前想遇见的特定人物、事件或营业题材；设为「仅本次重扫」会在下一次生成后自动消费清空。',
+      '仅写入当前聊天存档，不会跨存档继承；所有新存档永远默认从「随人设自动」起步。',
+    ),
+    el('div', 'qh-stance-switch', STANCE_OPTIONS.map((opt) => {
+      const isAct = activeStance === opt.key;
+      return el(
+        'button',
+        `qh-stance-btn is-${opt.key}` + (isAct ? ' is-active' : ''),
+        opt.label,
+        { type: 'button', role: 'radio', 'aria-checked': isAct ? 'true' : 'false' },
+        { click: () => onStanceChange?.(opt.key) },
+      );
+    }), { role: 'radiogroup', 'aria-label': '当前存档行动立场' }),
+    renderNoteCallout(activeStanceOpt.hint, activeStance === 'underworld' ? 'warn' : 'info'),
+  ]);
+
+  const savedFocusText = focus.active ? focus.text : '';
+  const savedFocusMode = focus.active && focus.mode === 'once' ? 'once' : 'long';
+  const hasUnsavedFocusDraft = curFocusText.trim() !== savedFocusText.trim()
+    || (!!curFocusText.trim() && curFocusMode !== savedFocusMode);
+
+  let custRescanBlock = null;
+  if (rescanState) {
+    let rescanBtn = null;
+    if (rescanState.rescanInFlight) {
+      rescanBtn = el('button', 'qh-btn qh-btn--seal is-pending qh-cust-rescan-btn', '重扫生成中…', {
+        type: 'button',
+        disabled: true,
+        title: '本轮地区情报重扫正在随 AI 回复生成中，请等待本轮回复结束',
+      });
+    } else if (rescanState.rescanPending) {
+      rescanBtn = el(
+        'button',
+        'qh-btn qh-btn--seal is-pending qh-cust-rescan-btn',
+        '取消预约重扫',
+        {
+          type: 'button',
+          title: rescanState.nullCore
+            ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
+            : `点击取消本次地区情报重扫预约（退还 ${rescanState.rescanFp} FP）`,
+        },
+        { click: () => onCancelRescanFromCustomize?.() },
+      );
+    } else if (rescanState.nullCore) {
+      if (rescanState.rescanCooldownToday) {
+        rescanBtn = el('button', 'qh-btn qh-btn--seal qh-cust-rescan-btn', '今日已重扫', { type: 'button', disabled: true });
+      } else {
+        const label = hasUnsavedFocusDraft ? '保存方向并重扫 · 每日 1 次' : '立即重扫 · 每日 1 次';
+        rescanBtn = el(
+          'button',
+          'qh-btn qh-btn--seal qh-cust-rescan-btn',
+          label,
+          { type: 'button', title: '自动保存当前关注方向草稿，并预约下轮免费重扫未接取且未锁定情报（含未接取剧情）' },
+          { click: () => onRescanFromCustomize?.(focusInput.value, curFocusMode) },
+        );
+        syncCustRescanBtnLabel = (val) => {
+          const dirty = String(val ?? '').trim() !== savedFocusText.trim()
+            || (!!String(val ?? '').trim() && curFocusMode !== savedFocusMode);
+          rescanBtn.textContent = dirty ? '保存方向并重扫 · 每日 1 次' : '立即重扫 · 每日 1 次';
+        };
+      }
+    } else if ((rescanState.fp ?? 0) < (rescanState.rescanFp ?? 100)) {
+      rescanBtn = el('button', 'qh-btn qh-btn--seal qh-cust-rescan-btn', `FP 不足 (${rescanState.rescanFp})`, {
+        type: 'button',
+        disabled: true,
+      });
+    } else {
+      const label = hasUnsavedFocusDraft
+        ? `保存方向并重扫 · ${rescanState.rescanFp} FP`
+        : `立即重扫 · ${rescanState.rescanFp} FP`;
+      rescanBtn = el(
+        'button',
+        'qh-btn qh-btn--seal qh-cust-rescan-btn',
+        label,
+        { type: 'button', title: `自动保存当前关注方向草稿，并消耗 ${rescanState.rescanFp} FP 重扫未接取且未锁定情报（含未接取剧情）` },
+        { click: () => onRescanFromCustomize?.(focusInput.value, curFocusMode) },
+      );
+      syncCustRescanBtnLabel = (val) => {
+        const dirty = String(val ?? '').trim() !== savedFocusText.trim()
+          || (!!String(val ?? '').trim() && curFocusMode !== savedFocusMode);
+        rescanBtn.textContent = dirty
+          ? `保存方向并重扫 · ${rescanState.rescanFp} FP`
+          : `立即重扫 · ${rescanState.rescanFp} FP`;
+      };
+    }
+
+    custRescanBlock = el('div', 'qh-cust-rescan-box', [
+      el('div', 'qh-cust-rescan-row', [
+        el('div', 'qh-cust-rescan-text', [
+          el('div', 'qh-cust-rescan-title', '立即应用并重扫当前情报板'),
+          el(
+            'div',
+            'qh-cust-rescan-sub',
+            rescanState.rescanPending
+              ? '已预约下轮重扫：将刷新所有未接取且未锁定委托（含未接取剧情），已接取与 ★ 锁定保留。'
+              : '直接重扫会顺手保存上方关注方向草稿，并刷新所有未接取且未锁定委托（含未接取剧情）；想保留请先点 ★ 锁定。',
+          ),
+        ]),
+        rescanBtn,
+      ]),
+    ]);
+  }
+
+  const focusSection = el('section', 'qh-setting-group qh-cust-section', [
+    el('div', 'qh-sheet-kicker', 'QUEST FOCUS · 关注方向'),
+    el('h2', 'qh-sheet-title', '关注方向（题材与视角主导）'),
+    el(
+      'div',
+      'qh-setting-hint',
+      '填写想主导本轮情报板的阵营路线、职业题材或事件方向；设为「仅本次重扫」会在下一次生成后自动消费清空。',
     ),
     focusInput,
     el('div', 'qh-cust-chips', FOCUS_QUICK_IDEAS.map((idea) => el(
@@ -2511,6 +2649,7 @@ export function renderQuestCustomizeView({
           focusInput.value = idea;
           onFocusDraftChange?.(idea);
           if (clearFocusBtn) clearFocusBtn.hidden = false;
+          syncCustRescanBtnLabel?.(idea);
         },
       },
     ))),
@@ -2529,7 +2668,8 @@ export function renderQuestCustomizeView({
     ]),
     focus.active && focus.text
       ? renderNoteCallout(`当前已生效（${focus.mode === 'once' ? '仅本次' : '长期'}）：${focus.text}`, 'info')
-      : el('div', 'qh-setting-hint', '优先级：当前驻地 [黄]/[红] 词条矛盾 > 关注方向 > 常规原创。'),
+      : el('div', 'qh-setting-hint', '填写后将作为本轮整板主导视角（优先于常规原创），剧情、主线与支线均可围绕该方向展开。'),
+    custRescanBlock,
   ]);
 
   const groupCards = el('div', 'qh-cust-groups', PREF_GROUPS.map((g) => {
@@ -2608,6 +2748,8 @@ export function renderQuestCustomizeView({
   if (compact) {
     return el('div', 'qh-mobile-scroll qh-pocket-customize', [
       topBar,
+      stanceSection,
+      el('div', 'qh-setting-divider'),
       focusSection,
       el('div', 'qh-setting-divider'),
       prefsSection,
@@ -2617,7 +2759,7 @@ export function renderQuestCustomizeView({
   return el('div', 'qh-customize-wrap', [
     topBar,
     el('div', 'qh-spread qh-spread--customize', [
-      el('section', 'qh-page-sheet qh-page-left', [focusSection]),
+      el('section', 'qh-page-sheet qh-page-left', [stanceSection, el('div', 'qh-setting-divider'), focusSection]),
       el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
       el('section', 'qh-page-sheet qh-page-right', [prefsSection]),
     ]),

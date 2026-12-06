@@ -2,7 +2,7 @@
 // 点击操作经 commit.js 写回最新楼层 /事件/任务情报板。
 
 import { DATA, SCRIPT_VERSION, WORLDBOOK_VERSION } from './data.js';
-import { readState, effectiveChatCount, CORE_NAME, SPEAKER } from './state.js';
+import { readState, effectiveChatCount, CORE_NAME, SPEAKER, QUEST_STANCE_META } from './state.js';
 import {
   toggleQuestIntent,
   cycleQuestRewardState,
@@ -10,6 +10,8 @@ import {
   deleteLoreNote,
   deleteQuestNote,
   ignoreQuest,
+  abandonQuest,
+  setQuestStance,
   setQuestFocus,
   setQuestGenPrefs,
   requestQuestRescan,
@@ -109,6 +111,12 @@ import {
   countUnreadNotes,
   markQuestNotesSeen,
 } from './notesSeen.js';
+import {
+  readHiddenChains,
+  hideEventChain,
+  unhideEventChain,
+  clearHiddenChains,
+} from './hiddenChains.js';
 
 const QUEST_SEEN_KEY = 'quest_helper_seen_progress_v1';
 const DIARY_SEEN_KEY = 'quest_helper_seen_diary_v1';
@@ -136,6 +144,7 @@ const ui = {
   insertedPiece: '',
   confirmDeleteNote: '',
   confirmIgnoreQuest: '',
+  hiddenChainsExpanded: false,
   notesSeenSnapshot: null,
   selectedDiaryIndex: -1,
   mobileDiaryIndexOpen: false,
@@ -580,19 +589,25 @@ function jumpToDiary(diaryIndex) {
 
 function buildFocusAndRescanControls(state, qb, regionDisplay) {
   const focus = qb.focus || { text: '', mode: 'long', active: false };
+  const stance = qb.stance || 'auto';
+  const hasCustomStance = stance !== 'auto';
+  const stanceMeta = QUEST_STANCE_META[stance] || QUEST_STANCE_META.auto;
   const hasCustomPrefs = !!qb.hasCustomPrefs;
   const focusShort = focus.text.length > 6 ? `${focus.text.slice(0, 6)}…` : focus.text;
   const focusModeTag = focus.mode === 'once' ? '本次' : '长期';
-  const customizeActive = (focus.active && !!focus.text) || hasCustomPrefs;
+  const customizeActive = (focus.active && !!focus.text) || hasCustomStance || hasCustomPrefs;
   const focusToggleText = focus.active && focus.text
     ? `定制：${focusShort} · ${focusModeTag}`
-    : (hasCustomPrefs ? '委托定制 · 已选' : '委托定制');
+    : (hasCustomStance
+      ? `定制 · ${stanceMeta.shortLabel}`
+      : (hasCustomPrefs ? '委托定制 · 已选' : '委托定制'));
   const customizeParts = [];
+  if (hasCustomStance) customizeParts.push(`行动立场：${stanceMeta.label}`);
   if (focus.active && focus.text) customizeParts.push(`关注方向（${focusModeTag}）：${focus.text}`);
   if (hasCustomPrefs && qb.genPrefsSummary) customizeParts.push(`风格偏好：${qb.genPrefsSummary}`);
   const focusToggleTitle = customizeParts.length
     ? `${customizeParts.join('；')}（点击打开委托定制页）`
-    : '打开委托定制页（设置关注方向、风格偏好与词条开关）';
+    : '打开委托定制页（设置当前存档行动立场、关注方向、风格偏好与词条开关）';
 
   const triggerRescan = (isNullCore) => {
     ui.confirmDeleteTrait = '';
@@ -714,7 +729,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
           'button',
           'qh-btn qh-btn--seal',
           '重扫 · 每日 1 次',
-          { type: 'button', title: '每日免费重扫 1 次本地未锁定情报' },
+          { type: 'button', title: '每日免费重扫 1 次未接取且未锁定情报（含未接取剧情）' },
           { click: () => triggerRescan(true) },
         ),
       );
@@ -727,7 +742,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
         'button',
         'qh-btn qh-btn--seal',
         `重扫 · ${qb.rescanFp} FP`,
-        { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未锁定的本地情报` },
+        { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未接取且未锁定情报（含未接取剧情）` },
         { click: () => triggerRescan(false) },
       ),
     );
@@ -836,21 +851,191 @@ function rememberViewedClueQuest(item) {
   ui.lastViewedClueQuest = { questKey: qKey, notesKey: nKey };
 }
 
-function executeIgnoreQuest(item) {
+function pickNextSelectedQuestKey(list, removedKey) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const idx = list.findIndex((it) => questKeyOf(it) === removedKey);
+  if (idx < 0) return '';
+  const nextItem = list[idx + 1] || list[idx - 1] || null;
+  return nextItem ? questKeyOf(nextItem) : '';
+}
+
+function clearRemovedQuestSelection(item, removedKey, siblingItems) {
+  ui.confirmIgnoreQuest = '';
+  ui.confirmDeleteNote = '';
+  if (removedKey) {
+    delete ui.questSubTab[removedKey];
+  }
+  if (ui.noteSelQuestKey === removedKey) {
+    ui.noteSel = [];
+    ui.noteSelQuestKey = '';
+    ui.noteActionKind = '';
+  }
+  if (ui.selectedQuestKey === removedKey) {
+    ui.selectedQuestKey = pickNextSelectedQuestKey(siblingItems, removedKey);
+  }
+  if (ui.mobileExpandedQuestKey === removedKey) {
+    ui.mobileExpandedQuestKey = '';
+  }
+  const nKey = String(item?.notesKey || item?.stableNoteId || item?.id || '').trim();
+  if (
+    ui.lastViewedClueQuest
+    && (
+      (removedKey && ui.lastViewedClueQuest.questKey === removedKey)
+      || (nKey && ui.lastViewedClueQuest.notesKey === nKey)
+    )
+  ) {
+    ui.lastViewedClueQuest = null;
+  }
+}
+
+function executeIgnoreQuest(item, siblingItems = null) {
+  const removedKey = questKeyOf(item);
   return run(
     '已忽略',
     (s) => ignoreQuest(s, item.id, item.title, { eventHooks: currentEventHooks() }),
     {
       redraw: false,
       after: () => {
-        ui.confirmIgnoreQuest = '';
+        clearRemovedQuestSelection(item, removedKey, siblingItems);
       },
     },
   );
 }
 
+function executeAbandonQuest(item, siblingItems = null) {
+  if (!item || item.isEventChain) return Promise.resolve();
+  const removedKey = questKeyOf(item);
+  return run(
+    '已放弃委托',
+    (s) => abandonQuest(s, item.id, item.title, {
+      formalTaskName: item.formalTaskName || '',
+      eventHooks: currentEventHooks(),
+    }),
+    {
+      redraw: false,
+      after: () => {
+        clearRemovedQuestSelection(item, removedKey, siblingItems);
+      },
+    },
+  );
+}
+
+function executeHideEventChain(item, siblingItems = null) {
+  if (!item || !item.isEventChain) return;
+  const removedKey = questKeyOf(item);
+  const chatId = host.readChatId?.() || '';
+  const res = hideEventChain(host.readStorage, host.writeStorage, chatId, item);
+  clearRemovedQuestSelection(item, removedKey, siblingItems);
+  const shown = item.displayTitle || item.title || '事件链';
+  toast(res.changed ? `已从手记隐藏「${shown}」，可在列表底部恢复` : `「${shown}」已处于隐藏状态`, 'ok');
+  render({ resetScroll: false });
+  app?.onUnreadSync?.();
+}
+
+function executeUnhideEventChain(item) {
+  if (!item) return;
+  const chatId = host.readChatId?.() || '';
+  const res = unhideEventChain(host.readStorage, host.writeStorage, chatId, item);
+  ui.confirmIgnoreQuest = '';
+  if (!res.keys.length) ui.hiddenChainsExpanded = false;
+  const restoredKey = questKeyOf(item);
+  if (restoredKey) {
+    ui.questCategory = '全部';
+    ui.selectedQuestKey = restoredKey;
+  }
+  const shown = item.displayTitle || item.title || '事件链';
+  toast(`已恢复显示「${shown}」`, 'ok');
+  render({ resetScroll: false });
+  app?.onUnreadSync?.();
+}
+
+function executeClearHiddenChains(hiddenList = []) {
+  const chatId = host.readChatId?.() || '';
+  clearHiddenChains(host.writeStorage, chatId);
+  ui.confirmIgnoreQuest = '';
+  ui.hiddenChainsExpanded = false;
+  if (Array.isArray(hiddenList) && hiddenList.length) {
+    ui.questCategory = '全部';
+    if (!ui.selectedQuestKey) {
+      ui.selectedQuestKey = questKeyOf(hiddenList[0]);
+    }
+  }
+  toast('已恢复全部已隐藏事件链', 'ok');
+  render({ resetScroll: false });
+  app?.onUnreadSync?.();
+}
+
+/** 渲染列表底部的低调折叠入口：仅在当前存在活跃的已隐藏事件链时显示，随时一键拉回。 */
+function renderHiddenChainsDrawer(hiddenList = []) {
+  if (!Array.isArray(hiddenList) || hiddenList.length === 0) {
+    ui.hiddenChainsExpanded = false;
+    return null;
+  }
+  const open = Boolean(ui.hiddenChainsExpanded);
+  const box = el('div', 'qh-hidden-chains' + (open ? ' is-open' : ''));
+  box.append(
+    el(
+      'button',
+      'qh-hidden-chains-toggle',
+      [
+        el('span', 'qh-hidden-chains-label', `已隐藏事件链 (${hiddenList.length})`),
+        el('span', 'qh-hidden-chains-arrow', open ? '▾' : '▸', { 'aria-hidden': 'true' }),
+      ],
+      {
+        type: 'button',
+        'aria-expanded': open ? 'true' : 'false',
+        title: open ? '收起已隐藏事件链' : '展开并恢复已隐藏的事件链',
+      },
+      {
+        click: () => {
+          ui.hiddenChainsExpanded = !ui.hiddenChainsExpanded;
+          render({ resetScroll: false });
+        },
+      },
+    ),
+  );
+  if (open) {
+    const body = el('div', 'qh-hidden-chains-body');
+    const headRow = el('div', 'qh-hidden-chains-meta', [
+      el('span', 'qh-hidden-chains-hint', '仅从手记隐藏，不影响原事件链变量'),
+      hiddenList.length > 1
+        ? el(
+            'button',
+            'qh-hidden-chains-restore-all',
+            '全部恢复',
+            { type: 'button', title: '恢复显示全部已隐藏事件链' },
+            { click: () => executeClearHiddenChains(hiddenList) },
+          )
+        : null,
+    ]);
+    body.append(headRow);
+    const ul = el('div', 'qh-hidden-chains-list');
+    hiddenList.forEach((item) => {
+      const subText = item.eventStage || item.location || item.category || '';
+      ul.append(
+        el('div', 'qh-hidden-chains-row', [
+          el('div', 'qh-hidden-chains-info', [
+            el('span', 'qh-hidden-chains-title', item.displayTitle || item.title),
+            subText ? el('span', 'qh-hidden-chains-sub', subText) : null,
+          ]),
+          el(
+            'button',
+            'qh-btn qh-btn--xs qh-btn--paper qh-hidden-chains-restore-btn',
+            '恢复显示',
+            { type: 'button', title: '将该事件链恢复显示到委托列表' },
+            { click: () => executeUnhideEventChain(item) },
+          ),
+        ]),
+      );
+    });
+    body.append(ul);
+    box.append(body);
+  }
+  return box;
+}
+
 /** 渲染未接取任务卡片右上角快捷操作（锁定 + 两步确认忽略，PC 左页与手机列表共用）。 */
-function renderCardQuickActions(item, key) {
+function renderCardQuickActions(item, key, siblingItems = null) {
   const confirmToken = `card:${key}`;
   if (ui.confirmIgnoreQuest === confirmToken) {
     return el('div', 'qh-index-quick is-confirming', [
@@ -862,7 +1047,7 @@ function renderCardQuickActions(item, key) {
         {
           click: (ev) => {
             ev.stopPropagation();
-            void executeIgnoreQuest(item);
+            void executeIgnoreQuest(item, siblingItems);
           },
         },
       ),
@@ -958,7 +1143,7 @@ function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0, { onOpenNotes 
 }
 
 /** 渲染选中任务的完整卷宗内容（PC 右页与手机独立二级详情页共用）。 */
-function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, onSubTabChange = null, onBackToList = null } = {}) {
+function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, siblingItems = null, onSubTabChange = null, onBackToList = null } = {}) {
   const catCls = questCatClass(item.category);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
   const qKey = questKeyOf(item);
@@ -1111,18 +1296,115 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
     );
   }
 
-  // 底部固定操作栏（接取委托保留唯一一枚固定红色火漆印；手机端隐藏底部锁定钮因已上移至顶部导航右侧）
-  if (item.fromFormalOnly) {
+  // 底部固定操作栏（事件链仅提供前端隐藏，普通进行中提供放弃委托，未接取保留火漆印接取与忽略）
+  if (item.isEventChain) {
+    const hideConfirmToken = `hide-chain:${qKey}`;
+    const hideConfirming = ui.confirmIgnoreQuest === hideConfirmToken;
     detailFooter.append(
-      el(
-        'div',
-        'qh-quest-accepted-bar',
-        item.isEventChain ? '✓ 来自独立事件链，进度与收获以原事件链为准' : '✓ 来自原版任务列表，进度自动同步',
-      ),
+      el('div', 'qh-quest-accepted-bar has-action' + (hideConfirming ? ' is-confirming' : ''), [
+        el(
+          'span',
+          'qh-quest-accepted-text',
+          hideConfirming
+            ? '仅从手记隐藏，不改动原事件链变量，可在列表底部恢复'
+            : '✓ 来自独立事件链，进度与收获以原事件链为准',
+        ),
+        el(
+          'div',
+          'qh-quest-accepted-actions',
+          hideConfirming
+            ? [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--danger qh-btn--chain-hide-confirm',
+                  '确认隐藏',
+                  { type: 'button', title: '仅从手记隐藏该事件链，不改动原事件链变量' },
+                  { click: () => executeHideEventChain(item, siblingItems) },
+                ),
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--paper qh-btn--chain-hide-cancel',
+                  '取消',
+                  { type: 'button', title: '取消隐藏' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = '';
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ]
+            : [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--chain-hide',
+                  '隐藏',
+                  { type: 'button', title: '仅从手记隐藏该事件链，不改动原事件链变量（需二次确认）' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = hideConfirmToken;
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ],
+        ),
+      ]),
     );
-  } else if (item.accepted) {
+  } else if (item.fromFormalOnly || item.accepted) {
+    const abandonConfirmToken = `abandon:${qKey}`;
+    const abandonConfirming = ui.confirmIgnoreQuest === abandonConfirmToken;
+    const baseAcceptedText = item.fromFormalOnly
+      ? '✓ 来自原版任务列表，进度自动同步'
+      : '✓ 已接取并追踪中 · 进展同步自任务面板，收益随推进分批兑现';
     detailFooter.append(
-      el('div', 'qh-quest-accepted-bar', '✓ 已接取并追踪中 · 进展同步自任务面板，收益随推进分批兑现'),
+      el('div', 'qh-quest-accepted-bar has-action' + (abandonConfirming ? ' is-confirming' : ''), [
+        el(
+          'span',
+          'qh-quest-accepted-text',
+          abandonConfirming ? '确认放弃该委托并同步从任务列表移出？' : baseAcceptedText,
+        ),
+        el(
+          'div',
+          'qh-quest-accepted-actions',
+          abandonConfirming
+            ? [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--danger qh-btn--quest-abandon-confirm',
+                  '确认放弃',
+                  { type: 'button', title: '确认放弃该委托并同步移出任务列表' },
+                  { click: () => { void executeAbandonQuest(item, siblingItems); } },
+                ),
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--paper qh-btn--quest-abandon-cancel',
+                  '取消',
+                  { type: 'button', title: '取消放弃' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = '';
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ]
+            : [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--quest-abandon',
+                  '放弃委托',
+                  { type: 'button', title: '放弃该委托并同步移出任务列表（需二次确认）' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = abandonConfirmToken;
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ],
+        ),
+      ]),
     );
   } else {
     const draftHint = item.wayKind === 'crisis'
@@ -1179,7 +1461,7 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
                 'qh-btn qh-btn--sm qh-btn--danger qh-btn--quest-ignore-confirm',
                 '确认忽略',
                 { type: 'button', title: '确认忽略并移出当前委托板' },
-                { click: () => { void executeIgnoreQuest(item); } },
+                { click: () => { void executeIgnoreQuest(item, siblingItems); } },
               ),
               el(
                 'button',
@@ -1409,7 +1691,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     );
   } else if (qb.rescanPending) {
     notices.push(
-      renderNoteCallout('地区情报重扫已预约：下一回合只重扫未锁定的本地主线与支线，剧情任务、已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。'),
+      renderNoteCallout('地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的委托（含未接取剧情任务），已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。'),
     );
   } else if (qb.regionChanged) {
     notices.push(
@@ -1566,6 +1848,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           inPocket: false,
           compact: true,
           stickyBar: mobileStickyBar,
+          siblingItems: filtered,
           onBackToList: exitMobileDetail,
           onSubTabChange: (nextTab) => {
             const isNotes = nextTab === 'notes';
@@ -1597,7 +1880,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
 
         const rightOps = item.accepted || item.fromFormalOnly
           ? el('span', 'qh-accepted-pill', '进行中')
-          : renderCardQuickActions(item, key);
+          : renderCardQuickActions(item, key, filtered);
 
         const headerBtn = el(
           'div',
@@ -1654,12 +1937,15 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       });
     }
 
+    const hiddenChainsNode = renderHiddenChainsDrawer(qb.hiddenEventChains);
+
     return el('div', 'qh-mobile-scroll qh-pocket-board', [
       regionBlock,
       ...notices,
       filterBar,
       receiptsNode,
       mobileList,
+      hiddenChainsNode,
     ]);
   }
 
@@ -1678,6 +1964,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
           inPocket: false,
           compact: false,
           stickyBar,
+          siblingItems: filtered,
           onSubTabChange: (nextTab) => {
             rightPage.classList.toggle('is-notes-mode', nextTab === 'notes');
           },
@@ -1784,7 +2071,7 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       if (item.accepted || item.fromFormalOnly) {
         rowTop.append(el('span', 'qh-accepted-pill', '进行中'));
       } else {
-        rowTop.append(renderCardQuickActions(item, key));
+        rowTop.append(renderCardQuickActions(item, key, filtered));
       }
 
       row.append(rowTop);
@@ -1800,12 +2087,15 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     });
   }
 
+  const hiddenChainsNode = renderHiddenChainsDrawer(qb.hiddenEventChains);
+
   const leftPage = el('section', 'qh-page-sheet qh-page-left', [
     regionBlock,
     ...notices,
     filterBar,
     receiptsNode,
     indexList,
+    hiddenChainsNode,
   ]);
 
   mountRightPage(selectedItem, { resetScroll: false });
@@ -3132,6 +3422,7 @@ function render(options = {}) {
       chatCount: curCount,
       geoData: currentGeoData(),
       eventHooks: currentEventHooks(),
+      hiddenChains: readHiddenChains(host.readStorage, host.readChatId?.() || ''),
       chat: chatSnapshot,
       nullCore: host.isNullCore(),
       generating: generating(),
@@ -3146,12 +3437,14 @@ function render(options = {}) {
       rescanInFlight: false,
       rescanFp: DATA.questBoard.rescanFp,
       focus: { text: '', mode: 'long', active: false },
+      stance: 'auto',
       genPrefs: defaultQuestGenPrefs(),
       hasCustomPrefs: false,
       genPrefsSummary: '全部均衡',
       aftermath: { local: [], world: [], localEntries: [], worldEntries: [] },
       items: [],
-      counts: { total: 0, story: 0, local: 0, side: 0, accepted: 0, editableAccepted: 0, intent: 0, progressed: 0 },
+      hiddenEventChains: [],
+      counts: { total: 0, story: 0, local: 0, side: 0, accepted: 0, editableAccepted: 0, intent: 0, progressed: 0, hiddenEventChains: 0 },
       receipts: [],
       unreadReceiptCount: 0,
       diaryEntries: [],
@@ -3473,6 +3766,15 @@ function render(options = {}) {
         focus: qb.focus || { text: '', mode: 'long', active: false },
         focusDraftText: ui.focusDraftText,
         focusDraftMode: ui.focusDraftMode,
+        stance: qb.stance || 'auto',
+        rescanState: {
+          nullCore: qb.nullCore,
+          rescanPending: qb.rescanPending,
+          rescanInFlight: qb.rescanInFlight,
+          rescanCooldownToday: qb.rescanCooldownToday,
+          rescanFp: qb.rescanFp,
+          fp: stateNow.fp,
+        },
         savedPrefs: boardPrefs,
         draftPrefs,
         prefsDetailOpen: ui.prefsDetailOpen,
@@ -3499,6 +3801,65 @@ function render(options = {}) {
         onBackDetail: () => {
           exitCustDetailToLevel2({ restoreFocus: true });
         },
+        onStanceChange: (nextStance) => void run(
+          '已更新当前存档行动立场',
+          (s) => setQuestStance(s, nextStance),
+          { redraw: true },
+        ),
+        onRescanFromCustomize: (textVal, modeVal) => {
+          if (focusComposing) return;
+          ui.confirmDeleteTrait = '';
+          const curChatId = host.readChatId?.() || '';
+          const storedPrefs = readStoredQuestPrefs(host.readStorage);
+          const shouldSeed = Boolean(
+            !qb.hasCustomPrefs
+            && curChatId
+            && !hasChatPrefsSeeded(host.readStorage, curChatId)
+            && !isDefaultQuestGenPrefs(storedPrefs),
+          );
+          const curFocus = qb.focus || { text: '', mode: 'long', active: false };
+          const savedTxt = curFocus.active ? curFocus.text : '';
+          const savedMode = curFocus.active && curFocus.mode === 'once' ? 'once' : 'long';
+          const draftTxt = String(textVal ?? '').trim();
+          const draftMode = modeVal === 'once' ? 'once' : 'long';
+          const hadFocusDraft = draftTxt !== savedTxt.trim() || (!!draftTxt && draftMode !== savedMode);
+          void run(
+            '已预约重扫',
+            (s) => {
+              const res = requestQuestRescan(s, lastFloor(), chatCount(), {
+                nullCore: qb.nullCore,
+                chat: chatArray(),
+                focusText: textVal,
+                focusMode: draftMode,
+                ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
+              });
+              if (res && !res.error && hadFocusDraft && res.done) {
+                return { ...res, done: `${res.done}（已同步${draftTxt ? '保存' : '清空'}关注方向）` };
+              }
+              return res;
+            },
+            {
+              redraw: true,
+              after: () => {
+                ui.focusDraftText = null;
+                ui.focusDraftMode = null;
+                focusComposing = false;
+                if (shouldSeed && curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+              },
+            },
+          );
+        },
+        onCancelRescanFromCustomize: () => {
+          ui.confirmDeleteTrait = '';
+          void run(
+            '已取消预约重扫',
+            (s) => cancelQuestRescan(s, lastFloor(), chatCount(), {
+              nullCore: qb.nullCore,
+              chat: chatArray(),
+            }),
+            { redraw: true },
+          );
+        },
         onFocusDraftChange: (val) => {
           ui.focusDraftText = val;
         },
@@ -3516,23 +3877,26 @@ function render(options = {}) {
             }
           }
         },
-        onFocusSave: (textVal, modeVal) => void run(
-          '已更新关注方向',
-          (s) => setQuestFocus(s, textVal, {
-            mode: modeVal,
-            chatCount: chatCount(),
-            chat: chatArray(),
-            floor: lastFloor(),
-          }),
-          {
-            redraw: true,
-            after: () => {
-              ui.focusDraftText = null;
-              ui.focusDraftMode = null;
-              focusComposing = false;
+        onFocusSave: (textVal, modeVal) => {
+          if (focusComposing) return;
+          void run(
+            '已更新关注方向',
+            (s) => setQuestFocus(s, textVal, {
+              mode: modeVal,
+              chatCount: chatCount(),
+              chat: chatArray(),
+              floor: lastFloor(),
+            }),
+            {
+              redraw: true,
+              after: () => {
+                ui.focusDraftText = null;
+                ui.focusDraftMode = null;
+                focusComposing = false;
+              },
             },
-          },
-        ),
+          );
+        },
         onFocusClear: () => {
           const curFocus = qb.focus || { text: '', active: false };
           if (!curFocus.text && !curFocus.active) {
@@ -4287,6 +4651,7 @@ app = {
     ui.insertedPiece = '';
     ui.confirmDeleteNote = '';
     ui.confirmIgnoreQuest = '';
+    ui.hiddenChainsExpanded = false;
     ui.notesSeenSnapshot = null;
     ui.selectedDiaryIndex = -1;
     ui.mobileDiaryIndexOpen = false;

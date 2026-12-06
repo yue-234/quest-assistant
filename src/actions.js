@@ -5,7 +5,7 @@ import { DATA } from './data.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, normalizeQuestCategory,
-  normalizeQuestFocus, isOnceFocusExpired, stripQuestBackendTags, CLOSED_TASK_RE,
+  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, CLOSED_TASK_RE,
   cleanRewardText, parseClaimedSet, parseLostSet,
   mergeRewardMapEntries, normalizeQuestRewards,
   CLAIMED_MARK_RE, LOST_MARK_RE,
@@ -192,6 +192,320 @@ export function ignoreQuest(stat, questId, questTitle = '', { eventHooks = null 
 
   const shownRemoved = stripQuestBackendTags(removedTitle) || removedTitle || id;
   return { stat: next, done: `已忽略「${shownRemoved}」，下一回合自动补入新情报` };
+}
+
+/**
+ * 放弃一条进行中的普通委托（覆盖任务板已接取普通任务与原版 /任务列表 剧情同步普通任务）。
+ * 严格排除事件链与角色羁绊线；删除 /任务列表 时按真实匹配键名删除并保留空对象 {}，
+ * 同步清理任务情报板列表及关联控制键（兼容数组/对象型），并记入「忽略」防刷重与防误补回执。
+ */
+export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = '', eventHooks = null } = {}) {
+  const id = text(questId).trim();
+  const title = text(questTitle).trim();
+  const explicitFormalName = text(formalTaskName).trim();
+  const formalIdKey = id.startsWith('formal:') ? id.slice('formal:'.length).trim() : '';
+  if (!id && !title && !explicitFormalName) return { error: '请先选择一条进行中的委托' };
+
+  if (id.startsWith('event-chain:') || id.startsWith('event-hook:')) {
+    return { error: '事件链不支持放弃委托，可在手记中将其隐藏' };
+  }
+
+  const eventChainTagRe = /[【\[]\s*事件链\s*[】\]]/;
+  const isTitleMatch = (a, b) => {
+    const sa = safeStr(a).trim();
+    const sb = safeStr(b).trim();
+    if (!sa || !sb) return false;
+    if (sa === sb) return true;
+    const na = stripTaskTitle(sa);
+    const nb = stripTaskTitle(sb);
+    return !!(na && nb && na === nb);
+  };
+  const targetTitleCandidates = [title, explicitFormalName, formalIdKey].filter(Boolean);
+
+  // 硬守卫 1：排除原版主线事件链（stat_data.事件.开启 === true && 结束 !== true）
+  const rawEvRoot = stat && typeof stat === 'object' ? stat['事件'] : null;
+  if (rawEvRoot && typeof rawEvRoot === 'object' && !Array.isArray(rawEvRoot)) {
+    const mainEvActive = rawEvRoot['开启'] === true && rawEvRoot['结束'] !== true;
+    const mainEvTitle = mainEvActive ? safeStr(rawEvRoot['标题']).trim() : '';
+    if (mainEvTitle && targetTitleCandidates.some((cand) => isTitleMatch(mainEvTitle, cand))) {
+      return { error: '事件链不支持放弃委托，可在手记中将其隐藏' };
+    }
+  }
+
+  // 硬守卫 2：排除活跃 qa_event_hooks / 事件链配置
+  const rawBoard = boardNode(stat);
+  const hooks = parseHookMap(eventHooks) || parseHookMap(rawBoard['事件链配置']);
+  if (hooks) {
+    const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    for (const [rawHid, cfg] of Object.entries(hooks)) {
+      const hid = text(rawHid).trim();
+      if (!hid || unsafeKeys.has(hid)) continue;
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const hookTitle = stripQuestBackendTags(safeStr(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim());
+      if (
+        (id && (id === hid || id === `event-hook:${hid}`))
+        || (hookTitle && targetTitleCandidates.some((cand) => isTitleMatch(hookTitle, cand)))
+      ) {
+        return { error: '事件链不支持放弃委托，可在手记中将其隐藏' };
+      }
+    }
+  }
+
+  // 硬守卫 3：排除当前进行中的角色羁绊线（须走羁绊页原有中止逻辑）
+  const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
+  if (activeBond && activeBond.title && targetTitleCandidates.some((cand) => isTitleMatch(activeBond.title, cand))) {
+    return { error: '角色羁绊任务请在「羁绊任务」页中止' };
+  }
+
+  const next = draft(stat);
+  const removedKeys = new Set();
+  const addKeyAlias = (val) => {
+    const raw = safeStr(val);
+    const trimmed = raw.trim();
+    if (raw) removedKeys.add(raw);
+    if (trimmed) removedKeys.add(trimmed);
+  };
+  if (id && !id.startsWith('formal:')) addKeyAlias(id);
+  if (title) addKeyAlias(title);
+  if (explicitFormalName) addKeyAlias(explicitFormalName);
+  if (formalIdKey) addKeyAlias(formalIdKey);
+
+  let removedTitle = title || explicitFormalName || formalIdKey;
+  let removedFromBoard = false;
+  let hitEventChainEntry = false;
+
+  const existingBoardRaw = next['事件'] && typeof next['事件'] === 'object' && !Array.isArray(next['事件'])
+    ? next['事件'][BOARD_KEY]
+    : null;
+  const hasExistingBoard = !!(existingBoardRaw && typeof existingBoardRaw === 'object' && !Array.isArray(existingBoardRaw));
+  const targetNorms = new Set(targetTitleCandidates.map((c) => stripTaskTitle(c)).filter(Boolean));
+  const isBoardItemHit = (item, itemId, rawId, rawIdField, rawNumField, rawKey = '') => {
+    const itemTitle = safeStr(item['标题']).trim();
+    const idHit = !!id && !id.startsWith('formal:') && (rawKey
+      ? (rawKey === id || text(rawKey).trim() === id || rawId === id || rawIdField === id || rawNumField === id)
+      : (rawId
+        ? (rawId === id || rawIdField === id || rawNumField === id)
+        : (itemId === id && !!itemTitle && targetTitleCandidates.some((cand) => isTitleMatch(itemTitle, cand)))));
+    if (idHit) return true;
+    if (itemTitle && targetTitleCandidates.some((cand) => itemTitle === cand)) return true;
+    const normItem = stripTaskTitle(itemTitle);
+    if (normItem && targetNorms.has(normItem)) return true;
+    return false;
+  };
+  const isEntryEventChain = (item) => {
+    const itemTitle = safeStr(item['标题']).trim();
+    return eventChainTagRe.test(safeStr(item['真相']))
+      || eventChainTagRe.test(itemTitle)
+      || safeStr(item['来源']).trim() === '事件链';
+  };
+
+  if (hasExistingBoard) {
+    if (Array.isArray(existingBoardRaw['列表'])) {
+      const nextList = [];
+      for (let idx = 0; idx < existingBoardRaw['列表'].length; idx += 1) {
+        const item = existingBoardRaw['列表'][idx];
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          nextList.push(item);
+          continue;
+        }
+        const rawIdField = safeStr(item['id']).trim();
+        const rawNumField = safeStr(item['编号']).trim();
+        const rawId = rawIdField || rawNumField;
+        const itemId = rawId || `q${idx + 1}`;
+        if (isBoardItemHit(item, itemId, rawId, rawIdField, rawNumField)) {
+          if (isEntryEventChain(item)) {
+            hitEventChainEntry = true;
+            break;
+          }
+          removedFromBoard = true;
+          const itemTitle = safeStr(item['标题']).trim();
+          if (itemTitle) removedTitle = itemTitle;
+          addKeyAlias(itemId);
+          addKeyAlias(item['id']);
+          addKeyAlias(item['编号']);
+          if (!rawId && itemTitle) addKeyAlias(stableQuestNoteId('', itemTitle));
+          addKeyAlias(itemTitle);
+          addKeyAlias(stripQuestBackendTags(itemTitle));
+          continue;
+        }
+        nextList.push(item);
+      }
+      if (hitEventChainEntry) {
+        return { error: '事件链不支持放弃委托，可在手记中将其隐藏' };
+      }
+      if (removedFromBoard) existingBoardRaw['列表'] = nextList;
+    } else if (existingBoardRaw['列表'] && typeof existingBoardRaw['列表'] === 'object') {
+      const keysToDelete = [];
+      for (const [k, v] of Object.entries(existingBoardRaw['列表'])) {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+        const rawIdField = safeStr(v['id']).trim();
+        const rawNumField = safeStr(v['编号']).trim();
+        const innerId = rawIdField || rawNumField;
+        const itemId = text(k).trim() || innerId;
+        if (isBoardItemHit(v, itemId, innerId, rawIdField, rawNumField, k)) {
+          if (isEntryEventChain(v)) {
+            hitEventChainEntry = true;
+            break;
+          }
+          keysToDelete.push([k, v, innerId]);
+        }
+      }
+      if (hitEventChainEntry) {
+        return { error: '事件链不支持放弃委托，可在手记中将其隐藏' };
+      }
+      for (const [k, v, innerId] of keysToDelete) {
+        removedFromBoard = true;
+        const itemTitle = safeStr(v['标题']).trim();
+        if (itemTitle) removedTitle = itemTitle;
+        addKeyAlias(k);
+        addKeyAlias(v['id']);
+        addKeyAlias(v['编号']);
+        if (itemTitle) addKeyAlias(stableQuestNoteId(text(k).trim() || innerId, itemTitle));
+        addKeyAlias(itemTitle);
+        addKeyAlias(stripQuestBackendTags(itemTitle));
+        delete existingBoardRaw['列表'][k];
+      }
+    }
+  }
+
+  // 按真实匹配键名从 /任务列表 精准删除单条未结案任务（禁止循环子串模糊删，防误杀标题相近任务或已结案记录）；
+  // 变空时保留 {} 空对象，绝不删除顶级节点 stat.任务列表
+  const removedFormalKeys = [];
+  const formalRoot = next['任务列表'];
+  if (formalRoot && typeof formalRoot === 'object' && !Array.isArray(formalRoot)) {
+    const isClosedFormalEntry = (val) => CLOSED_TASK_RE.test(safeStr(val && typeof val === 'object' ? val['状态'] : '').trim());
+    const findExactOpenKey = (cand) => {
+      if (!cand) return '';
+      if (Object.prototype.hasOwnProperty.call(formalRoot, cand) && !isClosedFormalEntry(formalRoot[cand])) {
+        return cand;
+      }
+      const trimmedCand = cand.trim();
+      if (!trimmedCand) return '';
+      return Object.keys(formalRoot).find((k) => k.trim() === trimmedCand && !isClosedFormalEntry(formalRoot[k])) || '';
+    };
+    const deleteFormalKey = (realKey) => {
+      if (!realKey || !Object.prototype.hasOwnProperty.call(formalRoot, realKey)) return false;
+      delete formalRoot[realKey];
+      removedFormalKeys.push(realKey);
+      addKeyAlias(realKey);
+      addKeyAlias(stripQuestBackendTags(realKey));
+      return true;
+    };
+
+    const formalCandidates = [];
+    const pushCand = (c) => {
+      const s = safeStr(c).trim();
+      if (s && !formalCandidates.includes(s)) formalCandidates.push(s);
+    };
+    pushCand(explicitFormalName);
+    pushCand(formalIdKey);
+    pushCand(removedTitle);
+    pushCand(title);
+    pushCand(stripQuestBackendTags(removedTitle));
+    pushCand(stripQuestBackendTags(title));
+
+    let matchedRealKey = '';
+    // 第 1 优先级：精确自有键（含仅首尾空白差异的脏键）
+    for (const cand of formalCandidates) {
+      const hit = findExactOpenKey(cand);
+      if (hit) {
+        matchedRealKey = hit;
+        break;
+      }
+    }
+    // 第 2 优先级：归一化标题完全相等（精准覆盖带前缀/后缀标签差异如「【主线】港口查账」vs「港口查账」，不误杀近形兄弟任务）
+    if (!matchedRealKey) {
+      const normCandidates = new Set(formalCandidates.map((c) => stripTaskTitle(c)).filter(Boolean));
+      if (normCandidates.size > 0) {
+        for (const k of Object.keys(formalRoot)) {
+          if (isClosedFormalEntry(formalRoot[k])) continue;
+          const nk = stripTaskTitle(k);
+          if (nk && normCandidates.has(nk)) {
+            matchedRealKey = k;
+            break;
+          }
+        }
+      }
+    }
+    // 第 3 优先级（极窄兜底）：仅当已从板上删掉条目且前两级未命中时，检查未结案任务中是否唯一命中 1 条 matchFormalTask
+    if (!matchedRealKey && removedFromBoard) {
+      const openFormalEntries = formalEntriesOf(next).filter((f) => !CLOSED_TASK_RE.test(f.status));
+      const baseTitle = removedTitle || title;
+      const fuzzyHits = openFormalEntries.filter((f) => {
+        const hit = matchFormalTask([f], baseTitle);
+        return !!(hit && hit.key === f.key);
+      });
+      if (fuzzyHits.length === 1) {
+        matchedRealKey = findExactOpenKey(fuzzyHits[0].key);
+      }
+    }
+    if (matchedRealKey) {
+      deleteFormalKey(matchedRealKey);
+    }
+  }
+
+  if (!removedFromBoard && removedFormalKeys.length === 0) {
+    return { error: '未找到可放弃的进行中委托' };
+  }
+
+  if (!removedTitle && removedFormalKeys.length > 0) {
+    removedTitle = removedFormalKeys[0];
+  }
+  addKeyAlias(removedTitle);
+  addKeyAlias(stripQuestBackendTags(removedTitle));
+  if (removedTitle) addKeyAlias(stableQuestNoteId('', removedTitle));
+
+  const board = ensureBoard(next);
+  const hasBoardList = !!(board['列表'] && typeof board['列表'] === 'object');
+  const activeRewardKeys = hasBoardList ? activeBoardRewardKeySet(board) : null;
+  const activeNoteKeys = hasBoardList ? activeBoardNoteKeySet(board, eventHooks) : null;
+
+  if (Array.isArray(board['意向'])) {
+    const nextIntent = board['意向'].filter((x) => {
+      const sx = safeStr(x);
+      const tx = sx.trim();
+      return !!tx && !removedKeys.has(sx) && !removedKeys.has(tx);
+    });
+    if (nextIntent.length) board['意向'] = nextIntent;
+    else delete board['意向'];
+  }
+  pruneBoardMapKeys(board, '已兑现', removedKeys, activeRewardKeys);
+  pruneBoardMapKeys(board, '已失效', removedKeys, activeRewardKeys);
+  pruneBoardMapKeys(board, '竞速暂存', removedKeys, activeRewardKeys);
+  pruneBoardMapKeys(board, '笔记', removedKeys, activeNoteKeys);
+
+  if (Array.isArray(board['曾接取'])) {
+    const removedNormSet = new Set(
+      [removedTitle, ...removedFormalKeys].map((x) => stripTaskTitle(x)).filter(Boolean),
+    );
+    const nextEver = board['曾接取'].filter((x) => {
+      const s = safeStr(x).trim();
+      if (!s) return false;
+      if (removedKeys.has(s) || removedKeys.has(safeStr(x))) return false;
+      const n = stripTaskTitle(s);
+      if (n && removedNormSet.has(n)) return false;
+      return true;
+    });
+    if (nextEver.length) board['曾接取'] = nextEver;
+    else delete board['曾接取'];
+  }
+
+  // 写入「忽略」：防止下回合刷回同条，并阻止后台维护为玩家主动放弃的委托误补「待阅结案回执」
+  const ignored = Array.isArray(board['忽略'])
+    ? board['忽略'].map((x) => safeStr(x).trim()).filter(Boolean)
+    : [];
+  const pushIgnored = (val) => {
+    const s = safeStr(val).trim();
+    if (s && !ignored.includes(s)) ignored.push(s);
+  };
+  pushIgnored(removedTitle);
+  for (const fk of removedFormalKeys) {
+    if (!isTitleMatch(fk, removedTitle)) pushIgnored(fk);
+  }
+  if (ignored.length) board['忽略'] = ignored.slice(-DATA.questBoard.maxIgnored);
+
+  const shownRemoved = stripQuestBackendTags(removedTitle) || removedTitle || id;
+  return { stat: next, done: `已放弃委托「${shownRemoved}」` };
 }
 
 function findBoardEntryMeta(board, id, title) {
@@ -550,7 +864,21 @@ function writeFocusToBoard(board, rawText, mode, effCountStr, effFloorStr = '') 
   return norm;
 }
 
-/** 设定或清空任务情报板「关注方向」（软倾斜生成偏好）。 */
+/** 设定当前存档「行动立场」（仅存当前聊天 stat_data，不跨会话自动播种）。 */
+export function setQuestStance(stat, rawStance) {
+  const stance = normalizeQuestStance(rawStance);
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  if (stance === 'auto') {
+    delete board['行动立场'];
+    return { stat: next, done: '已切换当前存档行动立场为「随人设自动」' };
+  }
+  board['行动立场'] = stance;
+  const label = QUEST_STANCE_META[stance]?.label || stance;
+  return { stat: next, done: `已切换当前存档行动立场为「${label}」` };
+}
+
+/** 设定或清空任务情报板「关注方向」（主导本轮生成题材与立场视角）。 */
 export function setQuestFocus(stat, rawText, { mode = 'long', chatCount, chat, floor } = {}) {
   const eff = effectiveChatCount(chat, chatCount);
   const effStr = eff !== undefined && eff !== null ? String(eff) : '';
@@ -716,12 +1044,12 @@ function shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs = false }
   return validateQuestGenPrefs(norm).ok;
 }
 
-/** 预约下一回合重扫当前区域的本地任务情报（保留已锁定与跨区剧情任务）。 */
+/** 预约下一回合重扫当前区域任务情报（保留已接取与已锁定项，未接取未锁定的旧剧情/主线/支线一并刷新）。 */
 export function requestQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, genPrefs } = {},
+  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, stance, genPrefs } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const effCountStr = effectiveCount !== undefined && effectiveCount !== null ? String(effectiveCount) : '';
@@ -767,6 +1095,11 @@ export function requestQuestRescan(
     chat,
     lastIsAssistant,
   });
+  if (stance !== undefined) {
+    const normStance = normalizeQuestStance(stance);
+    if (normStance === 'auto') delete board['行动立场'];
+    else board['行动立场'] = normStance;
+  }
   if (genPrefs !== undefined) {
     const prefRes = writeRescanGenPrefs(board, genPrefs);
     if (!prefRes.ok) return { error: prefRes.error };
@@ -774,8 +1107,8 @@ export function requestQuestRescan(
   return {
     stat: next,
     done: nullCore
-      ? '已启动今日免费地区情报重扫，下一回合刷新本地情报'
-      : `已扣除 ${DATA.questBoard.rescanFp} FP 启动地区情报重扫，下一回合刷新本地情报`,
+      ? '已启动今日免费地区情报重扫，下一回合刷新未接取且未锁定情报'
+      : `已扣除 ${DATA.questBoard.rescanFp} FP 启动地区情报重扫，下一回合刷新未接取且未锁定情报`,
   };
 }
 

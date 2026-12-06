@@ -49,9 +49,14 @@ if (_prefGroupModes.craft !== 'off' && _hasAllowedSkInGroup('craft')) _sideFocus
 if (_prefGroupModes.mystery !== 'off' && _hasAllowedSkInGroup('mystery')) _sideFocusKinds.push('查访交涉');
 _sideFocusKinds.push('日常跑腿');
 const _sideExploreText = (_prefGroupModes.explore === 'off' || !_hasAllowedSkInGroup('explore')) ? '' : '或短途探索';
-const _sideCoverText = _sideFocusKinds.length >= 2
+const _sideBaseCoverText = _sideFocusKinds.length >= 2
   ? `均衡涵盖${_sideFocusKinds.slice(0, -1).join('、')}与${_sideFocusKinds[_sideFocusKinds.length - 1]}`
   : `以${_sideFocusKinds[0]}为主`;
+const _sideCoverText = (_qbStance === 'underworld' || _qbFocus)
+  ? `优先贴合上方立场视角、关注方向与 <user> 专长（可按需取材自${_sideFocusKinds.join('、')}，不必凑齐全部品类）`
+  : (_qbStance === 'auto'
+    ? `${_sideBaseCoverText}（如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类）`
+    : _sideBaseCoverText);
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
   : (_hasMysteryActive ? '单城推进并含 1 次偏差或取舍' : '按所选骨架单城收束');
@@ -186,7 +191,7 @@ const _willEmitAdvLostPatch = (it) => {
   return true;
 };
 const _qbActiveStoryLocalItems = _qbShownItems.filter(
-  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || it.category === '剧情任务') && it.mentioned)),
+  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned)),
 );
 const _qbAllActivePrecomputedAdv = _qbNeedAdv
   && !_qbHasFormalOnlyActive
@@ -362,7 +367,7 @@ const _qbFullAftermathRule = _qbNeedGen
   || _qbNeedAdv
   || Boolean(_dueLead);
 const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
-  if (!it.isEventChain || !(it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))) return false;
+  if (!it.isEventChain || !(it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))) return false;
   const nt = _stripTaskTitle(_stripBackendTags(it.title) || it.title);
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
@@ -496,7 +501,7 @@ const _qbNoteTargets = [];
 const _seenNoteKeys = new Set();
 const _seenNoteTitles = new Set();
 for (const it of _qbItems) {
-  const canTakeNow = !it.accepted && (it.intent || (it.mentioned && (!_qbNeedResetList || it.category === '剧情任务')));
+  const canTakeNow = !it.accepted && (it.intent || (it.mentioned && (!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务'))));
   if ((!it.accepted && !canTakeNow) || it.isEventChain || (it.category !== '剧情任务' && it.category !== '本地主线')) continue;
   const dispTitle = _stripBackendTags(it.title) || it.title;
   const normT = _stripTaskTitle(dispTitle);
@@ -601,6 +606,7 @@ const _privateWayRe = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
 const _publicWayRe = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
 const _explicitPublicGuideRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
 const _privateGuideStrongRe = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
+const _privateUnderworldCueRe = /(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/;
 const _privateGuideWeakRe = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
 const _privateSummaryCueRe = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
 const _classifyQuestChannel = (it) => {
@@ -608,9 +614,11 @@ const _classifyQuestChannel = (it) => {
   const guide = String(it.guide || '');
   const summary = String(it.summary || '');
   const isPublicWay = _publicWayRe.test(way) && !_privateWayRe.test(way);
+  const isExplicitPublicGuide = _explicitPublicGuideRe.test(guide);
   const hasStrongPrivate = _privateGuideStrongRe.test(guide) || _privateSummaryCueRe.test(summary);
-  const hasWeakPrivate = _privateGuideWeakRe.test(guide) && !_explicitPublicGuideRe.test(guide);
-  const isPublic = isPublicWay && !hasStrongPrivate && !hasWeakPrivate;
+  const hasUnderworldCue = (_privateUnderworldCueRe.test(guide) || _privateUnderworldCueRe.test(summary)) && !isExplicitPublicGuide;
+  const hasWeakPrivate = _privateGuideWeakRe.test(guide) && !isExplicitPublicGuide;
+  const isPublic = isPublicWay && !hasStrongPrivate && !hasUnderworldCue && !hasWeakPrivate;
   return {
     isPublic,
     tag: isPublic ? '公开' : (guide ? '非公开' : `非公开·${way}`),

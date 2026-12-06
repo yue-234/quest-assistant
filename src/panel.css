@@ -7632,6 +7632,91 @@ button.qh-qbadge--notes.is-clickable:active {
   color: #fff9ee;
 }
 
+.qh-stance-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 8px;
+  border: 1px solid rgba(139, 96, 36, 0.3);
+  overflow: hidden;
+  background: rgba(255, 252, 245, 0.78);
+  margin: 6px 0 8px;
+}
+
+.qh-stance-btn {
+  padding: 6px 8px;
+  border: 0;
+  border-right: 1px solid rgba(139, 96, 36, 0.16);
+  background: transparent;
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.qh-stance-btn:last-child {
+  border-right: 0;
+}
+
+.qh-stance-btn:hover:not(.is-active) {
+  background: rgba(139, 96, 36, 0.08);
+  color: var(--qh-ink);
+}
+
+.qh-stance-btn.is-auto.is-active {
+  background: var(--qh-teal-solid-bg, var(--qh-teal));
+  color: var(--qh-teal-solid-fg, #fdf8ee);
+}
+
+.qh-stance-btn.is-order.is-active {
+  background: #4e6e46;
+  color: #f8fbf6;
+}
+
+.qh-stance-btn.is-underworld.is-active {
+  background: #7c2432;
+  color: #fff4f2;
+}
+
+.qh-cust-rescan-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(139, 96, 36, 0.28);
+  background: rgba(248, 240, 223, 0.72);
+}
+
+.qh-cust-rescan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qh-cust-rescan-text {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.qh-cust-rescan-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--qh-ink);
+}
+
+.qh-cust-rescan-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--qh-ink-sub);
+}
+
+.qh-cust-rescan-btn {
+  flex-shrink: 0;
+}
+
 .qh-cust-detail-entry {
   width: 100%;
   display: flex;
@@ -8167,6 +8252,34 @@ button.qh-qbadge--notes.is-clickable:active {
 .qh[data-theme="dark"] .qh-cust-mode-btn.is-off.is-active {
   background: rgba(227, 113, 98, 0.2);
   color: #f4a498;
+}
+
+.qh[data-theme="dark"] .qh-stance-switch {
+  border-color: rgba(201, 157, 86, 0.28);
+  background: #171411;
+}
+
+.qh[data-theme="dark"] .qh-stance-btn {
+  border-right-color: rgba(201, 157, 86, 0.14);
+}
+
+.qh[data-theme="dark"] .qh-stance-btn:hover:not(.is-active) {
+  background: rgba(201, 157, 86, 0.1);
+}
+
+.qh[data-theme="dark"] .qh-stance-btn.is-order.is-active {
+  background: rgba(98, 150, 92, 0.32);
+  color: #c5edc0;
+}
+
+.qh[data-theme="dark"] .qh-stance-btn.is-underworld.is-active {
+  background: rgba(176, 52, 72, 0.42);
+  color: #ffd3d8;
+}
+
+.qh[data-theme="dark"] .qh-cust-rescan-box {
+  border-color: rgba(201, 157, 86, 0.24);
+  background: rgba(34, 29, 24, 0.72);
 }
 
 .qh[data-theme="dark"] .qh-cust-preset-btn.is-active,
@@ -9040,4 +9153,184 @@ button.qh-qbadge--notes.is-clickable:active {
 
 .qh[data-theme="dark"] .qh-bond-ms-badge.is-100 {
   color: #f4a498;
+}
+
+/* ===========================================================================
+ * 进行中委托底栏操作（事件链前端隐藏 / 普通委托放弃）与列表底「已隐藏事件链」折叠入口
+ * ========================================================================= */
+
+.qh-quest-accepted-bar.has-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qh-quest-accepted-bar.has-action.is-confirming {
+  background: rgba(176, 52, 42, 0.08);
+  border-color: rgba(176, 52, 42, 0.34);
+  color: #8f3025;
+}
+
+.qh-quest-accepted-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.qh-quest-accepted-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.qh-hidden-chains {
+  margin-top: 10px;
+  border: 1px dashed rgba(118, 80, 42, 0.28);
+  border-radius: 8px;
+  background: rgba(244, 236, 219, 0.52);
+  overflow: hidden;
+}
+
+.qh-hidden-chains-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.qh-hidden-chains-toggle:hover {
+  background: rgba(139, 96, 36, 0.08);
+  color: var(--qh-ink);
+}
+
+.qh-hidden-chains-arrow {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.qh-hidden-chains-body {
+  padding: 6px 10px 9px;
+  border-top: 1px dashed rgba(118, 80, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-hidden-chains-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qh-hidden-chains-hint {
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+  line-height: 1.35;
+}
+
+.qh-hidden-chains-restore-all {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--qh-teal);
+  font-family: var(--qh-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.qh-hidden-chains-restore-all:hover {
+  text-decoration: underline;
+}
+
+.qh-hidden-chains-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-hidden-chains-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 251, 243, 0.78);
+  border: 1px solid rgba(118, 80, 42, 0.16);
+}
+
+.qh-hidden-chains-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qh-hidden-chains-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qh-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-hidden-chains-sub {
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-hidden-chains-restore-btn {
+  flex-shrink: 0;
+}
+
+.qh[data-theme="dark"] .qh-quest-accepted-bar.has-action.is-confirming {
+  background: rgba(176, 52, 42, 0.16);
+  border-color: rgba(227, 113, 98, 0.44);
+  color: #f7b3a9;
+}
+
+.qh[data-theme="dark"] .qh-hidden-chains {
+  border-color: rgba(214, 178, 122, 0.24);
+  background: rgba(34, 28, 22, 0.62);
+}
+
+.qh[data-theme="dark"] .qh-hidden-chains-toggle:hover {
+  background: rgba(214, 178, 122, 0.08);
+  color: var(--qh-ink);
+}
+
+.qh[data-theme="dark"] .qh-hidden-chains-body {
+  border-top-color: rgba(214, 178, 122, 0.18);
+}
+
+.qh[data-theme="dark"] .qh-hidden-chains-restore-all {
+  color: #8ce0e6;
+}
+
+.qh[data-theme="dark"] .qh-hidden-chains-row {
+  background: rgba(45, 38, 30, 0.78);
+  border-color: rgba(214, 178, 122, 0.16);
 }
