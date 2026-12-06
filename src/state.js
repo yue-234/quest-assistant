@@ -7,6 +7,8 @@ import {
   MICRO_CATALOG,
   OLD_SKELETON_ALIASES,
   OLD_MICRO_ALIASES,
+  defaultQuestGenPrefs,
+  isLegacyBoardGenPrefsValue,
   normalizeQuestGenPrefs,
   isDefaultQuestGenPrefs,
   summarizeQuestGenPrefs,
@@ -2366,7 +2368,9 @@ export function questBoardState(stat, current = {}) {
     active: !!focusInfo.text && !isOnceFocusExpired(board, current),
   };
   const stance = normalizeQuestStance(board['行动立场']);
-  const genPrefs = normalizeQuestGenPrefs(board['生成偏好']);
+  const rawGenPrefs = board['生成偏好'];
+  const hasLegacyPrefs = isLegacyBoardGenPrefsValue(rawGenPrefs);
+  const genPrefs = hasLegacyPrefs ? defaultQuestGenPrefs() : normalizeQuestGenPrefs(rawGenPrefs);
   const hasCustomPrefs = !isDefaultQuestGenPrefs(genPrefs);
   const genPrefsSummary = summarizeQuestGenPrefs(genPrefs);
   const bond = readBondState(stat, {
@@ -2393,6 +2397,7 @@ export function questBoardState(stat, current = {}) {
     stance,
     genPrefs,
     hasCustomPrefs,
+    hasLegacyPrefs,
     genPrefsSummary,
     bond,
     progressSignature,

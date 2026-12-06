@@ -26,6 +26,8 @@ import {
   hasChatPrefsSeeded,
   isDefaultQuestGenPrefs,
   markChatPrefsSeeded,
+  markQuestPrefsResetNotice,
+  migrateLegacyQuestPrefsStorage,
   readStoredQuestPrefs,
 } from './questPrefs.js';
 import { THEME_PREFS, normalizeThemePref, readThemePref, resolveTheme, writeThemePref } from './themePref.js';
@@ -113,6 +115,7 @@ export function start() {
   let lastClueQuests = [];
   let lastNotesSnapshot = null;
   let lastNotesChatId = '';
+  migrateLegacyQuestPrefsStorage(host.readStorage, host.writeStorage);
   let entryMode = readEntryMode(host.readStorage);
   let clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
   let motionEnabled = readMotionEnabled(host.readStorage);
@@ -853,6 +856,7 @@ export function start() {
 
     bgSweeping = true;
     let committedSeedPrefs = false;
+    let clearedLegacyPrefs = false;
     let clampedPersisted = false;
     try {
       // 若第二层 VARIABLE_UPDATE_ENDED 检测到绕过第一层的 51~64 常规溢出，先于常规维护确认落盘钳回 50，防止被误记为 跳级50
@@ -910,7 +914,7 @@ export function start() {
             && !isDefaultQuestGenPrefs(liveStoredPrefs),
           );
           committedSeedPrefs = liveShouldSeed;
-          return maintainQuestBoard(statNow, {
+          const maintRes = maintainQuestBoard(statNow, {
             floor: liveFloor,
             chatCount: liveCount,
             chat: liveChat,
@@ -920,6 +924,8 @@ export function start() {
             seedGenPrefs: liveShouldSeed,
             bondLockEnabled,
           });
+          if (maintRes && maintRes.clearedLegacyGenPrefs) clearedLegacyPrefs = true;
+          return maintRes;
         },
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
       );
@@ -936,6 +942,9 @@ export function start() {
         return;
       }
       const maintPersisted = Boolean(result && !result.error && !result.skipped);
+      if (maintPersisted && clearedLegacyPrefs) {
+        markQuestPrefsResetNotice(host.writeStorage, host.readStorage);
+      }
       if (maintPersisted && committedSeedPrefs && curChatId) {
         markChatPrefsSeeded(host.writeStorage, curChatId);
       }

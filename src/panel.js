@@ -67,11 +67,15 @@ import {
   QUEST_CUSTOM_PRESETS_LIMIT,
   defaultQuestGenPrefs,
   deleteCustomQuestPreset,
+  dismissQuestPrefsResetNotice,
   exportQuestPrefsBundle,
   hasChatPrefsSeeded,
+  hasQuestPrefsResetNotice,
   isDefaultQuestGenPrefs,
   isMatchingQuestPrefs,
+  isQuestPrefsResetNoticeDismissed,
   markChatPrefsSeeded,
+  migrateLegacyQuestPrefsStorage,
   normalizeQuestGenPrefs,
   parseImportedQuestPrefs,
   readCustomQuestPresets,
@@ -177,6 +181,7 @@ const ui = {
   boardSubPage: '',
   prefsDraft: null,
   prefsDetailOpen: false,
+  prefsResetDismissed: false,
   custPresetPanel: '',
   custPresetNameDraft: '',
   custRenamingId: '',
@@ -3779,6 +3784,9 @@ function render(options = {}) {
         draftPrefs,
         prefsDetailOpen: ui.prefsDetailOpen,
         hasUnsavedPrefs,
+        showPrefsResetNotice: !ui.prefsResetDismissed
+          && !isQuestPrefsResetNoticeDismissed(host.readStorage)
+          && (hasQuestPrefsResetNotice(host.readStorage) || Boolean(qb.hasLegacyPrefs)),
         compact,
         customPresets,
         custPresetPanel: ui.custPresetPanel,
@@ -4108,6 +4116,11 @@ function render(options = {}) {
             render();
           });
         },
+        onDismissPrefsResetNotice: () => {
+          dismissQuestPrefsResetNotice(host.writeStorage);
+          ui.prefsResetDismissed = true;
+          render();
+        },
         onSavePrefs: (prefsToSave) => void run(
           '已保存风格偏好',
           (s) => setQuestGenPrefs(s, prefsToSave),
@@ -4117,6 +4130,8 @@ function render(options = {}) {
               const normSaved = normalizeQuestGenPrefs(prefsToSave);
               writeStoredQuestPrefs(host.writeStorage, normSaved);
               if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+              dismissQuestPrefsResetNotice(host.writeStorage);
+              ui.prefsResetDismissed = true;
               ui.prefsDraft = null;
               ui.custConfirmDeleteId = '';
             },
@@ -4132,6 +4147,8 @@ function render(options = {}) {
               after: () => {
                 writeStoredQuestPrefs(host.writeStorage, def);
                 if (curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+                dismissQuestPrefsResetNotice(host.writeStorage);
+                ui.prefsResetDismissed = true;
                 ui.prefsDraft = null;
                 ui.custConfirmDeleteId = '';
                 if (ui.custPresetPanel === 'export') ui.custIoText = '';
@@ -4672,6 +4689,7 @@ app = {
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
+    ui.prefsResetDismissed = false;
     clearCustomPresetPanelUi();
     ui.focusDraftText = null;
     ui.focusDraftMode = null;
@@ -4715,6 +4733,7 @@ export function mount(options = {}) {
     return app;
   }
   const container = options.container || document.body;
+  migrateLegacyQuestPrefsStorage(host.readStorage, host.writeStorage);
   root = buildShell();
   ui.entryMode = readEntryMode(host.readStorage);
   ui.motionEnabled = readMotionEnabled(host.readStorage);

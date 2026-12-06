@@ -778,7 +778,8 @@ const _normPrefMode = (raw) => {
   if (s === 'prefer' || s === '偏好' || s === '加权') return 'prefer';
   return 'normal';
 };
-const _rawGenPrefs = _obj(_qb['生成偏好']);
+const _rawGenPrefsCand = _obj(_qb['生成偏好']);
+const _rawGenPrefs = Number(_rawGenPrefsCand['版本'] ?? _rawGenPrefsCand.version) === 2 ? _rawGenPrefsCand : {};
 const _rawPrefGroups = _obj(_rawGenPrefs['大类'] ?? _rawGenPrefs.groups);
 const _prefGroupModes = {
   combat: _normPrefMode(_rawPrefGroups.combat ?? _rawPrefGroups['战斗对抗'] ?? _rawPrefGroups['战斗讨伐'] ?? _rawPrefGroups['战斗攻坚']),
@@ -937,7 +938,15 @@ const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, 
   }
   return picked;
 };
-const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken = new Set(), preferPhaseSplit = false) => {
+const _pickMicrosForSkeleton = (
+  sk,
+  maxCount,
+  rng,
+  forAftershock = false,
+  taken = new Set(),
+  preferPhaseSplit = false,
+  preferRoleSplit = false,
+) => {
   const baseLegal = _microDefs.filter(
     (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
   );
@@ -957,9 +966,22 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
     const divW = (_usedMicroTags.has(m.tag) || taken.has(m.tag)) ? 0.2 : 1;
     return prefW * affW * synW * divW;
   };
-  const base1 = preferPhaseSplit && legal.some((m) => m.phase !== 'late')
+  const base1Raw = preferPhaseSplit && legal.some((m) => m.phase !== 'late')
     ? legal.filter((m) => m.phase !== 'late')
     : legal;
+  const hasCompatPartner = (cand) => legal.some(
+    (o) => o.tag !== cand.tag && !cand.mutex.includes(o.tag) && !o.mutex.includes(cand.tag),
+  );
+  let base1 = base1Raw;
+  if (maxCount >= 2) {
+    const pairableRaw = base1Raw.filter(hasCompatPartner);
+    if (pairableRaw.length) {
+      base1 = pairableRaw;
+    } else {
+      const pairableAll = legal.filter(hasCompatPartner);
+      if (pairableAll.length) base1 = pairableAll;
+    }
+  }
   const unused1 = base1.filter((m) => !_usedMicroTags.has(m.tag) && !taken.has(m.tag));
   const pool1 = unused1.length
     ? unused1
@@ -972,18 +994,47 @@ const _pickMicrosForSkeleton = (sk, maxCount, rng, forAftershock = false, taken 
     (m) => m.tag !== m1.tag && !m1.mutex.includes(m.tag) && !m.mutex.includes(m1.tag),
   );
   if (!compat2.length) return [m1];
-  const diffPhase2 = preferPhaseSplit
-    ? compat2.filter((m) => m.phase !== m1.phase)
+  const naturalDiffRole2 = preferRoleSplit && m1.role
+    ? compat2.filter(
+      (m) => m.role
+        && m.role !== m1.role
+        && (m.group === 'common' || _prefGroupModes[m.group] !== 'off')
+        && ((affMap[m.group] || 1) >= 0.8 || synSet.has(m.tag)),
+    )
     : [];
-  const lateSplit2 = preferPhaseSplit
-    ? diffPhase2.filter((m) => m.phase === 'late')
+  const secondaryDiffRole2 = (!naturalDiffRole2.length && preferRoleSplit && m1.role)
+    ? compat2.filter(
+      (m) => m.role
+        && m.role !== m1.role
+        && (m.group === 'common' || _prefGroupModes[m.group] !== 'off')
+        && (affMap[m.group] || 1) >= 0.55,
+    )
     : [];
-  const base2 = lateSplit2.length ? lateSplit2 : (diffPhase2.length ? diffPhase2 : compat2);
+  const preferredRolePool2 = naturalDiffRole2.length ? naturalDiffRole2 : secondaryDiffRole2;
+  let base2 = compat2;
+  if (preferredRolePool2.length) {
+    const diffPhaseRole = preferPhaseSplit
+      ? preferredRolePool2.filter((m) => m.phase !== m1.phase)
+      : [];
+    base2 = diffPhaseRole.length ? diffPhaseRole : preferredRolePool2;
+  } else {
+    const diffPhase2 = preferPhaseSplit
+      ? compat2.filter((m) => m.phase !== m1.phase)
+      : [];
+    const lateSplit2 = preferPhaseSplit
+      ? diffPhase2.filter((m) => m.phase === 'late')
+      : [];
+    base2 = lateSplit2.length ? lateSplit2 : (diffPhase2.length ? diffPhase2 : compat2);
+  }
   const unused2 = base2.filter((m) => !_usedMicroTags.has(m.tag) && !taken.has(m.tag));
   const pool2 = unused2.length
     ? unused2
     : (base2.filter((m) => !taken.has(m.tag)).length ? base2.filter((m) => !taken.has(m.tag)) : base2);
-  const m2 = _weightedPickOne(pool2, (m) => microWeight(m) * (m.phase !== m1.phase ? 1.2 : 0.85), rng);
+  const m2 = _weightedPickOne(pool2, (m) => {
+    const phaseFactor = m.phase !== m1.phase ? 1.2 : 0.85;
+    const lateGentleFactor = (preferRoleSplit && preferPhaseSplit && m.phase === 'late' && m1.phase !== 'late') ? 1.2 : 1;
+    return microWeight(m) * phaseFactor * lateGentleFactor;
+  }, rng);
   if (m2) taken.add(m2.tag);
   return m2 ? [m1, m2] : [m1];
 };
@@ -991,7 +1042,7 @@ const _genTakenMicros = new Set();
 const _storyRecCombos = _qbNeedGen
   ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng, { minMicros: 1 }).map((sk) => ({
     sk,
-    micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true),
+    micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true, true),
   }))
   : [];
 const _storyPickedGroups = new Set(_storyRecCombos.map((c) => c.sk.group));

@@ -16,6 +16,8 @@ import {
 } from './state.js';
 
 import {
+  hasCurrentGenPrefsVersion,
+  isLegacyBoardGenPrefsValue,
   normalizeQuestGenPrefs,
   serializeQuestGenPrefs,
   validateQuestGenPrefs,
@@ -970,6 +972,7 @@ function writeRescanGenPrefs(board, rawPrefs) {
 
 function isMalformedGenPrefsValue(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return true;
+  if (!hasCurrentGenPrefsVersion(raw)) return true;
   const norm = normalizeQuestGenPrefs(raw);
   if (isDefaultQuestGenPrefs(norm)) return true;
   return !validateQuestGenPrefs(norm).ok;
@@ -1018,16 +1021,18 @@ function findPrevValidGenPrefs(stat, { prevStat, chat, historyStats } = {}) {
 }
 
 function repairMalformedGenPrefs(stat, { prevStat, chat, historyStats } = {}) {
-  if (!hasMalformedGenPrefs(stat)) return { stat, changed: false };
+  if (!hasMalformedGenPrefs(stat)) return { stat, changed: false, clearedLegacy: false };
+  const curRaw = boardNode(stat)['生成偏好'];
+  const wasLegacy = isLegacyBoardGenPrefsValue(curRaw);
   const next = draft(stat);
   const board = ensureBoard(next);
   const recovered = findPrevValidGenPrefs(stat, { prevStat, chat, historyStats });
   if (recovered) {
     board['生成偏好'] = recovered;
-    return { stat: next, changed: true };
+    return { stat: next, changed: true, clearedLegacy: false };
   }
   delete board['生成偏好'];
-  return { stat: next, changed: true };
+  return { stat: next, changed: true, clearedLegacy: wasLegacy };
 }
 
 function shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs = false } = {}) {
@@ -1103,6 +1108,8 @@ export function requestQuestRescan(
   if (genPrefs !== undefined) {
     const prefRes = writeRescanGenPrefs(board, genPrefs);
     if (!prefRes.ok) return { error: prefRes.error };
+  } else if (Object.prototype.hasOwnProperty.call(board, '生成偏好') && isMalformedGenPrefsValue(board['生成偏好'])) {
+    delete board['生成偏好'];
   }
   return {
     stat: next,
@@ -3504,11 +3511,13 @@ export function maintainQuestBoard(
     cur = sweepExpiredReceipts(cur, { chat, chatCount, lastIsAssistant }).stat;
     changed = true;
   }
+  let clearedLegacyGenPrefs = false;
   if (hasMalformedGenPrefs(cur)) {
     const repairRes = repairMalformedGenPrefs(cur, { prevStat: resolvedPrevStat, chat, historyStats });
     if (repairRes && repairRes.changed) {
       cur = repairRes.stat;
       changed = true;
+      if (repairRes.clearedLegacy) clearedLegacyGenPrefs = true;
     }
   }
   if (shouldSeedBoardGenPrefs(cur, { defaultGenPrefs, seedGenPrefs })) {
@@ -3540,5 +3549,9 @@ export function maintainQuestBoard(
     changed = true;
   }
   if (!changed) return { skip: true };
-  return { stat: cur, done: '已完成任务情报板后台维护' };
+  return {
+    stat: cur,
+    done: '已完成任务情报板后台维护',
+    ...(clearedLegacyGenPrefs ? { clearedLegacyGenPrefs: true } : {}),
+  };
 }

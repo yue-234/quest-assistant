@@ -4,9 +4,15 @@ import {
   PREF_GROUPS,
   PREF_GROUP_MODES,
   MICRO_DISPLAY_GROUPS,
+  MICRO_ROLES,
+  MICRO_ROLE_LABELS,
+  MIN_ENABLED_MICROS,
+  MIN_ENABLED_PERFORMANCE_MICROS,
+  MIN_ENABLED_TACTICAL_MICROS,
   SKELETON_CATALOG,
   MICRO_CATALOG,
   PREF_PRESETS,
+  countEnabledMicroRoles,
   normalizeQuestGenPrefs,
   isDefaultQuestGenPrefs,
   isMatchingQuestPrefs,
@@ -1873,6 +1879,7 @@ export function renderQuestCustomizeView({
   prefsDetailOpen = false,
   hasUnsavedPrefs = false,
   compact = false,
+  showPrefsResetNotice = false,
   customPresets = [],
   custPresetPanel = '',
   custPresetNameDraft = '',
@@ -1883,6 +1890,7 @@ export function renderQuestCustomizeView({
   custConfirmDeleteId = '',
   onBack,
   onBackDetail,
+  onDismissPrefsResetNotice,
   onStanceChange,
   onFocusDraftChange,
   onFocusModeChange,
@@ -1922,7 +1930,30 @@ export function renderQuestCustomizeView({
   const enabledSkCount = SKELETON_CATALOG.filter(
     (s) => prefs.groups[s.group] !== PREF_GROUP_MODES.OFF && !disabledSkSet.has(s.tag),
   ).length;
-  const enabledMcCount = MICRO_CATALOG.filter((m) => !disabledMcSet.has(m.tag)).length;
+  const microRoleCounts = countEnabledMicroRoles(prefs);
+  const enabledMcCount = microRoleCounts.total;
+  const enabledPerfCount = microRoleCounts.performance;
+  const enabledTactCount = microRoleCounts.tactical;
+
+  const makeResetNoticeBanner = () => (showPrefsResetNotice
+    ? el('div', 'qh-cust-reset-notice', [
+      el('div', 'qh-cust-reset-notice-main', [
+        el('div', 'qh-cust-reset-notice-title', '委托定制规则已升级，原有偏好与自定义方案已自动重置'),
+        el(
+          'div',
+          'qh-cust-reset-notice-body',
+          `微词条现已分为「演出」与「博弈」两类，剧情任务优先采用 1 演出 + 1 博弈搭配；最低保留调整为总计 ≥ ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}），请按新分类重新配置。`,
+        ),
+      ]),
+      el(
+        'button',
+        'qh-btn qh-btn--xs qh-btn--paper qh-cust-reset-notice-close',
+        '知道了',
+        { type: 'button', 'aria-label': '关闭旧偏好重置提示' },
+        { click: () => onDismissPrefsResetNotice?.() },
+      ),
+    ], { role: 'status' })
+    : null);
 
   const makeTopBar = (backLabel, titleText, backHandler, extraBackCls = '') => el('div', 'qh-cust-topbar', [
     el(
@@ -2392,9 +2423,21 @@ export function renderQuestCustomizeView({
       el('div', 'qh-cust-detail-pane-head', [
         el('div', 'qh-cust-detail-pane-title-row', [
           el('div', 'qh-sheet-kicker', 'ORTHOGONAL MICROS · 正交微词条'),
-          el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < 6 ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
+          el('div', 'qh-cust-count-group', [
+            el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
+            el(
+              'span',
+              'qh-cust-count-badge is-role-perf' + (enabledPerfCount < MIN_ENABLED_PERFORMANCE_MICROS ? ' is-warn' : ''),
+              `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`,
+            ),
+            el(
+              'span',
+              'qh-cust-count-badge is-role-tact' + (enabledTactCount < MIN_ENABLED_TACTICAL_MICROS ? ' is-warn' : ''),
+              `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`,
+            ),
+          ]),
         ]),
-        el('div', 'qh-cust-subhead', '与大类关闭解耦，可任意单选并混搭到已启用骨架；至少保留 6 个可用微词条。'),
+        el('div', 'qh-cust-subhead', `与大类关闭解耦，可任意单选并混搭；剧情任务优先 1 演出 + 1 博弈搭配，至少保留 ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}）。`),
       ]),
       ...MICRO_DISPLAY_GROUPS.map((mg) => {
         const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
@@ -2406,13 +2449,18 @@ export function renderQuestCustomizeView({
           ]),
           el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((mc) => {
             const enabled = !disabledMcSet.has(mc.tag);
+            const isPerf = mc.role === MICRO_ROLES.PERFORMANCE;
+            const roleLabel = MICRO_ROLE_LABELS[mc.role] || '演出';
             return el(
               'button',
               'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
-              [el('span', 'qh-cust-tag-name', mc.tag)],
+              [
+                el('span', 'qh-cust-tag-name', mc.tag),
+                el('span', 'qh-cust-tag-role ' + (isPerf ? 'is-performance' : 'is-tactical'), roleLabel),
+              ],
               {
                 type: 'button',
-                title: `${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
+                title: `[${roleLabel}] ${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
                 'aria-pressed': enabled ? 'true' : 'false',
               },
               { click: () => toggleMicro(mc) },
@@ -2425,6 +2473,7 @@ export function renderQuestCustomizeView({
     if (compact) {
       return el('div', 'qh-mobile-scroll qh-pocket-customize qh-pocket-cust-detail', [
         detailTopBar,
+        makeResetNoticeBanner(),
         detailToolbar,
         el('div', 'qh-cust-detail-pocket-body', [
           skeletonCol,
@@ -2436,6 +2485,7 @@ export function renderQuestCustomizeView({
 
     return el('div', 'qh-customize-wrap qh-customize-detail-wrap', [
       detailTopBar,
+      makeResetNoticeBanner(),
       detailToolbar,
       el('div', 'qh-spread qh-spread--customize qh-spread--cust-detail', [
         el('section', 'qh-page-sheet qh-page-left qh-cust-detail-col', [skeletonCol]),
@@ -2716,7 +2766,7 @@ export function renderQuestCustomizeView({
     [
       el('div', 'qh-cust-detail-entry-main', [
         el('div', 'qh-cust-detail-entry-title', `词条明细配置（${SKELETON_CATALOG.length} 骨架 · ${MICRO_CATALOG.length} 微词条）`),
-        el('div', 'qh-cust-detail-entry-sub', `当前启用 ${enabledSkCount}/${SKELETON_CATALOG.length} 主轴骨架 · ${enabledMcCount}/${MICRO_CATALOG.length} 正交微词条`),
+        el('div', 'qh-cust-detail-entry-sub', `当前启用 ${enabledSkCount}/${SKELETON_CATALOG.length} 主轴骨架 · ${enabledMcCount}/${MICRO_CATALOG.length} 微词条（演出 ${enabledPerfCount} / 博弈 ${enabledTactCount}）`),
       ]),
       el('span', 'qh-cust-detail-entry-arrow', '进入配置 →'),
     ],
@@ -2748,6 +2798,7 @@ export function renderQuestCustomizeView({
   if (compact) {
     return el('div', 'qh-mobile-scroll qh-pocket-customize', [
       topBar,
+      makeResetNoticeBanner(),
       stanceSection,
       el('div', 'qh-setting-divider'),
       focusSection,
@@ -2758,6 +2809,7 @@ export function renderQuestCustomizeView({
 
   return el('div', 'qh-customize-wrap', [
     topBar,
+    makeResetNoticeBanner(),
     el('div', 'qh-spread qh-spread--customize', [
       el('section', 'qh-page-sheet qh-page-left', [stanceSection, el('div', 'qh-setting-divider'), focusSection]),
       el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),

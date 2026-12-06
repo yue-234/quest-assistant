@@ -1,11 +1,29 @@
 // 任务生成风格偏好与词条目录共享模块（供 state.js / actions.js / panel.js / runtime.js 共用）。
-// 注意：骨架与微词条标签、group、scope、phase 与 worldbook/20-skeletons-micros.js 保持字面同步。
+// 注意：骨架与微词条标签、group、role、scope、phase 与 worldbook/20-skeletons-micros.js 保持字面同步。
 
+export const QUEST_PREF_VERSION = 2;
 export const QUEST_PREF_STORAGE_KEY = 'quest_helper_gen_prefs_v1';
-export const QUEST_PREF_SEED_PREFIX = 'quest_helper_gen_prefs_seeded_v1:';
+export const QUEST_PREF_LEGACY_SEED_PREFIX = 'quest_helper_gen_prefs_seeded_v1:';
+export const QUEST_PREF_SEED_PREFIX = 'quest_helper_gen_prefs_seeded_v2:';
+export const QUEST_PREF_MIGRATION_V2_KEY = 'quest_helper_gen_prefs_migrated_v2';
+export const QUEST_PREF_RESET_NOTICE_KEY = 'quest_helper_gen_prefs_reset_notice_v2';
 export const QUEST_CUSTOM_PRESETS_STORAGE_KEY = 'quest_helper_custom_presets_v1';
 export const QUEST_CUSTOM_PRESETS_LIMIT = 24;
 export const QUEST_PREF_EXPORT_FORMAT = 'qa-quest-prefs-v1';
+
+export const MICRO_ROLES = {
+  PERFORMANCE: 'performance',
+  TACTICAL: 'tactical',
+};
+
+export const MICRO_ROLE_LABELS = {
+  performance: '演出',
+  tactical: '博弈',
+};
+
+export const MIN_ENABLED_MICROS = 10;
+export const MIN_ENABLED_PERFORMANCE_MICROS = 5;
+export const MIN_ENABLED_TACTICAL_MICROS = 5;
 
 export const PREF_GROUP_MODES = {
   OFF: 'off',
@@ -68,29 +86,29 @@ export const SKELETON_CATALOG = [
 ];
 
 export const MICRO_CATALOG = [
-  { tag: '攻打弱点', group: 'combat', phase: 'span', summary: '看破并击破强敌护甲或蓄力破绽取胜', mutex: [] },
-  { tag: '连续作战', group: 'combat', phase: 'span', summary: '多波次连续交锋缺少安全休整，撑住不溃', mutex: ['速战速决', '拦截报信'] },
-  { tag: '击倒头目', group: 'combat', phase: 'early', summary: '高威胁护卫头目拦路，正面击倒不得绕避', mutex: ['隐秘行动'] },
-  { tag: '速战速决', group: 'combat', phase: 'late', summary: '敌方蓄势呼援或场地将崩，抢在临界前快速突破', mutex: ['隐秘行动', '连续作战', '资源调度', '坚守阵地', '利用地形', '拦截报信', '现场加工', '严守工序', '现场调试'] },
-  { tag: '坚守阵地', group: 'combat', phase: 'span', summary: '守住划定阵位或界线不退让，退离不算圆满', mutex: ['速战速决', '隐秘行动'] },
-  { tag: '利用地形', group: 'combat', phase: 'early', summary: '把目标引入落石、水闸或环境机关借势解决', mutex: ['严防破损', '速战速决', '严守工序'] },
-  { tag: '拦截报信', group: 'combat', phase: 'late', summary: '盯死并拦住试图突围报信或带信逃窜的目标', mutex: ['连续作战', '速战速决', '隐秘行动'] },
-  { tag: '成品验收', group: 'craft', phase: 'late', summary: '成品或工事要通过当场试测与实战负荷检验', mutex: ['现场加工', '现场调试'] },
-  { tag: '现场加工', group: 'craft', phase: 'early', summary: '原料离开原产地后极快失活，必须在危险现场就地初步加工定型', mutex: ['速战速决', '隐秘行动', '成品验收'] },
-  { tag: '严守工序', group: 'craft', phase: 'span', summary: '严格按步骤与冷却间隔施工制作，跳步抢工留暗伤', mutex: ['速战速决', '利用地形', '主次取舍'] },
-  { tag: '现场调试', group: 'craft', phase: 'late', summary: '成品需要装入既有旧设施或使用人身上实装磨合', mutex: ['速战速决', '成品验收'] },
-  { tag: '严防破损', group: 'common', phase: 'span', summary: '脆弱器物或娇贵素材防碰撞余波，损毁品相按普通完成处理', mutex: ['控制损失', '隐秘行动', '核实真伪', '活捉审问', '利用地形'] },
-  { tag: '遵守禁忌', group: 'common', phase: 'span', summary: '场所、仪式或行规含明示禁忌，触犯一次就失圆满', mutex: ['隐秘行动', '活捉审问', '主次取舍'] },
-  { tag: '控制损失', group: 'common', phase: 'span', summary: '预设人手、人质、货物或据点损耗上限，超限失圆满', mutex: ['严防破损', '核实真伪', '隐秘行动', '活捉审问', '主次取舍'] },
-  { tag: '收尾清理', group: 'common', phase: 'late', summary: '平息主事态后完成现场封锁、救治、清迹或封口防泄密', mutex: ['舆论掌控', '资源调度', '主次取舍'] },
-  { tag: '资源调度', group: 'common', phase: 'early', summary: '委托方有限人手载具补给多线合理分配', mutex: ['收尾清理', '主次取舍', '速战速决'] },
-  { tag: '主次取舍', group: 'common', phase: 'late', summary: '两个互斥短时间窗冲突，保主兼顾次项', mutex: ['控制损失', '遵守禁忌', '收尾清理', '资源调度', '契约漏洞', '严守工序'] },
-  { tag: '核实真伪', group: 'mystery', phase: 'early', summary: '关键物证、线索或货品印记交叉验真，防误信伪件', mutex: ['严防破损', '隐秘行动', '平衡势力', '控制损失'] },
-  { tag: '隐秘行动', group: 'mystery', phase: 'early', summary: '避开警戒潜入，或封存显眼强装换用常规装具混入', mutex: ['严防破损', '核实真伪', '平衡势力', '遵守禁忌', '活捉审问', '控制损失', '舆论掌控', '击倒头目', '速战速决', '坚守阵地', '拦截报信', '现场加工'] },
-  { tag: '平衡势力', group: 'mystery', phase: 'late', summary: '多方互持筹码牵制，单边消灭一方会断绝渠道', mutex: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞'] },
-  { tag: '活捉审问', group: 'mystery', phase: 'early', summary: '留住关键目标性命与神智并问出可核验情报', mutex: ['隐秘行动', '平衡势力', '遵守禁忌', '控制损失', '严防破损'] },
-  { tag: '舆论掌控', group: 'mystery', phase: 'late', summary: '控制目击者口径与外界风声，防恶名失控或败露行迹', mutex: ['隐秘行动', '收尾清理', '契约漏洞'] },
-  { tag: '契约漏洞', group: 'mystery', phase: 'early', summary: '文书含模糊附加条件与违约罚则，核对规避', mutex: ['平衡势力', '舆论掌控', '主次取舍'] },
+  { tag: '攻打弱点', group: 'combat', role: 'performance', phase: 'span', summary: '敌方带硬甲、阵眼或蓄力破绽，常规强攻受阻、击破弱点有防护瓦解反馈，不限唯一打法', mutex: [] },
+  { tag: '连续作战', group: 'combat', role: 'performance', phase: 'span', summary: '多波次连续交锋缺少安全休整，演出连续消耗与紧迫拉锯，撑住不溃', mutex: ['速战速决', '拦截报信'] },
+  { tag: '击倒头目', group: 'combat', role: 'performance', phase: 'early', summary: '有鲜明辨识度的压阵头目坐镇指挥，正面击倒或制服引发其余敌人动摇溃散', mutex: ['隐秘行动'] },
+  { tag: '速战速决', group: 'combat', role: 'performance', phase: 'late', summary: '敌方蓄势呼援或场地逼近临界，演出紧迫变化并抢在失控前快速突破', mutex: ['隐秘行动', '连续作战', '资源调度', '坚守阵地', '利用地形', '拦截报信', '现场加工', '严守工序', '现场调试'] },
+  { tag: '坚守阵地', group: 'combat', role: 'performance', phase: 'span', summary: '守住划定阵位或界线不退让，退离不算圆满', mutex: ['速战速决', '隐秘行动'] },
+  { tag: '利用地形', group: 'combat', role: 'performance', phase: 'early', summary: '战场存在可借势地势或环境机关，演出地形牵制与触发连锁反馈，不限唯一打法', mutex: ['严防破损', '速战速决', '严守工序'] },
+  { tag: '拦截报信', group: 'combat', role: 'tactical', phase: 'late', summary: '盯死并拦住试图突围报信或带信逃窜的目标', mutex: ['连续作战', '速战速决', '隐秘行动'] },
+  { tag: '成品验收', group: 'craft', role: 'performance', phase: 'late', summary: '成品或工事由委托方当场试测与查验，演出实测反馈与在场反应', mutex: ['现场加工', '现场调试'] },
+  { tag: '现场加工', group: 'craft', role: 'tactical', phase: 'early', summary: '原料离开原产地后极快失活，必须在危险现场就地初步加工定型', mutex: ['速战速决', '隐秘行动', '成品验收'] },
+  { tag: '严守工序', group: 'craft', role: 'tactical', phase: 'span', summary: '严格按步骤与冷却间隔施工制作，跳步抢工留暗伤', mutex: ['速战速决', '利用地形', '主次取舍'] },
+  { tag: '现场调试', group: 'craft', role: 'performance', phase: 'late', summary: '成品需要装入既有旧设施或使用人身上实装磨合', mutex: ['速战速决', '成品验收'] },
+  { tag: '严防破损', group: 'common', role: 'performance', phase: 'span', summary: '脆弱器物或娇贵素材防碰撞余波，损毁品相按普通完成处理', mutex: ['控制损失', '隐秘行动', '核实真伪', '活捉审问', '利用地形'] },
+  { tag: '遵守禁忌', group: 'common', role: 'performance', phase: 'span', summary: '场所、仪式或行规含明示禁忌，触犯一次就失圆满', mutex: ['隐秘行动', '活捉审问', '主次取舍'] },
+  { tag: '控制损失', group: 'common', role: 'tactical', phase: 'span', summary: '预设人手、人质、货物或据点损耗上限，超限失圆满', mutex: ['严防破损', '核实真伪', '隐秘行动', '活捉审问', '主次取舍'] },
+  { tag: '收尾清理', group: 'common', role: 'performance', phase: 'late', summary: '平息主事态后留出事后收尾段落，完成救治、封锁、清迹或封口防泄密', mutex: ['舆论掌控', '资源调度', '主次取舍'] },
+  { tag: '资源调度', group: 'common', role: 'tactical', phase: 'early', summary: '委托方有限人手载具补给多线合理分配', mutex: ['收尾清理', '主次取舍', '速战速决'] },
+  { tag: '主次取舍', group: 'common', role: 'tactical', phase: 'late', summary: '两个互斥短时间窗冲突，保主兼顾次项', mutex: ['控制损失', '遵守禁忌', '收尾清理', '资源调度', '契约漏洞', '严守工序'] },
+  { tag: '核实真伪', group: 'mystery', role: 'tactical', phase: 'early', summary: '关键物证、线索或货品印记交叉验真，防误信伪件', mutex: ['严防破损', '隐秘行动', '平衡势力', '控制损失'] },
+  { tag: '隐秘行动', group: 'mystery', role: 'tactical', phase: 'early', summary: '避开警戒潜入，或封存显眼强装换用常规装具混入', mutex: ['严防破损', '核实真伪', '平衡势力', '遵守禁忌', '活捉审问', '控制损失', '舆论掌控', '击倒头目', '速战速决', '坚守阵地', '拦截报信', '现场加工'] },
+  { tag: '平衡势力', group: 'mystery', role: 'tactical', phase: 'late', summary: '多方互持筹码牵制，单边消灭一方会断绝渠道', mutex: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞'] },
+  { tag: '活捉审问', group: 'mystery', role: 'tactical', phase: 'early', summary: '留住关键目标性命与神智并问出可核验情报', mutex: ['隐秘行动', '平衡势力', '遵守禁忌', '控制损失', '严防破损'] },
+  { tag: '舆论掌控', group: 'mystery', role: 'tactical', phase: 'late', summary: '控制目击者口径与外界风声，防恶名失控或败露行迹', mutex: ['隐秘行动', '收尾清理', '契约漏洞'] },
+  { tag: '契约漏洞', group: 'mystery', role: 'tactical', phase: 'early', summary: '文书含模糊附加条件与违约罚则，核对规避', mutex: ['平衡势力', '舆论掌控', '主次取舍'] },
 ];
 
 export const OLD_SKELETON_ALIASES = {
@@ -158,11 +176,11 @@ export const PREF_PRESETS = [
   {
     key: 'action_craft',
     label: '战斗 + 生产爽刷',
-    desc: '强攻狩猎与采集打造优先，停用探索与悬疑主轴及高约束、慢节奏词条（可按需单独启用）',
+    desc: '强攻狩猎与采集打造优先，停用探索与悬疑主轴及慢节奏权谋词条（可按需单独启用）',
     prefs: {
       groups: { combat: 'prefer', craft: 'prefer', explore: 'off', mystery: 'off' },
       disabledSkeletons: ['断后掩护', '重振产业'],
-      disabledMicros: ['严守工序', '控制损失', '资源调度', '主次取舍', '核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+      disabledMicros: ['严守工序', '资源调度', '主次取舍', '核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
     },
   },
   {
@@ -247,11 +265,52 @@ export function isDefaultQuestGenPrefs(prefs) {
     && norm.disabledMicros.length === 0;
 }
 
-/** 转为写入 /事件/任务情报板/生成偏好 的紧凑对象；全默认返回 null（不留多余键）。 */
+/** 判断任务情报板存档里的 `生成偏好` 是否为带新版协议版本号（版本: 2）的有效结构。 */
+export function hasCurrentGenPrefsVersion(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  return Number(raw['版本'] ?? raw.version) === QUEST_PREF_VERSION;
+}
+
+/** 判断存档里的 `生成偏好` 是否为 v1 时代遗留的非默认旧偏好（不带 版本: 2）。 */
+export function isLegacyBoardGenPrefsValue(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  if (hasCurrentGenPrefsVersion(raw)) return false;
+  return hasExplicitPrefShape(raw) && !isDefaultQuestGenPrefs(normalizeQuestGenPrefs(raw));
+}
+
+/** 统计当前偏好中已启用的演出型、博弈型及总微词条数量。 */
+export function countEnabledMicroRoles(prefs) {
+  const norm = normalizeQuestGenPrefs(prefs);
+  const disabledMc = new Set(norm.disabledMicros);
+  let performance = 0;
+  let tactical = 0;
+  let maxPerformance = 0;
+  let maxTactical = 0;
+  for (const m of MICRO_CATALOG) {
+    const isPerf = m.role === MICRO_ROLES.PERFORMANCE;
+    if (isPerf) maxPerformance += 1;
+    else maxTactical += 1;
+    if (!disabledMc.has(m.tag)) {
+      if (isPerf) performance += 1;
+      else tactical += 1;
+    }
+  }
+  return {
+    total: performance + tactical,
+    performance,
+    tactical,
+    maxTotal: MICRO_CATALOG.length,
+    maxPerformance,
+    maxTactical,
+  };
+}
+
+/** 转为写入 /事件/任务情报板/生成偏好 的紧凑对象（附带 版本: 2）；全默认返回 null（不留多余键）。 */
 export function serializeQuestGenPrefs(prefs) {
   const norm = normalizeQuestGenPrefs(prefs);
   if (isDefaultQuestGenPrefs(norm)) return null;
   const out = {
+    版本: QUEST_PREF_VERSION,
     大类: { ...norm.groups },
   };
   if (norm.disabledSkeletons.length) out['禁用骨架'] = [...norm.disabledSkeletons];
@@ -260,7 +319,7 @@ export function serializeQuestGenPrefs(prefs) {
 }
 
 /**
- * 校验偏好合法性（骨架与微词条分开检查：骨架看主类与跨城/本地可用数；微词条独立于主类开关，最少保留 6 个且不自锁）。
+ * 校验偏好合法性（骨架与微词条分开检查：骨架看主类与跨城/本地可用数；微词条独立于主类开关，总数 ≥ 10 且演出 ≥ 5、博弈 ≥ 5，且跨城剧情至少能配出 1 对演出 + 博弈）。
  * 返回 { ok: true } 或 { ok: false, error: string }。
  */
 export function validateQuestGenPrefs(prefs) {
@@ -288,17 +347,33 @@ export function validateQuestGenPrefs(prefs) {
     return { ok: false, error: `主轴骨架校验未通过：本地主线可用骨架不足 2 个（当前 ${localSkeletons.length} 个），请多保留至少 1 个本地兼容骨架` };
   }
 
-  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除
+  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10 且演出 ≥ 5、博弈 ≥ 5
   const enabledMicros = MICRO_CATALOG.filter((m) => !disabledMc.has(m.tag));
-  if (enabledMicros.length < 6) {
-    return { ok: false, error: `微词条校验未通过：正交微词条至少保留 6 个（当前仅剩 ${enabledMicros.length} 个），以保证任务组合不单调重复` };
+  const roleCounts = countEnabledMicroRoles(norm);
+  if (roleCounts.total < MIN_ENABLED_MICROS) {
+    return {
+      ok: false,
+      error: `微词条校验未通过：正交微词条至少保留 ${MIN_ENABLED_MICROS} 个（当前 ${roleCounts.total} 个，演出 ${roleCounts.performance} / 博弈 ${roleCounts.tactical}）`,
+    };
+  }
+  if (roleCounts.performance < MIN_ENABLED_PERFORMANCE_MICROS) {
+    return {
+      ok: false,
+      error: `微词条校验未通过：演出型微词条至少保留 ${MIN_ENABLED_PERFORMANCE_MICROS} 个（当前仅剩 ${roleCounts.performance} 个），以保证剧情任务 1 演出 + 1 博弈搭配`,
+    };
+  }
+  if (roleCounts.tactical < MIN_ENABLED_TACTICAL_MICROS) {
+    return {
+      ok: false,
+      error: `微词条校验未通过：博弈型微词条至少保留 ${MIN_ENABLED_TACTICAL_MICROS} 个（当前仅剩 ${roleCounts.tactical} 个），以保证剧情任务 1 演出 + 1 博弈搭配`,
+    };
   }
   const enabledPhases = new Set(enabledMicros.map((m) => m.phase));
   if (enabledPhases.size < 2) {
     return { ok: false, error: '微词条校验未通过：已启用的微词条至少需要覆盖 2 个不同阶段（前期 / 全程 / 后期）' };
   }
 
-  // 防死胡同检查：确保至少存在跨城骨架能配出互不互斥的双微词条，且至少 4 个微词条能实际挂入当前启用骨架
+  // 防死胡同检查：至少 4 个微词条可挂入当前骨架，且跨城剧情骨架至少能合法配出 1 对「1 演出 + 1 博弈」（互不 mutex 且兼容骨架）
   const usableMicros = enabledMicros.filter((m) => enabledSkeletons.some((sk) => !sk.incompatMicros.includes(m.tag)));
   if (usableMicros.length < 4) {
     return {
@@ -309,13 +384,13 @@ export function validateQuestGenPrefs(prefs) {
   const hasStoryPair = storySkeletons.some((sk) => {
     const compat = enabledMicros.filter((m) => !sk.incompatMicros.includes(m.tag));
     return compat.some((m1, i) => compat.slice(i + 1).some(
-      (m2) => !m1.mutex.includes(m2.tag) && !m2.mutex.includes(m1.tag),
+      (m2) => m1.role !== m2.role && !m1.mutex.includes(m2.tag) && !m2.mutex.includes(m1.tag),
     ));
   });
   if (!hasStoryPair) {
     return {
       ok: false,
-      error: '微词条校验未通过：当前启用的微词条无法为跨城剧情骨架凑出 2 个互不冲突的组合，请多放开至少 1 个兼容词条',
+      error: '微词条校验未通过：当前启用的微词条无法为跨城剧情骨架凑出 1 对互不冲突的「演出 + 博弈」组合，请多放开至少 1 个兼容词条',
     };
   }
 
@@ -355,7 +430,10 @@ export function readStoredQuestPrefs(readStorage) {
     if (typeof readStorage !== 'function') return defaultQuestGenPrefs();
     const raw = readStorage(QUEST_PREF_STORAGE_KEY);
     if (!raw) return defaultQuestGenPrefs();
-    return normalizeQuestGenPrefs(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!hasCurrentGenPrefsVersion(parsed)) return defaultQuestGenPrefs();
+    const norm = normalizeQuestGenPrefs(parsed);
+    return validateQuestGenPrefs(norm).ok ? norm : defaultQuestGenPrefs();
   } catch {
     return defaultQuestGenPrefs();
   }
@@ -393,6 +471,127 @@ export function markChatPrefsSeeded(writeStorage, chatId) {
     writeStorage(`${QUEST_PREF_SEED_PREFIX}${chatId}`, '1');
   } catch {
     // ignore storage errors
+  }
+}
+
+export const QUEST_PREF_RESET_NOTICE_PENDING = 'pending';
+export const QUEST_PREF_RESET_NOTICE_DISMISSED = 'dismissed';
+
+/** 判断玩家是否已显式确认关闭过本次 v2 重置提示（关闭后后台维护与切回老存档均不再二次弹窗）。 */
+export function isQuestPrefsResetNoticeDismissed(readStorage) {
+  try {
+    if (typeof readStorage !== 'function') return false;
+    return readStorage(QUEST_PREF_RESET_NOTICE_KEY) === QUEST_PREF_RESET_NOTICE_DISMISSED;
+  } catch {
+    return false;
+  }
+}
+
+/** 读取是否需要在首次点开「委托定制」时展示旧预设重置提示。 */
+export function hasQuestPrefsResetNotice(readStorage) {
+  try {
+    if (typeof readStorage !== 'function') return false;
+    const raw = readStorage(QUEST_PREF_RESET_NOTICE_KEY);
+    return raw === QUEST_PREF_RESET_NOTICE_PENDING || raw === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** 置位一次性「委托定制旧预设已重置」提示标记；若玩家已确认关闭（dismissed），则绝不覆写复活。 */
+export function markQuestPrefsResetNotice(writeStorage, readStorage = null) {
+  try {
+    if (typeof writeStorage !== 'function') return false;
+    if (typeof readStorage === 'function' && isQuestPrefsResetNoticeDismissed(readStorage)) {
+      return false;
+    }
+    writeStorage(QUEST_PREF_RESET_NOTICE_KEY, QUEST_PREF_RESET_NOTICE_PENDING);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 确认关闭「委托定制旧预设已重置」提示，写入永久 dismissed 态，避免后续后台落盘或切换老存档反复弹窗。 */
+export function dismissQuestPrefsResetNotice(writeStorage) {
+  try {
+    if (typeof writeStorage !== 'function') return;
+    writeStorage(QUEST_PREF_RESET_NOTICE_KEY, QUEST_PREF_RESET_NOTICE_DISMISSED);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * 一次性 v2 存储迁移：清空 v1 时代遗留的全局默认偏好、旧自定义方案与旧 seed 标记。
+ * 仅当玩家原本确实存过非默认偏好或自定义方案时，才记入一次性提示标记（原本全默认玩家不打扰）。
+ */
+export function migrateLegacyQuestPrefsStorage(readStorage, writeStorage, { rawStorage = null } = {}) {
+  try {
+    if (typeof readStorage !== 'function' || typeof writeStorage !== 'function') {
+      return { migrated: false, hadLegacyData: false };
+    }
+    if (readStorage(QUEST_PREF_MIGRATION_V2_KEY) === '1') {
+      return { migrated: false, hadLegacyData: false };
+    }
+
+    let hadLegacyPrefs = false;
+    const rawPrefs = readStorage(QUEST_PREF_STORAGE_KEY);
+    if (rawPrefs && String(rawPrefs).trim()) {
+      try {
+        const parsed = JSON.parse(rawPrefs);
+        if (hasExplicitPrefShape(parsed) && !isDefaultQuestGenPrefs(normalizeQuestGenPrefs(parsed))) {
+          hadLegacyPrefs = true;
+        }
+      } catch {
+        // 脏数据静默清空即可，不打扰玩家
+      }
+    }
+
+    let hadLegacyCustomPresets = false;
+    const rawPresets = readStorage(QUEST_CUSTOM_PRESETS_STORAGE_KEY);
+    if (rawPresets && String(rawPresets).trim()) {
+      try {
+        const parsed = JSON.parse(rawPresets);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hadLegacyCustomPresets = true;
+        }
+      } catch {
+        // 脏数据静默清空即可
+      }
+    }
+
+    const hadLegacyData = hadLegacyPrefs || hadLegacyCustomPresets;
+    // 先置位提示再执行清空、最后写 migrated 标记，防止清空后中断导致提示永久丢失
+    if (hadLegacyData) {
+      markQuestPrefsResetNotice(writeStorage, readStorage);
+    }
+    if (rawPrefs) writeStorage(QUEST_PREF_STORAGE_KEY, '');
+    if (rawPresets) writeStorage(QUEST_CUSTOM_PRESETS_STORAGE_KEY, '');
+
+    // 尽力清理旧版 seeded_v1:* 前缀键（无枚举接口时静默跳过，新前缀已升至 v2 互不干扰）
+    try {
+      const store = rawStorage || (typeof globalThis !== 'undefined' ? globalThis.localStorage : null);
+      if (store && typeof store.length === 'number' && typeof store.key === 'function' && typeof store.removeItem === 'function') {
+        const legacySeedKeys = [];
+        for (let i = 0; i < store.length; i += 1) {
+          const k = store.key(i);
+          if (typeof k === 'string' && k.startsWith(QUEST_PREF_LEGACY_SEED_PREFIX)) {
+            legacySeedKeys.push(k);
+          }
+        }
+        for (const k of legacySeedKeys) {
+          store.removeItem(k);
+        }
+      }
+    } catch {
+      // ignore storage enumeration errors
+    }
+
+    writeStorage(QUEST_PREF_MIGRATION_V2_KEY, '1');
+    return { migrated: true, hadLegacyData };
+  } catch {
+    return { migrated: false, hadLegacyData: false };
   }
 }
 
