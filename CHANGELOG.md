@@ -6,16 +6,16 @@
 
 ## 2026-12-06
 
-### 阶段更新（`dev` 留档 · 暂基于 `v3.5.0`）
+### `v3.6.0`（`f1eb832` ~ 本次发版）
 
-> **说明**：本阶段在 `dev` 分支累计了世界书 Token 精简与门控、行动立场与双向余波棋盘、事件链隐藏与普通委托放弃、行动选项防泄题，以及微词条演出强化与 1+1 搭配升级等多组改造（暂未升版本号或正式发版，待实测收敛后统一打包）。
+> **兼容提示**：本版本同步升级了世界书规则与词条协议（日常 Token 精简与 10 项条件门控、行动立场三档与双向余波棋盘、防行动选项泄题、微词条演出强化与剧情 `1 演出 + 1 博弈` 搭配及 `'版本': 2` 生成偏好校验）与前端交互（独立事件链隐藏、普通委托放弃、委托定制演出/博弈双计数及旧偏好重置居中大弹窗），**须导入新版 `v3.6.0` 世界书（[命定任务助手世界书v3.6.0.json](命定任务助手世界书v3.6.0.json)）并升级前端脚本至 `v3.6.0`**。
 
 #### 重要更新
-- **【微词条演出强化、剧情任务 `1 演出 + 1 博弈` 搭配与旧偏好全清迁移】**（`7b8692a`）【需更新世界书】【需更新脚本】【不兼容旧定制偏好】：
+- **【微词条演出强化、剧情任务 `1 演出 + 1 博弈` 搭配与旧偏好全清迁移】**（`7b8692a`、`99a6f44`、`9613934`）【需更新世界书】【需更新脚本】【不兼容旧定制偏好】：
   - 保留全部 23 个微词条并为双端目录（[worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js)、[src/questPrefs.js](src/questPrefs.js)）补齐 `演出（11 条）/ 博弈（12 条）` 角色分类；重点精修 7 条词条的生成、剧情与更新文案（强化 `[成品验收]`、`[收尾清理]`、`[击倒头目]`、`[连续作战]`、`[速战速决]` 的场面与 NPC 反应演出锚点；解除 `[攻打弱点]`、`[利用地形]` 的唯解法硬扣分并补齐真实物理/地势反馈），常驻 Token 零净增。
   - 升级剧情任务推荐抽选引擎（[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)）：双词条剧情任务预筛存在互不互斥搭档的首条微词条，按「自然跨类 → 温和跨类（亲和 `≥0.55` 且非 `off`，防纯文斗悬疑被强塞战斗词条）→ 兜底回退」三层优先配出 `1 演出 + 1 博弈`，取消 `late` 阶段硬截断并改为最终权重温和 `×1.2`，避免 `[控制损失]`、`[遵守禁忌]` 等词条被饿死。
   - 同步升级前端「委托定制」与协议版本（[src/questPrefs.js](src/questPrefs.js)、[src/panelViews.js](src/panelViews.js)、[src/panel.js](src/panel.js)、[src/panel.css](src/panel.css)、[src/state.js](src/state.js)、[src/actions.js](src/actions.js)、[src/runtime.js](src/runtime.js)）：微词条芯片展示「演出 / 博弈」标识与实时计数（`演出 X/11 · 博弈 Y/12`），底线校验升至微词条总数 `≥10`、每边 `≥5` 且跨城剧情骨架至少能配出 1 对互不互斥的 `1+1` 组合；同步对齐 `action_craft` 预设并启用 `'版本': 2` 强校验（前后端及世界书统一忽略无版本 2 的旧偏好，历史楼层回溯不再复活旧偏好；外部手动导入 JSON 豁免版本号，校验通过后保存时自动补写）。
-  - 上线一次性旧偏好全清迁移与居中大弹窗提醒（三态标记 `'' / 'pending' / 'dismissed'`）：升级后自动清空旧版 `localStorage` 默认偏好、旧自定义方案与旧存档 `生成偏好`；仅对原先存过非默认配置的玩家在进入冒险手记时于正中央弹出带半透明遮罩与彩色「我知道了」主按钮的说明大弹窗，点击确认后写入 `dismissed` 态防止重复弹窗。
+  - 上线一次性旧偏好全清迁移与居中大弹窗提醒（三态标记 `'' / 'pending' / 'dismissed'`）：升级后自动清空旧版 `localStorage` 默认偏好、旧自定义方案与旧存档 `生成偏好`；仅对原先存过非默认配置的玩家在进入冒险手记时于正中央弹出带半透明遮罩、打开态入场动效、优先焦点与彩色「我知道了」主按钮的说明大弹窗，点击确认后写入 `dismissed` 态防止重复弹窗。
 - **【当前存档「行动立场」三档、关注方向主导、重扫洗旧剧情与双向余波棋盘】**（`d19c99a`）【需更新世界书】【需更新脚本】：
   - 新增当前存档专属 `/事件/任务情报板/行动立场`（[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/actions.js](src/actions.js)、[src/state.js](src/state.js) 与 [worldbook/](worldbook/)）：支持 `auto`（随人设自动，缺省删键）、`order`（常规秩序）、`underworld`（地下与反派）三档，仅存当前存档 `stat_data` 不跨会话自动播种；21 骨架保持原权重，按立场切换渠道提示与演绎视角，并拓宽现有 7 类 `方式` 语义覆盖黑市悬赏与无雇主主动机会（非生成回合零增量）。
   - 提升「关注方向」为主导题材与立场视角，解放支线常规品类硬凑要求；区分跨区 `relocate`（仍保留全部剧情任务）与主动 `rescan`（仅保留已接取与 `★已锁定` 项，刷新未接取未锁定的旧剧情并补出新剧情）；左栏新增立场切换器与便捷重扫卡片，支持未先点应用方向时同事务顺手保存草稿并拦截 IME 组字态误提交。
@@ -35,9 +35,10 @@
   - 修正跨区 `relocate` 下仅被提及的事件链剧情任务在 `_qbHasEventChainActive` 与任务日记判定侧的对齐问题，并移除 [worldbook/10-utils-region.js](worldbook/10-utils-region.js) 无用死变量 `_player`。
 
 #### 其他
-- **【设计备忘沉淀与全量回归测试覆盖】**（`f1eb832` ~ `7b8692a`）：
-  - 新增设计备忘 [docs/stance-and-focus-redesign-memo.md](docs/stance-and-focus-redesign-memo.md) 与 [docs/micro-tags-redesign-memo.md](docs/micro-tags-redesign-memo.md)。
-  - 在 [test.mjs](test.mjs) 补齐 10 项条件门控、行动立场与双向余波、事件链隐藏与委托放弃、防选项泄题、微词条 1+1 抽选防饿死、每边 `≥5` 与跨城无互斥校验及旧偏好全清/防复活全链路回归用例（全量 `95/95` 通过），同步更新 `dev` 分支整编与构建产物（未升版本号）。
+- **【设计备忘沉淀、路线图补充与 `v3.6.0` 正式打包验证】**（`f1eb832` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 新增设计备忘 [docs/stance-and-focus-redesign-memo.md](docs/stance-and-focus-redesign-memo.md) 与 [docs/micro-tags-redesign-memo.md](docs/micro-tags-redesign-memo.md)，并在 [docs/roadmap.md](docs/roadmap.md) 补充后续工艺/外勤词条扩充与第三方扩展兼容备选。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.6.0`，运行 `node build.mjs` 生成全套正式交付物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.6.0.json](命定任务助手脚本-本地版-v3.6.0.json)、[命定任务助手世界书v3.6.0.json](命定任务助手世界书v3.6.0.json)）并自动清理旧版 `v3.5.0` 产物，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
+  - 在 [test.mjs](test.mjs) 补齐 10 项条件门控、行动立场与双向余波、事件链隐藏与委托放弃、防选项泄题、微词条 1+1 抽选防饿死、每边 `≥5` 与跨城无互斥校验及旧偏好全清/居中大弹窗全链路回归用例，全量 `95/95` 通过。
 
 ---
 
