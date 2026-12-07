@@ -127,7 +127,7 @@ _%>
   const _plotTitle = _stripBackendTags(it.title) || it.title;
   const _plotTruth = _stripPlotTruth(it.truth);
 _%>
-    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- it.rank %>级｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
+    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
 <% }) _%>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>

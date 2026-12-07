@@ -669,7 +669,7 @@ const _advExtRaw = _evRoot['冒险者扩展'];
 const _huntExtRaw = _evRoot['狩猎行会'];
 const _hasAdvExt = !!(_advExtRaw && typeof _advExtRaw === 'object' && !Array.isArray(_advExtRaw) && Object.keys(_advExtRaw).length > 0);
 const _hasHuntExt = !!(_huntExtRaw && typeof _huntExtRaw === 'object' && !Array.isArray(_huntExtRaw) && Object.keys(_huntExtRaw).length > 0);
-const _inBeastAllianceLoc = /兽族|卡拉什|风语草原|恒风草原|天镜湖|冬帷林海|鹿鸣峡湾|月隐谷原|暴风沙漠|风泣雪原|巡天王庭|风信子|石蒜|龙渊京|巨熊城/.test(`${_txt(_world['地点'])} ${_region.name}`);
+const _inBeastAllianceLoc = /兽族|卡拉什|风语草原|恒风草原|天镜湖|冬帷林海|鹿鸣峡湾|月隐谷原|暴风沙漠|风泣雪原|巡天王庭|风信子|石蒜|龙渊京|巨熊城|狩猎行会/.test(`${_txt(_world['地点'])} ${_region.name}`);
 const _advDlcProfile = (() => {
   if (!_hasAdvExt && !_hasHuntExt) return null;
   const useHunt = _hasHuntExt && (_inBeastAllianceLoc || !_hasAdvExt);
@@ -706,13 +706,16 @@ const _advDlcProfile = (() => {
     teamDesc: hasTeam ? `${teamMode}${teamName ? `（${teamName}）` : ''}` : '个人',
   };
 })();
-const _qbOpenPublicItems = _qbBoardCatalogItems.filter((it) => _classifyQuestChannel(it).isPublic);
-const _qbAcceptedPublicItems = _qbPlotItems.filter((it) => !it.isEventChain && (it.accepted || it.intent) && _classifyQuestChannel(it).isPublic);
-const _guildBoardCueRe = /(?:冒险者公会|狩猎行会|公会|行会|委托板|悬赏榜|悬赏栏|公告板|告示板|布告栏|接待员|前台)/;
+const _qbOpenPublicItems = _qbNeedResetList
+  ? []
+  : _qbItems.filter((it) => !it.accepted && !it.isEventChain && _classifyQuestChannel(it).isPublic);
+const _qbAcceptedPublicItems = _qbPlotItems.filter((it) => !it.isEventChain && it.accepted && _classifyQuestChannel(it).isPublic);
+const _guildLocCueRe = /(?:冒险者公会|狩猎行会|委托板|悬赏榜|悬赏栏|公告板|告示板|布告栏|(?:公会|行会)(?:大厅|柜台|分部|分会)?$)/;
+const _guildMsgCueRe = /(?:冒险者公会|狩猎行会|委托板|悬赏榜|悬赏栏|公会大厅|公会柜台|公会前台|公会接待|行会大厅|行会柜台|行会前台|行会接待)/;
 const _nearGuildOrBoard = !_isIsolatedLoc && (
   _userAskingBoard
-  || _guildBoardCueRe.test(_txt(_world['地点']))
-  || (!!_lastMsgRaw && _guildBoardCueRe.test(_lastMsgRaw))
+  || _guildLocCueRe.test(_txt(_world['地点']))
+  || (!!_lastMsgRaw && _guildMsgCueRe.test(_lastMsgRaw))
 );
 const _advDlcShowBoardListing = Boolean(
   _advDlcProfile
@@ -727,12 +730,29 @@ const _advDlcShowTurninAlign = Boolean(
   _advDlcProfile
   && (_qbAcceptedPublicItems.length > 0 || _advDlcShowBoardListing),
 );
+const _advDlcPlotPublicPool = _advDlcShowTurninAlign
+  ? [..._qbAcceptedPublicItems, ...(_advDlcShowBoardListing ? _qbOpenPublicItems : [])]
+  : [];
+const _advDlcPlotHasCore = _advDlcPlotPublicPool.some((it) => it.category !== '支线任务');
+const _advDlcPlotHasMicro = _advDlcPlotPublicPool.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0);
+const _advDlcUpdHasCore = _qbAcceptedPublicItems.some((it) => it.category !== '支线任务');
+const _advDlcUpdHasMicro = _qbAcceptedPublicItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0);
+const _advDlcPointName = _advDlcProfile ? (_advDlcProfile.kind === 'hunt' ? '积分' : '贡献值') : '';
+const _advDlcAllInlineNote = (_emitPlot && _emitUpdate && _qbAcceptedPublicItems.length > 0) ? '（验收前不提前写入 `已兑现`）' : '';
 const _advDlcTurninAlignRule = _advDlcShowTurninAlign
-  ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心奖励留到返回交割并结算 \`<task_info>\` 时统一验收兑现；如果未满足微词条门槛，仅划除第 1 栏核心奖励，不干扰原有${_advDlcProfile.kind === 'hunt' ? '积分' : '贡献值'}与履历结算`
+  ? (_advDlcPlotHasMicro
+    ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心奖励留到返回交割并结算 \`<task_info>\` 时统一验收兑现${_advDlcAllInlineNote}；如果未满足微词条门槛，仅划除第 1 栏核心奖励，不干扰原有${_advDlcPointName}与履历结算`
+    : (_advDlcPlotHasCore
+      ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心奖励留到返回交割并结算 \`<task_info>\` 时统一验收兑现${_advDlcAllInlineNote}，不干扰原有${_advDlcPointName}与履历结算`
+      : `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬留到返回交割并结算 \`<task_info>\` 时统一验收兑现${_advDlcAllInlineNote}，不干扰原有${_advDlcPointName}与履历结算`))
   : '';
 const _advDlcPlotRule = [_advDlcBoardListingRule, _advDlcTurninAlignRule].filter(Boolean).join('；');
 const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length > 0)
-  ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`；因未满足微词条门槛划除第 1 栏写入 \`已失效\` 时，不改动原有${_advDlcProfile.kind === 'hunt' ? '积分' : '贡献值'}与履历变量`
+  ? (_advDlcUpdHasMicro
+    ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`；因未满足微词条门槛划除第 1 栏写入 \`已失效\` 时，不改动原有${_advDlcPointName}与履历变量`
+    : (_advDlcUpdHasCore
+      ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`
+      : `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`))
   : '';
 const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && _advDlcProfile)
   ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`

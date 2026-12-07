@@ -74,21 +74,19 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
   const cat = String(category ?? '').trim();
   const s = Number(slot);
   const tot = Number(totalSlots) || 0;
-  if (cat === '支线任务') {
-    const effRank = (r === 'S' || r === 'A') ? 'B' : r;
-    if (effRank === 'B') return s <= 1 ? { tier: 'rare', label: '稀有' } : { tier: 'uncommon', label: '优良' };
-    if (effRank === 'C') return s <= 1 ? { tier: 'uncommon', label: '优良' } : { tier: 'common', label: '普通' };
-    return { tier: 'common', label: '普通' };
-  }
   const baseIdx = Object.prototype.hasOwnProperty.call(RANK_BASE_IDX, r) ? RANK_BASE_IDX[r] : 0;
+  if (cat === '支线任务') {
+    const cappedIdx = Math.min(2, baseIdx);
+    return s <= 1 ? tierAtOffset(cappedIdx, 0) : tierAtOffset(cappedIdx, -1);
+  }
   let band = 'mid';
   if (cat === '剧情任务') {
     band = tot >= 8
       ? (s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base'))
       : (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'));
-    // 剧情任务三阶梯：核心 +1 档（C~S 级，最高神话）、中坚 +0（原等级）、基础 -1 档（最低普通）
+    // 剧情任务三阶梯：核心 +1 档（C~S 级与 2~5 阶，最高神话）、中坚 +0（原等级）、基础 -1 档（最低普通）
     if (band === 'core') {
-      const allowShift = r === 'S' || r === 'A' || r === 'B' || r === 'C';
+      const allowShift = baseIdx >= 1 && baseIdx <= 4;
       return tierAtOffset(baseIdx, allowShift ? 1 : 0);
     }
     if (band === 'mid') return tierAtOffset(baseIdx, 0);

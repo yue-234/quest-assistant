@@ -1525,7 +1525,7 @@ export function hasClosedQuestLeftovers(stat, current = {}) {
 
 const FUSE_TRIM_EDGE_RE = /^[\s"'“”‘’【】\[\]()（）:：\-—·,，;；]+|[\s"'“”‘’【】\[\]()（）:：\-—·,，;；。！？!?]+$/g;
 
-const FAILED_OR_CANCELED_RE = /(?:已失败|失败|已取消|取消|放弃)/;
+const FAILED_OR_CANCELED_RE = /(?:已失败|失败|已取消|取消|放弃|已终止|已作废)/;
 const PARTIAL_DONE_STATUS_RE = /(?:普通完成|有憾|折损)/;
 
 function extractDirectorLead(entry, id, stat, board, currentCount, current = {}, failedOrCanceled = false, blockAftershock = false) {
@@ -1873,8 +1873,10 @@ export function sweepExpiredDirectorLeads(stat, current = {}) {
 }
 
 const MAX_RECEIPTS = 10;
-const ABANDONED_STATUS_RE = /(?:已放弃|放弃|已取消|取消)/;
+const ABANDONED_STATUS_RE = /(?:已放弃|放弃|已取消|取消|已终止|已作废)/;
 const FAILED_STATUS_RE = /(?:已失败|失败)/;
+const GLOBAL_DONE_OVERRIDE_RE = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:圆满|完美|顺利|彻底)?(?:完成|达成|完结|结案)|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:全部|圆满|完美|顺利|彻底)?(?:完成|完结|结案))/;
+const GLOBAL_FAIL_OR_ABORT_RE = /(?:彻底失败|全线失败|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:彻底)?(?:失败|取消|放弃|终止|作废)|已取消|已放弃|已终止|已作废)/;
 const EXPLICIT_FAIL_REASON_RE = /(?:彻底失败|任务失败|失利)/;
 const RECEIPT_REASON_TRIM_RE = /^[\s，,；;。、：:\-—|｜]+|[\s，,；;、：:\-—|｜]+$/g;
 
@@ -1976,10 +1978,17 @@ function buildReceiptRecord({
 
   const statusText = resolveClosedStatusText(formal, prevFormal);
   const isPartialStatus = Boolean(statusText && PARTIAL_DONE_STATUS_RE.test(statusText));
+  const isGlobalDoneOverride = Boolean(
+    statusText
+    && GLOBAL_DONE_OVERRIDE_RE.test(statusText)
+    && !GLOBAL_FAIL_OR_ABORT_RE.test(statusText),
+  );
   const explicitDone = Boolean(
     statusText
-    && /(?:已完成|完成|已完结|完结|已结案|结案)/.test(statusText)
-    && !FAILED_OR_CANCELED_RE.test(statusText),
+    && (
+      isGlobalDoneOverride
+      || (/(?:已完成|完成|已完结|完结|已结案|结案)/.test(statusText) && !FAILED_OR_CANCELED_RE.test(statusText))
+    ),
   );
   const slotFlags = rawRewards.map((rw, rwIdx) => {
     const slot = rwIdx + 1;
@@ -2005,9 +2014,9 @@ function buildReceiptRecord({
   const remainingSlotsCount = slotFlags.filter((f) => !f.claimed && !f.explicitLost).length;
 
   let outcomeLabel = '已完成';
-  if (ABANDONED_STATUS_RE.test(statusText)) {
+  if (!isGlobalDoneOverride && ABANDONED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已放弃';
-  } else if (FAILED_STATUS_RE.test(statusText)) {
+  } else if (!isGlobalDoneOverride && FAILED_STATUS_RE.test(statusText)) {
     outcomeLabel = '已失败';
   } else if (isPartialStatus) {
     outcomeLabel = '折损结案';

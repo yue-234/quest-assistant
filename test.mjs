@@ -17739,6 +17739,12 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
     '进行中（阶段1交涉失败，转入强攻）',
     '推进中 - 已完成第一个小目标',
     '第一阶段已完成',
+    '第一阶段顺利完成',
+    '阶段1圆满完成',
+    '前期调查顺利完成，准备进入下一阶段',
+    '子任务已完成',
+    '前置任务已完成',
+    '分支任务完成',
     '阶段1完成',
     '阶段二已完成，前往阶段三',
     '第一阶段已完成（1/3）',
@@ -17761,22 +17767,27 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
     '完成度 33%',
     '已完成 50%',
     '未完成',
+    '未能完成',
+    '无法完成',
     '尚未完成',
     '待完成',
     '并未放弃',
+    '强制执行（不可放弃）',
     '未失败',
     '目标已完成，待返回公会提交',
+    '目标已完成，待回公会',
     '已完成，待领取奖励',
     '待结算（已完成）',
     '主目标已完成，待交付验收',
     '第一阶段已完结',
     '第一阶段交涉失败，转入备选方案',
+    '第一阶段已失败，转入备选方案',
   ];
   for (const st of openCases) {
     assert.equal(isClosedTaskStatus(st), false, `未结案状态不应被误判为已结案: ${JSON.stringify(st)}`);
   }
 
-  // 2) isClosedTaskStatus：真正结案（含全阶段收官、满进度与日期括号）须放行
+  // 2) isClosedTaskStatus：真正结案（含全阶段收官、带进度硬失败/放弃、满进度与日期括号）须放行
   const closedCases = [
     '已完成',
     '完成',
@@ -17791,9 +17802,16 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
     '失败',
     '彻底失败',
     '任务失败',
+    '任务失败（进度 1/3）',
+    '彻底失败（完成度 33%）',
+    '已放弃（2/5）',
+    '已失败（未完成）',
+    '任务失败，无需返回公会提交',
     '已结束',
     '已取消',
     '已放弃',
+    '已作废',
+    '已终止',
     '放弃',
     '全部阶段已完成',
     '最终阶段完成',
@@ -17801,6 +17819,7 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
     '阶段1已完成，任务已结案',
     '第一阶段超时，任务已失败',
     '第一阶段失败，已放弃',
+    '第一阶段失败，任务已完成',
     '已完成（4/12）',
     '已完成（6/24）',
     '已完成（2026/4/12）',
@@ -17877,11 +17896,22 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   assert.equal(midStageStat.事件.任务情报板.列表.length, 1, '情报板分段任务不得被提前删除');
   assert.ok(midStageStat.事件.任务情报板.笔记?.q_s1?.c1, '情报板分段任务行动笔记不得被误删');
 
-  // 世界书 EJS（双条目变量更新条）同样不得把分段状态误判为已结案
+  // 世界书 EJS（双条目变量更新条）同样不得把分段状态误判为已结案，且正向断言已接取条目仍在输出
   const wbJsonForStage = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
   const updTplStage = Object.values(wbJsonForStage.entries).find((e) => e.order === 99999)?.content || ejsSource;
   const ejsMidUpdate = renderEjs(midStageStat, { source: updTplStage });
+  assert.match(ejsMidUpdate, /已接取:深渊封锁线/, '世界书侧应正向保留分段进行中的已接取任务');
   assert.doesNotMatch(ejsMidUpdate, /同步将已完结任务移出任务情报板：[^\n]*深渊封锁线/, '世界书侧不得将分段进行中的板上任务归入已完结移出');
+
+  // 世界书侧同步验证 H1/M1 关键用例（确保 _isClosedTaskStatus 与前端 100% 同源）
+  const wbSyncOpenStat = JSON.parse(JSON.stringify(prevDlcStat));
+  wbSyncOpenStat.任务列表['深渊封锁线'].状态 = '第一阶段顺利完成';
+  const ejsSyncOpen = renderEjs(wbSyncOpenStat, { source: updTplStage });
+  assert.match(ejsSyncOpen, /已接取:深渊封锁线/, '世界书侧「第一阶段顺利完成」不得被误判结案');
+  const wbSyncAbortStat = JSON.parse(JSON.stringify(prevDlcStat));
+  wbSyncAbortStat.任务列表['深渊封锁线'].状态 = '任务失败（进度 1/3）';
+  const ejsSyncAbort = renderEjs(wbSyncAbortStat, { source: updTplStage });
+  assert.match(ejsSyncAbort, /同步将已完结任务移出任务情报板：[^\n]*深渊封锁线/, '世界书侧「任务失败（进度 1/3）」应准确判为已结案');
 
   // 4) 终局回退守门（src/actions.js 三处 prevFormal?.status 防污染）
   // 4a) 上轮进行中含「阶段1交涉失败」，本轮强攻胜出被 AI 直接移除（formal === null）→ 必须判「已完成」而非「已失败」，且允许假象余震留种
@@ -17979,6 +18009,38 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   assert.equal(formatQuestRankLabel('事件链'), '事件链');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: 'EX', totalSlots: 3 }).label, '神话');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: '5阶', totalSlots: 3 }).label, '传说');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: 'EX', totalSlots: 2 }).label, '稀有', '支线 EX 级应按支线稀有封顶，不得跌落普通');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: '5阶', totalSlots: 2 }).label, '稀有', '支线 5阶 应按支线稀有封顶');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: '2阶', totalSlots: 2 }).label, '优良', '支线 2阶 应对应优良');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '剧情任务', rank: '5阶', totalSlots: 6 }).label, '神话', '剧情 5阶 第1栏核心应与 S 级一致升至神话');
+
+  // 4d) L4：已作废/已终止归入已放弃（不触发 autoClaimFormal），复合终态「第一阶段失败，任务已完成」归入已完成
+  const prevVoidStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-15日-12:00' },
+    任务列表: {
+      '作废委托': { 等级: 'B级', 状态: '进行中', 奖励: '稀有短剑 ×1' },
+      '逆转委托': { 等级: 'A级', 状态: '进行中', 奖励: '史诗护符 ×1' },
+    },
+    事件: { 任务情报板: { 区域键: '雾晶港', 区域: '雾晶港', 更新日: '复兴纪元488年-6月-10日', 列表: [] } },
+  };
+  const curVoidStat = JSON.parse(JSON.stringify(prevVoidStat));
+  curVoidStat.任务列表['作废委托'].状态 = '已作废';
+  curVoidStat.任务列表['逆转委托'].状态 = '第一阶段失败，任务已完成';
+  const voidMaint = maintainQuestBoard(curVoidStat, { historyStats: [prevVoidStat], chatCount: 16 });
+  const voidReceipts = voidMaint.stat.事件.任务情报板['待阅回执'] || [];
+  const voidRcpt = voidReceipts.find((r) => r['标题'] === '作废委托');
+  const revRcpt = voidReceipts.find((r) => r['标题'] === '逆转委托');
+  assert.equal(voidRcpt?.['终局'], '已放弃', '已作废状态应归为已放弃');
+  assert.equal(voidRcpt?.['收益结算']?.[0]?.['状态'], 'open', '已作废任务不得自动将奖励标为已兑现');
+  assert.equal(revRcpt?.['终局'], '已完成', '复合终态「第一阶段失败，任务已完成」应归为已完成');
+
+  // L3：qa_event_hooks 兼容 EX / 5阶 等级归一化
+  const hookRankBoard = questBoardState(
+    { 世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' }, 任务列表: {}, 事件: {} },
+    { eventHooks: { h_ex: { active: true, title: '深渊回响', rank: 'EX级' }, h_5: { active: true, title: '雪原猎祭', rank: '五阶' } } },
+  );
+  assert.equal(hookRankBoard.items.find((x) => x.title === '深渊回响')?.rank, 'EX');
+  assert.equal(hookRankBoard.items.find((x) => x.title === '雪原猎祭')?.rank, '5阶');
 
   // 6) 微调补强：待交割 0~10 字插词与 EX级 / 1~6阶 前后缀剥离
   for (const st of ['待返回冒险者公会提交', '等待公会结算', '需回公会交付', '待回到兽族狩猎行会提交', '待回分部领取奖励']) {
@@ -18209,4 +18271,130 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   const humanInitUpd = renderEjs(humanInitStat, { source: updTpl });
   assertCleanOutput(humanInitUpd, 'adv-dlc-human-init-upd');
   assert.match(humanInitUpd, /冒险者公会档案参考:[\s\S]*冒险者等级：B[\s\S]*队长（银帆小队）[\s\S]*贴合当前等级/);
+
+  // 7) 一审补齐回归（M3 / M4 / M5 / L1 / L2 / L3 + 仅支线+外部、事件链+外部与 resolveRegionText）
+  // 7a) M3：仅接取公开支线时，plot/update 均不得出现「微词条门槛」「核心奖励」「核心栏位」「已失效」
+  const sideOnlyPubStat = mkBoardStat({
+    loc: '雾晶港-码头',
+    extraEvents: advProfile,
+    formal: { '护送盐商马车': { 状态: '进行中', 进展: '刚出城门。' } },
+  });
+  const sidePubPlot = renderEjs(sideOnlyPubStat, { source: plotTpl, chat: strollChat });
+  const sidePubUpd = renderEjs(sideOnlyPubStat, { source: updTpl, chat: strollChat });
+  assert.match(sidePubPlot, /冒险者公会联动:[\s\S]*明面报酬留到返回交割/);
+  assert.doesNotMatch(sidePubPlot, /微词条门槛|核心奖励|划除第 1 栏/, '仅接取公开支线时 plot 不得带微词条门槛或核心奖励说明');
+  assert.match(sidePubUpd, /冒险者公会交割结算:[\s\S]*明面报酬在返回验收交割前不提前写入 `已兑现`/);
+  assert.doesNotMatch(sidePubUpd, /微词条门槛|核心栏位|已失效/, '仅接取公开支线时 update 不得带微词条门槛、核心栏位或已失效说明');
+
+  // 7b) M3：纯骨架无微词条的公开本地主线，保留核心奖励但省略微词条门槛半句
+  const plainLocalList = defaultBoardList();
+  plainLocalList[0].真相 = '【正面强攻】礁盘深处藏有一头母体。';
+  const plainLocalStat = mkBoardStat({
+    loc: '雾晶港-码头',
+    extraEvents: advProfile,
+    boardList: plainLocalList,
+    formal: { '北港清剿海妖': { 状态: '进行中', 进展: '抵达礁盘。' } },
+  });
+  const plainLocalPlot = renderEjs(plainLocalStat, { source: plotTpl, chat: strollChat });
+  const plainLocalUpd = renderEjs(plainLocalStat, { source: updTpl, chat: strollChat });
+  assert.match(plainLocalPlot, /明面报酬与核心奖励留到返回交割/);
+  assert.doesNotMatch(plainLocalPlot, /如果未满足微词条门槛/, '纯骨架无微词条公开主线不应带微词条门槛半句');
+  assert.match(plainLocalUpd, /明面报酬与核心栏位在返回验收交割前不提前写入 `已兑现`/);
+  assert.doesNotMatch(plainLocalUpd, /因未满足微词条门槛/, '纯骨架无微词条公开主线 update 侧不应带微词条门槛半句');
+
+  // 7c) M4：仅 ★已锁定（intent、未接取）公开任务，逛街/换区严格 0 增量，去公会看榜照常触发借板上市
+  const intentBoardList = [
+    defaultBoardList()[1],
+    { ...defaultBoardList()[1], id: 'priv2', 标题: '黑市失踪案' },
+    defaultBoardList()[2],
+  ];
+  const intentOnlyPublicStat = mkBoardStat({
+    loc: '雾晶港-南街市场',
+    extraEvents: advProfile,
+    boardList: intentBoardList,
+  });
+  intentOnlyPublicStat.事件.任务情报板['意向'] = ['s1'];
+  const intentNoDlcStat = mkBoardStat({
+    loc: '雾晶港-南街市场',
+    boardList: intentBoardList,
+  });
+  intentNoDlcStat.事件.任务情报板['意向'] = ['s1'];
+  assert.equal(
+    renderEjs(intentOnlyPublicStat, { source: plotTpl, chat: strollChat }),
+    renderEjs(intentNoDlcStat, { source: plotTpl, chat: strollChat }),
+    '星标未接取公开任务平时逛街时剧情引导条必须 0 增量',
+  );
+  assert.equal(
+    renderEjs(intentOnlyPublicStat, { source: updTpl, chat: strollChat }),
+    renderEjs(intentNoDlcStat, { source: updTpl, chat: strollChat }),
+    '星标未接取公开任务平时逛街时变量更新条必须 0 增量',
+  );
+  const intentAtGuildPlot = renderEjs(
+    { ...intentOnlyPublicStat, 世界: { ...intentOnlyPublicStat.世界, 地点: '雾晶港-冒险者公会' } },
+    { source: plotTpl, chat: askBoardChat },
+  );
+  assert.match(intentAtGuildPlot, /冒险者公会联动:[\s\S]*\[GuildBoard\]/, '星标未接取公开任务在公会看榜时仍应触发借板上市');
+
+  // 7d) M5：旅馆前台等非公会高频词绝不误触借板上市
+  const innStat = mkBoardStat({ loc: '雾晶港-橡木旅馆', extraEvents: advProfile });
+  const innChat = [{ is_user: true, mes: '我走到旅馆前台向店主和接待员租一间房。' }];
+  const innPlot = renderEjs(innStat, { source: plotTpl, chat: innChat });
+  assert.doesNotMatch(innPlot, /冒险者公会联动:|\[GuildBoard\]/, '旅馆前台/接待员不得误触发冒险者公会借板上市');
+
+  // 7e) L1 + resolveRegionText：风信子城-狩猎行会不误换区，风泣雪原-狩猎行会不误判隔绝
+  assert.equal(resolveRegionText('兽族联盟-风语草原-风信子城-狩猎行会').name, '风信子城');
+  const snowHuntStat = mkBoardStat({
+    loc: '兽族联盟-风泣雪原-狩猎行会',
+    boardRegion: '风泣雪原',
+    extraEvents: dualEvents,
+  });
+  const snowHuntPlot = renderEjs(snowHuntStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看悬赏榜。' }] });
+  assert.doesNotMatch(snowHuntPlot, /当前处于隔绝环境/, '风泣雪原-狩猎行会属于有人场所，不得误判隔绝环境');
+  assert.match(snowHuntPlot, /狩猎行会联动:[\s\S]*\[HuntBoard\]/);
+
+  // 7f) L2：单条目合并模式（all）下已接取公开任务须保留「验收前不提前写入 已兑现」约束
+  const accPubAll = renderEjs(acceptedPublicStat, { chat: strollChat });
+  assertCleanOutput(accPubAll, 'adv-dlc-accepted-public-all');
+  assert.match(accPubAll, /验收前不提前写入 `已兑现`/, '单条目 all 模式下已接取公开任务须保留不提前写入已兑现约束');
+
+  // 7g) L3：世界书模板遇到 3阶 / B级 不拼出 3阶级 / B级级
+  const stageRankList = defaultBoardList();
+  stageRankList[0].等级 = '3阶';
+  const stageRankStat = mkBoardStat({
+    loc: '雾晶港-码头',
+    boardList: stageRankList,
+    formal: { '北港清剿海妖': { 状态: '进行中', 进展: '进行中。' } },
+  });
+  const stageRankPlot = renderEjs(stageRankStat, { source: plotTpl });
+  const stageRankUpd = renderEjs(stageRankStat, { source: updTpl });
+  assert.match(stageRankPlot, /｜3阶｜/);
+  assert.doesNotMatch(stageRankPlot, /3阶级|B级级/);
+  assert.match(stageRankUpd, /｜3阶｜/);
+  assert.doesNotMatch(stageRankUpd, /3阶级|B级级/);
+
+  // 7h) 仅支线 + 外部任务组合态、事件链 + 外部任务组合态
+  const sidePlusFormalStat = mkBoardStat({
+    formal: {
+      '护送盐商马车': { 状态: '进行中', 进展: '出发。' },
+      '深渊裂隙清剿': { 等级: 'S级', 状态: '进行中', 详情: '外部 S 级委托' },
+    },
+  });
+  const sidePlusFormalPlot = renderEjs(sidePlusFormalStat, { source: plotTpl });
+  assert.match(sidePlusFormalPlot, /外部任务豁免:/);
+  assert.match(sidePlusFormalPlot, /支线任务限本区单点闭环直接推进/);
+  assert.doesNotMatch(sidePlusFormalPlot, /波折节拍:/);
+
+  const chainPlusFormalStat = mkBoardStat({
+    boardList: [
+      { ...defaultBoardList()[0], 标题: '【事件链】星海余波', 真相: '【事件链】原事件链独立推进' },
+      defaultBoardList()[2],
+    ],
+    formal: {
+      '星海余波': { 状态: '进行中' },
+      '深渊裂隙清剿': { 等级: 'S级', 状态: '进行中' },
+    },
+  });
+  const chainPlusFormalPlot = renderEjs(chainPlusFormalStat, { source: plotTpl });
+  assert.match(chainPlusFormalPlot, /事件链豁免:/);
+  assert.match(chainPlusFormalPlot, /外部任务推进:/);
 });

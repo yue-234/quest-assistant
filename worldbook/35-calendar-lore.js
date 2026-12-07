@@ -258,10 +258,11 @@ const _boardUpdatedDay = _normalizeDay(_qb['更新日']);
 const _closedTaskRe = /(?:已完成|完成|已完结|完结|已结案|结案|已失败|失败|已结束|已终止|已取消|已放弃|放弃|已作废)/;
 const _activeTaskStatusRe = /(?:进行中|推进中|执行中|探索中|调查中|追踪中|筹备中|补救中|潜伏中|交涉中|审理中|处理中|待推进|待继续|待进行|待触发|待处理|待执行|待探索|待调查|未开始|尚未开始|暂未开始)/;
 const _unfinishedTaskStatusRe = /(?:未完成|尚未完成|暂未完成|待完成|仍未完成|还未完成|未全部完成|未完结|尚未完结|未结束|尚未结束|未结案|尚未结案|未达成|尚未达成)/;
-const _pendingTurninStatusRe = /(?:(?:待|等待|尚未|暂未|需返回|需前往|需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/;
-const _fullCloseOverrideRe = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:完成|达成|完结|结案|结束)|(?:任务|委托|整体|主线|支线|本案)(?:已)?(?:全部)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止)|(?:圆满|完美|顺利|彻底)(?:完成|完结|结案)|彻底失败|任务失败|委托失败|全线失败|已取消|已放弃)/;
-const _partialStageStatusRe = /(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/;
-const _negatedClosedTokenRe = /(?:未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g;
+const _pendingTurninStatusRe = /(?:(?:待|等待|尚未|暂未|(?<!无)需返回|(?<!无)需前往|(?<!无)需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回|待回|等待回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/;
+const _fullCloseOverrideRe = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:圆满|完美|顺利|彻底)?(?:完成|达成|完结|结案|结束)|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:全部|圆满|完美|顺利|彻底)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止|作废)|彻底失败|全线失败|已取消|已放弃|已终止|已作废)/;
+const _explicitHardAbortRe = /(?:彻底失败|全线失败|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:彻底)?(?:失败|取消|放弃|终止|作废)|已失败|已放弃|已取消|已终止|已作废)/;
+const _partialStageStatusRe = /(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|分支|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/;
+const _negatedClosedTokenRe = /(?:未能|无法|不能|不可|无需|不必|未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:全部|彻底)?(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g;
 const _progFracBeforeRe = /(?:进度|阶段|目标|小目标|子目标|节点|步骤|环节|收集|讨伐|清剿|清理|击杀|调查|线索|完成度|任务|第)\s*[:：(\[（【]?\s*$/;
 const _progFracAfterRe = /^\s*[\]）】)]?\s*(?:已完成|完成|达成|阶段|目标|小目标|子目标|节点|步骤|环节|项|个|处)/;
 const _dateFracBeforeRe = /(?:日期|结案于|完成于|截止|至|于)\s*[:：(\[（【]?\s*$/;
@@ -286,11 +287,19 @@ const _isClosedTaskStatus = (raw) => {
   const s = _txt(raw).trim();
   if (!s) return false;
   if (_activeTaskStatusRe.test(s)) return false;
+  const cleaned = s.replace(_negatedClosedTokenRe, '');
+  if (
+    _explicitHardAbortRe.test(cleaned)
+    && !_pendingTurninStatusRe.test(s)
+    && (!_partialStageStatusRe.test(s) || _fullCloseOverrideRe.test(cleaned))
+  ) {
+    return true;
+  }
   if (_unfinishedTaskStatusRe.test(s)) return false;
   if (_pendingTurninStatusRe.test(s)) return false;
   if (_hasIncompleteProgRatio(s)) return false;
-  if (_partialStageStatusRe.test(s) && !_fullCloseOverrideRe.test(s)) return false;
-  return _closedTaskRe.test(s.replace(_negatedClosedTokenRe, ''));
+  if (_partialStageStatusRe.test(s) && !_fullCloseOverrideRe.test(cleaned)) return false;
+  return _closedTaskRe.test(cleaned);
 };
 const _formalProgressOf = (f) => _txt(f['进展'] || f['行动记录'] || f['最新进展'] || f['记录']).trim();
 const _formalTasks = Object.entries(_obj(_sd['任务列表']))
@@ -415,8 +424,8 @@ const _lastMsgNorm = _stripTaskTitle(_lastMsgRaw);
 const _storyAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyAdvanceDays)) || 5;
 const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 2;
 const _storyRaceAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyRaceAdvanceDays)) || 3;
-const _populatedLocRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)/;
-const _populatedEndRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
+const _populatedLocRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)/;
+const _populatedEndRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 const _isolatedLocRe = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|峡谷|墓穴|地宫|地下城|古墓|禁地|荒原|山谷|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
 const _rawWorldLoc = _txt(_world['地点']).trim();
 const _isIsolatedLoc = (() => {

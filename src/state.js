@@ -1598,10 +1598,11 @@ export function isOnceFocusExpired(board, current = {}) {
 export const CLOSED_TASK_RE = /(?:已完成|完成|已完结|完结|已结案|结案|已失败|失败|已结束|已终止|已取消|已放弃|放弃|已作废)/;
 const ACTIVE_TASK_STATUS_RE = /(?:进行中|推进中|执行中|探索中|调查中|追踪中|筹备中|补救中|潜伏中|交涉中|审理中|处理中|待推进|待继续|待进行|待触发|待处理|待执行|待探索|待调查|未开始|尚未开始|暂未开始)/;
 const UNFINISHED_TASK_STATUS_RE = /(?:未完成|尚未完成|暂未完成|待完成|仍未完成|还未完成|未全部完成|未完结|尚未完结|未结束|尚未结束|未结案|尚未结案|未达成|尚未达成)/;
-const PENDING_TURNIN_STATUS_RE = /(?:(?:待|等待|尚未|暂未|需返回|需前往|需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/;
-const FULL_CLOSE_OVERRIDE_RE = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:完成|达成|完结|结案|结束)|(?:任务|委托|整体|主线|支线|本案)(?:已)?(?:全部)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止)|(?:圆满|完美|顺利|彻底)(?:完成|完结|结案)|彻底失败|任务失败|委托失败|全线失败|已取消|已放弃)/;
-const PARTIAL_STAGE_STATUS_RE = /(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/;
-const NEGATED_CLOSED_TOKEN_RE = /(?:未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g;
+const PENDING_TURNIN_STATUS_RE = /(?:(?:待|等待|尚未|暂未|(?<!无)需返回|(?<!无)需前往|(?<!无)需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回|待回|等待回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/;
+const FULL_CLOSE_OVERRIDE_RE = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:圆满|完美|顺利|彻底)?(?:完成|达成|完结|结案|结束)|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:全部|圆满|完美|顺利|彻底)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止|作废)|彻底失败|全线失败|已取消|已放弃|已终止|已作废)/;
+const EXPLICIT_HARD_ABORT_RE = /(?:彻底失败|全线失败|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:彻底)?(?:失败|取消|放弃|终止|作废)|已失败|已放弃|已取消|已终止|已作废)/;
+const PARTIAL_STAGE_STATUS_RE = /(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|分支|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/;
+const NEGATED_CLOSED_TOKEN_RE = /(?:未能|无法|不能|不可|无需|不必|未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:全部|彻底)?(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g;
 const PROGRESS_FRACTION_CTX_BEFORE_RE = /(?:进度|阶段|目标|小目标|子目标|节点|步骤|环节|收集|讨伐|清剿|清理|击杀|调查|线索|完成度|任务|第)\s*[:：(\[（【]?\s*$/;
 const PROGRESS_FRACTION_CTX_AFTER_RE = /^\s*[\]）】)]?\s*(?:已完成|完成|达成|阶段|目标|小目标|子目标|节点|步骤|环节|项|个|处)/;
 const DATE_FRACTION_CTX_BEFORE_RE = /(?:日期|结案于|完成于|截止|至|于)\s*[:：(\[（【]?\s*$/;
@@ -1632,11 +1633,18 @@ export function isClosedTaskStatus(rawStatus) {
   const s = safeStr(rawStatus).trim();
   if (!s) return false;
   if (ACTIVE_TASK_STATUS_RE.test(s)) return false;
+  const cleaned = s.replace(NEGATED_CLOSED_TOKEN_RE, '');
+  if (
+    EXPLICIT_HARD_ABORT_RE.test(cleaned)
+    && !PENDING_TURNIN_STATUS_RE.test(s)
+    && (!PARTIAL_STAGE_STATUS_RE.test(s) || FULL_CLOSE_OVERRIDE_RE.test(cleaned))
+  ) {
+    return true;
+  }
   if (UNFINISHED_TASK_STATUS_RE.test(s)) return false;
   if (PENDING_TURNIN_STATUS_RE.test(s)) return false;
   if (hasIncompleteProgressRatio(s)) return false;
-  if (PARTIAL_STAGE_STATUS_RE.test(s) && !FULL_CLOSE_OVERRIDE_RE.test(s)) return false;
-  const cleaned = s.replace(NEGATED_CLOSED_TOKEN_RE, '');
+  if (PARTIAL_STAGE_STATUS_RE.test(s) && !FULL_CLOSE_OVERRIDE_RE.test(cleaned)) return false;
   return CLOSED_TASK_RE.test(cleaned);
 }
 
@@ -2402,8 +2410,7 @@ export function questBoardState(stat, current = {}) {
       } else {
         const rawCat = safeStr(cfg.category).trim();
         const hookCat = rawCat ? normalizeQuestCategory(rawCat) : '剧情任务';
-        const hookRankRaw = safeStr(cfg.rank).trim().toUpperCase().match(/^[SABCD]$/);
-        const hookRank = hookRankRaw ? hookRankRaw[0] : '事件链';
+        const hookRank = normalizeQuestRank(cfg.rank, { fallback: '事件链', allowSpecial: true });
         const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle);
         eventChainOnlyItems.push({
           id: `event-hook:${hookId}`,
