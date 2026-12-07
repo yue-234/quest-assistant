@@ -83,6 +83,7 @@ const _settlementLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主�
 const _provinceLabelRe = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 const _wildGeoLabelRe = /^(?:冒险区域|极危区域|高危区域|中危区域|低危区域|高危地区|中危地区|低危地区|高危|遗迹|巨型遗迹|？？？区域)$/;
 const _wildExcludeSettlementRe = /^(?:臭鱼窝)$/;
+const _wildInfoHubSubPlaceRe = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)$/;
 const _adventureWildRegionRe = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|诸王陵寝)$/;
 const _standardSettlementNameRe = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/;
 const _populatedLocRe = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
@@ -293,23 +294,34 @@ const _isWildRegionFn = (region) => {
 const _isWildRegion = _isWildRegionFn(_region);
 const _rawWorldLoc = _txt(_world['地点']).trim();
 const _isIsolatedLoc = (() => {
-  if (_rawWorldLoc) {
-    const segs = _splitLoc(_rawWorldLoc);
-    const list = segs.length ? segs : [_rawWorldLoc];
-    for (let i = list.length - 1; i >= 0; i -= 1) {
-      const seg = list[i];
-      const cleanSeg = seg.replace(/\s+/g, '');
-      if (_adventureWildRegionRe.test(cleanSeg)) return true;
-      if (_standardSettlementNameRe.test(cleanSeg) || _independentLandmarkRe.test(cleanSeg)) return false;
-      const segForPop = seg.replace(/地下?城/g, '');
-      const hitIso = _isolatedLocRe.test(seg);
-      const hitPop = !!segForPop && _populatedLocRe.test(segForPop);
-      if (hitIso && !hitPop) return true;
-      if (hitPop && !hitIso) return false;
-      if (hitIso && hitPop) return !_populatedEndRe.test(segForPop);
-    }
+  const segs = _rawWorldLoc ? _splitLoc(_rawWorldLoc) : [];
+  const list = segs.length ? segs : (_rawWorldLoc ? [_rawWorldLoc] : []);
+  if (_isWildRegion) {
+    const tail = list.length ? list[list.length - 1].replace(/\s+/g, '') : '';
+    if (tail && _wildInfoHubSubPlaceRe.test(tail)) return false;
+    return true;
   }
-  return _isWildRegion;
+  const places = Array.isArray(_geoData.places) ? _geoData.places : [];
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const seg = list[i];
+    const cleanSeg = seg.replace(/\s+/g, '');
+    if (_adventureWildRegionRe.test(cleanSeg)) return true;
+    if (_standardSettlementNameRe.test(cleanSeg) || _independentLandmarkRe.test(cleanSeg)) return false;
+    if (places.length && !_wildExcludeSettlementRe.test(cleanSeg)) {
+      const segNorm = _normGeo(seg);
+      const segPlace = places.find((p) => p && p.is_geographic !== false && segNorm && _normGeo(p.name) === segNorm) || null;
+      if (segPlace && Array.isArray(segPlace.labels) && segPlace.labels.some((l) => _settlementLabelRe.test(_txt(l).trim()))) {
+        return false;
+      }
+    }
+    const segForPop = seg.replace(/地下?城/g, '');
+    const hitIso = _isolatedLocRe.test(seg);
+    const hitPop = !!segForPop && _populatedLocRe.test(segForPop);
+    if (hitIso && !hitPop) return true;
+    if (hitPop && !hitIso) return false;
+    if (hitIso && hitPop) return !_populatedEndRe.test(segForPop);
+  }
+  return false;
 })();
 const _worldTime = _txt(_world['时间']).trim();
 const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {

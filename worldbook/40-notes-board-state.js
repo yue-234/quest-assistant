@@ -598,7 +598,10 @@ const _preservedKeysText = _existingPreservedKeys.length
   ? `已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段`
   : '未触发的控制键不预先创建空字段';
 const _qbPauseAutoGen = _isIsolatedLoc || _isWildRegion;
-const _qbMode = _qbRescanDue
+const _qbRescanIsWildExplore = _qbRescan['野外免费探索'] === true || _qbRescan['免费探索'] === true;
+const _qbDropStaleWildExplore = _qbRescanDue && _qbRescanIsWildExplore && !_isWildRegion;
+const _qbEffectiveRescanDue = _qbRescanDue && !_qbDropStaleWildExplore;
+const _qbMode = _qbEffectiveRescanDue
   ? 'rescan'
   : (!_qbPauseAutoGen && _qbOpenCount === 0 && _qbItems.length === 0
     ? 'init'
@@ -608,7 +611,6 @@ const _qbMode = _qbRescanDue
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 const _qbWildRescan = _qbMode === 'rescan' && _isWildRegion;
-const _qbRescanIsWildExplore = _qbRescan['野外免费探索'] === true || _qbRescan['免费探索'] === true;
 const _qbWildFrozen = _isWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
 const _qbWildBoardUnmuted = _isWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
 
@@ -895,7 +897,7 @@ const _weightedPickOne = (items, weightFn, rng) => {
   }
   return items[items.length - 1];
 };
-const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, minMicros = 0, otherScopeGroups = null } = {}) => {
+const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, minMicros = 0, otherScopeGroups = null, preferFilter = null } = {}) => {
   const allScope = _skeletonDefs.filter(scopeFilter);
   if (!allScope.length || count <= 0) return [];
   const hasLegalMicro = (sk, allowPrefFilter) => _microDefs.some(
@@ -938,16 +940,25 @@ const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, 
       if (idx >= 0) remaining.splice(idx, 1);
     }
   };
+  const pickWithPrefer = (pool) => {
+    if (preferFilter) {
+      const preferred = pool.filter(preferFilter);
+      if (preferred.length) pickFromPool(preferred);
+    }
+    if (picked.length < count) pickFromPool(pool);
+  };
   if (tier1.length) {
-    pickFromPool(tier1);
-    if (picked.length < count && tier2.length > tier1.length) pickFromPool(tier2);
+    pickWithPrefer(tier1);
+    if (picked.length < count && tier2.length > tier1.length) pickWithPrefer(tier2);
   } else if (tier2.length) {
-    pickFromPool(tier2);
+    pickWithPrefer(tier2);
   } else {
-    pickFromPool(allScope);
+    pickWithPrefer(allScope);
   }
   return picked;
 };
+const _wildTownSkeletons = new Set(['重振产业', '打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨', '协同守防', '旧案重查']);
+const _wildTownMicros = new Set(['舆论掌控', '契约漏洞', '成品验收']);
 const _pickMicrosForSkeleton = (
   sk,
   maxCount,
@@ -960,7 +971,11 @@ const _pickMicrosForSkeleton = (
   const baseLegal = _microDefs.filter(
     (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
   );
-  const legal = baseLegal.filter(_isMicroAllowed);
+  const rawLegal = baseLegal.filter(_isMicroAllowed);
+  const wildPreferredLegal = _qbWildRescan
+    ? rawLegal.filter((m) => !_wildTownMicros.has(m.tag))
+    : [];
+  const legal = wildPreferredLegal.length ? wildPreferredLegal : rawLegal;
   if (!legal.length || maxCount <= 0) return [];
   const affMap = _microGroupAffinity[sk.group] || {};
   const synSet = new Set(_microSkSynergy[sk.tag] || []);
@@ -1049,7 +1064,7 @@ const _pickMicrosForSkeleton = (
   return m2 ? [m1, m2] : [m1];
 };
 const _genTakenMicros = new Set();
-const _storyRecCombos = _qbNeedGen
+const _storyRecCombos = (_qbNeedGen && !_qbWildRescan)
   ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng, { minMicros: 1 }).map((sk) => ({
     sk,
     micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true, true),
@@ -1058,7 +1073,10 @@ const _storyRecCombos = _qbNeedGen
 const _storyPickedGroups = new Set(_storyRecCombos.map((c) => c.sk.group));
 const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
 const _localRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng, { otherScopeGroups: _storyPickedGroups }).map((sk, idx) => ({
+  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng, {
+    otherScopeGroups: _storyPickedGroups,
+    preferFilter: _qbWildRescan ? (sk) => !_wildTownSkeletons.has(sk.tag) : null,
+  }).map((sk, idx) => ({
     sk,
     micros: _localMicroQuota[idx] > 0 ? _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false) : [],
   }))
@@ -1097,6 +1115,7 @@ const _privateMicroChannelMap = {
   核实真伪: 'clue',
 };
 const _recChannelHint = (c) => {
+  if (_qbWildRescan) return '';
   let ch = c.sk.channel || 'public';
   if (ch === 'public' || ch === 'either') {
     for (const m of c.micros || []) {

@@ -8261,6 +8261,7 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     ['STANDARD_SETTLEMENT_NAME_RE', '_standardSettlementNameRe', '(\\/\\^[^;]+\\$\\/)'],
     ['POPULATED_LOC_RE', '_populatedLocRe', '(\\/\\(\\?:[^;]+\\/)'],
     ['POPULATED_END_RE', '_populatedEndRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['WILD_INFO_HUB_SUBPLACE_RE', '_wildInfoHubSubPlaceRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
     ['ISOLATED_LOC_RE', '_isolatedLocRe', '(\\/\\(\\?:[^;]+\\/)'],
   ]) {
     const m1 = stateSrcForRe.match(new RegExp(`const ${stName} =\\s*${reBody};`));
@@ -18719,4 +18720,170 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const enterOutpostUpd = renderEjs(enterOutpostStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(enterOutpostUpd, /已跨区域迁入「文明哨站」（原「永寂雷林」）/, '进入无尽树海内的文明哨站应正常触发自动 relocate');
+
+  // 9) 野外临时营地不分裂 + 野外固定信息据点例外 + 图谱聚落标签在 isIsolatedLoc 对齐
+  const wildTempCampLoc = '无尽树海-永寂雷林-临时营地';
+  const wildTempCampReg = resolveRegionText(wildTempCampLoc, officialGeo);
+  assert.equal(isWildRegion(wildTempCampReg, officialGeo), true, '永寂雷林-临时营地解析区应为野外');
+  assert.equal(isIsolatedLoc(wildTempCampLoc, wildTempCampReg, officialGeo), true, '永寂雷林-临时营地不得因末段「营地」分裂为非隔绝');
+  const wildTempCampStat = {
+    ...wildSelfBoardStat,
+    世界: { 地点: wildTempCampLoc, 时间: '复兴纪元488年-6月-24日-18:00' },
+  };
+  const wildTempCampPlot = renderEjs(wildTempCampStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看委托板有什么任务，在临时营地休整。' }], geoData: officialGeo });
+  const wildTempCampUpd = renderEjs(wildTempCampStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(wildTempCampPlot, /隔绝留白:/, '野外临时营地仍应维持竞速风声隔绝');
+  assert.doesNotMatch(wildTempCampPlot, /冒险者公会联动:|\[GuildBoard\]/, '野外临时营地不得借板冒险者公会');
+  assert.doesNotMatch(wildTempCampUpd, /旅途见闻:/, '野外临时营地仍应暂停旅途见闻');
+
+  const wildHuntHallLoc = '兽族联盟-风泣雪原-狩猎行会';
+  const wildHuntHallReg = resolveRegionText(wildHuntHallLoc, officialGeo);
+  assert.equal(isWildRegion(wildHuntHallReg, officialGeo), true, '风泣雪原-狩猎行会区域本身仍为野外区');
+  assert.equal(isIsolatedLoc(wildHuntHallLoc, wildHuntHallReg, officialGeo), false, '野外固定狩猎行会分部不视为信息隔绝');
+
+  const customCityGeo = {
+    places: [
+      ...officialGeo.places,
+      { id: 'desert_avalonia', name: '阿瓦隆尼亚', parent: 'red_gold_desert', labels: ['大型城邦'], is_geographic: true },
+    ],
+  };
+  const desertCityLoc = '赤金沙海-阿瓦隆尼亚';
+  const desertCityReg = resolveRegionText(desertCityLoc, customCityGeo);
+  assert.equal(isWildRegion(desertCityReg, customCityGeo), false, '带图谱聚落标签的新西幻音译主城应否决为非野外');
+  assert.equal(isIsolatedLoc(desertCityLoc, desertCityReg, customCityGeo), false, '带图谱聚落标签的新西幻音译主城不得因上级赤金沙海误判为隔绝');
+  const desertCityUpd = renderEjs(
+    { ...wildSelfBoardStat, 世界: { 地点: desertCityLoc, 时间: '复兴纪元488年-6月-25日-10:00' } },
+    { source: updTpl, chat: chatStroll, geoData: customCityGeo },
+  );
+  assert.match(desertCityUpd, /已跨区域迁入「阿瓦隆尼亚」（原「永寂雷林」）/, '图谱聚落标签新主城在世界书端同样应触发自动 relocate');
+
+  // 10) 野外轻模式全立场无城镇冲突 + 池内野外优先且绝不越权复活禁用骨架 + 去城镇化转译
+  for (const stanceVal of ['常规秩序', '地下与反派', '随人设自动']) {
+    const stanceStat = {
+      ...wildExploreStat,
+      事件: {
+        ...wildExploreStat.事件,
+        任务情报板: {
+          ...wildExploreStat.事件.任务情报板,
+          行动立场: stanceVal,
+        },
+      },
+    };
+    const stanceUpd = renderEjs(stanceStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    assert.doesNotMatch(stanceUpd, /以城镇明面委托为主|公开告示|守城维稳类委托|从当前驻地现有|本地公告板才可|｜公开（委托\/悬赏）|｜公开或非公开/, `野外轻模式（${stanceVal}）不得残存城镇公告板冲突指令`);
+    if (stanceVal === '常规秩序') {
+      assert.doesNotMatch(stanceUpd, /掠夺机遇/, '野外轻模式守序立场下外部事件隔离不得出现掠夺机遇');
+    }
+    const guideDescHits = stanceUpd.match(/写环境痕迹、实地目击、遗留线索或区域异动/g) || [];
+    assert.equal(guideDescHits.length, 1, `野外轻模式（${stanceVal}）中「引导」字段说明不得跨行重复`);
+    assert.match(stanceUpd, /如果推荐骨架偏城镇语境，转为野外遗迹设施、探险队或盘踞势力场景/, `野外轻模式（${stanceVal}）应含野外场景转化说明`);
+  }
+
+  const wildTownSkRe = /【(?:重振产业|打造试制|工程修筑|阵营调停|骗局反制|违约追讨|协同守防|旧案重查)】/;
+  const wildTownMicroRe = /\[(?:舆论掌控|契约漏洞|成品验收)\]/;
+  for (let d = 1; d <= 12; d += 1) {
+    const seedStat = {
+      ...wildExploreStat,
+      世界: { ...wildExploreStat.世界, 时间: `复兴纪元488年-7月-${d}日-12:00` },
+    };
+    const seedUpd = renderEjs(seedStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    const recLine = (seedUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
+    assert.ok(recLine, '野外轻模式应输出本轮本地主线推荐');
+    assert.doesNotMatch(recLine, wildTownSkRe, `默认池下野外轻模式第 ${d} 组推荐应优先避开纯城镇社会骨架`);
+    assert.doesNotMatch(recLine, wildTownMicroRe, `默认池下野外轻模式第 ${d} 组推荐应优先避开强城镇微词条`);
+  }
+
+  // 玩家自定义偏好只留城内向骨架时：绝不越权复活禁用骨架，仍抽出 2 个玩家允许的骨架
+  const townOnlyPrefStat = {
+    ...wildExploreStat,
+    事件: {
+      ...wildExploreStat.事件,
+      任务情报板: {
+        ...wildExploreStat.事件.任务情报板,
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'off', explore: 'off', craft: 'normal', mystery: 'normal' },
+          禁用骨架: ['珍稀采集', '活体驯养', '拼图寻踪', '悬疑反转'],
+        },
+      },
+    },
+  };
+  const townOnlyPrefUpd = renderEjs(townOnlyPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  const townOnlyRec = (townOnlyPrefUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
+  const townOnlyTags = [...townOnlyRec.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
+  assert.equal(townOnlyTags.length, 2, '仅剩城内向骨架时仍应抽满 2 个推荐骨架');
+  assert.ok(
+    townOnlyTags.every((t) => ['打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨'].includes(t)),
+    `绝不可越权复活玩家禁用的战斗/探索/采集骨架，实际抽出：${townOnlyTags.join('、')}`,
+  );
+
+  // 玩家自定义偏好只剩 1 个野外友好骨架（珍稀采集）时：必含该骨架 + 从玩家允许池补齐第 2 个，绝不复活禁用骨架
+  const oneWildPrefStat = {
+    ...wildExploreStat,
+    事件: {
+      ...wildExploreStat.事件,
+      任务情报板: {
+        ...wildExploreStat.事件.任务情报板,
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'off', explore: 'off', craft: 'normal', mystery: 'normal' },
+          禁用骨架: ['活体驯养', '拼图寻踪', '悬疑反转'],
+        },
+      },
+    },
+  };
+  const oneWildPrefUpd = renderEjs(oneWildPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  const oneWildRec = (oneWildPrefUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
+  const oneWildTags = [...oneWildRec.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
+  assert.equal(oneWildTags.length, 2, '仅剩 1 个野外友好骨架时应由玩家允许池补齐至 2 个');
+  assert.ok(oneWildTags.includes('珍稀采集'), `池内仅剩的野外友好骨架「珍稀采集」应被优先选中，实际抽出：${oneWildTags.join('、')}`);
+  assert.ok(
+    oneWildTags.every((t) => ['珍稀采集', '打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨'].includes(t)),
+    `补齐第 2 个骨架时不得越权复活禁用项，实际抽出：${oneWildTags.join('、')}`,
+  );
+
+  // 11) 预约野外免费探索后未消费即离开野外进入城镇（_qbDropStaleWildExplore）
+  // 11a) 迁入新城镇（文明哨站）：降级为常规 relocate（保留未接剧情任务）+ 清理过期探索标记
+  const staleExploreRelocateStat = {
+    ...freeExploreRes.stat,
+    世界: { 地点: '无尽树海-文明哨站', 时间: '复兴纪元488年-6月-25日-08:00' },
+    事件: {
+      ...freeExploreRes.stat.事件,
+      任务情报板: {
+        ...freeExploreRes.stat.事件.任务情报板,
+        列表: [
+          ...freeExploreRes.stat.事件.任务情报板.列表,
+          { id: 'q_story_keep', 类别: '剧情任务', 等级: 'B', 标题: '雾港失踪商船', 方式: '调查', 引导: '港口总务处档案', 地点: '雾晶港', 摘要: '商船在雾海失踪', 更新日: '复兴纪元488年-6月-20日', 真相: '【拼图寻踪】[核实真伪] 暗线。', 预期收益: ['海图 ×1', '罗盘 ×1', '凭证 ×1', '金币 ×20', '药水 ×1', '人情 ×1'] },
+        ],
+      },
+    },
+  };
+  const staleExploreRelocateUpd = renderEjs(staleExploreRelocateStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(staleExploreRelocateUpd, /已跨区域迁入「文明哨站」（原「雾晶港」）/, '离开野外进入新城镇时过期探索应降级为常规 relocate');
+  assert.match(staleExploreRelocateUpd, /雾港失踪商船/, '降级为 relocate 后应保留原板未接剧情任务');
+  assert.match(staleExploreRelocateUpd, /已离开野外，同步移除过期探索标记：`\{ "op": "remove", "path": "\/事件\/任务情报板\/待重扫" \}`/);
+  assert.doesNotMatch(staleExploreRelocateUpd, /野外轻模式|已启动地区情报重扫/, '过期野外免费探索不得在城镇触发重扫或野外轻模式');
+
+  // 11b) 回到原板所在城镇（雾晶港，maintain 模式）：不触发 rescan，且仍移除过期探索标记（不跳过写入）
+  const staleExploreBackHomeStat = {
+    ...freeExploreRes.stat,
+    世界: { 地点: '阿斯塔利亚大陆-雾晶港', 时间: '复兴纪元488年-6月-25日-09:00' },
+    事件: {
+      ...freeExploreRes.stat.事件,
+      任务情报板: {
+        ...freeExploreRes.stat.事件.任务情报板,
+        列表: [
+          ...freeExploreRes.stat.事件.任务情报板.列表,
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '码头清点', 方式: '委托', 地点: '雾晶港', 摘要: '清点货箱', 预期收益: ['银币 ×10', '药水 ×1'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '修补缆绳', 方式: '委托', 地点: '雾晶港', 摘要: '修补旧缆绳', 预期收益: ['银币 ×10', '补给 ×1'] },
+        ],
+      },
+    },
+  };
+  const staleExploreBackHomeUpd = renderEjs(staleExploreBackHomeStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(staleExploreBackHomeUpd, /同区域常规停留：/);
+  assert.match(staleExploreBackHomeUpd, /已离开野外，同步移除过期探索标记：`\{ "op": "remove", "path": "\/事件\/任务情报板\/待重扫" \}`/);
+  assert.match(staleExploreBackHomeUpd, /并按上方路径移除过期野外探索标记/);
+  assert.doesNotMatch(staleExploreBackHomeUpd, /跳过写入任务情报板/, '存在待移除的过期野外探索标记时不得提示跳过写入');
+  assert.doesNotMatch(staleExploreBackHomeUpd, /野外轻模式|已启动地区情报重扫/);
 });
