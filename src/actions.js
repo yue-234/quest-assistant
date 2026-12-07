@@ -1157,6 +1157,7 @@ export function cancelQuestRescan(
   delete board['待重扫'];
 
   if (pending['野外免费探索'] === true || pending['免费探索'] === true) {
+    if (Object.keys(board).length === 0) delete next['事件'][BOARD_KEY];
     return { stat: next, done: '已取消野外区域探索预约' };
   }
 
@@ -3211,6 +3212,7 @@ export function needsProvinceRegionRefine(stat, { geoData = null } = {}) {
   if (!boardKey && !boardName) return false;
   if (boardName === region.name && (!region.key || boardKey === region.key)) return false;
   if (isWildRegion(region, geoData)) return false;
+  if (isWildRegion({ key: boardKey, name: boardName }, geoData)) return false;
   return isDirectProvinceChild(region, boardKey, boardName, geoData);
 }
 

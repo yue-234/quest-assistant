@@ -95,6 +95,7 @@ import {
   removeDisabledBondCharacter,
   manualUnlockBond50,
   abandonActiveBondQuest,
+  needsProvinceRegionRefine,
 } from './src/actions.js';
 import {
   BOND_LOCK_KEY,
@@ -17529,12 +17530,29 @@ test('跨区刷新死锁与版本假匹配综合加固：防重复脚本冲突�
     const fe = resolveRegionText(loc, geo);
     assert.equal(fe.key, expectKey, `前端 key 应一致: ${loc}`);
     assert.equal(fe.name, expectName, `前端 name 应一致: ${loc}`);
-    const ejsInit = renderEjs(
-      { 世界: { 地点: loc, 时间: '复兴纪元488年-4月-13日' }, 事件: {} },
-      { chat: chat2, lastUserMessageId: 1, geoData: geo, source: updateSrc },
-    );
-    assert.match(ejsInit, new RegExp(`"区域键":\\s*${JSON.stringify(expectKey).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`), `世界书区域键应与前端一致: ${loc}`);
-    assert.match(ejsInit, new RegExp(`"区域":\\s*${JSON.stringify(expectName).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`), `世界书区域名应与前端一致: ${loc}`);
+    const escKey = JSON.stringify(expectKey).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escName = expectName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (isWildRegion(fe, geo)) {
+      const ejsWildHold = renderEjs(
+        { 世界: { 地点: loc, 时间: '复兴纪元488年-4月-13日' }, 事件: {} },
+        { chat: chat2, lastUserMessageId: 1, geoData: geo, source: updateSrc },
+      );
+      assert.match(ejsWildHold, new RegExp(`本轮指令（${escName}｜`), `野外暂缓态世界书区域名应与前端一致: ${loc}`);
+      assert.match(ejsWildHold, /当前暂缓自动初始化/, `野外无板态应暂缓自动初始化: ${loc}`);
+      const ejsWildExplore = renderEjs(
+        { 世界: { 地点: loc, 时间: '复兴纪元488年-4月-13日' }, 事件: { 任务情报板: { 待重扫: { 消息数: '2', 野外免费探索: true } } } },
+        { chat: chat2, lastUserMessageId: 1, geoData: geo, source: updateSrc },
+      );
+      assert.match(ejsWildExplore, new RegExp(`（填 ${escKey}）`), `野外探索世界书区域键应与前端一致: ${loc}`);
+      assert.match(ejsWildExplore, new RegExp(`本轮指令（${escName}｜`), `野外探索世界书区域名应与前端一致: ${loc}`);
+    } else {
+      const ejsInit = renderEjs(
+        { 世界: { 地点: loc, 时间: '复兴纪元488年-4月-13日' }, 事件: {} },
+        { chat: chat2, lastUserMessageId: 1, geoData: geo, source: updateSrc },
+      );
+      assert.match(ejsInit, new RegExp(`"区域键":\\s*${escKey}`), `世界书区域键应与前端一致: ${loc}`);
+      assert.match(ejsInit, new RegExp(`"区域":\\s*${JSON.stringify(expectName).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`), `世界书区域名应与前端一致: ${loc}`);
+    }
   }
 
   // 4d) 未收录自然大区后接未收录聚落应继续细化至聚落；已有护栏（枯木林中、港口不误下钻）保持不变
@@ -18555,7 +18573,18 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     事件: {},
   };
   const wildInitUpd = renderEjs(wildInitStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.doesNotMatch(wildInitUpd, /首次初始化任务情报板|生成规格/, '开局身处野外应延迟 init');
+  assert.doesNotMatch(wildInitUpd, /首次初始化任务情报板|生成规格|"op": "insert", "path": "\/事件\/任务情报板"|区域访问日/, '开局身处野外应延迟 init 且不得在路径中反向命令建板');
+  assert.match(wildInitUpd, /`\/事件\/任务情报板` 尚未创建，当前暂缓自动初始化/);
+  assert.match(wildInitUpd, /野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：/);
+
+  // 开局野外仅有控制字段空壳板（如先设置了行动立场）也不得命令补建基础键或写入区域访问日
+  const wildControlOnlyStat = {
+    世界: { 地点: '无尽树海-永寂雷林', 时间: '复兴纪元488年-6月-24日-10:00' },
+    事件: { 任务情报板: { 行动立场: '地下与反派' } },
+  };
+  const wildControlOnlyUpd = renderEjs(wildControlOnlyStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(wildControlOnlyUpd, /仅按需更新 `\/事件\/任务情报板` 下对应子字段（不预先补建基础键/);
+  assert.doesNotMatch(wildControlOnlyUpd, /分别用 `insert` 写入|区域访问日/, '野外仅含控制字段空壳板不得反向命令补建基础键');
 
   const townBoardItems = [
     { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '码头失窃案', 方式: '委托', 引导: '港口告示板', 地点: '雾晶港', 摘要: '追查码头货箱', 预期收益: ['银币 ×50', '药剂 ×1', '通行证 ×1'] },
@@ -18886,4 +18915,195 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   assert.match(staleExploreBackHomeUpd, /并按上方路径移除过期野外探索标记/);
   assert.doesNotMatch(staleExploreBackHomeUpd, /跳过写入任务情报板/, '存在待移除的过期野外探索标记时不得提示跳过写入');
   assert.doesNotMatch(staleExploreBackHomeUpd, /野外轻模式|已启动地区情报重扫/);
+  const staleExploreBackHomePlot = renderEjs(staleExploreBackHomeStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
+  assert.doesNotMatch(staleExploreBackHomePlot, /已启动野外区域机遇探索|已启动地区情报重扫/, 'plot 条不得对已失效野外探索标记输出探索提示');
+
+  // 11c) 开局无板野外点免费探索 → 取消应清理空壳对象；若未取消直接走入城内下水道（空壳 + 弃标）不得命令建板；若走入城镇则降级为 init
+  const cancelEmptyExplore = cancelQuestRescan(emptyExploreRes.stat, 1, 1, { nullCore: true });
+  assert.ok(cancelEmptyExplore.stat && !cancelEmptyExplore.error);
+  assert.equal(cancelEmptyExplore.stat.事件.任务情报板, undefined, '开局无板取消野外免费探索后应清理空壳任务情报板');
+  const staleEmptyToSewerStat = {
+    ...emptyExploreRes.stat,
+    世界: { 地点: '银月城-下水道', 时间: '复兴纪元488年-6月-25日-11:00' },
+  };
+  const staleEmptyToSewerUpd = renderEjs(staleEmptyToSewerStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(staleEmptyToSewerUpd, /隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：/);
+  assert.match(staleEmptyToSewerUpd, /已离开野外，同步移除过期探索标记：`\{ "op": "remove", "path": "\/事件\/任务情报板\/待重扫" \}`/);
+  assert.doesNotMatch(staleEmptyToSewerUpd, /分别用 `insert` 写入|区域访问日|生成规格/, '空壳板弃标进入下水道仅移除过期标记，不得诱发建板');
+  const staleEmptyToTownStat = {
+    ...emptyExploreRes.stat,
+    世界: { 地点: '无尽树海-文明哨站', 时间: '复兴纪元488年-6月-25日-11:30' },
+  };
+  const staleEmptyToTownUpd = renderEjs(staleEmptyToTownStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(staleEmptyToTownUpd, /首次初始化任务情报板：/, '开局无板野外探索未消费直接进入城镇应降级为正常 init');
+  assert.doesNotMatch(staleEmptyToTownUpd, /野外轻模式|已启动地区情报重扫/);
+
+  // 12) 一审高危-1回归：sameRegion / isDirectProvinceChild / needsProvinceRegionRefine 严禁跨越「野外父区 ↔ 文明子聚落」边界
+  const provWildGeo = {
+    places: [
+      ...officialGeo.places,
+      { id: 'exile_land', name: '放逐之地', parent: 'continent', labels: ['荒原', '中危区域'], is_geographic: true },
+      { id: 'hidden_wind_pass', name: '隐风关', parent: 'exile_land', labels: ['关口'], is_geographic: true },
+      { id: 'north_border', name: '北部边境带', parent: 'continent', labels: ['边境带', '高危区域'], is_geographic: true },
+      { id: 'dawn_watch', name: '曙光瞭望', parent: 'north_border', labels: ['哨站', '要塞'], is_geographic: true },
+      { id: 'cloud_basin', name: '云息盆地', parent: 'continent', labels: ['地块'], is_geographic: true },
+      { id: 'white_radiance_city', name: '白曜城', parent: 'cloud_basin', labels: ['大型城邦'], is_geographic: true },
+      { id: 'red_hill_prov', name: '红丘省', parent: 'continent', labels: ['行省'], is_geographic: true },
+      { id: 'windmill_town', name: '风车镇', parent: 'red_hill_prov', labels: ['小镇'], is_geographic: true },
+      { id: 'kalashlias', name: '卡拉什利亚斯', parent: 'continent', labels: ['兽族联盟', '草原'], is_geographic: true },
+      { id: 'dragon_spine', name: '龙脊山脉', parent: 'kalashlias', labels: ['山脉', '高危区域'], is_geographic: true },
+      { id: 'continent', name: '大陆', labels: ['大陆'], is_geographic: true },
+      { id: 'kemosh', name: '克摩什大陆', parent: 'continent', labels: ['极危区域'], is_geographic: true },
+    ],
+  };
+  const northBorderReg = resolveRegionText('大陆-北部边境带', provWildGeo);
+  const dawnWatchReg = resolveRegionText('大陆-北部边境带-曙光瞭望', provWildGeo);
+  assert.equal(isWildRegion(northBorderReg, provWildGeo), true);
+  assert.equal(isWildRegion(dawnWatchReg, provWildGeo), false);
+  // 城镇/哨站 → 野外父区：不得判为 sameRegion，必须进入野外冻结 + 免费探索，且不得把文明据点公开板解静当野外机遇
+  assert.equal(sameRegion(northBorderReg, 'dawn_watch', '曙光瞭望', provWildGeo), false, '曙光瞭望板走出至野外父区北部边境带不得判为同区');
+  assert.equal(sameRegion(resolveRegionText('大陆-放逐之地', provWildGeo), 'hidden_wind_pass', '隐风关', provWildGeo), false, '隐风关走出至野外父区放逐之地不得判为同区');
+  const cityToWildParentStat = {
+    世界: { 地点: '大陆-北部边境带', 时间: '复兴纪元488年-6月-25日-12:00' },
+    命运点数: 10,
+    事件: {
+      任务情报板: {
+        区域键: 'dawn_watch',
+        区域: '曙光瞭望',
+        更新日: '复兴纪元488年-6月-20日',
+        列表: [
+          { id: 'dw1', 类别: '本地主线', 等级: 'C', 标题: '哨站补给失窃', 方式: '委托', 引导: '哨站公告板', 地点: '曙光瞭望', 摘要: '追查军粮清单', 预期收益: ['银币 ×50', '凭证 ×1', '干粮 ×1'] },
+        ],
+      },
+    },
+  };
+  const qbCityToWild = questBoardState(cityToWildParentStat, { geoData: provWildGeo, floor: 1, chatCount: 1, nullCore: false });
+  assert.equal(qbCityToWild.wildFrozen, true, '带着曙光瞭望板走出进入北部边境带必须进入野外冻结态');
+  assert.equal(qbCityToWild.wildFreeExplore, true, '带着曙光瞭望板走出进入北部边境带必须提供免费探索');
+  const cityToWildPlot = renderEjs(cityToWildParentStat, { source: plotTpl, chat: chatStroll, geoData: provWildGeo });
+  const cityToWildUpd = renderEjs(cityToWildParentStat, { source: updTpl, chat: chatStroll, geoData: provWildGeo });
+  assert.doesNotMatch(cityToWildPlot, /当前野外区域机遇/, '带着曙光瞭望公开板进北部边境带不得解除静音冒充野外机遇');
+  assert.match(cityToWildUpd, /野外冒险区常规停留（暂留「曙光瞭望」情报板）：/);
+
+  // 野外父区自刷板 → 直属文明子聚落：不得判为 sameRegion，needsProvinceRegionRefine 必须返回 false，世界书正常触发 relocate
+  assert.equal(sameRegion(dawnWatchReg, 'north_border', '北部边境带', provWildGeo), false, '北部边境带野外板进入曙光瞭望不得判为同区');
+  assert.equal(isDirectProvinceChild(dawnWatchReg, 'north_border', '北部边境带', provWildGeo), false);
+  const wildParentToCityStat = {
+    世界: { 地点: '大陆-北部边境带-曙光瞭望', 时间: '复兴纪元488年-6月-25日-14:00' },
+    事件: {
+      任务情报板: {
+        区域键: 'north_border',
+        区域: '北部边境带',
+        更新日: '复兴纪元488年-6月-25日',
+        列表: [
+          { id: 'nb1', 类别: '支线任务', 等级: 'C', 标题: '边境裂隙异动', 方式: '异象', 引导: '冰脊裂隙痕迹', 地点: '北部边境带', 摘要: '边境线外围出现异常魔力涡流', 预期收益: ['魔晶 ×2', '补给 ×1'] },
+        ],
+      },
+    },
+  };
+  assert.equal(needsProvinceRegionRefine(wildParentToCityStat, { geoData: provWildGeo }), false, '野外父区自刷板进入直属哨站时禁止静默细化覆盖区域');
+  const wildParentToCityUpd = renderEjs(wildParentToCityStat, { source: updTpl, chat: chatStroll, geoData: provWildGeo });
+  assert.match(wildParentToCityUpd, /已跨区域迁入「曙光瞭望」（原「北部边境带」）/, '野外父区自刷板进入曙光瞭望应正常触发 relocate');
+
+  // 文明省级/地块父区 → 直属文明子聚落（红丘省 → 风车镇、云息盆地[地块] → 白曜城）不受误伤，仍保持 sameRegion=true 与 needsProvinceRegionRefine=true
+  const windmillReg = resolveRegionText('大陆-红丘省-风车镇', provWildGeo);
+  const whiteCityReg = resolveRegionText('大陆-云息盆地-白曜城', provWildGeo);
+  assert.equal(isWildRegion(resolveRegionText('大陆-云息盆地', provWildGeo), provWildGeo), false, '原版文明行政地块云息盆地不得误判为野外');
+  assert.equal(sameRegion(whiteCityReg, 'cloud_basin', '云息盆地', provWildGeo), true, '文明地块云息盆地进入白曜城仍应保持同区延续');
+  assert.equal(sameRegion(windmillReg, 'red_hill_prov', '红丘省', provWildGeo), true, '文明行省进入直属文明小镇仍应保持 sameRegion');
+  assert.equal(
+    needsProvinceRegionRefine(
+      { 世界: { 地点: '大陆-红丘省-风车镇' }, 事件: { 任务情报板: { 区域键: 'red_hill_prov', 区域: '红丘省', 列表: [] } } },
+      { geoData: provWildGeo },
+    ),
+    true,
+    '文明行省细化为直属文明小镇应照常生效',
+  );
+  // 卡拉什利亚斯 → 龙脊山脉 & 大陆 ↔ 克摩什大陆不得跨野外边界判同区
+  assert.equal(sameRegion(resolveRegionText('大陆-卡拉什利亚斯-龙脊山脉', provWildGeo), 'kalashlias', '卡拉什利亚斯', provWildGeo), false);
+  assert.equal(sameRegion(resolveRegionText('大陆', provWildGeo), 'kemosh', '克摩什大陆', provWildGeo), false);
+
+  // 13) 一审中危-3 & 低危-7 回归：天霜王国无图谱、黑方舟、鹿鸣峡湾、狩猎行会子场所与诺瓦·瓦伦蒂亚简称
+  const frostKingdomLoc = '大陆-卡拉什利亚斯-风泣雪原-天霜王国';
+  const frostKingdomRegNoGeo = resolveRegionText(frostKingdomLoc, null);
+  assert.equal(frostKingdomRegNoGeo.name, '天霜王国');
+  assert.equal(isWildRegion(frostKingdomRegNoGeo, null), false, '天霜王国无图谱不得判为野外');
+  assert.equal(isIsolatedLoc(frostKingdomLoc, frostKingdomRegNoGeo, null), false, '天霜王国无图谱不得因上级风泣雪原误判为隔绝');
+
+  const arkGeo = {
+    places: [
+      { id: 'shadowwave', name: '暗澜群岛', labels: ['群岛', '高危区域'], is_geographic: true },
+      { id: 'shadow_ark', name: '黑方舟', parent: 'shadowwave', labels: ['巨大海船'], is_geographic: true },
+      { id: 'deer_fjord', name: '鹿鸣峡湾', labels: ['峡湾', '低危地区'], is_geographic: true },
+    ],
+  };
+  for (const gd of [arkGeo, null]) {
+    const arkLoc = '暗澜群岛-黑方舟';
+    const arkReg = resolveRegionText(arkLoc, gd);
+    assert.equal(arkReg.name, '黑方舟');
+    assert.equal(isWildRegion(arkReg, gd), false, '暗澜群岛-黑方舟无论有无图谱都应判为非野外据点');
+    assert.equal(isIsolatedLoc(arkLoc, arkReg, gd), false, '暗澜群岛-黑方舟无论有无图谱都不应判为隔绝');
+    const fjordLoc = '鹿鸣峡湾';
+    const fjordReg = resolveRegionText(fjordLoc, gd);
+    assert.equal(isWildRegion(fjordReg, gd), true, '鹿鸣峡湾无论有无图谱都应一致判为野外');
+    assert.equal(isIsolatedLoc(fjordLoc, fjordReg, gd), true);
+  }
+
+  for (const hubLoc of ['兽族联盟-风泣雪原-狩猎行会大厅', '兽族联盟-风泣雪原-狩猎行会分部', '兽族联盟-风泣雪原-狩猎行会-前台']) {
+    const r = resolveRegionText(hubLoc, officialGeo);
+    assert.equal(isWildRegion(r, officialGeo), true);
+    assert.equal(isIsolatedLoc(hubLoc, r, officialGeo), false, `${hubLoc} 应识别为野外信息据点（非隔绝）`);
+  }
+  const hubSecretLoc = '兽族联盟-风泣雪原-狩猎行会-地下密室';
+  assert.equal(isIsolatedLoc(hubSecretLoc, resolveRegionText(hubSecretLoc, officialGeo), officialGeo), true, '狩猎行会-地下密室仍必须保持隔绝');
+
+  assert.equal(resolveRegionText('瓦伦蒂亚公国-诺瓦·瓦伦蒂亚', null).name, '诺瓦·瓦伦蒂亚', '诺瓦·瓦伦蒂亚简称不得被中点劈半');
+
+  // 14) 一审低危-5 & 低危-6 回归：野外自刷板主线静音理由 + 野外轻模式叠加关注方向/风格偏好 + 同野外区二次洗板渲染
+  const wildMainEvtMuteStat = {
+    ...wildSelfBoardStat,
+    事件: {
+      ...wildSelfBoardStat.事件,
+      开启: true,
+      结束: false,
+      标题: '雷林天象异变',
+      阶段: '第一阶段',
+    },
+  };
+  const wildMainEvtPlot = renderEjs(wildMainEvtMuteStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(wildMainEvtPlot, /在板可接（当前优先进行中主线事件，不主动展开；仅 <user> 主动查问时/, '野外自刷板叠加主线静音时理由不得误报隔绝环境');
+  assert.doesNotMatch(wildMainEvtPlot, /在板可接（当前处于隔绝环境/);
+
+  const wildFocusPrefStat = {
+    ...wildExploreStat,
+    事件: {
+      ...wildExploreStat.事件,
+      任务情报板: {
+        ...wildExploreStat.事件.任务情报板,
+        关注方向: '寻找雷属性古龙素材',
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'prefer', explore: 'normal', craft: 'normal', mystery: 'off' },
+        },
+      },
+    },
+  };
+  const wildFocusPrefUpd = renderEjs(wildFocusPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(wildFocusPrefUpd, /新生成的本地主线与支线机遇都可以围绕该方向展开，不必再凑无关野外遭遇/);
+  assert.match(wildFocusPrefUpd, /偏好「战斗对抗」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）/);
+  assert.match(wildFocusPrefUpd, /当前已关闭悬疑交涉，本轮新建的野外机遇按明面目标直截了当推进/);
+  assert.doesNotMatch(wildFocusPrefUpd, /不必再凑无关常规本地委托|本轮新建的本地委托与支线/);
+
+  // 同野外区二次洗板（常规付费 100 FP）端到端：requestQuestRescan 扣费 + EJS 渲染
+  const wildSecondPaidReq = requestQuestRescan(
+    { ...wildSelfBoardStat, 命运点数: 200 },
+    1,
+    1,
+    { nullCore: false, geoData: officialGeo },
+  );
+  assert.ok(wildSecondPaidReq.stat && !wildSecondPaidReq.error);
+  assert.equal(wildSecondPaidReq.stat['命运点数'], 100, '同野外区二次洗板应正常扣除 100 FP');
+  const wildSecondPaidUpd = renderEjs(wildSecondPaidReq.stat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(wildSecondPaidUpd, /已支付 100 FP 启动野外区域重扫：/);
+  assert.match(wildSecondPaidUpd, /野外轻模式（共 2~3 条，全部非公开/);
 });

@@ -1839,17 +1839,27 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     ? '也可以点击上方按钮每日免费重扫 1 次。'
     : `也可以点击上方按钮消耗 ${qb.rescanFp} FP 主动重扫。`;
 
-  const buildEmptyQuestNote = () => el('div', 'qh-parchment-empty', [
-    el('div', 'qh-parchment-empty-seal', '委'),
-    el('div', 'qh-parchment-empty-title', qb.counts.total > 0 ? '该分类暂无委托' : '暂无地区委托'),
-    el(
-      'p',
-      'qh-parchment-empty-desc',
-      qb.counts.total > 0
-        ? '当前筛选分类下没有任务情报，可切回「全部」查看其余委托。'
-        : `推进下一回合后，手记会根据当前位置与剧情自动收录剧情任务、本地主线与支线委托；${rescanTip}`,
-    ),
-  ]);
+  const buildEmptyQuestNote = () => {
+    const emptyTitle = qb.counts.total > 0
+      ? '该分类暂无委托'
+      : (qb.isWildRegion
+        ? (qb.rescanPendingWildExplore ? '已预约探索本区机遇' : '暂未探索本区机遇')
+        : '暂无地区委托');
+    const emptyDesc = qb.counts.total > 0
+      ? '当前筛选分类下没有任务情报，可切回「全部」查看其余委托。'
+      : (qb.isWildRegion
+        ? (qb.rescanPendingWildExplore
+          ? '推进下一回合后，将按当前野外生态为你探索 2~3 条非公开机遇（免费）。'
+          : (qb.wildFreeExplore
+            ? '当前位于野外冒险区，默认暂缓自动建板；抵达城镇/营地后自动建立情报板，或点击上方「探索本区机遇（免费）」立即探索本地机遇。'
+            : `当前位于野外冒险区，默认暂缓自动补板；抵达城镇/营地后自动刷新，${rescanTip}`))
+        : `推进下一回合后，手记会根据当前位置与剧情自动收录剧情任务、本地主线与支线委托；${rescanTip}`);
+    return el('div', 'qh-parchment-empty', [
+      el('div', 'qh-parchment-empty-seal', '委'),
+      el('div', 'qh-parchment-empty-title', emptyTitle),
+      el('p', 'qh-parchment-empty-desc', emptyDesc),
+    ]);
+  };
 
   const seenSnapshot = ensureNotesSeenSnapshot();
   const buildStickyBarForItem = (activeItem) => {

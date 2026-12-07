@@ -78,7 +78,7 @@ const _day = _normalizeDay(_world['时间']);
 
 // 区域识别（与 src/state.js 的 resolveRegionText 保持一致）
 const _normGeo = (v) => _txt(v).trim().toLowerCase().replace(/\s+/g, '');
-const _dotCompoundPlaceRe = /^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城)$/;
+const _dotCompoundPlaceRe = /^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城?)$/;
 const _splitLoc = (v) => {
   const parts = _txt(v).split(/[-－—>＞/／,，、;；·•・\n]+/).map((s) => s.trim()).filter(Boolean);
   const out = [];
@@ -97,16 +97,16 @@ const _independentLandmarkLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树
 const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
-const _wildRegionRe = /(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|盆地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|海湾|半岛|群岛)$/;
-const _settlementLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
+const _wildRegionRe = /(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|峡湾|海湾|群岛)$/;
+const _settlementLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|巨大海船|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 const _provinceLabelRe = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 const _wildGeoLabelRe = /^(?:冒险区域|极危区域|高危区域|中危区域|低危区域|高危地区|中危地区|低危地区|高危|遗迹|巨型遗迹|？？？区域)$/;
 const _wildExcludeSettlementRe = /^(?:臭鱼窝)$/;
-const _wildInfoHubSubPlaceRe = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)$/;
-const _adventureWildRegionRe = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|诸王陵寝)$/;
-const _standardSettlementNameRe = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/;
-const _populatedLocRe = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
-const _populatedEndRe = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
+const _wildInfoHubSubPlaceRe = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)(?:大厅|柜台|前台|分部|分会)?$/;
+const _adventureWildRegionRe = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/;
+const _standardSettlementNameRe = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|黑方舟|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/;
+const _populatedLocRe = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
+const _populatedEndRe = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 const _isolatedLocRe = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
 const _parseGeoObj = (raw) => {
   let v = raw;
@@ -308,6 +308,7 @@ const _isWildRegionFn = (region) => {
   }
   if (_adventureWildRegionRe.test(cleanName)) return true;
   if (labels.some((l) => _wildGeoLabelRe.test(l))) return true;
+  if (labels.includes('地块')) return false;
   return !!cleanName && _wildRegionRe.test(cleanName);
 };
 const _isWildRegion = _isWildRegionFn(_region);
@@ -318,6 +319,10 @@ const _isIsolatedLoc = (() => {
   if (_isWildRegion) {
     const tail = list.length ? list[list.length - 1].replace(/\s+/g, '') : '';
     if (tail && _wildInfoHubSubPlaceRe.test(tail)) return false;
+    if (list.length >= 2 && tail && !_isolatedLocRe.test(tail)) {
+      const prev = list[list.length - 2].replace(/\s+/g, '');
+      if (prev && _wildInfoHubSubPlaceRe.test(prev)) return false;
+    }
     return true;
   }
   const places = Array.isArray(_geoData.places) ? _geoData.places : [];
@@ -346,6 +351,12 @@ const _worldTime = _txt(_world['时间']).trim();
 const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
   if (!region || (!region.key && !region.name)) return false;
   if (!bKeyRaw && !bNameRaw) return false;
+  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
+  const boardRef = {
+    key: _txt(bKeyRaw).trim() || parsed.key,
+    name: _txt(bNameRaw).trim() || parsed.name,
+  };
+  if (_isWildRegionFn(region) !== _isWildRegionFn(boardRef)) return false;
   const places = Array.isArray(_geoData.places) ? _geoData.places : [];
   if (places.length) {
     const byId = Object.create(null);
@@ -360,7 +371,6 @@ const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
       return rPlace.parent === bPlace.id && _isProvincePlace(bPlace, bNameRaw || bPlace.name);
     }
   }
-  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
   const provName = _txt(bNameRaw || parsed.name).trim();
   if (!provName || !_provinceRegionRe.test(provName)) return false;
   const provNorm = _normGeo(provName), childNorm = _normGeo(region.name);
@@ -380,6 +390,11 @@ const _sameRegion = (region, bKeyRaw, bNameRaw) => {
   const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
   const pbk = _normGeo(parsed.key), pbn = _normGeo(parsed.name);
   if ((rk && pbk && pbk === rk) || (rn && pbn && pbn === rn)) return true;
+  const boardRef = {
+    key: _txt(bKeyRaw).trim() || parsed.key,
+    name: _txt(bNameRaw).trim() || parsed.name,
+  };
+  if (_isWildRegionFn(region) !== _isWildRegionFn(boardRef)) return false;
   if (rn && ((bn && bn.endsWith(rn)) || (bk && bk.endsWith(rn)))) return true;
   if (_isDirectProvinceChild(region, bKeyRaw, bNameRaw)) return true;
   if (parsed.name && _isDirectProvinceChild({ ...parsed, raw: _txt(bNameRaw || bKeyRaw) }, region.key, region.name)) return true;
@@ -2669,6 +2684,9 @@ const _qbWildRescan = _qbMode === 'rescan' && _isWildRegion;
 const _qbWildFrozen = _isWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
 const _qbWildBoardUnmuted = _isWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
 
+const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
+const _qbNeedAdv = _storyDue.length > 0;
+const _qbTouchBoard = _qbNeedGen;
 const _revisitDue = _qbMode === 'relocate'
   && _localAftermathShown.length > 0
   && _awayDays !== null
@@ -2677,7 +2695,7 @@ const _visitPatchHint = (() => {
   if (!_day || !_hasQb) return '';
   const needVisitPatch = _qbMode === 'init'
     || _qbMode === 'relocate'
-    || _qbExistKeys.length === 0
+    || (_qbTouchBoard && _qbExistKeys.length === 0)
     || (_qbMode === 'rescan' && (!_hasVisitMap || _localAftermathShown.length === 0));
   if (!needVisitPatch) return '';
   let oldVisitKeyMatched = '';
@@ -2712,9 +2730,6 @@ const _visitPatchHint = (() => {
   }
   return curPatch;
 })();
-const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
-const _qbNeedAdv = _storyDue.length > 0;
-const _qbTouchBoard = _qbNeedGen;
 const _keepStoryOnReset = _qbMode === 'relocate';
 const _keepInReset = (it) => it.accepted || it.intent || (_keepStoryOnReset && it.category === '剧情任务');
 const _qbNeedResetList = _qbMode === 'relocate' || _qbMode === 'rescan';
@@ -3550,14 +3565,18 @@ const _genPrefRuleText = (() => {
   if (!_qbNeedGen || !_hasCustomGenPrefs) return '';
   const parts = [];
   if (_preferGroupNames.length) {
-    parts.push(`偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+    parts.push(_qbWildRescan
+      ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）`
+      : `偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
   }
   const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
   const hasMysteryMicroInRecs = [..._storyRecCombos, ..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
     .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
   if (_prefNoMystery) {
     parts.push(
-      '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+      (_qbWildRescan
+        ? '当前已关闭悬疑交涉，本轮新建的野外机遇按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+        : '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）')
       + (hasMysteryMicroInRecs ? '；其中保留的侦察或交涉微词条仅作为明面行动手法，不借此引出假委托或幕后阴谋' : '')
       + (hasAsStage2InFlight ? '；正在推进的【假象余震二段】与因果引爆追查除外' : ''),
     );
@@ -4160,10 +4179,11 @@ const _classifyQuestChannel = (it) => {
 const _renderBoardCatalog = (indent) => {
   if (!_qbBoardCatalogItems.length) return '';
   if (_qbQuietBoardCatalog) {
-    const compactReason = _isIsolatedLoc
+    const isMutedByIsolated = _isIsolatedLoc && !_qbWildBoardUnmuted;
+    const compactReason = isMutedByIsolated
       ? '当前处于隔绝环境'
       : (_bondIs100Active ? '当前优先角色终章' : '当前优先进行中主线事件');
-    const replyCond = _isIsolatedLoc ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
+    const replyCond = isMutedByIsolated ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
     const items = _qbBoardCatalogItems.map((it) => {
       const t = _stripBackendTags(it.title) || it.title;
       const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
@@ -4515,7 +4535,7 @@ _%>
 <% } else { _%>
 <%- _ind %>    区域与世界词条: 保存在 `/事件/任务情报板/余波`，格式 `[绿/黄/红]【2~6字短标签】30~50字客观现状`（中立秩序状态：绿安定/黄隐患或暗面渗透/红危机动荡；限时在色阶后附 `[至YYYY年-M月-D日]`），只写持续实体变化，禁止以 <user> 或冒险者为主语写战绩。支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条；仅在发生重大剧情变故、实质改变现状时按客观后果双向升降对应区域词条（破坏、颠覆或暗面渗透按实际后果升 `[黄]`/`[红]`，改写多地常态时写 `世界` 键，常驻最多 <%- _maxAftermath %> 条、超出替换最旧项，限时最多叠加 <%- _maxTempAftermath %> 条）。<%- _aftermathPatchTail %>
 <% } _%>
-<%- _ind %>    路径: <% if (!_hasQb) { %>`/事件/任务情报板` 未创建，用 `{ "op": "insert", "path": "/事件/任务情报板", "value": { "区域键": <%- JSON.stringify(_region.key || 'unknown') %>, "区域": <%- JSON.stringify(_region.name || '当前区域') %>, "更新日": <%- JSON.stringify(_day) %>,<% if (_day) { %> "区域访问日": { <%- JSON.stringify(_visitRegionKey) %>: <%- JSON.stringify(_day) %> },<% } %><% if (_qbNeedInitAftermathRule) { %> "余波": { <%- JSON.stringify(_visitRegionKey) %>: [ "[绿/黄/红]【短标签】..." ] },<% } %> "列表": [ ... ] } }`，未触发的控制键不预先创建空字段；**禁止对 `/事件` 执行 insert 或 replace**<% } else if (!_qbTouchBoard && _qbExistKeys.length > 0 && !_visitPatchHint) { %>仅按需更新 `/事件/任务情报板` 下对应子字段（保留其余全部控制键；**禁止整块覆写 `/事件` 或 `/事件/任务情报板`**）<% } else if (_qbMissKeys.length === 0) { %>分别用 `replace` 更新 `/事件/任务情报板` 下的 `区域键`<% if (_qbRegionChanged && _region.key) { %>（同步改为 <%- JSON.stringify(_region.key) %>）<% } %>、`区域`、`更新日`、`列表`（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else if (_qbExistKeys.length === 0) { %>`/事件/任务情报板` 仅含控制字段，分别用 `insert` 写入 `/事件/任务情报板` 下的 `区域键`<% if (_region.key) { %>（填 <%- JSON.stringify(_region.key) %>）<% } %>、`区域`、`更新日`、`列表`（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else { %>对已存在键（<%- _qbExistKeys.map((k) => '`' + k + '`').join('、') %>）用 `replace`、对缺失键（<%- _qbMissKeys.map((k) => '`' + k + '`').join('、') %>）用 `insert` 更新 `/事件/任务情报板` 下对应字段<% if (_qbRegionChanged && _region.key) { %>（`区域键` 同步改为 <%- JSON.stringify(_region.key) %>）<% } %>（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } %><% if (_visitPatchHint) { %>；同轮同步写入区域访问日：<%- _visitPatchHint %><% } %><% if ((_qbMode === 'rescan' || _qbDropStaleWildExplore) && _hasQb) { %>；<%- _qbDropStaleWildExplore ? '已离开野外，同步移除过期探索标记：' : '重扫写入后同步执行 ' %>`{ "op": "remove", "path": "/事件/任务情报板/待重扫" }`<% } %>
+<%- _ind %>    路径: <% if (!_hasQb && !_qbTouchBoard) { %>`/事件/任务情报板` 尚未创建，当前暂缓自动初始化（仅在需要写入重大词条或剧情追加时按需创建，否则跳过写入；**禁止对 `/事件` 执行 insert 或 replace**）<% } else if (!_hasQb) { %>`/事件/任务情报板` 未创建，用 `{ "op": "insert", "path": "/事件/任务情报板", "value": { "区域键": <%- JSON.stringify(_region.key || 'unknown') %>, "区域": <%- JSON.stringify(_region.name || '当前区域') %>, "更新日": <%- JSON.stringify(_day) %>,<% if (_day) { %> "区域访问日": { <%- JSON.stringify(_visitRegionKey) %>: <%- JSON.stringify(_day) %> },<% } %><% if (_qbNeedInitAftermathRule) { %> "余波": { <%- JSON.stringify(_visitRegionKey) %>: [ "[绿/黄/红]【短标签】..." ] },<% } %> "列表": [ ... ] } }`，未触发的控制键不预先创建空字段；**禁止对 `/事件` 执行 insert 或 replace**<% } else if (!_qbTouchBoard && !_visitPatchHint) { %>仅按需更新 `/事件/任务情报板` 下对应子字段（<% if (_qbExistKeys.length === 0) { %>不预先补建基础键，<% } %>保留其余全部控制键；**禁止整块覆写 `/事件` 或 `/事件/任务情报板`**）<% } else if (_qbMissKeys.length === 0) { %>分别用 `replace` 更新 `/事件/任务情报板` 下的 `区域键`<% if (_qbRegionChanged && _region.key) { %>（同步改为 <%- JSON.stringify(_region.key) %>）<% } %>、`区域`、`更新日`、`列表`（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else if (_qbExistKeys.length === 0) { %>`/事件/任务情报板` 仅含控制字段，分别用 `insert` 写入 `/事件/任务情报板` 下的 `区域键`<% if (_region.key) { %>（填 <%- JSON.stringify(_region.key) %>）<% } %>、`区域`、`更新日`、`列表`（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } else { %>对已存在键（<%- _qbExistKeys.map((k) => '`' + k + '`').join('、') %>）用 `replace`、对缺失键（<%- _qbMissKeys.map((k) => '`' + k + '`').join('、') %>）用 `insert` 更新 `/事件/任务情报板` 下对应字段<% if (_qbRegionChanged && _region.key) { %>（`区域键` 同步改为 <%- JSON.stringify(_region.key) %>）<% } %>（<%- _preservedKeysText %>；**禁止整块覆写 `/事件`**）<% } %><% if (_visitPatchHint) { %>；同轮同步写入区域访问日：<%- _visitPatchHint %><% } %><% if ((_qbMode === 'rescan' || _qbDropStaleWildExplore) && _hasQb) { %>；<%- _qbDropStaleWildExplore ? '已离开野外，同步移除过期探索标记：' : '重扫写入后同步执行 ' %>`{ "op": "remove", "path": "/事件/任务情报板/待重扫" }`<% } %>
 <% if (_bondHasAnyUpdateWork) {
   const _bu = _bondActive || _bondPendingStart || _bondInterludeCue;
 _%>
@@ -4591,7 +4611,7 @@ _%>
 <% } _%>
 <%- _ind %>    外部事件隔离: 上下文中通过 `<event>` 或其他世界书事件条目注入、自带独立剧情要求、阶段流转、倒计时或变量更新指令的外部事件与事件链（含原版与创意工坊事件，无论前兆传闻还是进行阶段），由原世界书独立驱动，禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）。未达上方 `世界` 词条门槛的远方事件、传闻、前兆或局部战事，由原版新闻、原世界书与正文闲谈承载，不写入 `世界` 或当前驻地区域词条，也不得转为板上任务；即使达标写入 `世界` 词条，也不从 `世界` 词条或远方事件衍生远程任务；只有 <user> 实际身处受波及区域时，<% if (_qbWildRescan) { %>才可按受影响生态与上方立场视角衍生对应的非公开野外机遇<% } else if (_qbStance === 'underworld') { %>才可按受影响局势衍生趁乱劫掠、黑市交易、暗中渗透或反制类地下任务<% } else if (_qbStance === 'order') { %>本地公告板才可按常态衍生受影响的普通民生委托<% } else { %>才可按受影响局势与上方立场视角衍生对应任务<% } %>。未在上下文中激活的外部事件不得凭空捏造；<% if (_qbWildRescan && _qbStance === 'order') { %>常规生成优先从当前野外现有 `[黄]/[红]` 词条矛盾中衍生排查或处置机遇<% } else if (_qbWildRescan) { %>常规生成结合当前野外现有词条按立场双向衍生——守序与排查视角优先取 `[黄]/[红]` 词条矛盾；地下、反派或掠夺视角可以把 `[绿]` 词条作为劫掠或渗透目标，也可以借 `[黄]/[红]` 词条趁乱获利、拔除营地或应对围剿<% } else if (_qbStance === 'order') { %>常规生成优先从当前驻地现有 `[黄]/[红]` 词条矛盾中衍生委托或线索<% } else { %>常规生成结合当前驻地现有词条按立场双向衍生——维护与排查视角优先取 `[黄]/[红]` 词条矛盾；地下、反派或掠夺视角可以把 `[绿]` 词条作为掠夺或渗透目标，也可以借 `[黄]/[红]` 词条进一步扩大动荡、暗中控制或趁乱获利（`[红]` 阶段自然转为收割、拔除据点或应对围剿，不生成守城维稳类委托）<% } %><% if (_qbNeedInitAftermathRule) { %>（本轮先写出本区 `余波` 词条，再从中展开任务）<% } %>，再按当地风土与局势原创；新建任务不得复述词条内容，也不得与已有词条现状相矛盾
 <% if (_qbFocus) { _%>
-<%- _ind %>    关注方向（<%- _qbFocus %>）: 作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的剧情任务、本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）；不点名绑定核心角色、不新增营收或名册数值字段，按原等级与层级生成<% if (_consumeEmptyOnceFocusInGen) { %>；本轮单次关注方向已消费，写入任务情报板时同步执行 `{ "op": "remove", "path": "/事件/任务情报板/关注方向" }`<% } %>
+<%- _ind %>    关注方向（<%- _qbFocus %>）: 作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；<% if (_qbWildRescan) { %>新生成的本地主线与支线机遇都可以围绕该方向展开，不必再凑无关野外遭遇<% } else { %>新生成的剧情任务、本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托<% } %>（已接取与 `★已锁定` 项照常保留）；不点名绑定核心角色、不新增营收或名册数值字段，按原等级与层级生成<% if (_consumeEmptyOnceFocusInGen) { %>；本轮单次关注方向已消费，写入任务情报板时同步执行 `{ "op": "remove", "path": "/事件/任务情报板/关注方向" }`<% } %>
 <% } _%>
 <% if (_advDlcGenProfileRule) { _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>档案参考: <%- _advDlcGenProfileRule %>
@@ -4693,7 +4713,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %><% if (!_qbHasStoryItem) { %>（没有保留剧情任务时全新生成 1 条剧情任务）<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1 条剧情任务 + 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务（没有剧情任务时补 1 条）<% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的剧情任务、本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %><% if (!_qbHasStoryItem) { %>（没有保留剧情任务时全新生成 1 条剧情任务）<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1 条剧情任务 + 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务（没有剧情任务时补 1 条）<% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的剧情任务、本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_isWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`

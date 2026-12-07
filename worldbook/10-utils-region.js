@@ -59,7 +59,7 @@ const _day = _normalizeDay(_world['时间']);
 
 // 区域识别（与 src/state.js 的 resolveRegionText 保持一致）
 const _normGeo = (v) => _txt(v).trim().toLowerCase().replace(/\s+/g, '');
-const _dotCompoundPlaceRe = /^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城)$/;
+const _dotCompoundPlaceRe = /^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城?)$/;
 const _splitLoc = (v) => {
   const parts = _txt(v).split(/[-－—>＞/／,，、;；·•・\n]+/).map((s) => s.trim()).filter(Boolean);
   const out = [];
@@ -78,16 +78,16 @@ const _independentLandmarkLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树
 const _macroRegionRe = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 const _provinceRegionRe = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const _settlementNameRe = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
-const _wildRegionRe = /(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|盆地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|海湾|半岛|群岛)$/;
-const _settlementLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
+const _wildRegionRe = /(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|峡湾|海湾|群岛)$/;
+const _settlementLabelRe = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|巨大海船|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 const _provinceLabelRe = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 const _wildGeoLabelRe = /^(?:冒险区域|极危区域|高危区域|中危区域|低危区域|高危地区|中危地区|低危地区|高危|遗迹|巨型遗迹|？？？区域)$/;
 const _wildExcludeSettlementRe = /^(?:臭鱼窝)$/;
-const _wildInfoHubSubPlaceRe = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)$/;
-const _adventureWildRegionRe = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|诸王陵寝)$/;
-const _standardSettlementNameRe = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/;
-const _populatedLocRe = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
-const _populatedEndRe = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
+const _wildInfoHubSubPlaceRe = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)(?:大厅|柜台|前台|分部|分会)?$/;
+const _adventureWildRegionRe = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/;
+const _standardSettlementNameRe = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|黑方舟|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/;
+const _populatedLocRe = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
+const _populatedEndRe = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 const _isolatedLocRe = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
 const _parseGeoObj = (raw) => {
   let v = raw;
@@ -289,6 +289,7 @@ const _isWildRegionFn = (region) => {
   }
   if (_adventureWildRegionRe.test(cleanName)) return true;
   if (labels.some((l) => _wildGeoLabelRe.test(l))) return true;
+  if (labels.includes('地块')) return false;
   return !!cleanName && _wildRegionRe.test(cleanName);
 };
 const _isWildRegion = _isWildRegionFn(_region);
@@ -299,6 +300,10 @@ const _isIsolatedLoc = (() => {
   if (_isWildRegion) {
     const tail = list.length ? list[list.length - 1].replace(/\s+/g, '') : '';
     if (tail && _wildInfoHubSubPlaceRe.test(tail)) return false;
+    if (list.length >= 2 && tail && !_isolatedLocRe.test(tail)) {
+      const prev = list[list.length - 2].replace(/\s+/g, '');
+      if (prev && _wildInfoHubSubPlaceRe.test(prev)) return false;
+    }
     return true;
   }
   const places = Array.isArray(_geoData.places) ? _geoData.places : [];
@@ -327,6 +332,12 @@ const _worldTime = _txt(_world['时间']).trim();
 const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
   if (!region || (!region.key && !region.name)) return false;
   if (!bKeyRaw && !bNameRaw) return false;
+  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
+  const boardRef = {
+    key: _txt(bKeyRaw).trim() || parsed.key,
+    name: _txt(bNameRaw).trim() || parsed.name,
+  };
+  if (_isWildRegionFn(region) !== _isWildRegionFn(boardRef)) return false;
   const places = Array.isArray(_geoData.places) ? _geoData.places : [];
   if (places.length) {
     const byId = Object.create(null);
@@ -341,7 +352,6 @@ const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => {
       return rPlace.parent === bPlace.id && _isProvincePlace(bPlace, bNameRaw || bPlace.name);
     }
   }
-  const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
   const provName = _txt(bNameRaw || parsed.name).trim();
   if (!provName || !_provinceRegionRe.test(provName)) return false;
   const provNorm = _normGeo(provName), childNorm = _normGeo(region.name);
@@ -361,6 +371,11 @@ const _sameRegion = (region, bKeyRaw, bNameRaw) => {
   const parsed = _resolveRegionText(bNameRaw || bKeyRaw);
   const pbk = _normGeo(parsed.key), pbn = _normGeo(parsed.name);
   if ((rk && pbk && pbk === rk) || (rn && pbn && pbn === rn)) return true;
+  const boardRef = {
+    key: _txt(bKeyRaw).trim() || parsed.key,
+    name: _txt(bNameRaw).trim() || parsed.name,
+  };
+  if (_isWildRegionFn(region) !== _isWildRegionFn(boardRef)) return false;
   if (rn && ((bn && bn.endsWith(rn)) || (bk && bk.endsWith(rn)))) return true;
   if (_isDirectProvinceChild(region, bKeyRaw, bNameRaw)) return true;
   if (parsed.name && _isDirectProvinceChild({ ...parsed, raw: _txt(bNameRaw || bKeyRaw) }, region.key, region.name)) return true;

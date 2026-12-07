@@ -19,14 +19,18 @@ const _genPrefRuleText = (() => {
   if (!_qbNeedGen || !_hasCustomGenPrefs) return '';
   const parts = [];
   if (_preferGroupNames.length) {
-    parts.push(`偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+    parts.push(_qbWildRescan
+      ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）`
+      : `偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
   }
   const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
   const hasMysteryMicroInRecs = [..._storyRecCombos, ..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
     .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
   if (_prefNoMystery) {
     parts.push(
-      '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+      (_qbWildRescan
+        ? '当前已关闭悬疑交涉，本轮新建的野外机遇按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）'
+        : '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）')
       + (hasMysteryMicroInRecs ? '；其中保留的侦察或交涉微词条仅作为明面行动手法，不借此引出假委托或幕后阴谋' : '')
       + (hasAsStage2InFlight ? '；正在推进的【假象余震二段】与因果引爆追查除外' : ''),
     );
@@ -629,10 +633,11 @@ const _classifyQuestChannel = (it) => {
 const _renderBoardCatalog = (indent) => {
   if (!_qbBoardCatalogItems.length) return '';
   if (_qbQuietBoardCatalog) {
-    const compactReason = _isIsolatedLoc
+    const isMutedByIsolated = _isIsolatedLoc && !_qbWildBoardUnmuted;
+    const compactReason = isMutedByIsolated
       ? '当前处于隔绝环境'
       : (_bondIs100Active ? '当前优先角色终章' : '当前优先进行中主线事件');
-    const replyCond = _isIsolatedLoc ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
+    const replyCond = isMutedByIsolated ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
     const items = _qbBoardCatalogItems.map((it) => {
       const t = _stripBackendTags(it.title) || it.title;
       const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');

@@ -2708,16 +2708,25 @@ export function renderQuestCustomizeView({
       };
     }
 
+    const isWildFreeMode = Boolean(rescanState.wildFreeExplore || rescanState.rescanPendingWildExplore);
     custRescanBlock = el('div', 'qh-cust-rescan-box', [
       el('div', 'qh-cust-rescan-row', [
         el('div', 'qh-cust-rescan-text', [
-          el('div', 'qh-cust-rescan-title', '立即应用并重扫当前情报板'),
+          el(
+            'div',
+            'qh-cust-rescan-title',
+            isWildFreeMode ? '探索当前野外区域机遇（免费）' : '立即应用并重扫当前情报板',
+          ),
           el(
             'div',
             'qh-cust-rescan-sub',
-            rescanState.rescanPending
-              ? '已预约下轮重扫：将刷新所有未接取且未锁定委托（含未接取剧情），已接取与 ★ 锁定保留。'
-              : '直接重扫会顺手保存上方关注方向草稿，并刷新所有未接取且未锁定委托（含未接取剧情）；想保留请先点 ★ 锁定。',
+            rescanState.rescanPendingWildExplore
+              ? '已预约下轮野外探索（免费）：将按当前野外生态生成 2~3 条非公开机遇，已接取与 ★ 锁定保留。'
+              : (rescanState.wildFreeExplore
+                ? '首次探索当前野外区免 FP 且不占每日次数；点击后会顺手保存上方关注方向草稿，已接取与 ★ 锁定保留。'
+                : (rescanState.rescanPending
+                  ? '已预约下轮重扫：将刷新所有未接取且未锁定委托（含未接取剧情），已接取与 ★ 锁定保留。'
+                  : '直接重扫会顺手保存上方关注方向草稿，并刷新所有未接取且未锁定委托（含未接取剧情）；想保留请先点 ★ 锁定。')),
           ),
         ]),
         rescanBtn,

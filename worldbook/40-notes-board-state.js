@@ -614,6 +614,9 @@ const _qbWildRescan = _qbMode === 'rescan' && _isWildRegion;
 const _qbWildFrozen = _isWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
 const _qbWildBoardUnmuted = _isWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
 
+const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
+const _qbNeedAdv = _storyDue.length > 0;
+const _qbTouchBoard = _qbNeedGen;
 const _revisitDue = _qbMode === 'relocate'
   && _localAftermathShown.length > 0
   && _awayDays !== null
@@ -622,7 +625,7 @@ const _visitPatchHint = (() => {
   if (!_day || !_hasQb) return '';
   const needVisitPatch = _qbMode === 'init'
     || _qbMode === 'relocate'
-    || _qbExistKeys.length === 0
+    || (_qbTouchBoard && _qbExistKeys.length === 0)
     || (_qbMode === 'rescan' && (!_hasVisitMap || _localAftermathShown.length === 0));
   if (!needVisitPatch) return '';
   let oldVisitKeyMatched = '';
@@ -657,9 +660,6 @@ const _visitPatchHint = (() => {
   }
   return curPatch;
 })();
-const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
-const _qbNeedAdv = _storyDue.length > 0;
-const _qbTouchBoard = _qbNeedGen;
 const _keepStoryOnReset = _qbMode === 'relocate';
 const _keepInReset = (it) => it.accepted || it.intent || (_keepStoryOnReset && it.category === '剧情任务');
 const _qbNeedResetList = _qbMode === 'relocate' || _qbMode === 'rescan';
