@@ -4,6 +4,13 @@
 import { DATA } from './data.js';
 
 export const BOND_LOCK_KEY = 'quest_helper_bond_lock_50_v1';
+export const BOND_MIN_AFFECTION_KEY = 'quest_helper_bond_min_aff_v1';
+export const BOND_MIN_AFFECTION_DEFAULT = -100;
+export const BOND_MIN_AFFECTION_MIN = -100;
+export const BOND_MIN_AFFECTION_MAX = 100;
+export const BOND_MIN_AFFECTION_STEP = 10;
+export const BOND_SEARCH_AUTO_MIN_COUNT = 11;
+export const BOND_VIEW_MODES = ['all', 'present', 'away'];
 export const BOND_LOCK_THRESHOLD = 50;
 export const BOND_HARD_JUMP_THRESHOLD = 65;
 export const BOND_CONTRACT_JUMP_THRESHOLD = 70;
@@ -75,6 +82,136 @@ export function writeBondLockEnabled(writeStorage, enabled) {
     }
   }
   return next;
+}
+
+/** 规范化羁绊页离场角色好感度门槛（范围 -100 ~ 100，默认 -100 全显示）。 */
+export function normalizeBondMinAffection(raw) {
+  if (raw === '' || raw === null || raw === undefined || typeof raw === 'boolean') {
+    return BOND_MIN_AFFECTION_DEFAULT;
+  }
+  let n = NaN;
+  if (typeof raw === 'number') {
+    n = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return BOND_MIN_AFFECTION_DEFAULT;
+    n = Number(trimmed);
+  }
+  if (!Number.isFinite(n)) return BOND_MIN_AFFECTION_DEFAULT;
+  return Math.max(BOND_MIN_AFFECTION_MIN, Math.min(BOND_MIN_AFFECTION_MAX, Math.round(n)));
+}
+
+export function readBondMinAffection(readStorage) {
+  if (typeof readStorage !== 'function') return BOND_MIN_AFFECTION_DEFAULT;
+  try {
+    const raw = readStorage(BOND_MIN_AFFECTION_KEY);
+    if (raw === '' || raw === null || raw === undefined) return BOND_MIN_AFFECTION_DEFAULT;
+    return normalizeBondMinAffection(raw);
+  } catch {
+    return BOND_MIN_AFFECTION_DEFAULT;
+  }
+}
+
+export function writeBondMinAffection(writeStorage, value) {
+  const next = normalizeBondMinAffection(value);
+  if (typeof writeStorage === 'function') {
+    try {
+      writeStorage(BOND_MIN_AFFECTION_KEY, String(next));
+    } catch {
+      /* 忽略受限存储 */
+    }
+  }
+  return next;
+}
+
+export function normalizeBondViewMode(raw) {
+  return raw === 'present' || raw === 'away' ? raw : 'all';
+}
+
+/** 判断离场角色是否豁免好感度门槛过滤（进行中、已预约、外部活跃事件链接管一律豁免）。 */
+export function isBondThresholdExempt(charItem) {
+  if (!charItem || typeof charItem !== 'object') return false;
+  return charItem.stage === 'active' || charItem.stage === 'pending' || charItem.stage === 'hook_managed';
+}
+
+/**
+ * 羁绊页三视图（全部 / 在场 / 离场）+ 离场好感门槛（好感度 >= X）+ 搜索穿透筛选。
+ * 口径保证：在场角色始终豁免好感门槛；三视图人数恒满足 all === present + away；
+ * 全部与离场视图共用同一份 awayHidden 抽屉名单。
+ */
+export function filterBondCharacters(
+  characters,
+  { viewMode = 'all', minAffection = BOND_MIN_AFFECTION_DEFAULT, query = '' } = {},
+) {
+  const list = Array.isArray(characters) ? characters : [];
+  const mode = normalizeBondViewMode(viewMode);
+  const minAff = normalizeBondMinAffection(minAffection);
+  const q = safeStr(query).trim();
+  const qLower = q.toLowerCase();
+
+  const presentAll = [];
+  const awayVisible = [];
+  const awayHidden = [];
+
+  for (const c of list) {
+    if (!c || typeof c !== 'object') continue;
+    if (c.present) {
+      presentAll.push(c);
+    } else if (isBondThresholdExempt(c) || c.affection >= minAff) {
+      awayVisible.push(c);
+    } else {
+      awayHidden.push(c);
+    }
+  }
+
+  const belowThresholdNames = new Set(awayHidden.map((c) => c.name));
+  const counts = {
+    all: presentAll.length + awayVisible.length,
+    present: presentAll.length,
+    away: awayVisible.length,
+    hidden: awayHidden.length,
+    total: presentAll.length + awayVisible.length + awayHidden.length,
+  };
+
+  const matchesQuery = (c) => {
+    if (!qLower) return true;
+    return (
+      safeStr(c.name).toLowerCase().includes(qLower)
+      || safeStr(c.relation).toLowerCase().includes(qLower)
+      || safeStr(c.identity).toLowerCase().includes(qLower)
+      || safeStr(c.stageLabel).toLowerCase().includes(qLower)
+    );
+  };
+
+  let presentList;
+  let awayList;
+  let hiddenList;
+  if (!qLower) {
+    presentList = mode === 'away' ? [] : presentAll;
+    awayList = mode === 'present' ? [] : awayVisible;
+    hiddenList = mode === 'present' ? [] : awayHidden;
+  } else {
+    presentList = mode === 'away' ? [] : presentAll.filter(matchesQuery);
+    awayList = mode === 'present' ? [] : list.filter((c) => c && !c.present && matchesQuery(c));
+    hiddenList = [];
+  }
+
+  const visibleChars = mode === 'present'
+    ? presentList
+    : (mode === 'away' ? awayList : [...presentList, ...awayList]);
+
+  return {
+    viewMode: mode,
+    minAffection: minAff,
+    query: q,
+    isSearching: Boolean(qLower),
+    counts,
+    presentList,
+    awayList,
+    hiddenList,
+    visibleChars,
+    belowThresholdNames,
+  };
 }
 
 function uniqueCleanNames(rawList) {
@@ -441,6 +578,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       name,
       affection,
       present,
+      inRelations: true,
       contracted,
       relation,
       identity,
@@ -478,6 +616,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       name,
       affection: 0,
       present: false,
+      inRelations: false,
       contracted: false,
       relation: '',
       identity: '',

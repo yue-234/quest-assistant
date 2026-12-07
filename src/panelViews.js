@@ -1,5 +1,14 @@
 // 冒险手记辅助视图模块：公共 DOM 构建、待阅结案回执条、风物志（本区风物 + 世界余波剪报）与第一视角冒险日记。
 import { REWARD_DISPLAY_MODES, classifyRewardSlot, cleanRewardDisplayText } from './rewardDisplay.js';
+import { RELATIVE_DEADLINE_DAYS_RE } from './state.js';
+import {
+  BOND_MIN_AFFECTION_DEFAULT,
+  BOND_MIN_AFFECTION_MAX,
+  BOND_MIN_AFFECTION_MIN,
+  BOND_MIN_AFFECTION_STEP,
+  BOND_SEARCH_AUTO_MIN_COUNT,
+  filterBondCharacters,
+} from './bond.js';
 import {
   PREF_GROUPS,
   PREF_GROUP_MODES,
@@ -92,39 +101,41 @@ export function formatQuestDeadline(item) {
   const daysLeft = typeof item.deadlineDaysLeft === 'number' && Number.isFinite(item.deadlineDaysLeft)
     ? item.deadlineDaysLeft
     : null;
+  const isRelativeRaw = RELATIVE_DEADLINE_DAYS_RE.test(raw);
   if (daysLeft !== null) {
     if (daysLeft < 0) {
+      const overdue = Math.abs(daysLeft);
       return {
         urgency: 'urgent',
         badgeText: '已逾期',
-        slipText: `时限 · ${raw}（已逾期 ${Math.abs(daysLeft)} 天）`,
+        slipText: isRelativeRaw ? `时限 · 已逾期 ${overdue} 天` : `时限 · ${raw}（已逾期 ${overdue} 天）`,
       };
     }
     if (daysLeft === 0) {
       return {
         urgency: 'urgent',
         badgeText: '今日截止',
-        slipText: `时限 · ${raw}（今日截止）`,
+        slipText: isRelativeRaw ? '时限 · 今日截止' : `时限 · ${raw}（今日截止）`,
       };
     }
     if (daysLeft === 1) {
       return {
         urgency: 'urgent',
         badgeText: '剩 1 天',
-        slipText: `时限 · ${raw}（剩 1 天）`,
+        slipText: isRelativeRaw ? '时限 · 剩 1 天' : `时限 · ${raw}（剩 1 天）`,
       };
     }
     if (daysLeft <= 3) {
       return {
         urgency: 'soon',
         badgeText: `剩 ${daysLeft} 天`,
-        slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
+        slipText: isRelativeRaw ? `时限 · 剩 ${daysLeft} 天` : `时限 · ${raw}（剩 ${daysLeft} 天）`,
       };
     }
     return {
       urgency: 'calm',
       badgeText: `剩 ${daysLeft} 天`,
-      slipText: `时限 · ${raw}（剩 ${daysLeft} 天）`,
+      slipText: isRelativeRaw ? `时限 · 剩 ${daysLeft} 天` : `时限 · ${raw}（剩 ${daysLeft} 天）`,
     };
   }
   return {
@@ -2841,12 +2852,29 @@ export function renderBondView(
     selectedChar = '',
     compact = false,
     mobileDetailOpen = false,
+    viewMode = 'all',
+    minAffection = BOND_MIN_AFFECTION_DEFAULT,
+    minAffDraft = null,
+    searchOpen = false,
+    searchQuery = '',
+    awaySectionOpen = true,
+    hiddenOpen = false,
     disabledOpen = false,
     confirmDisableChar = '',
     confirmAbandon = false,
     editMode = false,
     onSelectChar,
     onBackMobileList,
+    onChangeViewMode,
+    onChangeMinAffection,
+    onInputMinAffDraft,
+    onCommitMinAffDraft,
+    onToggleSearch,
+    onSearchInput,
+    onSearchComposing,
+    onClearSearch,
+    onToggleAwaySection,
+    onToggleHiddenOpen,
     onStartBond,
     onCancelPending,
     onInsertDraft,
@@ -2854,6 +2882,7 @@ export function renderBondView(
     onConfirmDisable,
     onCancelDisable,
     onRestoreChar,
+    onRemoveDisabledChar,
     onToggleDisabledOpen,
     onManualUnlock50,
     onRequestAbandon,
@@ -2901,15 +2930,27 @@ export function renderBondView(
     ]);
   }
 
-  let selected = chars.find((c) => c.name === selectedChar) || null;
-  if (!selected && bond.active) {
+  const filtered = filterBondCharacters(chars, {
+    viewMode,
+    minAffection,
+    query: searchQuery,
+  });
+
+  const selectableChars = hiddenOpen
+    ? [...filtered.visibleChars, ...filtered.hiddenList]
+    : filtered.visibleChars;
+  let selected = selectableChars.find((c) => c.name === selectedChar) || null;
+  if (!selected && compact && mobileDetailOpen) {
+    selected = chars.find((c) => c.name === selectedChar) || null;
+  }
+  if (!selected && bond.active && filtered.visibleChars.some((c) => c.name === bond.active.character)) {
     selected = chars.find((c) => c.name === bond.active.character) || null;
   }
-  if (!selected && bond.pendingStart) {
+  if (!selected && bond.pendingStart && filtered.visibleChars.some((c) => c.name === bond.pendingStart.character)) {
     selected = chars.find((c) => c.name === bond.pendingStart.character) || null;
   }
-  if (!selected && chars.length > 0) {
-    selected = chars[0];
+  if (!selected && filtered.visibleChars.length > 0) {
+    selected = filtered.visibleChars[0];
   }
 
   const stageToneClass = (stage) => {
@@ -3031,54 +3072,384 @@ export function renderBondView(
       ),
     ]);
 
+    const renderCharRow = (c, { belowThreshold = false } = {}) => {
+      const isSel = selected && selected.name === c.name;
+      const pct = Math.max(0, Math.min(100, c.affection));
+      return el(
+        'button',
+        `qh-bond-row ${stageToneClass(c.stage)}${isSel ? ' is-selected' : ''}${belowThreshold ? ' is-below-threshold' : ''}`,
+        [
+          el('div', 'qh-bond-row-top', [
+            el('span', 'qh-bond-row-name', [
+              c.present ? el('span', 'qh-bond-present-dot', null, { title: '当前在场', 'aria-label': '在场' }) : null,
+              c.name,
+            ]),
+            el(
+              'span',
+              'qh-bond-row-aff' + (c.isLock50Effective ? ' is-locked' : ''),
+              c.isLock50Effective ? `${c.affection} 锁` : String(c.affection),
+            ),
+          ]),
+          el('div', 'qh-bond-meter', [
+            el('span', 'qh-bond-meter-fill', null, { style: `width:${pct}%` }),
+            el('span', 'qh-bond-meter-mark is-50', null, { 'aria-hidden': 'true' }),
+          ]),
+          el('div', 'qh-bond-row-foot', [
+            el('span', 'qh-bond-row-tags', [
+              el('span', `qh-bond-status-tag ${stageToneClass(c.stage)}`, c.stageLabel),
+              belowThreshold ? el('span', 'qh-bond-below-tag', '低于门槛') : null,
+            ]),
+            c.relation ? el('span', 'qh-bond-row-rel', c.relation) : null,
+          ]),
+        ],
+        {
+          type: 'button',
+          'data-bond-char': c.name,
+          'aria-current': isSel ? 'true' : 'false',
+        },
+        {
+          click: () => onSelectChar?.(c.name),
+        },
+      );
+    };
+
+    const showSearchBtn = filtered.counts.total >= BOND_SEARCH_AUTO_MIN_COUNT || searchOpen || Boolean(searchQuery);
+    const searchExpanded = searchOpen || Boolean(searchQuery);
+    const effMinAff = filtered.minAffection;
+    const minAffInputVal = minAffDraft !== null ? String(minAffDraft) : String(effMinAff);
+
+    const toolbar = chars.length > 0
+      ? el('div', 'qh-bond-toolbar', [
+          el('div', 'qh-bond-seg-tabs', [
+            ...[
+              { id: 'all', label: '全部', count: filtered.counts.all },
+              { id: 'present', label: '在场', count: filtered.counts.present },
+              { id: 'away', label: '离场', count: filtered.counts.away },
+            ].map((seg) => el(
+              'button',
+              'qh-bond-seg-btn' + (filtered.viewMode === seg.id ? ' is-active' : ''),
+              `${seg.label} (${seg.count})`,
+              {
+                type: 'button',
+                'data-bond-view': seg.id,
+                'aria-pressed': filtered.viewMode === seg.id ? 'true' : 'false',
+              },
+              { click: () => onChangeViewMode?.(seg.id) },
+            )),
+          ], { role: 'group', 'aria-label': '羁绊角色视图切换' }),
+          el('div', 'qh-bond-filter-row', [
+            el('div', 'qh-bond-aff-control', [
+              el('span', 'qh-bond-aff-label', '好感 ≥'),
+              el('div', 'qh-bond-stepper', [
+                el(
+                  'button',
+                  'qh-bond-step-btn',
+                  '−',
+                  {
+                    type: 'button',
+                    disabled: effMinAff <= BOND_MIN_AFFECTION_MIN,
+                    title: `降低离场好感门槛（−${BOND_MIN_AFFECTION_STEP}）`,
+                    'aria-label': '降低离场好感门槛',
+                    'data-bond-aff-step': '-10',
+                  },
+                  {
+                    mousedown: (e) => e.preventDefault(),
+                    click: () => onChangeMinAffection?.(Math.max(BOND_MIN_AFFECTION_MIN, effMinAff - BOND_MIN_AFFECTION_STEP)),
+                  },
+                ),
+                el(
+                  'input',
+                  'qh-bond-aff-input',
+                  null,
+                  {
+                    type: 'text',
+                    inputmode: 'text',
+                    value: minAffInputVal,
+                    maxlength: '4',
+                    title: '离场角色最低好感度门槛（-100 ~ 100，在场与进行中/预约/事件链角色豁免）',
+                    'aria-label': '离场角色最低好感度门槛',
+                    'data-bond-aff-input': '1',
+                  },
+                  {
+                    input: (e) => onInputMinAffDraft?.(e.target.value),
+                    blur: (e) => onCommitMinAffDraft?.(e.target.value, e.currentTarget),
+                    keydown: (e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                      }
+                    },
+                  },
+                ),
+                el(
+                  'button',
+                  'qh-bond-step-btn',
+                  '+',
+                  {
+                    type: 'button',
+                    disabled: effMinAff >= BOND_MIN_AFFECTION_MAX,
+                    title: `提高离场好感门槛（+${BOND_MIN_AFFECTION_STEP}）`,
+                    'aria-label': '提高离场好感门槛',
+                    'data-bond-aff-step': '+10',
+                  },
+                  {
+                    mousedown: (e) => e.preventDefault(),
+                    click: () => onChangeMinAffection?.(Math.min(BOND_MIN_AFFECTION_MAX, effMinAff + BOND_MIN_AFFECTION_STEP)),
+                  },
+                ),
+              ]),
+            ]),
+            el('div', 'qh-bond-filter-actions', [
+              effMinAff !== BOND_MIN_AFFECTION_DEFAULT
+                ? el(
+                    'button',
+                    'qh-bond-reset-btn',
+                    '重置',
+                    {
+                      type: 'button',
+                      title: '重置离场好感门槛为 -100（全部显示）',
+                      'data-bond-aff-reset': '1',
+                    },
+                    {
+                      mousedown: (e) => e.preventDefault(),
+                      click: () => onChangeMinAffection?.(BOND_MIN_AFFECTION_DEFAULT),
+                    },
+                  )
+                : null,
+              showSearchBtn
+                ? el(
+                    'button',
+                    'qh-bond-search-toggle' + (searchExpanded ? ' is-active' : ''),
+                    '🔍',
+                    {
+                      type: 'button',
+                      title: searchExpanded ? '收起角色搜索' : '搜索角色（穿透低于门槛项）',
+                      'aria-label': searchExpanded ? '收起角色搜索' : '搜索角色',
+                      'aria-expanded': searchExpanded ? 'true' : 'false',
+                      'data-bond-search-toggle': '1',
+                    },
+                    { click: () => onToggleSearch?.() },
+                  )
+                : null,
+            ]),
+          ]),
+          searchExpanded
+            ? el('div', 'qh-bond-search-bar', [
+                el(
+                  'input',
+                  'qh-bond-search-input',
+                  null,
+                  {
+                    type: 'text',
+                    value: searchQuery,
+                    placeholder: '搜索角色名、关系或身份（含低于门槛）',
+                    'aria-label': '搜索羁绊角色',
+                    'data-bond-search-input': '1',
+                  },
+                  {
+                    compositionstart: () => onSearchComposing?.(true),
+                    compositionend: (e) => onSearchComposing?.(false, e.target.value),
+                    input: (e) => {
+                      if (e.isComposing) return;
+                      onSearchInput?.(e.target.value);
+                    },
+                    keydown: (e) => {
+                      if (e.isComposing || e.keyCode === 229) {
+                        if (e.key === 'Escape') e.stopPropagation();
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onClearSearch?.();
+                      }
+                    },
+                  },
+                ),
+                searchQuery
+                  ? el(
+                      'button',
+                      'qh-bond-search-clear',
+                      '清空',
+                      { type: 'button', 'data-bond-search-clear': '1' },
+                      { click: () => onClearSearch?.() },
+                    )
+                  : null,
+              ])
+            : null,
+        ])
+      : null;
+
     const listWrap = el('div', 'qh-bond-list');
     if (chars.length === 0) {
       listWrap.append(
         el('div', 'qh-bond-list-empty', '所有已结识角色的专属线均已关闭，可在下方折叠区随时恢复。'),
       );
-    } else {
-      chars.forEach((c) => {
-        const isSel = selected && selected.name === c.name;
-        const pct = Math.max(0, Math.min(100, c.affection));
-        const row = el(
-          'button',
-          `qh-bond-row ${stageToneClass(c.stage)}${isSel ? ' is-selected' : ''}`,
-          [
-            el('div', 'qh-bond-row-top', [
-              el('span', 'qh-bond-row-name', [
-                c.present ? el('span', 'qh-bond-present-dot', null, { title: '当前在场', 'aria-label': '在场' }) : null,
-                c.name,
-              ]),
+    } else if (filtered.isSearching) {
+      if (filtered.visibleChars.length === 0) {
+        listWrap.append(
+          el('div', 'qh-bond-list-empty is-filtered', [
+            el('div', 'qh-bond-empty-msg', `未找到匹配「${filtered.query}」的角色。`),
+            el('div', 'qh-bond-empty-actions', [
               el(
-                'span',
-                'qh-bond-row-aff' + (c.isLock50Effective ? ' is-locked' : ''),
-                c.isLock50Effective ? `${c.affection} 锁` : String(c.affection),
+                'button',
+                'qh-btn qh-btn--sm qh-btn--paper',
+                '清空搜索',
+                { type: 'button' },
+                { click: () => onClearSearch?.() },
               ),
             ]),
-            el('div', 'qh-bond-meter', [
-              el('span', 'qh-bond-meter-fill', null, { style: `width:${pct}%` }),
-              el('span', 'qh-bond-meter-mark is-50', null, { 'aria-hidden': 'true' }),
-            ]),
-            el('div', 'qh-bond-row-foot', [
-              el('span', `qh-bond-status-tag ${stageToneClass(c.stage)}`, c.stageLabel),
-              c.relation ? el('span', 'qh-bond-row-rel', c.relation) : null,
-            ]),
-          ],
-          {
-            type: 'button',
-            'data-bond-char': c.name,
-            'aria-current': isSel ? 'true' : 'false',
-          },
-          {
-            click: () => onSelectChar?.(c.name),
-          },
+          ]),
         );
-        listWrap.append(row);
-      });
+      } else if (filtered.viewMode === 'all' && filtered.presentList.length > 0 && filtered.awayList.length > 0) {
+        listWrap.append(
+          el('div', 'qh-bond-group-head', `当前在场（${filtered.presentList.length}）`),
+          ...filtered.presentList.map((c) => renderCharRow(c)),
+          el('div', 'qh-bond-group-head', `暂不在场（${filtered.awayList.length}）`),
+          ...filtered.awayList.map((c) => renderCharRow(c, { belowThreshold: filtered.belowThresholdNames.has(c.name) })),
+        );
+      } else {
+        filtered.visibleChars.forEach((c) => {
+          listWrap.append(renderCharRow(c, { belowThreshold: filtered.belowThresholdNames.has(c.name) }));
+        });
+      }
+    } else if (filtered.viewMode === 'present') {
+      if (filtered.presentList.length === 0) {
+        listWrap.append(
+          el('div', 'qh-bond-list-empty is-filtered', [
+            el('div', 'qh-bond-empty-msg', '当前没有在场角色，可切换至「全部」或「离场」查看其余伙伴。'),
+            el('div', 'qh-bond-empty-actions', [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--paper',
+                '查看全部',
+                { type: 'button' },
+                { click: () => onChangeViewMode?.('all') },
+              ),
+            ]),
+          ]),
+        );
+      } else {
+        filtered.presentList.forEach((c) => listWrap.append(renderCharRow(c)));
+      }
+    } else if (filtered.viewMode === 'away') {
+      if (filtered.awayList.length === 0) {
+        if (filtered.counts.hidden > 0) {
+          listWrap.append(
+            el('div', 'qh-bond-list-empty is-filtered', [
+              el('div', 'qh-bond-empty-msg', `暂无符合「好感 ≥ ${effMinAff}」的离场角色，另有 ${filtered.counts.hidden} 位低于当前门槛。`),
+              el('div', 'qh-bond-empty-actions', [
+                el(
+                  'button',
+                  'qh-btn qh-btn--sm qh-btn--paper',
+                  '重置门槛',
+                  { type: 'button' },
+                  { click: () => onChangeMinAffection?.(BOND_MIN_AFFECTION_DEFAULT) },
+                ),
+                !hiddenOpen
+                  ? el(
+                      'button',
+                      'qh-btn qh-btn--sm qh-btn--teal',
+                      `展开已隐藏 (${filtered.counts.hidden})`,
+                      { type: 'button' },
+                      { click: () => onToggleHiddenOpen?.() },
+                    )
+                  : null,
+              ]),
+            ]),
+          );
+        } else {
+          listWrap.append(
+            el('div', 'qh-bond-list-empty', '当前没有暂不在场的角色。'),
+          );
+        }
+      } else {
+        filtered.awayList.forEach((c) => listWrap.append(renderCharRow(c)));
+      }
+    } else if (filtered.visibleChars.length === 0) {
+      // 全部视图被门槛滤空（此时必无在场角色，且全部离场角色均低于门槛）
+      listWrap.append(
+        el('div', 'qh-bond-list-empty is-filtered', [
+          el('div', 'qh-bond-empty-msg', `当前无在场角色，其余 ${filtered.counts.hidden} 位离场角色均低于「好感 ≥ ${effMinAff}」门槛。`),
+          el('div', 'qh-bond-empty-actions', [
+            el(
+              'button',
+              'qh-btn qh-btn--sm qh-btn--paper',
+              '重置门槛',
+              { type: 'button' },
+              { click: () => onChangeMinAffection?.(BOND_MIN_AFFECTION_DEFAULT) },
+            ),
+            !hiddenOpen && filtered.counts.hidden > 0
+              ? el(
+                  'button',
+                  'qh-btn qh-btn--sm qh-btn--teal',
+                  `展开已隐藏 (${filtered.counts.hidden})`,
+                  { type: 'button' },
+                  { click: () => onToggleHiddenOpen?.() },
+                )
+              : null,
+          ]),
+        ]),
+      );
+    } else {
+      if (filtered.presentList.length > 0) {
+        listWrap.append(
+          el('div', 'qh-bond-group-head', `当前在场（${filtered.presentList.length}）`),
+          ...filtered.presentList.map((c) => renderCharRow(c)),
+        );
+      }
+      if (filtered.awayList.length > 0) {
+        listWrap.append(
+          el(
+            'button',
+            'qh-bond-group-toggle' + (awaySectionOpen ? ' is-open' : ''),
+            [
+              el('span', null, `暂不在场（${filtered.awayList.length}）`),
+              el('span', 'qh-bond-disabled-caret', awaySectionOpen ? '▴' : '▾'),
+            ],
+            {
+              type: 'button',
+              'aria-expanded': awaySectionOpen ? 'true' : 'false',
+              'data-bond-away-toggle': '1',
+            },
+            { click: () => onToggleAwaySection?.() },
+          ),
+        );
+        if (awaySectionOpen) {
+          filtered.awayList.forEach((c) => listWrap.append(renderCharRow(c)));
+        }
+      }
     }
 
+    const hiddenSection = !filtered.isSearching && filtered.hiddenList.length > 0
+      ? el('div', 'qh-bond-drawer-wrap qh-bond-hidden-wrap', [
+          el(
+            'button',
+            'qh-bond-disabled-toggle qh-bond-hidden-toggle' + (hiddenOpen ? ' is-open' : ''),
+            [
+              el('span', null, `已隐藏 · 低于门槛（${filtered.hiddenList.length}）`),
+              el('span', 'qh-bond-disabled-caret', hiddenOpen ? '▴' : '▾'),
+            ],
+            {
+              type: 'button',
+              'aria-expanded': hiddenOpen ? 'true' : 'false',
+              'data-bond-hidden-toggle': '1',
+            },
+            { click: () => onToggleHiddenOpen?.() },
+          ),
+          hiddenOpen
+            ? el(
+                'div',
+                'qh-bond-hidden-list',
+                filtered.hiddenList.map((c) => renderCharRow(c, { belowThreshold: true })),
+              )
+            : null,
+        ])
+      : null;
+
     const disabledSection = disabledChars.length > 0
-      ? el('div', 'qh-bond-disabled-wrap', [
+      ? el('div', 'qh-bond-drawer-wrap qh-bond-disabled-wrap', [
           el(
             'button',
             'qh-bond-disabled-toggle' + (disabledOpen ? ' is-open' : ''),
@@ -3093,25 +3464,44 @@ export function renderBondView(
             ? el(
                 'div',
                 'qh-bond-disabled-list',
-                disabledChars.map((dc) => el('div', 'qh-bond-disabled-row', [
-                  el('div', 'qh-bond-disabled-info', [
-                    el('span', 'qh-bond-disabled-name', dc.name),
-                    el('span', 'qh-bond-disabled-aff', `好感 ${dc.affection}`),
-                  ]),
-                  el(
-                    'button',
-                    'qh-btn qh-btn--sm qh-btn--paper',
-                    '恢复',
-                    { type: 'button', 'data-bond-restore': dc.name },
-                    { click: () => onRestoreChar?.(dc.name) },
-                  ),
-                ])),
+                disabledChars.map((dc) => {
+                  const isMissing = dc.inRelations === false;
+                  return el('div', 'qh-bond-disabled-row' + (isMissing ? ' is-missing' : ''), [
+                    el('div', 'qh-bond-disabled-info', [
+                      el('span', 'qh-bond-disabled-name', dc.name),
+                      el(
+                        'span',
+                        'qh-bond-disabled-aff',
+                        isMissing ? '已不在关系列表' : `好感 ${dc.affection}`,
+                      ),
+                    ]),
+                    isMissing
+                      ? el(
+                          'button',
+                          'qh-btn qh-btn--sm qh-btn--ghost-ink',
+                          '移除',
+                          {
+                            type: 'button',
+                            title: '从已关闭名单中移除这条已不在关系列表的残留记录',
+                            'data-bond-remove-disabled': dc.name,
+                          },
+                          { click: () => onRemoveDisabledChar?.(dc.name) },
+                        )
+                      : el(
+                          'button',
+                          'qh-btn qh-btn--sm qh-btn--paper',
+                          '恢复',
+                          { type: 'button', 'data-bond-restore': dc.name },
+                          { click: () => onRestoreChar?.(dc.name) },
+                        ),
+                  ]);
+                }),
               )
             : null,
         ])
       : null;
 
-    return [head, buildActiveBanner(), listWrap, disabledSection];
+    return [head, buildActiveBanner(), toolbar, listWrap, hiddenSection, disabledSection];
   };
 
   const buildDetailColumn = () => {

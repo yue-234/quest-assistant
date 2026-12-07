@@ -24,13 +24,18 @@ import {
   cancelBondQuestRequest,
   disableCharacterBond,
   restoreCharacterBond,
+  removeDisabledBondCharacter,
   manualUnlockBond50,
   abandonActiveBondQuest,
 } from './actions.js';
 import {
+  BOND_MIN_AFFECTION_DEFAULT,
   buildBondTalkDraft,
+  normalizeBondViewMode,
   readBondLockEnabled,
   writeBondLockEnabled,
+  readBondMinAffection,
+  writeBondMinAffection,
 } from './bond.js';
 import { commit, generating, replySettleRemainingMs } from './commit.js';
 import * as host from './host.js';
@@ -193,6 +198,13 @@ const ui = {
   focusDraftText: null,
   focusDraftMode: null,
   bondLockEnabled: true,
+  bondViewMode: 'all',
+  bondMinAffection: BOND_MIN_AFFECTION_DEFAULT,
+  bondMinAffDraft: null,
+  bondSearchOpen: false,
+  bondSearchQuery: '',
+  bondAwaySectionOpen: true,
+  bondHiddenOpen: false,
   selectedBondChar: '',
   mobileBondDetailOpen: false,
   bondDisabledOpen: false,
@@ -226,6 +238,15 @@ function clearReceiptRetry() {
 }
 let focusComposing = false;
 let verComposing = false;
+let bondSearchComposing = false;
+let bondAffCommitTimer = 0;
+let bondAffCommitSeq = 0;
+
+function clearBondAffCommitTimer() {
+  bondAffCommitSeq += 1;
+  clearTimeout(bondAffCommitTimer);
+  bondAffCommitTimer = 0;
+}
 
 async function copyTextToClipboard(text) {
   try {
@@ -564,7 +585,11 @@ function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmAbandonBond = false;
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
+  ui.bondMinAffDraft = null;
   focusComposing = false;
+  verComposing = false;
+  bondSearchComposing = false;
+  clearBondAffCommitTimer();
   if (typeof diaryIndex === 'number' && diaryIndex >= 0) {
     ui.selectedDiaryIndex = diaryIndex;
     ui.mobileDiaryIndexOpen = false;
@@ -2084,7 +2109,8 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
       row.append(el('div', 'qh-index-title', item.displayTitle || item.title));
       const subParts = [];
       if (item.location) subParts.push(item.location);
-      if (item.deadline) subParts.push(`时限 ${item.deadline}`);
+      const idxDlInfo = formatQuestDeadline(item);
+      if (idxDlInfo) subParts.push(idxDlInfo.slipText);
       const preview = item.progress || item.summary || subParts.join(' · ');
       if (preview) {
         row.append(el('div', 'qh-index-preview', preview));
@@ -3318,11 +3344,17 @@ function render(options = {}) {
   const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input'));
   const activeIsCustNameInput = !!(activeEl && activeEl.classList?.contains('qh-cust-name-input'));
   const activeIsCustIoTextarea = !!(activeEl && activeEl.classList?.contains('qh-cust-io-textarea') && !activeEl.readOnly);
+  const activeIsBondSearchInput = !!(activeEl && activeEl.classList?.contains('qh-bond-search-input'));
+  const activeIsBondAffInput = !!(activeEl && activeEl.classList?.contains('qh-bond-aff-input'));
 
   if (
     !options.force &&
     root.classList.contains('qh-open') &&
-    ((focusComposing && activeIsFocusInput) || (verComposing && activeIsVerInput))
+    (
+      (focusComposing && activeIsFocusInput)
+      || (verComposing && activeIsVerInput)
+      || (bondSearchComposing && activeIsBondSearchInput)
+    )
   ) {
     pendingDeferredRefresh = true;
     return;
@@ -3387,7 +3419,17 @@ function render(options = {}) {
 
   let selStart = null;
   let selEnd = null;
-  if ((activeIsFocusInput || activeIsVerInput || activeIsCustNameInput || activeIsCustIoTextarea) && !options.skipInputRestore) {
+  if (
+    (
+      activeIsFocusInput
+      || activeIsVerInput
+      || activeIsCustNameInput
+      || activeIsCustIoTextarea
+      || activeIsBondSearchInput
+      || activeIsBondAffInput
+    )
+    && !options.skipInputRestore
+  ) {
     try {
       selStart = activeEl.selectionStart;
       selEnd = activeEl.selectionEnd;
@@ -3395,6 +3437,8 @@ function render(options = {}) {
       if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
       if (activeIsCustNameInput && ui.custPresetPanel === 'save') ui.custPresetNameDraft = activeEl.value;
       if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
+      if (activeIsBondSearchInput && ui.activeTab === 'bond') ui.bondSearchQuery = activeEl.value;
+      if (activeIsBondAffInput && ui.activeTab === 'bond') ui.bondMinAffDraft = activeEl.value;
     } catch {
       /* 忽略 */
     }
@@ -3464,6 +3508,13 @@ function render(options = {}) {
         selectedChar: ui.selectedBondChar,
         compact,
         mobileDetailOpen: ui.mobileBondDetailOpen,
+        viewMode: ui.bondViewMode,
+        minAffection: ui.bondMinAffection,
+        minAffDraft: ui.bondMinAffDraft,
+        searchOpen: ui.bondSearchOpen,
+        searchQuery: ui.bondSearchQuery,
+        awaySectionOpen: ui.bondAwaySectionOpen,
+        hiddenOpen: ui.bondHiddenOpen,
         disabledOpen: ui.bondDisabledOpen,
         confirmDisableChar: ui.confirmDisableBond,
         confirmAbandon: ui.confirmAbandonBond,
@@ -3479,6 +3530,102 @@ function render(options = {}) {
           ui.mobileBondDetailOpen = false;
           ui.confirmDisableBond = '';
           render({ resetScroll: true });
+        },
+        onChangeViewMode: (mode) => {
+          clearBondAffCommitTimer();
+          ui.bondViewMode = normalizeBondViewMode(mode);
+          ui.bondMinAffDraft = null;
+          render({ skipInputRestore: true });
+        },
+        onChangeMinAffection: (val) => {
+          clearBondAffCommitTimer();
+          ui.bondMinAffDraft = null;
+          ui.bondMinAffection = writeBondMinAffection(host.writeStorage, val);
+          render({ skipInputRestore: true });
+        },
+        onInputMinAffDraft: (rawText) => {
+          clearBondAffCommitTimer();
+          const s = String(rawText ?? '');
+          ui.bondMinAffDraft = s;
+          if (/^-?\d+$/.test(s.trim())) {
+            const nextVal = writeBondMinAffection(host.writeStorage, Number(s.trim()));
+            if (nextVal !== ui.bondMinAffection) {
+              ui.bondMinAffection = nextVal;
+              render();
+            }
+          }
+        },
+        onCommitMinAffDraft: (rawText, inputEl) => {
+          const s = String(rawText ?? '').trim();
+          ui.bondMinAffDraft = null;
+          let nextVal = ui.bondMinAffection;
+          if (s !== '' && /^-?\d+(?:\.\d+)?$/.test(s)) {
+            nextVal = writeBondMinAffection(host.writeStorage, Number(s));
+          }
+          if (inputEl && inputEl.value !== String(nextVal)) {
+            inputEl.value = String(nextVal);
+          }
+          // 值未变化时绝不于 blur 阶段同步重建 DOM，避免吞掉用户紧接着点击按钮的第一次 click
+          if (nextVal === ui.bondMinAffection) return;
+          ui.bondMinAffection = nextVal;
+          clearBondAffCommitTimer();
+          const seq = bondAffCommitSeq;
+          bondAffCommitTimer = setTimeout(() => {
+            bondAffCommitTimer = 0;
+            if (seq !== bondAffCommitSeq) return;
+            if (!root || !root.classList.contains('qh-open') || ui.activeTab !== 'bond') return;
+            render({ skipInputRestore: true });
+          }, 0);
+        },
+        onToggleSearch: () => {
+          const wasOpen = ui.bondSearchOpen || Boolean(ui.bondSearchQuery);
+          if (wasOpen) {
+            ui.bondSearchOpen = false;
+            ui.bondSearchQuery = '';
+            bondSearchComposing = false;
+            render({ skipInputRestore: true });
+          } else {
+            ui.bondSearchOpen = true;
+            render({ skipInputRestore: true });
+            const nextSearch = root?.querySelector('.qh-bond-search-input');
+            if (nextSearch) host.safeFocus(nextSearch);
+          }
+        },
+        onSearchComposing: (composing, committedVal) => {
+          bondSearchComposing = Boolean(composing);
+          if (bondSearchComposing) return;
+          const hasCommitted = typeof committedVal === 'string';
+          const nextQ = hasCommitted ? committedVal : ui.bondSearchQuery;
+          const changed = hasCommitted && nextQ !== ui.bondSearchQuery;
+          if (changed) ui.bondSearchQuery = nextQ;
+          if (changed || pendingDeferredRefresh) {
+            pendingDeferredRefresh = false;
+            render();
+          }
+        },
+        onSearchInput: (val) => {
+          const nextQ = String(val ?? '');
+          if (bondSearchComposing) {
+            ui.bondSearchQuery = nextQ;
+            return;
+          }
+          if (nextQ === ui.bondSearchQuery) return;
+          ui.bondSearchQuery = nextQ;
+          render();
+        },
+        onClearSearch: () => {
+          ui.bondSearchQuery = '';
+          ui.bondSearchOpen = false;
+          bondSearchComposing = false;
+          render({ skipInputRestore: true });
+        },
+        onToggleAwaySection: () => {
+          ui.bondAwaySectionOpen = !ui.bondAwaySectionOpen;
+          render();
+        },
+        onToggleHiddenOpen: () => {
+          ui.bondHiddenOpen = !ui.bondHiddenOpen;
+          render();
         },
         onStartBond: (name, tier, type, opts = {}) => {
           void run(
@@ -3559,6 +3706,13 @@ function render(options = {}) {
                 ui.selectedBondChar = name;
               },
             },
+          );
+        },
+        onRemoveDisabledChar: (name) => {
+          void run(
+            `已移除「${name}」的已关闭记录`,
+            (s) => removeDisabledBondCharacter(s, name),
+            { redraw: false },
           );
         },
         onToggleDisabledOpen: () => {
@@ -4232,6 +4386,15 @@ function render(options = {}) {
         try { nextCustInput.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
       }
     }
+  } else if ((activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond' && !options.skipInputRestore) {
+    const targetCls = activeIsBondSearchInput ? '.qh-bond-search-input' : '.qh-bond-aff-input';
+    const nextBondInput = root.querySelector(targetCls);
+    if (nextBondInput && typeof nextBondInput.focus === 'function') {
+      host.safeFocus(nextBondInput);
+      if (typeof selStart === 'number' && typeof selEnd === 'number') {
+        try { nextBondInput.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
+      }
+    }
   }
 
   // 更新顶部书眉 FP 与世界日
@@ -4507,6 +4670,9 @@ app = {
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
+    ui.bondMinAffection = readBondMinAffection(host.readStorage);
+    ui.bondMinAffDraft = null;
+    bondSearchComposing = false;
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
     ui.verNotice = consumePersistNotice();
@@ -4600,8 +4766,11 @@ app = {
       ui.focusDraftMode = null;
       ui.verDraftText = null;
       ui.verAdvancedOpen = false;
+      ui.bondMinAffDraft = null;
       focusComposing = false;
       verComposing = false;
+      bondSearchComposing = false;
+      clearBondAffCommitTimer();
       pendingDeferredRefresh = false;
       clearReceiptRetry();
       root.classList.remove('qh-open');
@@ -4669,8 +4838,11 @@ app = {
     ui.focusDraftMode = null;
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
+    ui.bondMinAffDraft = null;
     focusComposing = false;
     verComposing = false;
+    bondSearchComposing = false;
+    clearBondAffCommitTimer();
     pendingDeferredRefresh = false;
     clearReceiptRetry();
     root.classList.remove('qh-open');
@@ -4707,6 +4879,12 @@ app = {
     ui.confirmDeleteLore = '';
     ui.selectedBondChar = '';
     ui.mobileBondDetailOpen = false;
+    ui.bondViewMode = 'all';
+    ui.bondMinAffDraft = null;
+    ui.bondSearchOpen = false;
+    ui.bondSearchQuery = '';
+    ui.bondAwaySectionOpen = true;
+    ui.bondHiddenOpen = false;
     ui.bondDisabledOpen = false;
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
@@ -4721,6 +4899,8 @@ app = {
     ui.verAdvancedOpen = false;
     focusComposing = false;
     verComposing = false;
+    bondSearchComposing = false;
+    clearBondAffCommitTimer();
     pendingDeferredRefresh = false;
     receiptMarkAttemptKey = '';
     markingReceipts = false;

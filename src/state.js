@@ -1657,9 +1657,10 @@ function parseUntilOrdinal(untilRaw, curInfo) {
 }
 
 const DEADLINE_PLACEHOLDER_RE = /^(?:无|不限|无期限|无限期|无时限|长期|长期有效|暂无|永久|常驻|待定|未定|视情况|无截止|不设限|none|n\/a|null|undefined|[-—–~～/\\·•]+)$/i;
+export const RELATIVE_DEADLINE_DAYS_RE = /^(?:约|大约|约莫|还剩|剩余|剩|最多|至多|限)?\s*(\d{1,3})\s*(?:个)?(?:天|日)(?:内|以内|之内|后|之后|左右|期限)?$/;
 
-/** 清洗任务时限并基于当前世界日派生剩余天数（占位词如「无/不限/长期」归一化为空）。 */
-export function normalizeQuestDeadline(raw, currentDay = '') {
+/** 清洗任务时限并基于当前世界日派生剩余天数（占位词如「无/不限/长期」归一化为空；支持结合更新日兜底换算老存档相对天数如「10天 / 3日内」）。 */
+export function normalizeQuestDeadline(raw, currentDay = '', baseDay = '') {
   const cleaned = safeStr(raw).replace(/[\u200b-\u200d\ufeff]/g, '').trim();
   if (!cleaned || DEADLINE_PLACEHOLDER_RE.test(cleaned)) {
     return { deadline: '', daysLeft: null };
@@ -1672,6 +1673,15 @@ export function normalizeQuestDeadline(raw, currentDay = '') {
       const ord = parseUntilOrdinal(stripped || cleaned, curInfo);
       if (ord !== null) {
         daysLeft = ord - curInfo.ord;
+      } else if (baseDay) {
+        const relMatch = RELATIVE_DEADLINE_DAYS_RE.exec(cleaned);
+        if (relMatch) {
+          const relDays = Number(relMatch[1]);
+          const baseInfo = parseYmdInfo(baseDay);
+          if (Number.isFinite(relDays) && relDays >= 0 && relDays <= 365 && baseInfo && baseInfo.ord <= curInfo.ord) {
+            daysLeft = (baseInfo.ord + relDays) - curInfo.ord;
+          }
+        }
       }
     }
   }
@@ -1888,8 +1898,16 @@ export function questBoardState(stat, current = {}) {
       const wayInfo = normalizeQuestWay(r['方式']);
       const location = safeStr(r['地点'] || boardRegionName || region.name).trim();
       const guide = safeStr(r['引导'] || r['切入'] || r['接取方式']).trim();
-      const boardDlInfo = normalizeQuestDeadline(r['时限'], currentDay);
-      const formalDlInfo = formal && formal.deadline ? normalizeQuestDeadline(formal.deadline, currentDay) : { deadline: '', daysLeft: null };
+      const itemUpdatedDay = normalizeDay(r['更新日']);
+      const dlBaseDay = itemUpdatedDay || normalizeDay(board['更新日']);
+      const boardDlRawClean = safeStr(r['时限']).replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+      const formalDlRawClean = formal && formal.deadline
+        ? safeStr(formal.deadline).replace(/[\u200b-\u200d\ufeff]/g, '').trim()
+        : '';
+      const boardDlInfo = normalizeQuestDeadline(r['时限'], currentDay, dlBaseDay);
+      // 仅当 /任务列表 时限与情报板字面一致（原样抄录）时复用情报板基准日；独立改写的相对天数不误借旧基准日
+      const formalDlBaseDay = formalDlRawClean && formalDlRawClean === boardDlRawClean ? dlBaseDay : '';
+      const formalDlInfo = formalDlRawClean ? normalizeQuestDeadline(formal.deadline, currentDay, formalDlBaseDay) : { deadline: '', daysLeft: null };
       const deadlineInfo = formalDlInfo.deadline ? formalDlInfo : boardDlInfo;
       const deadline = deadlineInfo.deadline;
       const deadlineDaysLeft = deadlineInfo.daysLeft;
@@ -1901,7 +1919,6 @@ export function questBoardState(stat, current = {}) {
         : boardProgressRaw;
       // 未接取任务处于冻结态，即使模型误填了占位进展也不展示「局势变动 / 最新进展」
       const progress = accepted ? (formal.progress || boardProgress) : '';
-      const itemUpdatedDay = normalizeDay(r['更新日']);
       const rawRewards = normalizeQuestRewards(r['预期收益']);
       const cleanTitle = stripQuestBackendTags(title);
       const isEventChain = EVENT_CHAIN_TAG_RE.test(safeStr(r['真相']))

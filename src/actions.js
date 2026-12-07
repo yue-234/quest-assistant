@@ -3369,6 +3369,23 @@ export function restoreCharacterBond(stat, characterName) {
   return { stat: next, done: `已恢复「${name}」的专属任务线` };
 }
 
+/** 清理已不在 /关系列表 中的残留已关闭记录（仅从 羁绊.已关闭 数组中移除）。 */
+export function removeDisabledBondCharacter(stat, characterName) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要移除的角色记录' };
+  }
+  const curBond = readBondNode(stat);
+  const disabled = cleanBondList(curBond['已关闭']);
+  if (!disabled.includes(name)) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  bondObj['已关闭'] = disabled.filter((n) => n !== name);
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已移除「${name}」的已关闭记录` };
+}
+
 /** 修改模式安全阀：手动解除某角色的 50 好感硬锁（写入 解锁50）。 */
 export function manualUnlockBond50(stat, characterName) {
   const name = safeStr(characterName).trim();

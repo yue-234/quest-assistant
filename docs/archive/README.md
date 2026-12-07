@@ -16,6 +16,7 @@
 | `v3.5.0` | [v3.5-bond-and-presets.md](v3.5-bond-and-presets.md) | 已落地 | 「委托定制」宽幅三级页与自定义方案、角色羁绊专属任务线（50 单向硬锁 × 100 终章篇与第一视角日记回喂） |
 | `v3.6.0` | [v3.6-stance-and-focus.md](v3.6-stance-and-focus.md) | 已落地 | 反派与特定身份适配改造备忘（三档「行动立场」、双向余波词条、「关注方向」提权与重扫联动） |
 | `v3.6.0` | [v3.6-micro-tags-upgrade.md](v3.6-micro-tags-upgrade.md) | 已落地 | 微词条演出强化与 1+1（1 演出 + 1 博弈）搭配升级备忘及 `'版本': 2` 旧偏好全清迁移 |
+| `v3.6.1 (dev)` | [v3.6.1-bond-filter-and-deadline.md](v3.6.1-bond-filter-and-deadline.md) | 已落地 | 纯前端 PATCH：任务相对天数时限兜底收口、羁绊页三视图/好感门槛/懒渲染抽屉/搜索穿透与僵尸已关闭记录移除 |
 
 ---
 

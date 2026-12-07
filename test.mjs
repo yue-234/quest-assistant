@@ -86,13 +86,20 @@ import {
   cancelBondQuestRequest,
   disableCharacterBond,
   restoreCharacterBond,
+  removeDisabledBondCharacter,
   manualUnlockBond50,
   abandonActiveBondQuest,
 } from './src/actions.js';
 import {
   BOND_LOCK_KEY,
+  BOND_MIN_AFFECTION_KEY,
+  BOND_MIN_AFFECTION_DEFAULT,
   readBondLockEnabled,
   writeBondLockEnabled,
+  normalizeBondMinAffection,
+  readBondMinAffection,
+  writeBondMinAffection,
+  filterBondCharacters,
   readBondState,
   filterBondAffectionCommands,
   enforceBond50OnMvuEnded,
@@ -16789,6 +16796,409 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     assert.equal(deadlockBadges[1].classList.contains('is-warn'), false);
     assert.equal(deadlockBadges[2].classList.contains('is-warn'), false);
     assert.equal(findAll(deadlockTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('任务时限相对天数兜底换算与左侧目录兜底预览统一走 formatQuestDeadline', () => {
+  // 1) normalizeQuestDeadline 相对天数兜底（基于更新日随世界日推进自然递减）
+  assert.deepEqual(
+    normalizeQuestDeadline('10天', '复兴纪元488年-4月-12日', '复兴纪元488年-4月-10日'),
+    { deadline: '10天', daysLeft: 8 },
+    '10天 距更新日已过 2 天应换算为剩 8 天',
+  );
+  assert.deepEqual(
+    normalizeQuestDeadline('3日内', '复兴纪元488年-4月-15日', '复兴纪元488年-4月-12日'),
+    { deadline: '3日内', daysLeft: 0 },
+    '3日内 恰好到期应换算为今日截止 0 天',
+  );
+  assert.deepEqual(
+    normalizeQuestDeadline('5天后', '复兴纪元488年-4月-19日', '复兴纪元488年-4月-12日'),
+    { deadline: '5天后', daysLeft: -2 },
+    '5天后 超出基准日 7 天应换算为已逾期 -2 天',
+  );
+  // 防误判：无基准日 / 未来脏基准日 / 复合区间 / 非天级时限不胡乱推算
+  assert.deepEqual(normalizeQuestDeadline('10天', '复兴纪元488年-4月-12日', ''), { deadline: '10天', daysLeft: null });
+  assert.deepEqual(
+    normalizeQuestDeadline('10天', '复兴纪元488年-4月-10日', '复兴纪元488年-4月-12日'),
+    { deadline: '10天', daysLeft: null },
+    '基准日晚于当前世界日时不应强行倒加剩余天数',
+  );
+  assert.deepEqual(normalizeQuestDeadline('节点 3/8 天', '复兴纪元488年-4月-12日', '复兴纪元488年-4月-10日'), { deadline: '节点 3/8 天', daysLeft: null });
+  assert.deepEqual(normalizeQuestDeadline('3~5天', '复兴纪元488年-4月-12日', '复兴纪元488年-4月-10日'), { deadline: '3~5天', daysLeft: null });
+  assert.deepEqual(normalizeQuestDeadline('3小时内', '复兴纪元488年-4月-12日', '复兴纪元488年-4月-10日'), { deadline: '3小时内', daysLeft: null });
+
+  // 2) readState 集成：任务自带更新日优先，无则回退看板更新日；/任务列表 原样抄录可复用基准日，独立改写相对天数及纯 /任务列表 任务不误借情报板更新日
+  const stat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-15日' },
+    任务列表: {
+      '原版独立急件': { 状态: '进行中', 时限: '5天内', 详情: '外部任务' },
+      '急送药材': { 状态: '进行中', 时限: '5天内', 进展: '已出发' },
+      '仓库盘点': { 状态: '进行中', 时限: '剩余3天', 进展: '刚刷新宽限' },
+    },
+    事件: {
+      任务情报板: {
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-10日',
+        列表: [
+          { id: 'q_rel1', 类别: '本地主线', 等级: 'C', 标题: '急送药材', 时限: '5天内', 更新日: '复兴纪元488年-4月-12日', 摘要: '五日内送达' },
+          { id: 'q_rel2', 类别: '支线任务', 等级: 'D', 标题: '仓库盘点', 时限: '4天', 摘要: '借看板更新日推算已逾期' },
+          { id: 'q_rel3', 类别: '支线任务', 等级: 'D', 标题: '夜巡清点', 时限: '4天', 摘要: '未接取借看板更新日推算已逾期' },
+        ],
+      },
+    },
+  };
+  const st = readState(stat);
+  const q1 = st.questBoard.items.find((x) => x.id === 'q_rel1');
+  const q2 = st.questBoard.items.find((x) => x.id === 'q_rel2');
+  const q3 = st.questBoard.items.find((x) => x.id === 'q_rel3');
+  const qFormal = st.questBoard.items.find((x) => x.title === '原版独立急件');
+  assert.equal(q1.deadlineDaysLeft, 2, 'q_rel1 /任务列表 原样抄录时限应按自身更新日 4/12 + 5 天 - 4/15 算出剩 2 天');
+  assert.equal(formatQuestDeadline(q1).badgeText, '剩 2 天');
+  assert.equal(formatQuestDeadline(q1).urgency, 'soon');
+  assert.equal(formatQuestDeadline(q1).slipText, '时限 · 剩 2 天', '相对天数推算成功时 slipText 应直出倒计时，不再出现「5天内（剩 2 天）」复读/矛盾');
+  assert.equal(q2.deadlineDaysLeft, null, 'q_rel2 在 /任务列表 独立改写为「剩余3天」后，绝不应误借旧情报板更新日错判逾期');
+  assert.equal(formatQuestDeadline(q2).slipText, '时限 · 剩余3天');
+  assert.equal(q3.deadlineDaysLeft, -1, 'q_rel3 无自身更新日时应回退看板更新日 4/10 + 4 天 - 4/15 算出已逾期 1 天');
+  assert.equal(formatQuestDeadline(q3).badgeText, '已逾期');
+  assert.equal(formatQuestDeadline(q3).slipText, '时限 · 已逾期 1 天');
+  assert.equal(qFormal.deadlineDaysLeft, null, '纯 /任务列表 任务不应借用任务情报板更新日推算相对天数');
+  assert.equal(
+    formatQuestDeadline({ deadline: '复兴纪元488年-4月-17日', deadlineDaysLeft: 2 }).slipText,
+    '时限 · 复兴纪元488年-4月-17日（剩 2 天）',
+    '绝对日期时限仍应保留原截止日期与括号倒计时',
+  );
+
+  // 3) PC 左侧目录行兜底预览改走 formatQuestDeadline
+  const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.doesNotMatch(panelSrc, /subParts\.push\(`时限 \$\{item\.deadline\}`\)/, '目录兜底预览不得再裸拼原始 item.deadline');
+  assert.match(panelSrc, /const idxDlInfo = formatQuestDeadline\(item\);\s*\r?\n\s*if \(idxDlInfo\) subParts\.push\(idxDlInfo\.slipText\);/);
+});
+
+test('羁绊页防堆叠：本地好感门槛持久化、三视图一致口径、豁免/穿透筛选、僵尸关闭清理与懒渲染 DOM 交互', () => {
+  // 1) 好感门槛偏好归一化与存储往返
+  assert.equal(normalizeBondMinAffection(undefined), BOND_MIN_AFFECTION_DEFAULT);
+  assert.equal(normalizeBondMinAffection(''), -100);
+  assert.equal(normalizeBondMinAffection('abc'), -100);
+  assert.equal(normalizeBondMinAffection(false), -100);
+  assert.equal(normalizeBondMinAffection('-150'), -100);
+  assert.equal(normalizeBondMinAffection('150'), 100);
+  assert.equal(normalizeBondMinAffection('49.6'), 50);
+  assert.equal(normalizeBondMinAffection(0), 0);
+
+  const memStore = new Map();
+  const readS = (k) => (memStore.has(k) ? memStore.get(k) : null);
+  const writeS = (k, v) => memStore.set(k, String(v));
+  assert.equal(readBondMinAffection(readS), -100);
+  assert.equal(writeBondMinAffection(writeS, 40), 40);
+  assert.equal(memStore.get(BOND_MIN_AFFECTION_KEY), '40');
+  assert.equal(readBondMinAffection(readS), 40);
+  assert.equal(readBondMinAffection(() => { throw new Error('denied'); }), -100);
+
+  // 2) 全景角色样本：覆盖在场低好感、离场豁免(active/pending/hook_managed)、边界值50、普通已破冰/终章与僵尸已关闭
+  const stat = {
+    关系列表: {
+      '在场新同伴': { 好感度: -20, 在场: true, 关系: '同行者', 职业: '游侠' },
+      '在场召唤物': { 好感度: 0, 在场: true, 关系: '魔宠', 职业: '构装狼' },
+      '在场高好感': { 好感度: 75, 在场: true, 关系: '挚友', 职业: '法师' },
+      '离场进行中': { 好感度: 15, 在场: false, 关系: '旧识', 职业: '骑士' },
+      '离场已预约': { 好感度: 20, 在场: false, 关系: '线索人', 职业: '密探' },
+      '离场事件链': { 好感度: 55, 在场: false, 关系: '盟友', 职业: '祭司' },
+      '离场刚好50': { 好感度: 50, 在场: false, 关系: '搭档', 职业: '猎人' },
+      '离场已破冰60': { 好感度: 60, 在场: false, 关系: '伙伴', 职业: '学者' },
+      '离场终章100': { 好感度: 100, 在场: false, 关系: '恋人', 职业: '剑士' },
+      '离场边界49': { 好感度: 49, 在场: false, 关系: '熟人', 职业: '商人' },
+      '老铁匠': { 好感度: 10, 在场: false, 关系: '店主', 职业: '铁匠' },
+      '已关闭在表': { 好感度: 30, 在场: false, 关系: '路人', 职业: '卫兵' },
+    },
+    事件: {
+      任务情报板: {
+        羁绊: {
+          解锁50: ['离场已破冰60', '离场终章100'],
+          结案100: ['离场终章100'],
+          已关闭: ['已关闭在表', '临时召唤狼'],
+          进行中: { 角色: '离场进行中', 档位: 50, 类型: '破冰', 标题: '夜雨赴约', 阶段: '中段' },
+          待开启: { 角色: '离场已预约', 档位: 50, 类型: '破冰' },
+        },
+      },
+    },
+  };
+  const eventHooks = {
+    priest_chain: { active: true, title: '圣堂往事', bond: { character: '离场事件链', tier: 50 } },
+  };
+  const bond = readBondState(stat, { eventHooks, bondLockEnabled: true });
+
+  // 验证 disabledCharacters 的 inRelations 标记与 removeDisabledBondCharacter 清理
+  const disInRel = bond.disabledCharacters.find((x) => x.name === '已关闭在表');
+  const disMissing = bond.disabledCharacters.find((x) => x.name === '临时召唤狼');
+  assert.equal(disInRel?.inRelations, true, '仍在关系列表的已关闭角色应标 inRelations=true');
+  assert.equal(disMissing?.inRelations, false, '不在关系列表的残留已关闭名应标 inRelations=false');
+
+  const rmRes = removeDisabledBondCharacter(stat, '临时召唤狼');
+  assert.ok(rmRes.stat, 'removeDisabledBondCharacter 应返回更新后的 stat');
+  assert.deepEqual(rmRes.stat['事件']['任务情报板']['羁绊']['已关闭'], ['已关闭在表'], '应仅移除指定僵尸名，保留其他已关闭角色');
+  assert.deepEqual(removeDisabledBondCharacter(rmRes.stat, '临时召唤狼'), { skip: true }, '重复移除不存在名应返回 skip');
+  assert.ok(removeDisabledBondCharacter(stat, '__proto__').error, 'removeDisabledBondCharacter 须拦截危险原型键');
+  assert.ok(removeDisabledBondCharacter(stat, '  ').error, 'removeDisabledBondCharacter 须拦截空角色名');
+  const onlyDisabledStat = { 事件: { 任务情报板: { 羁绊: { 已关闭: ['临时召唤狼'] } } } };
+  const rmAllRes = removeDisabledBondCharacter(onlyDisabledStat, '临时召唤狼');
+  assert.equal(Object.prototype.hasOwnProperty.call(rmAllRes.stat['事件']['任务情报板'], '羁绊'), false, '清空最后一项已关闭且无其他羁绊字段时应自动清理空羁绊键');
+
+  // 3) filterBondCharacters 在门槛 50 下的三视图口径与豁免验证
+  const fAll50 = filterBondCharacters(bond.characters, { viewMode: 'all', minAffection: 50 });
+  const fPres50 = filterBondCharacters(bond.characters, { viewMode: 'present', minAffection: 50 });
+  const fAway50 = filterBondCharacters(bond.characters, { viewMode: 'away', minAffection: 50 });
+
+  assert.equal(fAll50.counts.all, fAll50.counts.present + fAll50.counts.away, '三视图人数须恒满足 全部 = 在场 + 离场可见');
+  assert.equal(fAll50.counts.present, 3, '3 名在场角色（含好感 -20 与 0）须全部豁免门槛');
+  assert.deepEqual(
+    fAll50.hiddenList.map((c) => c.name),
+    fAway50.hiddenList.map((c) => c.name),
+    '全部与离场视图底部的隐藏抽屉名单必须完全一致',
+  );
+  assert.deepEqual(
+    new Set(fAll50.hiddenList.map((c) => c.name)),
+    new Set(['离场边界49', '老铁匠']),
+    '离场 >=50 与 active/pending/hook_managed 豁免，仅 49 与 10 进入隐藏抽屉',
+  );
+  assert.equal(fPres50.hiddenList.length, 0, '在场视图不生成隐藏抽屉');
+  assert.ok(fAll50.awayList.some((c) => c.name === '离场刚好50'), '门槛判定须包含边界值（好感度 >= X）');
+  assert.ok(fAll50.awayList.some((c) => c.name === '离场进行中'), '进行中离场角色须豁免门槛');
+  assert.ok(fAll50.awayList.some((c) => c.name === '离场已预约'), '已预约离场角色须豁免门槛');
+  assert.ok(fAll50.awayList.some((c) => c.name === '离场事件链'), 'hook_managed 离场角色须豁免门槛');
+
+  // 门槛拉高至 80：普通已破冰(60)遵循门槛进隐藏，终章(100)可见，hook_managed/active/pending 仍豁免
+  const fAll80 = filterBondCharacters(bond.characters, { viewMode: 'all', minAffection: 80 });
+  assert.equal(fAll80.belowThresholdNames.has('离场已破冰60'), true, '普通已破冰角色应遵循高门槛过滤');
+  assert.equal(fAll80.belowThresholdNames.has('离场终章100'), false, '好感 100 角色在 80 门槛下可见');
+  assert.equal(fAll80.belowThresholdNames.has('离场事件链'), false, '活跃 hook_managed 角色在高门槛下仍豁免');
+
+  // 搜索穿透：门槛 80 下搜「铁匠」命中老铁匠且标记 belowThreshold，在场视图不串出离场项
+  const fSearchAll = filterBondCharacters(bond.characters, { viewMode: 'all', minAffection: 80, query: '铁匠' });
+  assert.deepEqual(fSearchAll.visibleChars.map((c) => c.name), ['老铁匠'], '全部视图搜索须直接穿透隐藏抽屉');
+  assert.equal(fSearchAll.belowThresholdNames.has('老铁匠'), true);
+  assert.equal(fSearchAll.hiddenList.length, 0, '搜索态不重复展示隐藏抽屉');
+  const fSearchPresent = filterBondCharacters(bond.characters, { viewMode: 'present', minAffection: 80, query: '铁匠' });
+  assert.equal(fSearchPresent.visibleChars.length, 0, '在场视图搜索不得串出离场角色');
+
+  // 4) 真实 DOM 交互校验（懒渲染、两行工具栏、重置与搜索图标显隐、分段折叠、空态区分与僵尸清理）
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const clsSet = new Set();
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      textContent: '',
+      value: '',
+      disabled: false,
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => clsSet.add(x)),
+        remove: (...xs) => xs.forEach((x) => clsSet.delete(x)),
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute: (k, v) => {
+        attrs.set(k, String(v));
+        if (k === 'class') { clsSet.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); }
+      },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      addEventListener: (t, fn) => { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
+      appendChild: (it) => {
+        if (it !== null && it !== undefined && it !== false) {
+          node.children.push(typeof it === 'object' ? it : { textContent: String(it), children: [] });
+        }
+        return it;
+      },
+      append: (...items) => { for (const it of items) node.appendChild(it); },
+      dispatch: (type, ev = {}) => {
+        const evt = {
+          target: node,
+          currentTarget: node,
+          defaultPrevented: false,
+          propagationStopped: false,
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this.propagationStopped = true; },
+          ...ev,
+        };
+        for (const fn of (listeners.get(type) || [])) fn(evt);
+        return evt;
+      },
+      blur: () => node.dispatch('blur'),
+      click: () => node.dispatch('click'),
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+    });
+    return node;
+  };
+  const findAll = (rootNode, pred, out = []) => {
+    if (!rootNode || typeof rootNode !== 'object') return out;
+    if (pred(rootNode)) out.push(rootNode);
+    for (const c of rootNode.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const collectText = (n) => (!n ? '' : `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`);
+  globalThis.document = { createElement: makeNode, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
+  try {
+    // 11 位活跃角色（> 10 人），应显示 🔍；门槛 50 且隐藏抽屉默认折叠（懒渲染验证）
+    let nextMinAff = null;
+    let removedDisabled = '';
+    const treeFolded = renderBondView({ bond }, {
+      compact: true,
+      viewMode: 'all',
+      minAffection: 50,
+      awaySectionOpen: true,
+      hiddenOpen: false,
+      disabledOpen: true,
+      onChangeMinAffection: (v) => { nextMinAff = v; },
+      onRemoveDisabledChar: (name) => { removedDisabled = name; },
+    });
+    const segBtns = findAll(treeFolded, (n) => n.classList?.contains('qh-bond-seg-btn'));
+    assert.deepEqual(segBtns.map((b) => collectText(b)), ['全部 (9)', '在场 (3)', '离场 (6)'], '三等分胶囊人数须与筛选口径完全对齐');
+    assert.equal(findAll(treeFolded, (n) => n.classList?.contains('qh-bond-search-toggle')).length, 1, '11 位角色（>10）时应显示搜索图标按钮');
+    const resetBtn = findAll(treeFolded, (n) => n.classList?.contains('qh-bond-reset-btn'))[0];
+    assert.ok(resetBtn, '门槛非 -100 时应显示重置按钮');
+    resetBtn.click();
+    assert.equal(nextMinAff, -100, '点击重置应将门槛归回 -100');
+
+    // 懒渲染断言：折叠态不创建隐藏抽屉内部名片 DOM
+    const hiddenToggle = findAll(treeFolded, (n) => n.classList?.contains('qh-bond-hidden-toggle'))[0];
+    assert.match(collectText(hiddenToggle), /已隐藏 · 低于门槛（2）/);
+    assert.equal(findAll(treeFolded, (n) => n.classList?.contains('qh-bond-hidden-list')).length, 0, '折叠态绝不应生成隐藏列表 DOM');
+    assert.equal(findAll(treeFolded, (n) => n.getAttribute?.('data-bond-char') === '老铁匠').length, 0, '折叠态不应生成隐藏角色名片 DOM');
+
+    // 展开隐藏抽屉后才懒渲染内部名片且带「低于门槛」轻标签
+    const treeExpanded = renderBondView({ bond }, {
+      compact: true,
+      viewMode: 'all',
+      minAffection: 50,
+      hiddenOpen: true,
+    });
+    assert.equal(findAll(treeExpanded, (n) => n.classList?.contains('qh-bond-hidden-list')).length, 1);
+    const hiddenCharRow = findAll(treeExpanded, (n) => n.getAttribute?.('data-bond-char') === '老铁匠')[0];
+    assert.ok(hiddenCharRow, '展开隐藏抽屉后应渲染被隐藏角色名片');
+    assert.match(collectText(hiddenCharRow), /低于门槛/);
+
+    // 已关闭折叠区：在表角色显示「恢复」，不在表僵尸名显示「已不在关系列表」与「移除」
+    const rmBtn = findAll(treeFolded, (n) => n.getAttribute?.('data-bond-remove-disabled') === '临时召唤狼')[0];
+    const restoreBtn = findAll(treeFolded, (n) => n.getAttribute?.('data-bond-restore') === '已关闭在表')[0];
+    assert.ok(restoreBtn, '仍在关系列表的已关闭角色应提供恢复按钮');
+    assert.ok(rmBtn, '已不在关系列表的僵尸残留名应提供移除按钮');
+    assert.match(collectText(treeFolded), /已不在关系列表/);
+    rmBtn.click();
+    assert.equal(removedDisabled, '临时召唤狼', '点击移除应触发 onRemoveDisabledChar');
+
+    // 默认 -100 且 <=10 人：不显示重置、不显示搜索图标、不渲染隐藏抽屉、减号禁用
+    const smallBond = readBondState({
+      关系列表: {
+        '路人甲': { 好感度: 5, 在场: false, 关系: '熟人' },
+        '路人乙': { 好感度: 10, 在场: false, 关系: '熟人' },
+      },
+    });
+    const treeDefault = renderBondView({ bond: smallBond }, { viewMode: 'all', minAffection: -100 });
+    assert.equal(findAll(treeDefault, (n) => n.classList?.contains('qh-bond-reset-btn')).length, 0, '默认 -100 时不应显示重置按钮');
+    assert.equal(findAll(treeDefault, (n) => n.classList?.contains('qh-bond-search-toggle')).length, 0, '角色数 <= 10 时默认不显示搜索按钮');
+    assert.equal(findAll(treeDefault, (n) => n.classList?.contains('qh-bond-hidden-toggle')).length, 0, '隐藏数为 0 时不渲染隐藏抽屉');
+    assert.equal(findAll(treeDefault, (n) => n.getAttribute?.('data-bond-aff-step') === '-10')[0].disabled, true, '-100 时减号按钮应禁用');
+
+    // 被门槛滤空的空态区分（明确提示被门槛过滤并提供重置/展开入口）
+    const treeFilteredEmpty = renderBondView({ bond: smallBond }, { viewMode: 'all', minAffection: 50, hiddenOpen: false });
+    const emptyBox = findAll(treeFilteredEmpty, (n) => n.classList?.contains('qh-bond-list-empty'))[0];
+    assert.ok(emptyBox);
+    assert.match(collectText(emptyBox), /均低于「好感 ≥ 50」门槛/);
+    assert.match(collectText(emptyBox), /重置门槛/);
+    assert.match(collectText(emptyBox), /展开已隐藏 \(2\)/);
+
+    // 搜索穿透 DOM：命中低好感离场角色时带「低于门槛」轻标签且不重复渲染隐藏抽屉
+    let searchCleared = false;
+    let composingEvents = [];
+    let searchInputEvents = [];
+    const treeSearch = renderBondView({ bond }, {
+      viewMode: 'away',
+      minAffection: 80,
+      searchOpen: true,
+      searchQuery: '老铁匠',
+      onClearSearch: () => { searchCleared = true; },
+      onSearchComposing: (c, v) => composingEvents.push([c, v]),
+      onSearchInput: (v) => searchInputEvents.push(v),
+    });
+    const hitRow = findAll(treeSearch, (n) => n.getAttribute?.('data-bond-char') === '老铁匠')[0];
+    assert.ok(hitRow, '搜索态须在结果区直接渲染穿透命中的低好感角色');
+    assert.match(collectText(hitRow), /低于门槛/);
+    assert.equal(findAll(treeSearch, (n) => n.classList?.contains('qh-bond-hidden-toggle')).length, 0, '搜索态不应重复渲染底部隐藏抽屉');
+
+    // 搜索框 type="text" 防双清空钮、IME 组合态保护与 Escape 防冒泡关面板
+    const searchInput = findAll(treeSearch, (n) => n.classList?.contains('qh-bond-search-input'))[0];
+    assert.equal(searchInput.getAttribute('type'), 'text', '搜索框应为 type=text 避免 WebKit 双清空按钮');
+    const escComposingEv = searchInput.dispatch('keydown', { key: 'Escape', isComposing: true });
+    assert.equal(escComposingEv.propagationStopped, true, 'IME 组合态按 Escape 须阻止冒泡关面板');
+    assert.equal(searchCleared, false, 'IME 组合态按 Escape 不应清空搜索');
+    const escEv = searchInput.dispatch('keydown', { key: 'Escape', isComposing: false });
+    assert.equal(escEv.defaultPrevented, true);
+    assert.equal(escEv.propagationStopped, true, '搜索框按 Escape 须阻止冒泡避免关闭整个面板');
+    assert.equal(searchCleared, true, '非组合态按 Escape 应触发清空搜索');
+    searchInput.dispatch('input', { isComposing: true });
+    assert.equal(searchInputEvents.length, 0, 'isComposing 期间的 input 不应触发实时搜索重绘');
+    searchInput.value = '铁匠铺';
+    searchInput.dispatch('compositionend');
+    assert.deepEqual(composingEvents, [[false, '铁匠铺']], 'compositionend 应合并为单次 onSearchComposing(false, value) 回调');
+
+    // 好感框 inputmode="text"（支持 iOS 负号）、Enter 触发 blur、步进按钮 mousedown 阻止抢焦点
+    let affBlurArgs = null;
+    const treeInputEvents = renderBondView({ bond }, {
+      viewMode: 'all',
+      minAffection: 50,
+      onCommitMinAffDraft: (v, elNode) => { affBlurArgs = [v, elNode]; },
+    });
+    const affInput = findAll(treeInputEvents, (n) => n.classList?.contains('qh-bond-aff-input'))[0];
+    assert.equal(affInput.getAttribute('inputmode'), 'text', '好感数字框应为 inputmode=text 兼容 iOS 负号输入');
+    affInput.value = '-20';
+    const enterEv = affInput.dispatch('keydown', { key: 'Enter' });
+    assert.equal(enterEv.defaultPrevented, true);
+    assert.equal(enterEv.propagationStopped, true);
+    assert.deepEqual(affBlurArgs, ['-20', affInput], 'Enter 应经 blur 将输入值与节点一同提交给 onCommitMinAffDraft');
+    const minusBtn = findAll(treeInputEvents, (n) => n.getAttribute?.('data-bond-aff-step') === '-10')[0];
+    assert.equal(minusBtn.dispatch('mousedown').defaultPrevented, true, '步进按钮 mousedown 须 preventDefault 防止抢焦点触发 blur 吞 click');
+
+    // 暂不在场分段折叠态懒渲染、PC 端切视图右页同步回退、在场/离场空态与手机端隐藏角色详情返回
+    const treeAwayFolded = renderBondView({ bond }, { viewMode: 'all', minAffection: 50, awaySectionOpen: false });
+    assert.equal(findAll(treeAwayFolded, (n) => n.getAttribute?.('data-bond-char') === '在场新同伴').length, 1);
+    assert.equal(findAll(treeAwayFolded, (n) => n.getAttribute?.('data-bond-char') === '离场刚好50').length, 0, '暂不在场折叠态不应渲染离场名片 DOM');
+
+    const treePresentSwitch = renderBondView({ bond }, { viewMode: 'present', selectedChar: '离场刚好50', minAffection: 50 });
+    const rightDetailTitle = findAll(treePresentSwitch, (n) => n.classList?.contains('qh-bond-detail-name'))[0];
+    assert.notEqual(collectText(rightDetailTitle), '离场刚好50', 'PC 端切到在场视图后右页不应滞留已不在当前视图的离场角色');
+
+    const onlyPresentBond = readBondState({ 关系列表: { '在场同伴': { 好感度: 30, 在场: true } } });
+    const treeAwayEmpty = renderBondView({ bond: onlyPresentBond }, { viewMode: 'away', minAffection: -100 });
+    assert.match(collectText(treeAwayEmpty), /当前没有暂不在场的角色/);
+    const treePresentEmpty = renderBondView({ bond: smallBond }, { viewMode: 'present', minAffection: -100 });
+    assert.match(collectText(treePresentEmpty), /当前没有在场角色/);
+
+    let backedToList = false;
+    const treeMobileHiddenDetail = renderBondView({ bond }, {
+      compact: true,
+      mobileDetailOpen: true,
+      selectedChar: '老铁匠',
+      minAffection: 50,
+      hiddenOpen: false,
+      onBackMobileList: () => { backedToList = true; },
+    });
+    assert.equal(collectText(findAll(treeMobileHiddenDetail, (n) => n.classList?.contains('qh-bond-detail-name'))[0]), '老铁匠', '手机端打开隐藏角色详情时应正常展示该角色档案');
+    const backBtn = findAll(treeMobileHiddenDetail, (n) => n.tagName === 'BUTTON' && collectText(n).includes('返回角色列表'))[0];
+    assert.ok(backBtn);
+    backBtn.click();
+    assert.equal(backedToList, true);
+
+    // panel.js 侧交互闭环契约：blur 值未变不重建 DOM、中间态不重建 DOM、switchTab 清理组合态与草稿
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+    assert.match(panelSrc, /if \(nextVal === ui\.bondMinAffection\) return;/, 'onCommitMinAffDraft 值未变化时绝不在 blur 阶段同步重建 DOM 吞 click');
+    assert.match(panelSrc, /if \(nextVal !== ui\.bondMinAffection\)\s*\{\s*\r?\n\s*ui\.bondMinAffection = nextVal;\s*\r?\n\s*render\(\);/, 'onInputMinAffDraft 仅在有效整数实际变化时触发 render');
+    assert.match(panelSrc, /function switchTab[\s\S]*?ui\.bondMinAffDraft = null;[\s\S]*?bondSearchComposing = false;/, 'switchTab 须清理好感草稿与搜索 IME 组合态');
   } finally {
     globalThis.document = prevDoc;
   }
