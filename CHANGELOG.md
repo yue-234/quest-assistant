@@ -8,9 +8,12 @@
 
 ### 阶段更新（`dev` 留档 · 暂基于 `v3.6.0`）
 
-> **说明**：本阶段在 `dev` 分支累计了羁绊页防堆叠筛选与任务相对天数时限收口、跨区刷新死锁与版本假匹配综合加固，以及历史规划按版本归档与更新日志滚动归档规范（暂未升版本号或正式发版，待实测收敛后统一打包）。
+> **说明**：本阶段在 `dev` 分支累计了羁绊页防堆叠筛选与任务相对天数时限收口、跨区刷新死锁与版本假匹配综合加固、分段目标状态误判结案修复、通用外部任务兼容分层与「冒险者扩展」惰性联动，以及历史规划按版本归档与更新日志滚动归档规范（暂未升版本号或正式发版，待实测收敛后统一打包）。
 
 #### 优化
+- **【通用外部 `/任务列表` 兼容分层与「冒险者扩展」惰性联动】**（`e9c8da3`、`01691e2`）【需更新世界书】：
+  - 拆分 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 中的板上任务与纯外部 `/任务列表` 任务标志位：纯外部态改为轻量「外部任务推进」（关闭情报板 `波折节拍`、`分批兑现`、`折损与失效` 与 `收益边界`，同时保留 `区域与世界词条` 与 `任务日记` 触发资格），混合态追加「外部任务豁免」，兼容原版突发委托及各类扩展 DLC。
+  - 新增「冒险者扩展 / 狩猎行会」只读惰性嗅探（未装 DLC 或常规逛街严格 0 字节增量，绝不写对方变量）：双档案共存时按兽族联盟区域优先匹配 `狩猎行会 + [HuntBoard]（D~S 级对应 1~5 阶）`、其余区域优先 `冒险者公会 + [GuildBoard]`；按精准门控提供「借板上市（仅公开待接条目、不强凑 3 项超标奖励）」「三档公会交割结算（纯支线/无微词条主线自动省略微词条门槛与核心栏说明，单双条目同步不提前写入 `已兑现`）」与「建板只读档案参考」，并已完成独立语体与 Token 审校定稿。
 - **【羁绊页防堆叠筛选、搜索穿透与僵尸记录清理】**（`da33937`）【需更新脚本】：
   - 升级 [src/bond.js](src/bond.js)、[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/panel.css](src/panel.css) 与 [src/actions.js](src/actions.js)：新增「全部 / 在场 / 离场」三视图胶囊切换与可调好感度门槛（`-100 ~ 100`，默认 `-100` 全显，本地保存于 `localStorage` 不污染存档）；在场角色、进行中/已预约羁绊及外部事件链接管项始终豁免门槛过滤，离场低于门槛项收纳至懒渲染折叠抽屉。
   - 新增两行紧凑工具栏（适配移动端窄屏），活跃角色超过 10 人时提供搜索框并支持直接穿透隐藏抽屉匹配（附带「低于门槛」轻标签与 IME 输入防打断）；在底部「已关闭的角色线」中自动标出已不在 `/关系列表` 的残留角色并提供一键移除（`removeDisabledBondCharacter`）。
@@ -18,15 +21,19 @@
   - 在 [src/state.js](src/state.js) 的 `normalizeQuestDeadline` 中支持兜底换算老存档或模型偶发写入的相对天数（如 `10天`、`3日内`、`5天后`），结合任务 `更新日`（非纯 `/任务列表` 项无则回退情报板 `更新日`）随世界日推进自动递减，同时排除区间、节点进度、小时级与异常基准日；[src/panel.js](src/panel.js) 左侧目录兜底预览统一改走 `formatQuestDeadline(item).slipText`，消除裸拼时限文本残留。
 
 #### 修复
+- **【分段目标状态误判结案、终局回退守门及原版/DLC 任务等级与行会兼容】**（`63b785d`、`e9c8da3`、`01691e2`）【需更新世界书】【需更新脚本】：
+  - **双端精准结案状态判定**（[src/state.js](src/state.js)、[worldbook/35-calendar-lore.js](worldbook/35-calendar-lore.js)、[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)）：将单一 `CLOSED_TASK_RE` / `_closedTaskRe` 升级为双端同源 `isClosedTaskStatus` / `_isClosedTaskStatus`，排除进行中备注、分段/子目标/分支完成（「第一阶段顺利完成」「子任务已完成」等）、未满进度分数与百分比（避开 `4/12` 等日期误伤）、待回公会/行会交割（「待返回冒险者公会提交」「目标已完成，待回公会」等）及否定表述，同时放行全部/最终阶段收官与带未满进度的明确全局失败/放弃（「任务失败（进度 1/3）」等），修复大型分段任务完成首个小目标即被手记提前归档并弹出待阅结案回执的问题。
+  - **终局回退守门与异常终态兜底**（[src/actions.js](src/actions.js)）：新增 `resolveClosedStatusText` 统一守住 `buildReceiptRecord`、`isEntryFailedOrCanceled` 与 `isEntryAftershockBlocked` 三处对 `prevFormal?.status` 的回退读取，防止上轮分段进行态污染本轮结案终局或假象余震留种；补齐 `已作废`/`已终止` 归入 `已放弃`（不误触发自动兑现）及复合终态「第一阶段失败，任务已完成」归入 `已完成`。
+  - **原版/DLC 等级全链路与兽盟「行会」场所兼容**（[src/state.js](src/state.js)、[src/actions.js](src/actions.js)、[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/rewardDisplay.js](src/rewardDisplay.js)、[worldbook/10-utils-region.js](worldbook/10-utils-region.js)、[worldbook/35-calendar-lore.js](worldbook/35-calendar-lore.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）：`formalEntriesOf` 新增读取 `等级` 字段，提取时按 `等级 → 标题 → 详情` 兼容 `EX级` 与狩猎行会 `1~6阶`（并防「第一阶段」误识别成 `1阶`），同步补齐 `stripTaskTitle` 前后缀剥离、`qa_event_hooks` 等级归一化、盲盒支线/剧情品级映射及前后端等级展示（防拼出 `5阶级`/`B级级`）；双端 `SUB_PLACE_SUFFIX` / `_subPlaceRe` 与 `_populatedLocRe` 同步补齐 `行会`，避免进入兽盟「狩猎行会」误判换区或隔绝环境。
 - **【跨区刷新死锁与版本假匹配综合加固】**（`b5d43c6`）【需更新世界书】【需更新脚本】：
   - **脚本版本自检与多实例冲突检测**（[src/scriptRef.js](src/scriptRef.js)、[src/runtime.js](src/runtime.js)、[src/panel.js](src/panel.js)）：运行时版本与兼容性判定（`runtimeVerified`）强制以脚本内置 `SCRIPT_VERSION` 为准，不再轻信共享全局状态上的 `loadedRef`；新增双加载器共存（`dual_loader`）、旧版存活实例接管（`duplicate_instance`）及远端标称 ref 与实际代码版本不符（`ref_version_mismatch`，含预发布标签校验）三类冲突识别，命中断定为 `脚本冲突 · 请去重` 并弹出设置红点与精确排查提示；补齐正常卸载清空 `win.__QuestHelperOfflineBundle` 与同窗口离线版临时热切换保留离线标记的边界处理。
   - **双端 `runtime_geo_compact_data` 读取对齐**（[worldbook/10-utils-region.js](worldbook/10-utils-region.js)、[src/host.js](src/host.js)、[src/panel.js](src/panel.js)）：世界书新增 `getvar(..., { scope: 'local' })` → `getLocalVar` → `chatMetadata.variables` 三层兜底，双端统一支持 JSON 字符串解析与 `places.length > 0` 有效性校验，并修复前端遍历宿主窗口读取地理数据时异常中断后续窗口回退的问题。
   - **自然地理区与断链节点树下钻同步**（[src/state.js](src/state.js)、[worldbook/10-utils-region.js](worldbook/10-utils-region.js)）：双端字面同步新增 `WILD_REGION_SUFFIX` / `_wildRegionRe`（与 `SETTLEMENT_NAME_SUFFIX` 解耦以保护省域判定）；当树下钻停留在省/国等大区层时，支持精确匹配地理库孤儿/断链节点（严格排除祖先节点）或安全落位未收录聚落与自然地理区（聚落优先覆盖自然地理区），消除前后端区域解析口径分裂导致的跨区旧情报横幅永不刷新死锁。
 
 #### 其他
-- **【历史规划按版本归档、日志滚动规范与全量回归验证】**（`a9f8d29`、`ad8fc2b`、`da33937`、`b5d43c6`）：
+- **【历史规划按版本归档、日志滚动规范与全量回归验证】**（`a9f8d29`、`ad8fc2b`、`da33937`、`b5d43c6`、`63b785d` ~ `01691e2`）：
   - 按版本拆分归档历史规划至 [docs/archive/](docs/archive/)（新增索引 [docs/archive/README.md](docs/archive/README.md) 与备忘 [docs/archive/v3.6.1-bond-filter-and-deadline.md](docs/archive/v3.6.1-bond-filter-and-deadline.md)），同步精简更新 [docs/roadmap.md](docs/roadmap.md)；在 [docs/changelog-template.md](docs/changelog-template.md) 与 [docs/release-guide.md](docs/release-guide.md) 约定自 `v4.0.0` 起按主版本滚动归档更新日志。
-  - 在 [test.mjs](test.mjs) 补齐羁绊筛选/门槛/搜索穿透/僵尸清理、相对天数时限换算、重复脚本冲突与版本假匹配检测（含真实面板 DOM 与离线热切场景）、双端 `geoData` 回退及自然地理区/断链树下钻全链路回归用例（全量 `98/98` 通过），同步更新 `dev` 分支构建与世界书整编产物（未升版本号）。
+  - 在 [test.mjs](test.mjs) 补齐羁绊筛选/门槛/搜索穿透/僵尸清理、相对天数时限换算、重复脚本冲突与版本假匹配检测、双端 `geoData` 回退及自然地理区/断链树下钻、分段状态双端同源判定、终局回退守门、原版/DLC 等级兼容，以及外部任务分层与冒险者拓展惰性联动（含 0 增量门控、公开支线三档交割、星标项/旅馆前台防误触及兽盟双档案区分）全链路回归用例（经独立总一审收敛，全量 `100/100` 通过），同步更新 `dev` 分支构建与世界书整编产物（未升版本号）。
 
 ---
 
