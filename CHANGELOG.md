@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-12-07
+
+### 阶段更新（`dev` 留档 · 暂基于 `v3.6.0`）
+
+> **说明**：本阶段在 `dev` 分支累计了羁绊页防堆叠筛选与任务相对天数时限收口、跨区刷新死锁与版本假匹配综合加固，以及历史规划按版本归档与更新日志滚动归档规范（暂未升版本号或正式发版，待实测收敛后统一打包）。
+
+#### 优化
+- **【羁绊页防堆叠筛选、搜索穿透与僵尸记录清理】**（`da33937`）【需更新脚本】：
+  - 升级 [src/bond.js](src/bond.js)、[src/panel.js](src/panel.js)、[src/panelViews.js](src/panelViews.js)、[src/panel.css](src/panel.css) 与 [src/actions.js](src/actions.js)：新增「全部 / 在场 / 离场」三视图胶囊切换与可调好感度门槛（`-100 ~ 100`，默认 `-100` 全显，本地保存于 `localStorage` 不污染存档）；在场角色、进行中/已预约羁绊及外部事件链接管项始终豁免门槛过滤，离场低于门槛项收纳至懒渲染折叠抽屉。
+  - 新增两行紧凑工具栏（适配移动端窄屏），活跃角色超过 10 人时提供搜索框并支持直接穿透隐藏抽屉匹配（附带「低于门槛」轻标签与 IME 输入防打断）；在底部「已关闭的角色线」中自动标出已不在 `/关系列表` 的残留角色并提供一键移除（`removeDisabledBondCharacter`）。
+- **【任务相对天数时限兜底换算与左栏预览统一】**（`da33937`）【需更新脚本】：
+  - 在 [src/state.js](src/state.js) 的 `normalizeQuestDeadline` 中支持兜底换算老存档或模型偶发写入的相对天数（如 `10天`、`3日内`、`5天后`），结合任务 `更新日`（非纯 `/任务列表` 项无则回退情报板 `更新日`）随世界日推进自动递减，同时排除区间、节点进度、小时级与异常基准日；[src/panel.js](src/panel.js) 左侧目录兜底预览统一改走 `formatQuestDeadline(item).slipText`，消除裸拼时限文本残留。
+
+#### 修复
+- **【跨区刷新死锁与版本假匹配综合加固】**（`b5d43c6`）【需更新世界书】【需更新脚本】：
+  - **脚本版本自检与多实例冲突检测**（[src/scriptRef.js](src/scriptRef.js)、[src/runtime.js](src/runtime.js)、[src/panel.js](src/panel.js)）：运行时版本与兼容性判定（`runtimeVerified`）强制以脚本内置 `SCRIPT_VERSION` 为准，不再轻信共享全局状态上的 `loadedRef`；新增双加载器共存（`dual_loader`）、旧版存活实例接管（`duplicate_instance`）及远端标称 ref 与实际代码版本不符（`ref_version_mismatch`，含预发布标签校验）三类冲突识别，命中断定为 `脚本冲突 · 请去重` 并弹出设置红点与精确排查提示；补齐正常卸载清空 `win.__QuestHelperOfflineBundle` 与同窗口离线版临时热切换保留离线标记的边界处理。
+  - **双端 `runtime_geo_compact_data` 读取对齐**（[worldbook/10-utils-region.js](worldbook/10-utils-region.js)、[src/host.js](src/host.js)、[src/panel.js](src/panel.js)）：世界书新增 `getvar(..., { scope: 'local' })` → `getLocalVar` → `chatMetadata.variables` 三层兜底，双端统一支持 JSON 字符串解析与 `places.length > 0` 有效性校验，并修复前端遍历宿主窗口读取地理数据时异常中断后续窗口回退的问题。
+  - **自然地理区与断链节点树下钻同步**（[src/state.js](src/state.js)、[worldbook/10-utils-region.js](worldbook/10-utils-region.js)）：双端字面同步新增 `WILD_REGION_SUFFIX` / `_wildRegionRe`（与 `SETTLEMENT_NAME_SUFFIX` 解耦以保护省域判定）；当树下钻停留在省/国等大区层时，支持精确匹配地理库孤儿/断链节点（严格排除祖先节点）或安全落位未收录聚落与自然地理区（聚落优先覆盖自然地理区），消除前后端区域解析口径分裂导致的跨区旧情报横幅永不刷新死锁。
+
+#### 其他
+- **【历史规划按版本归档、日志滚动规范与全量回归验证】**（`a9f8d29`、`ad8fc2b`、`da33937`、`b5d43c6`）：
+  - 按版本拆分归档历史规划至 [docs/archive/](docs/archive/)（新增索引 [docs/archive/README.md](docs/archive/README.md) 与备忘 [docs/archive/v3.6.1-bond-filter-and-deadline.md](docs/archive/v3.6.1-bond-filter-and-deadline.md)），同步精简更新 [docs/roadmap.md](docs/roadmap.md)；在 [docs/changelog-template.md](docs/changelog-template.md) 与 [docs/release-guide.md](docs/release-guide.md) 约定自 `v4.0.0` 起按主版本滚动归档更新日志。
+  - 在 [test.mjs](test.mjs) 补齐羁绊筛选/门槛/搜索穿透/僵尸清理、相对天数时限换算、重复脚本冲突与版本假匹配检测（含真实面板 DOM 与离线热切场景）、双端 `geoData` 回退及自然地理区/断链树下钻全链路回归用例（全量 `98/98` 通过），同步更新 `dev` 分支构建与世界书整编产物（未升版本号）。
+
+---
+
 ## 2026-12-06
 
 ### `v3.6.0`（`f1eb832` ~ 本次发版）
