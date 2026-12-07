@@ -36,6 +36,14 @@ _%>
 <% if (_qbHasEventChainActive) { _%>
     事件链豁免: 标为事件链的条目以原事件链设定与推进为准，不套用任务情报板的骨架反转、微词条门槛、奖励降档与折损规则
 <% } _%>
+<% if (_qbOnlyFormalActive) { _%>
+    外部任务推进: <%- _formalOnlyPlotRule %>
+<% } else if (_qbHasMixedFormalActive) { _%>
+    外部任务豁免: <%- _formalMixedExemptRule %>
+<% } _%>
+<% if (_advDlcPlotRule) { _%>
+    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
+<% } _%>
 <% if (_qbNeedGen && !_qbHasStoryOrLocalActive) { _%>
 <% if (_qbHasNonChainActive) { _%>
     节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托

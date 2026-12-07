@@ -676,16 +676,21 @@ const _qbHasFormalOnlyActive = _formalTasks.some(
 const _qbHasEventChainActive = _qbItems.some(
   (it) => it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
 );
-const _qbHasNonChainActive = _qbItems.some(
+const _qbHasBoardNonChainActive = _qbItems.some(
   (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
-) || _qbHasFormalOnlyActive;
-const _qbHasAnyActive = _qbHasTracked || _qbShownItems.length > 0 || _qbHasFormalOnlyActive;
-const _qbHasStoryOrLocalActive = _qbItems.some(
+);
+const _qbHasBoardStoryOrLocalActive = _qbItems.some(
   (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
-) || _qbHasFormalOnlyActive;
-const _qbHasStoryActive = _qbItems.some(
+);
+const _qbHasBoardStoryActive = _qbItems.some(
   (it) => !it.isEventChain && it.category === '剧情任务' && (it.accepted || it.intent || ((!_qbNeedResetList || _keepStoryOnReset) && it.mentioned))
-) || _qbHasFormalOnlyActive;
+);
+const _qbHasNonChainActive = _qbHasBoardNonChainActive;
+const _qbHasAnyActive = _qbHasTracked || _qbShownItems.length > 0 || _qbHasFormalOnlyActive;
+const _qbHasStoryOrLocalActive = _qbHasBoardStoryOrLocalActive;
+const _qbHasStoryActive = _qbHasBoardStoryActive;
+const _qbOnlyFormalActive = _qbHasFormalOnlyActive && !_qbHasBoardNonChainActive;
+const _qbHasMixedFormalActive = _qbHasFormalOnlyActive && _qbHasBoardNonChainActive;
 const _qbHasLocalActive = _qbItems.some(
   (it) => !it.isEventChain && it.category === '本地主线' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
 );

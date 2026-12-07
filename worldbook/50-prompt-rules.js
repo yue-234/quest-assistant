@@ -362,6 +362,7 @@ const _hasAftermathActiveHook = _activeEventHooks.some((h) => h.aftermath !== 'o
 ));
 const _qbFullAftermathRule = _qbNeedGen
   || _qbHasStoryOrLocalActive
+  || _qbHasFormalOnlyActive
   || _mainEventActive
   || _hasAftermathActiveHook
   || _qbNeedAdv
@@ -372,6 +373,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
 const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
+  || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
   || (_mainEventActive && !_mainEventDiaryOff)
   || _hookForceDiary.length > 0;
@@ -661,3 +663,77 @@ const _renderUpdatePendingCatalog = (indent) => {
   });
   return `${indent}在板待接（仅作原标题对照，未达「接取」条件不写入 \`/任务列表\`）: ${items.join('、')}\n`;
 };
+const _formalOnlyPlotRule = '当前进行中的任务不在任务情报板内：如果上下文自带专属规则、推进阶段、奖励标准或结算流程，按原规则执行，不套用任务情报板的 `预期收益` 分批兑现、微词条门槛与折损规则；没有专属规则时，单轮只推进 1 个场面或行动节点，出现新障碍、阻拦或抉择就停下，不代写 <user> 决策与后续结果，按任务对应层级匹配敌对强度，不凭空编造幕后阴谋';
+const _formalMixedExemptRule = '不在任务情报板内的 `/任务列表` 任务以原目标、奖励标准与结算流程为准，不套用任务情报板的 `预期收益` 分批兑现、微词条门槛、折损与骨架反转规则';
+const _advExtRaw = _evRoot['冒险者扩展'];
+const _huntExtRaw = _evRoot['狩猎行会'];
+const _hasAdvExt = !!(_advExtRaw && typeof _advExtRaw === 'object' && !Array.isArray(_advExtRaw) && Object.keys(_advExtRaw).length > 0);
+const _hasHuntExt = !!(_huntExtRaw && typeof _huntExtRaw === 'object' && !Array.isArray(_huntExtRaw) && Object.keys(_huntExtRaw).length > 0);
+const _inBeastAllianceLoc = /兽族|卡拉什|风语草原|恒风草原|天镜湖|冬帷林海|鹿鸣峡湾|月隐谷原|暴风沙漠|风泣雪原|巡天王庭|风信子|石蒜|龙渊京|巨熊城/.test(`${_txt(_world['地点'])} ${_region.name}`);
+const _advDlcProfile = (() => {
+  if (!_hasAdvExt && !_hasHuntExt) return null;
+  const useHunt = _hasHuntExt && (_inBeastAllianceLoc || !_hasAdvExt);
+  if (useHunt) {
+    const h = _obj(_huntExtRaw);
+    const rank = _txt(h['猎手阶位']).trim() || '未登记';
+    const team = _obj(h['团队系统']);
+    const teamMode = _txt(team['模式']).trim();
+    const teamName = _txt(team['团队名']).trim();
+    const hasTeam = teamMode === '队长' || teamMode === '成员';
+    return {
+      kind: 'hunt',
+      orgName: '狩猎行会',
+      boardTag: '[HuntBoard]',
+      rankLabel: '猎手阶位',
+      rank,
+      hasTeam,
+      teamDesc: hasTeam ? `${teamMode}${teamName ? `（${teamName}）` : ''}` : '个人',
+    };
+  }
+  const a = _obj(_advExtRaw);
+  const rank = _txt(a['冒险者等级']).trim() || '未登记';
+  const team = _obj(a['团队系统']);
+  const teamMode = _txt(team['模式']).trim();
+  const teamName = _txt(team['团队名']).trim();
+  const hasTeam = teamMode === '队长' || teamMode === '成员';
+  return {
+    kind: 'guild',
+    orgName: '冒险者公会',
+    boardTag: '[GuildBoard]',
+    rankLabel: '冒险者等级',
+    rank,
+    hasTeam,
+    teamDesc: hasTeam ? `${teamMode}${teamName ? `（${teamName}）` : ''}` : '个人',
+  };
+})();
+const _qbOpenPublicItems = _qbBoardCatalogItems.filter((it) => _classifyQuestChannel(it).isPublic);
+const _qbAcceptedPublicItems = _qbPlotItems.filter((it) => !it.isEventChain && (it.accepted || it.intent) && _classifyQuestChannel(it).isPublic);
+const _guildBoardCueRe = /(?:冒险者公会|狩猎行会|公会|行会|委托板|悬赏榜|悬赏栏|公告板|告示板|布告栏|接待员|前台)/;
+const _nearGuildOrBoard = !_isIsolatedLoc && (
+  _userAskingBoard
+  || _guildBoardCueRe.test(_txt(_world['地点']))
+  || (!!_lastMsgRaw && _guildBoardCueRe.test(_lastMsgRaw))
+);
+const _advDlcShowBoardListing = Boolean(
+  _advDlcProfile
+  && !_qbQuietBoardCatalog
+  && _nearGuildOrBoard
+  && _qbOpenPublicItems.length > 0,
+);
+const _advDlcBoardListingRule = _advDlcShowBoardListing
+  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位呈现，不为了凑满 3 项而添加超标物品，空位再按当地设定补足`
+  : '';
+const _advDlcShowTurninAlign = Boolean(
+  _advDlcProfile
+  && (_qbAcceptedPublicItems.length > 0 || _advDlcShowBoardListing),
+);
+const _advDlcTurninAlignRule = _advDlcShowTurninAlign
+  ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心奖励留到返回交割并结算 \`<task_info>\` 时统一验收兑现；如果未满足微词条门槛，仅划除第 1 栏核心奖励，不干扰原有${_advDlcProfile.kind === 'hunt' ? '积分' : '贡献值'}与履历结算`
+  : '';
+const _advDlcPlotRule = [_advDlcBoardListingRule, _advDlcTurninAlignRule].filter(Boolean).join('；');
+const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length > 0)
+  ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`；因未满足微词条门槛划除第 1 栏写入 \`已失效\` 时，不改动原有${_advDlcProfile.kind === 'hunt' ? '积分' : '贡献值'}与履历变量`
+  : '';
+const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && _advDlcProfile)
+  ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
+  : '';

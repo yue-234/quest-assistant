@@ -118,13 +118,24 @@ _%>
 <% if (_qbFocus) { _%>
 <%- _ind %>    关注方向（<%- _qbFocus %>）: 作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的剧情任务、本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）；不点名绑定核心角色、不新增营收或名册数值字段，按原等级与层级生成<% if (_consumeEmptyOnceFocusInGen) { %>；本轮单次关注方向已消费，写入任务情报板时同步执行 `{ "op": "remove", "path": "/事件/任务情报板/关注方向" }`<% } %>
 <% } _%>
+<% if (_advDlcGenProfileRule) { _%>
+<%- _ind %>    <%- _advDlcProfile.orgName %>档案参考: <%- _advDlcGenProfileRule %>
+<% } _%>
 <%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级剧情任务可出现六层神话与七层成神对手）；更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子
 <%- _ind %>    预期收益: 每栏只写 1 个概括性独立品类与合理数量（不把两样物品并入同一栏；核心成品固定 `×1`，常规耗材 `×1~3`，禁止写入估值金额括号备注，禁止生成「唯一」品质及声望、经验、积分等虚构数值），品质与货币沿用<技能装备道具生成规则>与<经济价格指南>（基础对应 D普通/C优良/B稀有/A史诗/S传说，最高不超过神话；整个任务的货币至多占 1 栏并按同级委托基准填写，不拆成多栏发放货币）。低阶与稀缺红线：D 级（含全部支线与本地主线）全栏最高普通，禁止放入武器、防具（含鞋靴、护具与防具部件）、饰品与图纸；C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（C 级本地主线第 1 栏核心可放至多 1 件实用工具，团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）；D~B 级任务一律禁止发放技能书（技能书仅 A/S 级契合势力传承的核心长线极稀缺出现，且不与成品装备叠加）。分栏结构：剧情任务（6 栏：第 1 栏核心圆满结案可+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚按原等级，写进阶素材、调阅许可、盟约或实用道具；第 4~6 栏基础比任务等级降 1 档，最低普通，写定额货币、常规补给、通行凭证、引荐信或明确人情）；本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通，写材料、凭证或补给；第 3 栏基础比任务等级降 2 档，最低普通，写定额货币、折扣券或实用小件与人情）；支线任务（2 栏，D~B 级原等级封顶：第 1 栏按原等级写目标素材、定额货币或通行凭证，仅 B 级讨伐或探索型可放 1 件同阶实用装备或道具；第 2 栏比任务等级降 1 档，最低普通，写常规补给耗材、零散素材、工坊折扣券或当地人情）。推进已锁定或已接取任务时按客观节点分批兑现，圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放<% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
-<% if (_emitPlot && (_qbHasNonChainActive || _qbHasEventChainActive)) { _%>
+<% if (_emitPlot && (_qbHasNonChainActive || _qbHasEventChainActive || _qbHasFormalOnlyActive || _advDlcPlotRule)) { _%>
 <% if (!_qbHasNonChainActive) { _%>
 <%- _ind %>  推进与兑现:
+<% if (_qbHasEventChainActive) { _%>
 <%- _ind %>    事件链豁免: 标为事件链的条目以原事件链设定与推进为准，不套用任务情报板的骨架反转、微词条门槛、奖励降档与折损规则
+<% } _%>
+<% if (_qbOnlyFormalActive) { _%>
+<%- _ind %>    外部任务推进: <%- _formalOnlyPlotRule %>
+<% } _%>
+<% if (_advDlcPlotRule) { _%>
+<%- _ind %>    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
+<% } _%>
 <% if (_showCommissionRule) { _%>
 <%- _ind %>    委托权责: <%- _commissionResourceRule %>
 <% } _%>
@@ -132,6 +143,12 @@ _%>
 <%- _ind %>  推进与兑现:
 <% if (_qbHasEventChainActive) { _%>
 <%- _ind %>    事件链豁免: 标为事件链的条目以原事件链设定与推进为准，不套用任务情报板的骨架反转、微词条门槛、奖励降档与折损规则
+<% } _%>
+<% if (_qbHasMixedFormalActive) { _%>
+<%- _ind %>    外部任务豁免: <%- _formalMixedExemptRule %>
+<% } _%>
+<% if (_advDlcPlotRule) { _%>
+<%- _ind %>    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
 <% } _%>
 <%- _ind %>    节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>
@@ -145,6 +162,12 @@ _%>
 <%- _ind %>  推进与兑现:
 <% if (_qbHasEventChainActive) { _%>
 <%- _ind %>    事件链豁免: 标为事件链的条目以原事件链设定与推进为准，不套用任务情报板的骨架反转、微词条门槛、奖励降档与折损规则
+<% } _%>
+<% if (_qbHasMixedFormalActive) { _%>
+<%- _ind %>    外部任务豁免: <%- _formalMixedExemptRule %>
+<% } _%>
+<% if (_advDlcPlotRule) { _%>
+<%- _ind %>    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
 <% } _%>
 <%- _ind %>    单轮步幅: <%- _stepPaceRule %>
 <%- _ind %>    节奏: <%- _rhythmRule %>
@@ -165,10 +188,13 @@ _%>
 <% } _%>
 <%- _ind %>    折损与失效: <%- _lossRuleBody %><% if (_qbLostMergeInBody) { %><%- _qbLostMergeNote %><% } %>
 <% } _%>
-<% } else if (!_emitPlot && _qbHasNonChainActive && (!_qbNeedGen || _qbHasStoryOrLocalActive)) { _%>
+<% } else if (!_emitPlot && ((_qbHasNonChainActive && (!_qbNeedGen || _qbHasStoryOrLocalActive)) || _advDlcUpdateTurninRule)) { _%>
 <%- _ind %>  推进与兑现:
-<% if (!_qbNeedGen) { _%>
+<% if (_qbHasNonChainActive && !_qbNeedGen) { _%>
 <%- _ind %>    分批兑现: <%- _qbHasStoryOrLocalActive ? _batchClaimRule : _sideBatchClaimRule %><% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
+<% } _%>
+<% if (_advDlcUpdateTurninRule) { _%>
+<%- _ind %>    <%- _advDlcProfile.orgName %>交割结算: <%- _advDlcUpdateTurninRule %>
 <% } _%>
 <% if (_qbHasStoryOrLocalActive) { _%>
 <%- _ind %>    折损与失效: <%- _lossRuleBody %><% if (_qbLostMergeInBody) { %><%- _qbLostMergeNote %><% } %>

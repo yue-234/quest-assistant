@@ -2316,12 +2316,12 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   assert.match(outSideOnly, /分批兑现:/);
   assert.doesNotMatch(outSideOnly, /波折节拍:|演化与完结:|折损与失效:/);
 
-  // 3) 板上 0 接取但原版 /任务列表 有未上墙进行中任务：护栏生效，开启完整 推进与兑现
+  // 3) 板上 0 接取但原版 /任务列表 有未上墙进行中任务：走轻量「外部任务推进」，不再强套情报板波折/折损/分批兑现
   const outFormalOnly = renderEjs(baseStat({ 学院突发委托: { 状态: '进行中', 进展: '正在调查' } }));
   assertCleanOutput(outFormalOnly, 'gating-formal-only');
-  assert.match(outFormalOnly, /波折节拍:/);
-  assert.match(outFormalOnly, /折损与失效:/);
-  assert.match(outFormalOnly, /层级与串联:/);
+  assert.match(outFormalOnly, /外部任务推进:/);
+  assert.match(outFormalOnly, /单轮只推进 1 个场面或行动节点/);
+  assert.doesNotMatch(outFormalOnly, /波折节拍:|折损与失效:|分批兑现:/);
 });
 
 test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与非 10 栏老存档降级', () => {
@@ -17877,8 +17877,10 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   assert.equal(midStageStat.事件.任务情报板.列表.length, 1, '情报板分段任务不得被提前删除');
   assert.ok(midStageStat.事件.任务情报板.笔记?.q_s1?.c1, '情报板分段任务行动笔记不得被误删');
 
-  // 世界书 EJS（plot / update）同样不得把分段状态误判为已结案
-  const ejsMidUpdate = renderEjs(midStageStat, { role: 'update' });
+  // 世界书 EJS（双条目变量更新条）同样不得把分段状态误判为已结案
+  const wbJsonForStage = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
+  const updTplStage = Object.values(wbJsonForStage.entries).find((e) => e.order === 99999)?.content || ejsSource;
+  const ejsMidUpdate = renderEjs(midStageStat, { source: updTplStage });
   assert.doesNotMatch(ejsMidUpdate, /同步将已完结任务移出任务情报板：[^\n]*深渊封锁线/, '世界书侧不得将分段进行中的板上任务归入已完结移出');
 
   // 4) 终局回退守门（src/actions.js 三处 prevFormal?.status 防污染）
@@ -17977,4 +17979,234 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   assert.equal(formatQuestRankLabel('事件链'), '事件链');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: 'EX', totalSlots: 3 }).label, '神话');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: '5阶', totalSlots: 3 }).label, '传说');
+
+  // 6) 微调补强：待交割 0~10 字插词与 EX级 / 1~6阶 前后缀剥离
+  for (const st of ['待返回冒险者公会提交', '等待公会结算', '需回公会交付', '待回到兽族狩猎行会提交', '待回分部领取奖励']) {
+    assert.equal(isClosedTaskStatus(st), false, `带插词待交割状态应判未结案: ${st}`);
+  }
+  assert.equal(stripTaskTitle('【EX级】失落神国调查'), '失落神国调查');
+  assert.equal(stripTaskTitle('【5阶】霜原猎杀'), '霜原猎杀');
+  assert.equal(stripTaskTitle('[三阶] 巡查商路'), '巡查商路');
+  assert.equal(stripTaskTitle('霜原猎杀[5阶]'), '霜原猎杀');
+  assert.equal(stripTaskTitle('【第一阶段】裂隙勘查'), '[第一阶段]裂隙勘查', '不应把第一阶段当成1阶误剥离');
+});
+
+test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门控 + 兽盟双档案区分）', () => {
+  const wbJson = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
+  const wbEntries = Object.values(wbJson.entries);
+  const plotTpl = wbEntries.find((e) => e.order === 1150)?.content;
+  const updTpl = wbEntries.find((e) => e.order === 99999)?.content;
+  assert.ok(plotTpl && updTpl, '应能读取导出的双条目剧情引导条与变量更新条');
+
+  const defaultBoardList = () => [
+    {
+      id: 'p1',
+      类别: '本地主线',
+      等级: 'B',
+      标题: '北港清剿海妖',
+      方式: '悬赏',
+      引导: '冒险者公会公告板',
+      地点: '雾晶港',
+      摘要: '清剿北港外礁盘聚群海妖',
+      真相: '【正面强攻】[击倒头目] 礁盘深处藏有一头母体。',
+      更新日: '复兴纪元488年-6月-24日',
+      预期收益: ['稀有鱼叉 ×1', '优良海晶 ×2', '金币 ×260'],
+    },
+    {
+      id: 'priv1',
+      类别: '剧情任务',
+      等级: 'A',
+      标题: '暗巷密信追查',
+      方式: '调查',
+      引导: '黑市中间人私下转交密信',
+      地点: '雾晶港',
+      摘要: '私下查清港口失踪货箱去向',
+      真相: '【悬疑反转】[核实真伪][隐秘行动] 幕后主使是港务副官。',
+      更新日: '复兴纪元488年-6月-24日',
+      预期收益: ['史诗印戒 ×1', '稀有密钥 ×1', '稀有情报 ×1', '优良魔石 ×2', '金币 ×400', '通行证 ×1'],
+    },
+    {
+      id: 's1',
+      类别: '支线任务',
+      等级: 'C',
+      标题: '护送盐商马车',
+      方式: '委托',
+      引导: '公会柜台公开招募护卫',
+      地点: '雾晶港',
+      摘要: '护送盐商车队前往近郊盐场',
+      预期收益: ['金币 ×120', '常规药剂 ×2'],
+    },
+    {
+      id: 's2',
+      类别: '支线任务',
+      等级: 'D',
+      标题: '修补防波堤灯',
+      方式: '委托',
+      引导: '市政公告板张贴告示',
+      地点: '雾晶港',
+      摘要: '协助工匠更换防波堤旧灯芯',
+      预期收益: ['金币 ×60', '照明油 ×2'],
+    },
+  ];
+  const mkBoardStat = ({
+    loc = '雾晶港',
+    boardRegion = '雾晶港',
+    formal = {},
+    boardList = defaultBoardList(),
+    extraEvents = {},
+  } = {}) => ({
+    世界: { 地点: loc, 时间: '复兴纪元488年-6月-24日-12:00' },
+    任务列表: formal,
+    事件: {
+      ...extraEvents,
+      任务情报板: {
+        区域键: boardRegion,
+        区域: boardRegion,
+        更新日: '复兴纪元488年-6月-24日',
+        余波: {
+          [boardRegion]: ['[绿]【航运平稳】港口日常贸易秩序井然。', '[黄]【暗流涌动】外礁水域频现魔物踪影。'],
+        },
+        列表: boardList,
+      },
+    },
+  });
+
+  // 1) 纯外部态：plot 走轻量外部任务推进，update 保留完整词条与任务日记但关闭分批兑现/折损
+  const formalOnlyStat = mkBoardStat({
+    formal: {
+      '深渊裂隙清剿': { 等级: 'S级', 状态: '第一阶段已完成（1/3）', 详情: '冒险者公会S级委托' },
+    },
+  });
+  const plotFormalOnly = renderEjs(formalOnlyStat, { source: plotTpl });
+  const updFormalOnly = renderEjs(formalOnlyStat, { source: updTpl });
+  assert.doesNotMatch(plotFormalOnly, /\*\*/, 'plot 角色输出不得包含加粗标记');
+  assertCleanOutput(updFormalOnly, 'external-only-update');
+  assert.match(plotFormalOnly, /外部任务推进:/);
+  assert.doesNotMatch(plotFormalOnly, /波折节拍:|收益边界:|演化与完结:/);
+  assert.match(updFormalOnly, /任务日记:/, '纯外部态应保留常规任务日记触发资格');
+  assert.match(updFormalOnly, /无论停留当地还是返回旧区域/, '纯外部态应保留完整区域与世界词条规则');
+  assert.doesNotMatch(updFormalOnly, /分批兑现:|折损与失效:/, '纯外部态变量更新条不得注入分批兑现与折损规则');
+
+  // 2) 混合态（情报板已有活跃任务 + 同时有纯外部任务）：保留板上规则并补「外部任务豁免」
+  const mixedStat = mkBoardStat({
+    formal: {
+      '北港清剿海妖': { 状态: '进行中', 进展: '已接取。' },
+      '深渊裂隙清剿': { 等级: 'S级', 状态: '进行中', 详情: '外部公会大委托' },
+    },
+  });
+  const plotMixed = renderEjs(mixedStat, { source: plotTpl });
+  assert.doesNotMatch(plotMixed, /\*\*/);
+  assert.match(plotMixed, /外部任务豁免:/);
+  assert.match(plotMixed, /波折节拍:/, '混合态应继续保留板上主线的波折节拍规则');
+  assert.doesNotMatch(plotMixed, /外部任务推进:/, '混合态不应与纯外部推进重复');
+
+  // 3) 冒险者拓展惰性嗅探：未装 DLC 与「已装 DLC 但常规逛街」均严格 0 字节增量
+  const advProfile = {
+    冒险者扩展: {
+      冒险者等级: 'B',
+      贡献值: { 总计: 900, 可用: 400 },
+      履历: { D: 2, C: 3, B: 1, A: 0, S: 0, EX: 0 },
+      导师系统: { 模式: '关闭', 对象: '' },
+      团队系统: { 模式: '队长', 团队名: '银帆小队', 团队成员: ['艾琳'] },
+    },
+  };
+  const huntProfile = {
+    狩猎行会: {
+      猎手阶位: '四阶',
+      积分: { 总计: 5200, 可用: 1200 },
+      履历: { 一阶: 1, 二阶: 2, 三阶: 3, 四阶: 1, 五阶: 0, 六阶: 0 },
+      导师系统: { 模式: '关闭', 对象: '' },
+      团队系统: { 模式: '成员', 团队名: '朔风猎团', 团队成员: ['巴尔'] },
+    },
+  };
+  const idleNoDlc = mkBoardStat({ loc: '雾晶港-南街市场' });
+  const idleWithDlc = mkBoardStat({ loc: '雾晶港-南街市场', extraEvents: advProfile });
+  const strollChat = [{ is_user: true, mes: '我在集市买了点干粮，准备四处逛逛。' }];
+  assert.equal(
+    renderEjs(idleWithDlc, { source: plotTpl, chat: strollChat }),
+    renderEjs(idleNoDlc, { source: plotTpl, chat: strollChat }),
+    '已装 DLC 但平时逛街打怪时剧情引导条必须严格 0 字节增量',
+  );
+  assert.equal(
+    renderEjs(idleWithDlc, { source: updTpl, chat: strollChat }),
+    renderEjs(idleNoDlc, { source: updTpl, chat: strollChat }),
+    '已装 DLC 但平时逛街打怪时变量更新条必须严格 0 字节增量',
+  );
+  // 未装 DLC 即使在公会查看委托板也绝不出现 DLC 联动文案
+  const askBoardChat = [{ is_user: true, mes: '我去冒险者公会看看委托板有什么任务。' }];
+  const noDlcAskPlot = renderEjs(mkBoardStat({ loc: '雾晶港-冒险者公会' }), { source: plotTpl, chat: askBoardChat });
+  assert.doesNotMatch(noDlcAskPlot, /冒险者公会联动:|狩猎行会联动:|\[GuildBoard\]|\[HuntBoard\]/);
+
+  // 4) 借板上市门控：靠近公会/询问委托板且存在公开待接条目时触发；仅有非公开条目时不触发
+  const guildAskPlot = renderEjs(
+    mkBoardStat({ loc: '雾晶港-冒险者公会', extraEvents: advProfile }),
+    { source: plotTpl, chat: askBoardChat },
+  );
+  assert.doesNotMatch(guildAskPlot, /\*\*/);
+  assert.match(guildAskPlot, /冒险者公会联动:/);
+  assert.match(guildAskPlot, /\[GuildBoard\]/);
+  assert.match(guildAskPlot, /禁止填入「非公开」条目/);
+  assert.match(guildAskPlot, /不为了凑满 3 项而添加超标物品/);
+
+  const privateOnlyBoard = mkBoardStat({
+    loc: '雾晶港-冒险者公会',
+    extraEvents: advProfile,
+    boardList: [defaultBoardList()[1]],
+  });
+  const privateOnlyPlot = renderEjs(privateOnlyBoard, { source: plotTpl, chat: askBoardChat });
+  assert.doesNotMatch(privateOnlyPlot, /冒险者公会联动:|\[GuildBoard\]/, '板上无未接取公开告示时不得触发借板上市');
+
+  // 5) 已接取公开任务交割结算（剧情引导条 + 变量更新条分工无逐字重复）
+  const acceptedPublicStat = mkBoardStat({
+    loc: '雾晶港-码头',
+    extraEvents: advProfile,
+    formal: { '北港清剿海妖': { 状态: '进行中', 进展: '正在清理外围。' } },
+  });
+  const accPubPlot = renderEjs(acceptedPublicStat, { source: plotTpl, chat: strollChat });
+  const accPubUpd = renderEjs(acceptedPublicStat, { source: updTpl, chat: strollChat });
+  assert.doesNotMatch(accPubPlot, /\*\*/);
+  assertCleanOutput(accPubUpd, 'adv-dlc-accepted-public-upd');
+  assert.match(accPubPlot, /冒险者公会联动:[\s\S]*<task_info>[\s\S]*贡献值与履历结算/);
+  assert.doesNotMatch(accPubPlot, /\[GuildBoard\]/, '非公会场景推进已接公开任务时不应触发借板上市');
+  assert.match(accPubUpd, /冒险者公会交割结算:[\s\S]*不提前写入 `已兑现`[\s\S]*不改动原有贡献值与履历变量/);
+
+  // 6) 建板读档参考 + 兽族联盟区域双档案区分（两者共存时按地区优先）
+  const dualEvents = { ...advProfile, ...huntProfile };
+  const beastAskStat = mkBoardStat({
+    loc: '兽族联盟-风语草原-风信子城-狩猎行会',
+    boardRegion: '风信子城',
+    extraEvents: dualEvents,
+  });
+  const beastPlot = renderEjs(beastAskStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看悬赏榜。' }] });
+  assert.doesNotMatch(beastPlot, /\*\*/);
+  assert.match(beastPlot, /狩猎行会联动:[\s\S]*\[HuntBoard\][\s\S]*D~S 级对应 1~5 阶[\s\S]*积分与履历结算/);
+  assert.doesNotMatch(beastPlot, /冒险者公会联动:|\[GuildBoard\]/, '兽族区域双档案共存时应优先狩猎行会而非冒险者公会');
+
+  const humanAskStat = mkBoardStat({
+    loc: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城-冒险者公会',
+    boardRegion: '诺瓦·瓦伦蒂亚城',
+    extraEvents: dualEvents,
+  });
+  const humanPlot = renderEjs(humanAskStat, { source: plotTpl, chat: askBoardChat });
+  assert.match(humanPlot, /冒险者公会联动:[\s\S]*\[GuildBoard\]/);
+  assert.doesNotMatch(humanPlot, /狩猎行会联动:|\[HuntBoard\]/, '非兽族区域双档案共存时应优先冒险者公会');
+
+  // 建板轮（init）双档案参考
+  const beastInitStat = {
+    世界: { 地点: '兽族联盟-风语草原-风信子城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    任务列表: {},
+    事件: { ...dualEvents },
+  };
+  const beastInitUpd = renderEjs(beastInitStat, { source: updTpl });
+  assertCleanOutput(beastInitUpd, 'adv-dlc-beast-init-upd');
+  assert.match(beastInitUpd, /狩猎行会档案参考:[\s\S]*猎手阶位：四阶[\s\S]*成员（朔风猎团）[\s\S]*1~5 阶对应 D~S 级[\s\S]*贴合当前阶位/);
+
+  const humanInitStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    任务列表: {},
+    事件: { ...dualEvents },
+  };
+  const humanInitUpd = renderEjs(humanInitStat, { source: updTpl });
+  assertCleanOutput(humanInitUpd, 'adv-dlc-human-init-upd');
+  assert.match(humanInitUpd, /冒险者公会档案参考:[\s\S]*冒险者等级：B[\s\S]*队长（银帆小队）[\s\S]*贴合当前等级/);
 });
