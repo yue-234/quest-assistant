@@ -37,7 +37,7 @@
 3. **执行打包构建**：
    - 运行 `node build.mjs`，自动从 `worldbook/` 拼装并回写根目录整编文件 [任务助手-世界书.ejs](../任务助手-世界书.ejs)（勿直接手改），同步生成最新 CDN 分发脚本（[dist/quest-assistant.js](../dist/quest-assistant.js)）与酒馆导入脚本 JSON（远程自动更新版 `命定任务助手脚本.json` / 本地离线版 `命定任务助手脚本-本地版-v*.json`；若版本号带 `-dev` 后缀则生成测试版 `命定任务助手脚本-v*-dev.json`），若升级了 `WORLDBOOK_VERSION` 还会自动替换生成 `命定任务助手世界书v*.json`。
 4. **同步文档与日志**：
-   - 按 [更新日志模版](changelog-template.md) 更新 [CHANGELOG.md](../CHANGELOG.md)（标注【需更新世界书】或【无需更新世界书】）。
+   - 按 [更新日志模版](changelog-template.md) 更新 [CHANGELOG.md](../CHANGELOG.md)（标注【需更新世界书】或【无需更新世界书】）；自 `v4.0.0` 起，跨主版本发版时同步将旧主版本日志滚动归档至 `docs/changelogs/`，根目录 `CHANGELOG.md` 始终保留当前主版本系列。
    - 同步更新 [README.md](../README.md)、[使用说明.md](../使用说明.md) 与 [AGENTS.md](../AGENTS.md) 中的当前版本号及世界书文件名引用；若本次新增或调整了面向作者的扩展接口（如 `qa_event_hooks`），同步更新 [event-chain-integration.md](event-chain-integration.md) 等开发者文档与模板。
 5. **全量验证并推送 Tag**：
    - 运行 `node --test test.mjs`，必须全部通过（`0` 失败，含构建产物一致性断言）。
