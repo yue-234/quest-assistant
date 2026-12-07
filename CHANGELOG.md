@@ -36,7 +36,7 @@
 
 #### 其他
 - **【设计备忘沉淀、路线图补充与 `v3.6.0` 正式打包验证】**（`f1eb832` ~ 本次发版）【需更新世界书】【需更新脚本】：
-  - 新增设计备忘 [docs/stance-and-focus-redesign-memo.md](docs/stance-and-focus-redesign-memo.md) 与 [docs/micro-tags-redesign-memo.md](docs/micro-tags-redesign-memo.md)，并在 [docs/roadmap.md](docs/roadmap.md) 补充后续工艺/外勤词条扩充与第三方扩展兼容备选。
+  - 新增设计备忘 [docs/archive/v3.6-stance-and-focus.md](docs/archive/v3.6-stance-and-focus.md) 与 [docs/archive/v3.6-micro-tags-upgrade.md](docs/archive/v3.6-micro-tags-upgrade.md)，并在 [docs/roadmap.md](docs/roadmap.md) 补充后续工艺/外勤词条扩充与第三方扩展兼容备选。
   - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.6.0`，运行 `node build.mjs` 生成全套正式交付物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.6.0.json](命定任务助手脚本-本地版-v3.6.0.json)、[命定任务助手世界书v3.6.0.json](命定任务助手世界书v3.6.0.json)）并自动清理旧版 `v3.5.0` 产物，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
   - 在 [test.mjs](test.mjs) 补齐 10 项条件门控、行动立场与双向余波、事件链隐藏与委托放弃、防选项泄题、微词条 1+1 抽选防饿死、每边 `≥5` 与跨城无互斥校验及旧偏好全清/居中大弹窗全链路回归用例，全量 `95/95` 通过。
 
@@ -71,7 +71,7 @@
 
 #### 其他
 - **【文档归档、接口手册更新与 `v3.5.0` 正式打包验证】**（`ee47740` ~ 本次发版）【需更新世界书】【需更新脚本】：
-  - 归档历史路线图草案至 [docs/archive-roadmap-drafts.md](docs/archive-roadmap-drafts.md)，更新 [docs/roadmap.md](docs/roadmap.md)、[docs/event-chain-integration.md](docs/event-chain-integration.md)（模板 6 与 `qa_event_hooks.bond`）、[README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
+  - 归档历史路线图草案至 [docs/archive/README.md](docs/archive/README.md)，更新 [docs/roadmap.md](docs/roadmap.md)、[docs/event-chain-integration.md](docs/event-chain-integration.md)（模板 6 与 `qa_event_hooks.bond`）、[README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)。
   - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.5.0`，运行 `node build.mjs` 生成全套正式产物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.5.0.json](命定任务助手脚本-本地版-v3.5.0.json)、[命定任务助手世界书v3.5.0.json](命定任务助手世界书v3.5.0.json)）并自动清理旧版 `v3.4.0` 产物，补全单测后执行 `node --test test.mjs` 验证通过。
 
 ### `v3.4.0`（`3f28aea` ~ 本次发版）
@@ -583,7 +583,7 @@
 
 #### 其他
 - **【额外模型还原备份、回归测试扩展与 `v1.4.12` 正式打包】**（`8705a4d` ~ 本次发版）：
-  - 新增 [额外模型支持还原参考备份](docs/extra-analysis-backup.md) 记录基线提交 `34ea146` 与还原清单，更新 [README.md](README.md)、[使用说明.md](使用说明.md)、[AGENTS.md](AGENTS.md) 与 [提示词写作与古风清理](docs/archaic-wording-cleanup.md)，清理旧版 `命定任务助手世界书v1.4.11.json` 并完成 `v1.4.12` 全量脚本及 [命定任务助手世界书v1.4.12.json](命定任务助手世界书v1.4.12.json) 打包发布。
+  - 新增 [额外模型支持还原参考备份](docs/archive/v1.4.12-extra-model-backup.md) 记录基线提交 `34ea146` 与还原清单，更新 [README.md](README.md)、[使用说明.md](使用说明.md)、[AGENTS.md](AGENTS.md) 与 [提示词写作与古风清理](docs/archaic-wording-cleanup.md)，清理旧版 `命定任务助手世界书v1.4.11.json` 并完成 `v1.4.12` 全量脚本及 [命定任务助手世界书v1.4.12.json](命定任务助手世界书v1.4.12.json) 打包发布。
 
 ---
 
