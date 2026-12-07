@@ -151,7 +151,7 @@ const _qbItems = _qbRawList
     if (!title) return null;
     const closedTag = _qbListIsArr ? `${title}(索引${idx})` : `${title}(键${rawKey})`;
     const formal = _matchFormalTask(title);
-    if (formal && _closedTaskRe.test(formal.status)) {
+    if (formal && _isClosedTaskStatus(formal.status)) {
       _qbClosedTitles.push(closedTag);
       return null;
     }
@@ -671,7 +671,7 @@ const _isMainEventFormalTask = (t) => {
   return !!(_mainEventNormTitle && nt && nt === _mainEventNormTitle);
 };
 const _qbHasFormalOnlyActive = _formalTasks.some(
-  (t) => (!t.status || !_closedTaskRe.test(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t)
+  (t) => (!t.status || !_isClosedTaskStatus(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t)
 );
 const _qbHasEventChainActive = _qbItems.some(
   (it) => it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))

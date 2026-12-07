@@ -2,7 +2,7 @@
 // 点击操作经 commit.js 写回最新楼层 /事件/任务情报板。
 
 import { DATA, SCRIPT_VERSION, WORLDBOOK_VERSION } from './data.js';
-import { readState, effectiveChatCount, CORE_NAME, SPEAKER, QUEST_STANCE_META } from './state.js';
+import { readState, effectiveChatCount, CORE_NAME, SPEAKER, QUEST_STANCE_META, formatQuestRankLabel } from './state.js';
 import {
   toggleQuestIntent,
   cycleQuestRewardState,
@@ -1165,7 +1165,7 @@ function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0, { onOpenNotes 
   const badges = [el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category)];
   if (item.isEventChain) badges.push(el('span', 'qh-qbadge qh-qbadge--chain', '事件链'));
   if (item.rank && item.rank !== '事件链') {
-    badges.push(el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank}级`));
+    badges.push(el('span', 'qh-qbadge qh-qbadge--rank', formatQuestRankLabel(item.rank)));
   }
   if (item.progress) badges.push(el('span', 'qh-qbadge qh-qbadge--progress', '变动'));
   const dlInfo = formatQuestDeadline(item);
@@ -1226,7 +1226,7 @@ function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar
     el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
     item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
     item.rank && item.rank !== '事件链'
-      ? el('span', 'qh-qbadge qh-qbadge--rank', item.rank === '原版' ? '原版' : `${item.rank} 级`)
+      ? el('span', 'qh-qbadge qh-qbadge--rank', formatQuestRankLabel(item.rank, { spaced: true }))
       : null,
     el('span', 'qh-qbadge qh-qbadge--way', item.way || '委托接取'),
   ]);

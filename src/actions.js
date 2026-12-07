@@ -5,7 +5,8 @@ import { DATA } from './data.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, normalizeQuestCategory,
-  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, CLOSED_TASK_RE,
+  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
+  normalizeQuestRank, extractFormalQuestRank,
   cleanRewardText, parseClaimedSet, parseLostSet,
   mergeRewardMapEntries, normalizeQuestRewards,
   CLAIMED_MARK_RE, LOST_MARK_RE,
@@ -375,7 +376,7 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
   const removedFormalKeys = [];
   const formalRoot = next['任务列表'];
   if (formalRoot && typeof formalRoot === 'object' && !Array.isArray(formalRoot)) {
-    const isClosedFormalEntry = (val) => CLOSED_TASK_RE.test(safeStr(val && typeof val === 'object' ? val['状态'] : '').trim());
+    const isClosedFormalEntry = (val) => isClosedTaskStatus(safeStr(val && typeof val === 'object' ? val['状态'] : '').trim());
     const findExactOpenKey = (cand) => {
       if (!cand) return '';
       if (Object.prototype.hasOwnProperty.call(formalRoot, cand) && !isClosedFormalEntry(formalRoot[cand])) {
@@ -431,7 +432,7 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
     }
     // 第 3 优先级（极窄兜底）：仅当已从板上删掉条目且前两级未命中时，检查未结案任务中是否唯一命中 1 条 matchFormalTask
     if (!matchedRealKey && removedFromBoard) {
-      const openFormalEntries = formalEntriesOf(next).filter((f) => !CLOSED_TASK_RE.test(f.status));
+      const openFormalEntries = formalEntriesOf(next).filter((f) => !isClosedTaskStatus(f.status));
       const baseTitle = removedTitle || title;
       const fuzzyHits = openFormalEntries.filter((f) => {
         const hit = matchFormalTask([f], baseTitle);
@@ -1261,7 +1262,7 @@ function isQuestEntryClosed(stat, entry, idx, claimedMap, everSet, everNormSet, 
   const rawNumField = safeStr(r['编号']).trim();
   const id = text(rawKey).trim() || rawIdField || rawNumField || `q${idx + 1}`;
   const formal = matchFormalTask(formalEntriesOf(stat), title);
-  if (formal) return CLOSED_TASK_RE.test(formal.status);
+  if (formal) return isClosedTaskStatus(formal.status);
 
   // 已不在正式任务列表，满足任一条件即判定已完结：
   // 1) 在「曾接取」印记中；2) 历史楼层的正式任务列表中曾出现过；3) 至少命中 1 个有效收益栏位的已兑现记录
@@ -1312,7 +1313,7 @@ export function needsQuestAcceptedRecord(stat) {
   return entries.some(({ title }) => {
     if (!title) return false;
     const formal = matchFormalTask(formalList, title);
-    if (!formal || CLOSED_TASK_RE.test(formal.status)) return false;
+    if (!formal || isClosedTaskStatus(formal.status)) return false;
     const norm = stripTaskTitle(title);
     return !everSet.has(title) && (!norm || !everNormSet.has(norm));
   });
@@ -1355,7 +1356,7 @@ export function recordAcceptedQuests(stat) {
   for (const { title } of entries) {
     if (!title) continue;
     const formal = matchFormalTask(formalList, title);
-    if (formal && !CLOSED_TASK_RE.test(formal.status)) addItem(title);
+    if (formal && !isClosedTaskStatus(formal.status)) addItem(title);
   }
 
   if (kept.length) board['曾接取'] = kept;
@@ -1915,6 +1916,15 @@ function findRaceStageEntry(board, id, title, rawKey = '', entry = null) {
 
 const EXPLICIT_ID_SYM = Symbol('hasExplicitId');
 
+/** 仅采信通过 isClosedTaskStatus 校验的终态文案，防止上轮分段进行态污染本轮结案终局判定。 */
+function resolveClosedStatusText(formal, prevFormal) {
+  const cur = safeStr(formal?.status).trim();
+  if (cur && isClosedTaskStatus(cur)) return cur;
+  const prev = safeStr(prevFormal?.status).trim();
+  if (prev && isClosedTaskStatus(prev)) return prev;
+  return '';
+}
+
 function buildReceiptRecord({
   id,
   rawKey = '',
@@ -1935,9 +1945,7 @@ function buildReceiptRecord({
   const category = normalizeQuestCategory(r['类别']);
   const isEventChainEntry = /[【\[]\s*事件链\s*[】\]]/.test(`${safeStr(r['真相'])} ${rawTitle}`)
     || safeStr(r['来源']).trim() === '事件链';
-  const rawRank = safeStr(r['等级']).trim();
-  const rankMatch = rawRank.toUpperCase().match(/[SABCD]/);
-  const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' || rawRank === '事件链' ? rawRank : 'C');
+  const rank = normalizeQuestRank(r['等级'], { fallback: 'C', allowSpecial: true });
 
   const curClaimed = obj(board['已兑现']);
   const curLost = obj(board['已失效']);
@@ -1966,9 +1974,13 @@ function buildReceiptRecord({
     || extractLastProgressClause(stageRumor);
   const reason = failEvidenceReason || extractLastProgressClause(r['简介']);
 
-  const statusText = text(formal?.status || prevFormal?.status || '').trim();
-  const isPartialStatus = PARTIAL_DONE_STATUS_RE.test(statusText);
-  const explicitDone = /(?:已完成|完成)/.test(statusText) && !FAILED_OR_CANCELED_RE.test(statusText);
+  const statusText = resolveClosedStatusText(formal, prevFormal);
+  const isPartialStatus = Boolean(statusText && PARTIAL_DONE_STATUS_RE.test(statusText));
+  const explicitDone = Boolean(
+    statusText
+    && /(?:已完成|完成|已完结|完结|已结案|结案)/.test(statusText)
+    && !FAILED_OR_CANCELED_RE.test(statusText),
+  );
   const slotFlags = rawRewards.map((rw, rwIdx) => {
     const slot = rwIdx + 1;
     const cleanText = cleanRewardText(rw) || rw;
@@ -2241,10 +2253,10 @@ function findAiRemovedClosedEntries(stat, current = {}) {
 
     const curFormal = matchFormalTask(curFormalList, e.title);
     // 仍在当前正式任务列表且处于进行中：并非结案，不捕获
-    if (curFormal && !CLOSED_TASK_RE.test(curFormal.status)) continue;
+    if (curFormal && !isClosedTaskStatus(curFormal.status)) continue;
 
     const prevFormal = matchFormalTask(prevFormalList, e.title);
-    const closedInCurFormal = !!(curFormal && CLOSED_TASK_RE.test(curFormal.status));
+    const closedInCurFormal = !!(curFormal && isClosedTaskStatus(curFormal.status));
     const wasInPrevFormal = !!prevFormal;
     const wasEverAccepted = prevEverSet.has(e.id)
       || (!!eRawIdField && prevEverSet.has(eRawIdField))
@@ -2277,12 +2289,12 @@ function findAiRemovedClosedEntries(stat, current = {}) {
   // 同步捕获仅存在于原版 /任务列表（「剧情同步」未上墙）且本轮被 AI 移除或标为完结的任务
   for (const pf of prevFormalList) {
     if (!pf || !pf.key) continue;
-    if (CLOSED_TASK_RE.test(pf.status)) continue;
+    if (isClosedTaskStatus(pf.status)) continue;
     const onPrevBoard = prevEntries.some((e) => e.title && matchFormalTask([pf], e.title));
     const onCurBoard = curEntries.some((e) => e.title && matchFormalTask([pf], e.title));
     if (onPrevBoard || onCurBoard) continue;
     const curFormal = matchFormalTask(curFormalList, pf.key);
-    if (curFormal && !CLOSED_TASK_RE.test(curFormal.status)) continue;
+    if (curFormal && !isClosedTaskStatus(curFormal.status)) continue;
     const pfNorm = stripTaskTitle(pf.key);
     if (ignoredSet.has(pf.key) || (pfNorm && ignoredNormSet.has(pfNorm))) continue;
     const synthId = `formal:${pf.key}`;
@@ -2295,8 +2307,7 @@ function findAiRemovedClosedEntries(stat, current = {}) {
     const synthCategory = hintText.includes('剧情')
       ? '剧情任务'
       : (hintText.includes('主线') ? '本地主线' : '支线任务');
-    const rankMatch = hintText.match(/(?<![A-Za-z0-9])([SABCD])\s*级/i);
-    const synthRank = rankMatch ? rankMatch[1].toUpperCase() : '原版';
+    const synthRank = extractFormalQuestRank(curFormal, '') || extractFormalQuestRank(pf, '原版');
     matched.push({
       entry: {
         标题: pf.key,
@@ -2484,7 +2495,7 @@ export function sweepClosedQuests(stat, current = {}) {
     if (!title) return false;
     const formal = matchFormalTask(formalList, title);
     const prevFormal = matchFormalTask(prevFormalList, title);
-    const statusText = safeStr(formal?.status || prevFormal?.status || '').trim();
+    const statusText = resolveClosedStatusText(formal, prevFormal);
     return !!(statusText && FAILED_OR_CANCELED_RE.test(statusText));
   };
   const isEntryAftershockBlocked = (entry, id, rawKey = '') => {
@@ -2493,8 +2504,8 @@ export function sweepClosedQuests(stat, current = {}) {
     const cleanT = stripQuestBackendTags(title);
     const formal = matchFormalTask(formalList, title);
     const prevFormal = matchFormalTask(prevFormalList, title);
-    const statusText = safeStr(formal?.status || prevFormal?.status || '').trim();
-    if (PARTIAL_DONE_STATUS_RE.test(statusText) || FAILED_OR_CANCELED_RE.test(statusText)) return true;
+    const statusText = resolveClosedStatusText(formal, prevFormal);
+    if (statusText && (PARTIAL_DONE_STATUS_RE.test(statusText) || FAILED_OR_CANCELED_RE.test(statusText))) return true;
     const extraKeys = [safeStr(r['id']).trim(), safeStr(r['编号']).trim(), cleanT];
     const curLostInfo = parseLostSet(mergeRewardMapEntries(lostMap, id, title, rawKey, extraKeys));
     const lostInfo = parseLostSet([

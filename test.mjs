@@ -43,6 +43,10 @@ import {
   stableQuestNoteId,
   parseTaskNotesBucket,
   normalizeQuestDeadline,
+  isClosedTaskStatus,
+  normalizeQuestRank,
+  extractFormalQuestRank,
+  formatQuestRankLabel,
 } from './src/state.js';
 import {
   toggleQuestIntent,
@@ -17724,4 +17728,253 @@ test('跨区刷新死锁与版本假匹配综合加固：防重复脚本冲突�
     offHostWin.QuestHelperApp?.stop?.();
   }
   assert.equal(previewEvaluated, true);
+});
+
+test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼容回归', () => {
+  // 1) isClosedTaskStatus：分段完成、未满进度、待回公会交割与否定表述均须判定为未结案
+  const openCases = [
+    '',
+    '进行中',
+    '进行中（第一阶段已完成）',
+    '进行中（阶段1交涉失败，转入强攻）',
+    '推进中 - 已完成第一个小目标',
+    '第一阶段已完成',
+    '阶段1完成',
+    '阶段二已完成，前往阶段三',
+    '第一阶段已完成（1/3）',
+    '第一个小目标已完成',
+    '子目标1完成，待进行子目标2',
+    '已完成第一阶段',
+    '已完成前期调查',
+    '前期勘查完成，待讨伐核心',
+    '本阶段已完成',
+    '当前目标已完成',
+    '部分完成',
+    '初步完成',
+    '阶段性完成',
+    'P1已完成',
+    'Phase 1 完成',
+    '已完成 1/3',
+    '已完成(2/5)',
+    '1/4已完成',
+    '进度 4/12 已完成',
+    '完成度 33%',
+    '已完成 50%',
+    '未完成',
+    '尚未完成',
+    '待完成',
+    '并未放弃',
+    '未失败',
+    '目标已完成，待返回公会提交',
+    '已完成，待领取奖励',
+    '待结算（已完成）',
+    '主目标已完成，待交付验收',
+    '第一阶段已完结',
+    '第一阶段交涉失败，转入备选方案',
+  ];
+  for (const st of openCases) {
+    assert.equal(isClosedTaskStatus(st), false, `未结案状态不应被误判为已结案: ${JSON.stringify(st)}`);
+  }
+
+  // 2) isClosedTaskStatus：真正结案（含全阶段收官、满进度与日期括号）须放行
+  const closedCases = [
+    '已完成',
+    '完成',
+    '已完结',
+    '已结案',
+    '圆满完成',
+    '普通完成',
+    '折损完成',
+    '折损结案',
+    '有憾完成',
+    '已失败',
+    '失败',
+    '彻底失败',
+    '任务失败',
+    '已结束',
+    '已取消',
+    '已放弃',
+    '放弃',
+    '全部阶段已完成',
+    '最终阶段完成',
+    '本任务已完成',
+    '阶段1已完成，任务已结案',
+    '第一阶段超时，任务已失败',
+    '第一阶段失败，已放弃',
+    '已完成（4/12）',
+    '已完成（6/24）',
+    '已完成（2026/4/12）',
+    '于4/5已完成',
+    '已完成（3/3）',
+    '全部目标已完成 3/3',
+    '已完成 100%',
+    '已完成（已领取奖励）',
+    '已完成，待后续追查',
+  ];
+  for (const st of closedCases) {
+    assert.equal(isClosedTaskStatus(st), true, `真正结案状态应判定为已结案: ${JSON.stringify(st)}`);
+  }
+
+  // 3) 玩家反馈复现：冒险者拓展 S 级分段任务完成第一个小目标或待回公会提交时，不得生成待阅结案回执或隐藏任务
+  const prevDlcStat = {
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-5月-10日-10:00' },
+    任务列表: {
+      '深渊裂隙清剿': {
+        等级: 'S级',
+        状态: '进行中',
+        详情: '冒险者公会S级大型团队委托，分三阶段推进。',
+        进展: '已抵达外围哨站。',
+        奖励: '传说级魔导核 ×1、金币 ×50000',
+      },
+      '【5阶晋升考核】霜原猎杀': {
+        状态: '进行中',
+        详情: '第一阶段调查足迹，五阶猎手晋升考核。',
+        进展: '开始追踪目标。',
+      },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '诺瓦瓦伦蒂亚城',
+        区域: '诺瓦·瓦伦蒂亚城',
+        更新日: '复兴纪元488年-5月-10日',
+        曾接取: ['深渊封锁线'],
+        列表: [
+          {
+            id: 'q_s1',
+            类别: '剧情任务',
+            等级: 'S',
+            标题: '深渊封锁线',
+            方式: '危机',
+            摘要: '封锁三处裂隙节点',
+            真相: '【协同守防】[坚守阵地][控制损失] 三节点依次稳固后方能合拢。',
+            更新日: '复兴纪元488年-5月-10日',
+            预期收益: ['神话圣印 ×1', '传说魔核 ×1', '史诗护符 ×1', '稀有药剂 ×3', '金币 ×2000', '通行凭证 ×1'],
+          },
+        ],
+        笔记: {
+          q_s1: { c1: { 标签: '节点一', 状态: '已核实', 内容: '北侧裂隙已定位' } },
+        },
+      },
+    },
+  };
+  prevDlcStat.任务列表['深渊封锁线'] = { 状态: '进行中', 进展: '已接取。' };
+
+  const midStageStat = JSON.parse(JSON.stringify(prevDlcStat));
+  midStageStat.任务列表['深渊裂隙清剿'].状态 = '第一阶段已完成（1/3），前往第二阶段';
+  midStageStat.任务列表['【5阶晋升考核】霜原猎杀'].状态 = '目标已完成，待返回行会提交';
+  midStageStat.任务列表['深渊封锁线'].状态 = '已完成第一阶段，推进第二阶段';
+
+  const midBoard = questBoardState(midStageStat, { chat: [{ stat: prevDlcStat }, { stat: midStageStat }] });
+  assert.ok(midBoard.items.some((x) => x.title === '深渊裂隙清剿' && x.accepted && x.rank === 'S'), 'DLC S级分段任务完成第一目标后应保持进行中');
+  assert.ok(midBoard.items.some((x) => x.title === '【5阶晋升考核】霜原猎杀' && x.accepted && x.rank === '5阶'), '待回行会提交的5阶考核任务应保持进行中');
+  assert.ok(midBoard.items.some((x) => x.title === '深渊封锁线' && x.accepted), '情报板分段推进中的任务应保持在板进行中');
+  assert.equal(hasAiRemovedClosedEntries(midStageStat, { prevStat: prevDlcStat }), false, '分段完成/待提交不得触发途径 B 结案捕获');
+  assert.equal(hasClosedQuestLeftovers(midStageStat, { prevStat: prevDlcStat }), false, '情报板分段进行中不得触发途径 A 清理');
+
+  const midMaint = maintainQuestBoard(midStageStat, { historyStats: [prevDlcStat], chatCount: 4 });
+  assert.equal(midMaint.skip, true, '分段完成与待交割阶段维护应完全跳过');
+  assert.equal(midStageStat.事件.任务情报板['待阅回执'], undefined, '分段完成与待交割阶段绝不能弹出待阅结案回执');
+  assert.equal(midStageStat.事件.任务情报板.列表.length, 1, '情报板分段任务不得被提前删除');
+  assert.ok(midStageStat.事件.任务情报板.笔记?.q_s1?.c1, '情报板分段任务行动笔记不得被误删');
+
+  // 世界书 EJS（plot / update）同样不得把分段状态误判为已结案
+  const ejsMidUpdate = renderEjs(midStageStat, { role: 'update' });
+  assert.doesNotMatch(ejsMidUpdate, /同步将已完结任务移出任务情报板：[^\n]*深渊封锁线/, '世界书侧不得将分段进行中的板上任务归入已完结移出');
+
+  // 4) 终局回退守门（src/actions.js 三处 prevFormal?.status 防污染）
+  // 4a) 上轮进行中含「阶段1交涉失败」，本轮强攻胜出被 AI 直接移除（formal === null）→ 必须判「已完成」而非「已失败」，且允许假象余震留种
+  const prevWinStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: {
+      '港湾暗礁': { 状态: '进行中（阶段1交涉失败，转入强攻）', 进展: '交涉破裂后改由正门突破。' },
+      '公会清剿委托': { 等级: 'EX级', 状态: '进行中（第一阶段交涉失败）', 详情: '清剿深渊裂隙' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-10日',
+        曾接取: ['港湾暗礁'],
+        列表: [
+          {
+            id: 'q_win',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '港湾暗礁',
+            方式: '调查',
+            摘要: '查清暗礁撞船事故',
+            真相: '【假象余震】【异常处置】表层事故已结案｜余震引信：锚链内侧残留异界蚀刻。',
+            更新日: '复兴纪元488年-6月-10日',
+            预期收益: ['稀有罗盘 ×1', '优良魔晶 ×2', '金币 ×300'],
+          },
+        ],
+      },
+    },
+  };
+  const curWinStat = JSON.parse(JSON.stringify(prevWinStat));
+  delete curWinStat.任务列表['港湾暗礁'];
+  delete curWinStat.任务列表['公会清剿委托'];
+
+  const winMaint = maintainQuestBoard(curWinStat, { historyStats: [prevWinStat], chatCount: 10 });
+  const winReceipts = winMaint.stat.事件.任务情报板['待阅回执'] || [];
+  const boardWinRcpt = winReceipts.find((r) => r['标题'] === '港湾暗礁');
+  const dlcWinRcpt = winReceipts.find((r) => r['标题'] === '公会清剿委托');
+  assert.equal(boardWinRcpt?.['终局'], '已完成', '上轮非终态的「阶段1交涉失败」不得把本轮正常结案污染成已失败');
+  assert.equal(dlcWinRcpt?.['终局'], '已完成', '上轮非终态失败备注不得污染原版任务回执终局');
+  assert.equal(dlcWinRcpt?.['等级'], 'EX', '原版 EX 级任务移除后应保留 EX 等级');
+  assert.equal(winMaint.stat.事件.任务情报板?.['导演状态']?.['待引爆']?.[0]?.['类型'], '假象余震', '非终态失败备注不得误阻假象余震留种');
+
+  // 4b) 上轮进行中含「第一阶段已完成」，本轮实际彻底失败被移除 → 必须判「已失败」而非被上轮已完成盖成「已完成」
+  const prevLoseStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-15日-12:00' },
+    任务列表: {
+      '极北押运': {
+        等级: '5阶',
+        状态: '进行中（第一阶段已完成）',
+        进展: '车队遭袭全毁，任务失败。',
+        详情: '兽族狩猎行会5阶护送委托',
+      },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-10日',
+        列表: [],
+      },
+    },
+  };
+  const curLoseStat = JSON.parse(JSON.stringify(prevLoseStat));
+  delete curLoseStat.任务列表['极北押运'];
+  const loseMaint = maintainQuestBoard(curLoseStat, { historyStats: [prevLoseStat], chatCount: 12 });
+  const loseRcpt = (loseMaint.stat.事件.任务情报板['待阅回执'] || []).find((r) => r['标题'] === '极北押运');
+  assert.equal(loseRcpt?.['终局'], '已失败', '上轮「第一阶段已完成」不得把本轮彻底失败覆盖成已完成');
+  assert.equal(loseRcpt?.['等级'], '5阶', '原版 5阶 任务结案回执应准确保留 5阶 等级');
+
+  // 4c) 本轮 formal 被精简为仅含 { 状态: '已完成' } 时，途径 B 回退保留上轮等级；parseReceipts 正确解析 EX 与 5阶
+  const curSlimDone = JSON.parse(JSON.stringify(prevLoseStat));
+  curSlimDone.任务列表['极北押运'] = { 状态: '已完成' };
+  const slimMaint = maintainQuestBoard(curSlimDone, { historyStats: [prevLoseStat], chatCount: 14 });
+  const slimBoard = questBoardState(slimMaint.stat);
+  const slimRcpt = slimBoard.receipts.find((r) => r.displayTitle === '极北押运');
+  assert.equal(slimRcpt?.rank, '5阶', 'parseReceipts 应完整保留 5阶 等级不退化为 C');
+  assert.equal(slimRcpt?.outcomeLabel, '已完成');
+
+  // 5) 原版/DLC 等级提取（防「第一阶段」误识别成「1阶」）与 UI 格式化（防拼出「5阶级」）
+  assert.equal(extractFormalQuestRank({ key: '【S级晋升考核】', detail: '无奖励实战考核' }), 'S');
+  assert.equal(extractFormalQuestRank({ key: '【EX级】失落神国调查', detail: '' }), 'EX');
+  assert.equal(extractFormalQuestRank({ key: '荒野猎杀', rank: '五阶', detail: '' }), '5阶');
+  assert.equal(extractFormalQuestRank({ key: '第一阶段勘查', detail: '先完成第一阶段地形测绘，不涉及阶位' }), '原版', '「第一阶段」绝不能被误提取成「1阶」');
+  assert.equal(normalizeQuestRank('EX级'), 'EX');
+  assert.equal(normalizeQuestRank('六阶'), '6阶');
+  assert.equal(formatQuestRankLabel('S'), 'S级');
+  assert.equal(formatQuestRankLabel('S', { spaced: true }), 'S 级');
+  assert.equal(formatQuestRankLabel('EX'), 'EX级');
+  assert.equal(formatQuestRankLabel('EX', { spaced: true }), 'EX 级');
+  assert.equal(formatQuestRankLabel('5阶'), '5阶');
+  assert.equal(formatQuestRankLabel('5阶', { spaced: true }), '5阶');
+  assert.equal(formatQuestRankLabel('原版'), '原版');
+  assert.equal(formatQuestRankLabel('事件链'), '事件链');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: 'EX', totalSlots: 3 }).label, '神话');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '本地主线', rank: '5阶', totalSlots: 3 }).label, '传说');
 });

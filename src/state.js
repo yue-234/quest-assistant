@@ -1449,6 +1449,59 @@ function normalizeReceiptOutcome(raw) {
   return { outcome: 'done', outcomeLabel: '已完成' };
 }
 
+const RANK_CN_STAGE_MAP = { 一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6' };
+
+/** 将显式等级字段（如「EX」「S级」「五阶」「5阶」「原版」）归一为稳定标签。 */
+export function normalizeQuestRank(raw, { fallback = 'C', allowSpecial = false } = {}) {
+  const s = safeStr(raw).trim();
+  if (!s) return fallback;
+  if (allowSpecial && (s === '原版' || s === '事件链')) return s;
+  if (/(?<![A-Za-z0-9])EX(?:\s*级)?(?![A-Za-z0-9])/i.test(s)) return 'EX';
+  const stageMatch = s.match(/(?<![\d一二三四五六七八九十])([1-6一二三四五六])\s*阶(?!段)/);
+  if (stageMatch) {
+    const num = RANK_CN_STAGE_MAP[stageMatch[1]] || stageMatch[1];
+    return `${num}阶`;
+  }
+  const letterMatch = s.toUpperCase().match(/(?<![A-Z0-9])([SABCD])(?:\s*级)?(?![A-Z0-9])/);
+  if (letterMatch) return letterMatch[1];
+  return fallback;
+}
+
+/** 从自由文本（任务标题或详情）中提取显式带「级/阶」后缀的等级，避开普通英文与「第X阶段」。 */
+function extractRankFromText(raw) {
+  const s = safeStr(raw).trim();
+  if (!s) return '';
+  if (/(?<![A-Za-z0-9])EX\s*级/i.test(s)) return 'EX';
+  const letterMatch = s.match(/(?<![A-Za-z0-9])([SABCD])\s*级/i);
+  if (letterMatch) return letterMatch[1].toUpperCase();
+  const stageMatch = s.match(/(?<![\d一二三四五六七八九十])([1-6一二三四五六])\s*阶(?!段)/);
+  if (stageMatch) {
+    const num = RANK_CN_STAGE_MAP[stageMatch[1]] || stageMatch[1];
+    return `${num}阶`;
+  }
+  return '';
+}
+
+/** 提取原版/外部任务等级：优先显式 等级 字段，其次标题 key，最后详情 detail，缺省回退「原版」。 */
+export function extractFormalQuestRank(formal, fallback = '原版') {
+  if (!formal || typeof formal !== 'object') return fallback;
+  const fromField = normalizeQuestRank(formal.rank, { fallback: '', allowSpecial: true });
+  if (fromField) return fromField;
+  const fromKey = extractRankFromText(formal.key);
+  if (fromKey) return fromKey;
+  const fromDetail = extractRankFromText(formal.detail);
+  if (fromDetail) return fromDetail;
+  return fallback;
+}
+
+/** 格式化等级显示文案：原版/事件链/X阶原样展示，其余追加「级」（避免拼出「5阶级」）。 */
+export function formatQuestRankLabel(rank, { spaced = false } = {}) {
+  const s = safeStr(rank).trim();
+  if (!s) return '';
+  if (s === '原版' || s === '事件链' || /阶$/.test(s)) return s;
+  return spaced ? `${s} 级` : `${s}级`;
+}
+
 function parseReceipts(rawReceipts, diaryEntries) {
   if (!Array.isArray(rawReceipts)) return [];
   const out = [];
@@ -1462,9 +1515,7 @@ function parseReceipts(rawReceipts, diaryEntries) {
     const id = text(r['id'] ?? r['编号'] ?? r.id ?? '').trim() || `rcpt${idx + 1}`;
     const displayTitle = stripQuestBackendTags(title) || title;
     const category = normalizeQuestCategory(r['类别'] ?? r.category);
-    const rawRank = text(r['等级'] ?? r.rank).trim();
-    const rankMatch = rawRank.toUpperCase().match(/[SABCD]/);
-    const rank = rankMatch ? rankMatch[0] : (rawRank === '原版' ? '原版' : 'C');
+    const rank = normalizeQuestRank(r['等级'] ?? r.rank, { fallback: 'C', allowSpecial: true });
     const { outcome, outcomeLabel } = normalizeReceiptOutcome(r['终局'] ?? r['结局'] ?? r.outcomeLabel ?? r.outcome);
     const reason = text(r['原因'] ?? r.reason).trim();
     const rawClosedDay = text(r['结案日'] ?? r['日期'] ?? r.closedDay).trim();
@@ -1544,7 +1595,50 @@ export function isOnceFocusExpired(board, current = {}) {
   return !rescanFresh(pending, current);
 }
 
-export const CLOSED_TASK_RE = /(?:已完成|完成|已失败|失败|已结束|已取消|放弃)/;
+export const CLOSED_TASK_RE = /(?:已完成|完成|已完结|完结|已结案|结案|已失败|失败|已结束|已终止|已取消|已放弃|放弃|已作废)/;
+const ACTIVE_TASK_STATUS_RE = /(?:进行中|推进中|执行中|探索中|调查中|追踪中|筹备中|补救中|潜伏中|交涉中|审理中|处理中|待推进|待继续|待进行|待触发|待处理|待执行|待探索|待调查|未开始|尚未开始|暂未开始)/;
+const UNFINISHED_TASK_STATUS_RE = /(?:未完成|尚未完成|暂未完成|待完成|仍未完成|还未完成|未全部完成|未完结|尚未完结|未结束|尚未结束|未结案|尚未结案|未达成|尚未达成)/;
+const PENDING_TURNIN_STATUS_RE = /(?:(?:待|等待|尚未|暂未|需返回|需前往|需回)(?:返回|回去|回公会|回行会)?(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回)(?:公会|行会|委托人|委托方|提交|交付|结算|领取|复命|汇报))/;
+const FULL_CLOSE_OVERRIDE_RE = /(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:完成|达成|完结|结案|结束)|(?:任务|委托|整体|主线|支线|本案)(?:已)?(?:全部)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止)|(?:圆满|完美|顺利|彻底)(?:完成|完结|结案)|彻底失败|任务失败|委托失败|全线失败|已取消|已放弃)/;
+const PARTIAL_STAGE_STATUS_RE = /(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/;
+const NEGATED_CLOSED_TOKEN_RE = /(?:未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g;
+const PROGRESS_FRACTION_CTX_BEFORE_RE = /(?:进度|阶段|目标|小目标|子目标|节点|步骤|环节|收集|讨伐|清剿|清理|击杀|调查|线索|完成度|任务|第)\s*[:：(\[（【]?\s*$/;
+const PROGRESS_FRACTION_CTX_AFTER_RE = /^\s*[\]）】)]?\s*(?:已完成|完成|达成|阶段|目标|小目标|子目标|节点|步骤|环节|项|个|处)/;
+const DATE_FRACTION_CTX_BEFORE_RE = /(?:日期|结案于|完成于|截止|至|于)\s*[:：(\[（【]?\s*$/;
+
+function hasIncompleteProgressRatio(status) {
+  for (const m of status.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)) {
+    const pct = Number(m[1]);
+    if (Number.isFinite(pct) && pct >= 0 && pct < 100) return true;
+  }
+  for (const m of status.matchAll(/(?<![\d/.-])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[/.-]\d|\s*[日号])/g)) {
+    const cur = Number(m[1]);
+    const total = Number(m[2]);
+    if (!Number.isFinite(cur) || !Number.isFinite(total) || total < 2 || cur >= total) continue;
+    const before = status.slice(0, m.index);
+    const after = status.slice(m.index + m[0].length);
+    if (DATE_FRACTION_CTX_BEFORE_RE.test(before)) continue;
+    if (PROGRESS_FRACTION_CTX_BEFORE_RE.test(before) || PROGRESS_FRACTION_CTX_AFTER_RE.test(after)) {
+      return true;
+    }
+    // 裸括号或空格后的小分母比例（如「已完成(1/3)」「已完成 2/5」），避开常见月/日写法（如「已完成（4/12）」）
+    if (total <= 10) return true;
+  }
+  return false;
+}
+
+/** 精准判断任务状态是否为整条任务已结案（排除分段完成、未满进度、待提交领奖与进行中备注）。 */
+export function isClosedTaskStatus(rawStatus) {
+  const s = safeStr(rawStatus).trim();
+  if (!s) return false;
+  if (ACTIVE_TASK_STATUS_RE.test(s)) return false;
+  if (UNFINISHED_TASK_STATUS_RE.test(s)) return false;
+  if (PENDING_TURNIN_STATUS_RE.test(s)) return false;
+  if (hasIncompleteProgressRatio(s)) return false;
+  if (PARTIAL_STAGE_STATUS_RE.test(s) && !FULL_CLOSE_OVERRIDE_RE.test(s)) return false;
+  const cleaned = s.replace(NEGATED_CLOSED_TOKEN_RE, '');
+  return CLOSED_TASK_RE.test(cleaned);
+}
 
 export function stripTaskTitle(s) {
   return stripQuestBackendTags(s)
@@ -1773,6 +1867,7 @@ export function formalEntriesOf(stat) {
       return {
         key: text(k).trim(),
         status: text(f['状态']).trim(),
+        rank: text(f['等级']).trim(),
         progress: text(f['进展'] || f['行动记录'] || f['最新进展'] || f['记录']).trim(),
         detail: text(f['详情'] || f['描述'] || f['说明'] || f['简介']).trim(),
         goal: text(f['目标'] || f['当前目标']).trim(),
@@ -1906,7 +2001,7 @@ export function questBoardState(stat, current = {}) {
       if (!title) return null;
       const formal = matchFormalTask(formalList, title);
       if (formal) matchedFormalKeys.add(formal.key);
-      if (formal && CLOSED_TASK_RE.test(formal.status)) return null;
+      if (formal && isClosedTaskStatus(formal.status)) return null;
       const accepted = !!formal;
       const rawIdField = safeStr(r['id']).trim();
       const rawNumField = safeStr(r['编号']).trim();
@@ -1916,8 +2011,7 @@ export function questBoardState(stat, current = {}) {
       const id = explicitId || `q${idx + 1}`;
       const stableNoteId = stableQuestNoteId(explicitId, title);
       const category = normalizeQuestCategory(r['类别']);
-      const rankRaw = safeStr(r['等级']).trim().toUpperCase().match(/[SABCD]/);
-      const rank = rankRaw ? rankRaw[0] : 'C';
+      const rank = normalizeQuestRank(r['等级'], { fallback: 'C' });
       const wayInfo = normalizeQuestWay(r['方式']);
       const location = safeStr(r['地点'] || boardRegionName || region.name).trim();
       const guide = safeStr(r['引导'] || r['切入'] || r['接取方式']).trim();
@@ -2046,14 +2140,13 @@ export function questBoardState(stat, current = {}) {
 
   // 自动聚合未上墙的原版 /任务列表 进行中任务（只读展示）
   const formalOnlyItems = formalList
-    .filter((f) => !matchedFormalKeys.has(f.key) && !CLOSED_TASK_RE.test(f.status))
+    .filter((f) => !matchedFormalKeys.has(f.key) && !isClosedTaskStatus(f.status))
     .map((f) => {
       const hintText = `${f.detail} ${f.key}`;
       const category = hintText.includes('剧情')
         ? '剧情任务'
         : (hintText.includes('主线') ? '本地主线' : '支线任务');
-      const rankMatch = f.detail.match(/(?<![A-Za-z0-9])([SABCD])\s*级/i);
-      const rank = rankMatch ? rankMatch[1].toUpperCase() : '原版';
+      const rank = extractFormalQuestRank(f, '原版');
       const rawRewards = normalizeQuestRewards(f.reward);
       const rewardItems = rawRewards.map((rawRw, rwIdx) => {
         const cleanText = cleanRewardText(rawRw) || rawRw;

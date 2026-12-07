@@ -1,6 +1,6 @@
 // 冒险手记辅助视图模块：公共 DOM 构建、待阅结案回执条、风物志（本区风物 + 世界余波剪报）与第一视角冒险日记。
 import { REWARD_DISPLAY_MODES, classifyRewardSlot, cleanRewardDisplayText } from './rewardDisplay.js';
-import { RELATIVE_DEADLINE_DAYS_RE } from './state.js';
+import { RELATIVE_DEADLINE_DAYS_RE, formatQuestRankLabel } from './state.js';
 import {
   BOND_MIN_AFFECTION_DEFAULT,
   BOND_MIN_AFFECTION_MAX,
@@ -386,7 +386,7 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
     const top = el('div', 'qh-receipt-top', [
       el('span', `qh-wax-stamp ${meta.cls}`, `${meta.glyph} ${meta.label}`),
       r.category ? el('span', 'qh-receipt-tag', r.category) : null,
-      r.rank ? el('span', 'qh-receipt-tag', r.rank === '原版' ? '原版' : `${r.rank} 级`) : null,
+      r.rank ? el('span', 'qh-receipt-tag', formatQuestRankLabel(r.rank, { spaced: true })) : null,
       r.closedDay ? el('span', 'qh-receipt-day', r.closedDay) : null,
     ]);
     card.append(top);

@@ -59,7 +59,10 @@ const TIER_LADDER = [
   { tier: 'legendary', label: '传说' },
   { tier: 'mythic', label: '神话' },
 ];
-const RANK_BASE_IDX = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+const RANK_BASE_IDX = {
+  D: 0, C: 1, B: 2, A: 3, S: 4, EX: 5,
+  '1阶': 0, '2阶': 1, '3阶': 2, '4阶': 3, '5阶': 4, '6阶': 5,
+};
 
 function tierAtOffset(baseIdx, offset) {
   const idx = Math.max(0, Math.min(TIER_LADDER.length - 1, baseIdx + offset));
