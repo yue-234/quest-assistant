@@ -488,6 +488,7 @@ const INDEPENDENT_LANDMARK_LABEL_RE = /^(?:城镇|城市|城邦|主城|王都|�
 const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
 const PROVINCE_REGION_SUFFIX = /(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/;
 const SETTLEMENT_NAME_SUFFIX = /(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/;
+const WILD_REGION_SUFFIX = /(?:森林|密林|古林|雷林|林|峡谷|山谷|幽谷|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|草原|平原|高地|湿地|盆地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|海湾|半岛|群岛)$/;
 const SETTLEMENT_LABEL_RE = /^(?:城镇|城市|城邦|主城|王都|都市|村镇|村落|聚落|港口|要塞|学院|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 const PROVINCE_LABEL_RE = /^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/;
 
@@ -627,20 +628,42 @@ export function resolveRegionText(rawText, geoData = null) {
     }
     if (curPlace) {
       let fallbackName = '';
+      let fallbackIsWild = false;
       for (let i = anchorIdx + 1; i < rawSegs.length; i += 1) {
         const descendants = places.filter((p) => p && p.is_geographic !== false && isDescendant(p, curPlace.id));
         const childHit = descendants.length ? matchSegInPool(i, descendants) : null;
         if (childHit) {
           curPlace = childHit.place;
           fallbackName = '';
+          fallbackIsWild = false;
           continue;
         }
         if (isSubPlaceSeg(i)) break;
-        // 兼容在省份/大区下出现未收录于静态图谱的城镇/独立地标（不抢先截断后续可能命中的已注册后代）
-        const parentIsUpper = !fallbackName
-          && (isProvincePlace(curPlace) || MACRO_REGION_SUFFIX.test(text(curPlace.name).trim()));
-        if (parentIsUpper && SETTLEMENT_NAME_SUFFIX.test(rawSegs[i])) {
+        const curIsUpper = isProvincePlace(curPlace) || MACRO_REGION_SUFFIX.test(text(curPlace.name).trim());
+        if (curIsUpper && (!fallbackName || fallbackIsWild)) {
+          // 兼容图谱中漏写 parent 或父级断链的精确注册节点（如公国/行省下断链的「永寂雷林」），仅限精确匹配防止跨区误跳
+          const orphanPool = places.filter(
+            (p) => p && p.is_geographic !== false && p.id !== curPlace.id && (!p.parent || !byId[p.parent]) && !isDescendant(curPlace, p.id),
+          );
+          const orphanHit = orphanPool.length ? matchSegInPool(i, orphanPool) : null;
+          if (orphanHit && orphanHit.rank >= 4) {
+            curPlace = orphanHit.place;
+            fallbackName = '';
+            fallbackIsWild = false;
+            continue;
+          }
+        }
+        // 兼容在省份/大区下出现未收录于静态图谱的城镇/自然地理大区（不抢先截断后续可能命中的已注册后代）
+        const segIsSettlement = SETTLEMENT_NAME_SUFFIX.test(rawSegs[i]);
+        const segIsWild = WILD_REGION_SUFFIX.test(rawSegs[i]);
+        if (curIsUpper && !fallbackName && (segIsSettlement || segIsWild)) {
           fallbackName = rawSegs[i];
+          fallbackIsWild = segIsWild && !segIsSettlement;
+          continue;
+        }
+        if (curIsUpper && fallbackName && fallbackIsWild && segIsSettlement) {
+          fallbackName = rawSegs[i];
+          fallbackIsWild = false;
           continue;
         }
         // 若跳过了一层（如从帝国直接写到未收录省名或东境山林区），继续向后尝试匹配已注册后代

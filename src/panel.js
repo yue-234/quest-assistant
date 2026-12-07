@@ -59,6 +59,7 @@ import {
   PERSIST_NOTICE_KEY,
   buildImportSnippet,
   checkWorldbookCompatibility,
+  detectScriptMetaConflict,
   evaluateSettingsUpdateNotice,
   fetchRemoteScriptTags,
   hasNewerScriptVersion,
@@ -420,18 +421,42 @@ function currentStat() {
 
 function currentGeoData() {
   const fromHost = host.readGeoData?.();
-  if (fromHost && typeof fromHost === 'object') return fromHost;
-  try {
-    for (const win of [host.parentWindow, window]) {
-      const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
-      if (typeof getVars !== 'function') continue;
-      const vars = getVars({ type: 'chat' });
-      if (vars && vars.runtime_geo_compact_data && typeof vars.runtime_geo_compact_data === 'object') {
-        return vars.runtime_geo_compact_data;
+  if (fromHost && typeof fromHost === 'object' && Array.isArray(fromHost.places) && fromHost.places.length > 0) return fromHost;
+  const parseRaw = (raw) => {
+    let v = raw;
+    if (typeof v === 'string') {
+      const s = v.trim();
+      if (!s || s[0] !== '{') return null;
+      try {
+        v = JSON.parse(s);
+      } catch {
+        return null;
       }
     }
-  } catch {
-    /* 退回路径兜底 */
+    return (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.places) && v.places.length > 0) ? v : null;
+  };
+  for (const win of [host.parentWindow, window]) {
+    try {
+      const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
+      if (typeof getVars === 'function') {
+        const vars = getVars({ type: 'chat' });
+        const parsed = parseRaw(vars?.runtime_geo_compact_data);
+        if (parsed) return parsed;
+      }
+    } catch {
+      /* 尝试下一窗口或退回 chatMetadata */
+    }
+  }
+  for (const win of [host.parentWindow, window]) {
+    try {
+      const st = win?.SillyTavern;
+      const ctx = typeof st?.getContext === 'function' ? st.getContext() : null;
+      const metaVars = ctx?.chatMetadata?.variables || st?.chatMetadata?.variables;
+      const parsed = parseRaw(metaVars?.runtime_geo_compact_data);
+      if (parsed) return parsed;
+    } catch {
+      /* 尝试下一窗口或退回路径兜底 */
+    }
   }
   return null;
 }
@@ -2216,16 +2241,34 @@ function syncVersionControls() {
   });
 
   // 同步卡片内版本行、状态徽章与唯一动作按钮（合并冗余文案，消除重复）
+  const scriptConflict = detectScriptMetaConflict(meta);
   const metaEl = root.querySelector('.qh-setting-ver-meta');
   if (metaEl) {
-    if (meta.offlineBundle) {
+    if (scriptConflict.conflict) {
+      const refHint = scriptConflict.reason === 'ref_version_mismatch' && scriptConflict.reportedRef
+        ? `，加载器标注 ${scriptConflict.reportedRef}`
+        : '';
+      metaEl.textContent = `实际运行：${meta.scriptVersion}（检测到重复脚本或版本冲突${refHint}）`;
+    } else if (meta.offlineBundle) {
       const tempSuffix = meta.selfBooted ? ` · 本次预览 ${meta.loadedRef}` : '';
       metaEl.textContent = `当前脚本：${meta.scriptVersion}（本地离线版${tempSuffix}，热切仅本会话生效）`;
     } else if (meta.remoteManaged || meta.selfBooted) {
       const originLabel = meta.loadedOrigin ? meta.loadedOrigin.replace(/^https?:\/\//, '') : 'jsDelivr';
       const isPinned = Boolean(meta.overrideRef || parseSemverTag(meta.loadedRef));
       const customTag = isPinned ? ' · 已固定版本' : ' · 默认同步最新';
-      metaEl.textContent = `当前加载：${meta.loadedRef}${customTag}（${originLabel}）`;
+      const loadedParsed = parseSemverTag(meta.loadedRef);
+      const scriptParsed = parseSemverTag(meta.scriptVersion);
+      const sameVer = Boolean(
+        loadedParsed && scriptParsed
+        && loadedParsed.major === scriptParsed.major
+        && loadedParsed.minor === scriptParsed.minor
+        && loadedParsed.patch === scriptParsed.patch
+        && loadedParsed.pre === scriptParsed.pre,
+      );
+      const verTail = meta.scriptVersion && !sameVer && meta.loadedRef !== meta.scriptVersion
+        ? `（${meta.scriptVersion}）`
+        : '';
+      metaEl.textContent = `当前加载：${meta.loadedRef}${verTail}${customTag}（${originLabel}）`;
     } else {
       metaEl.textContent = `当前脚本：${meta.scriptVersion}（直链 / 本地脚本）`;
     }
@@ -2379,7 +2422,10 @@ function syncVersionControls() {
 
       wbCompatEl.classList.remove('is-ok', 'is-action', 'is-warn', 'is-muted');
 
-      if (ui.latestTagState === 'loading' && !ui.remoteTags.length) {
+      if (wbCheck.status === 'script_duplicate') {
+        wbCompatEl.textContent = '适配前端：请先在酒馆脚本助手中关闭多余重复脚本并刷新页面';
+        wbCompatEl.classList.add('is-warn');
+      } else if (ui.latestTagState === 'loading' && !ui.remoteTags.length) {
         wbCompatEl.textContent = '适配前端：查询中…';
         wbCompatEl.classList.add('is-muted');
       } else if (wbCheck.status === 'mismatch' && ui.worldbookInfo?.versionConflict) {

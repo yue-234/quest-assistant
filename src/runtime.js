@@ -98,7 +98,11 @@ export function start() {
     /* 忽略受限宿主 */
   }
 
+  let duplicateScriptDetected = false;
+  let duplicatePrevVersion = '';
   if (win.QuestHelperApp) {
+    duplicateScriptDetected = true;
+    duplicatePrevVersion = String(win.QuestHelperApp.version || '').trim();
     try {
       win.QuestHelperApp.stop();
     } catch {
@@ -403,21 +407,31 @@ export function start() {
 
   const close = (closeOpts) => hide(closeOpts);
 
+  const hasOwnOffline = Boolean(globalThis.__QuestHelperOfflineBundle);
   const getScriptMeta = () => {
     const loader = win.__QuestHelperRemoteLoader;
     const selfBoot = win.__QuestHelperSelfBoot;
     const remoteManaged = !!(loader && typeof loader.switchRef === 'function');
-    const offlineBundle = Boolean(win.__QuestHelperOfflineBundle || globalThis.__QuestHelperOfflineBundle);
+    const hasWinOffline = Boolean(win.__QuestHelperOfflineBundle);
+    const offlineBundle = hasOwnOffline || (hasWinOffline && !remoteManaged);
+    const dualLoaderConflict = remoteManaged && (hasOwnOffline || hasWinOffline);
     const isolateOverride = offlineBundle || (remoteManaged && loader?.defaultRef !== 'main');
+    const loadedRef = hasOwnOffline
+      ? (selfBoot?.ref || SCRIPT_VERSION)
+      : (loader?.loadedRef || selfBoot?.ref || SCRIPT_VERSION);
     return {
+      runtimeVerified: true,
       remoteManaged,
       offlineBundle,
+      duplicateScriptDetected,
+      duplicatePrevVersion,
+      dualLoaderConflict,
       canSwitchVersion: true,
       scriptVersion: SCRIPT_VERSION,
       worldbookVersion: WORLDBOOK_VERSION,
       defaultRef: loader?.defaultRef || DEFAULT_SCRIPT_REF,
-      loadedRef: loader?.loadedRef || selfBoot?.ref || SCRIPT_VERSION,
-      loadedOrigin: loader?.loadedOrigin || selfBoot?.origin || '',
+      loadedRef,
+      loadedOrigin: hasOwnOffline ? (selfBoot?.origin || '') : (loader?.loadedOrigin || selfBoot?.origin || ''),
       overrideRef: isolateOverride ? '' : readScriptRef(host.readStorage),
       selfBooted: !remoteManaged && !!selfBoot?.ref,
     };
@@ -461,7 +475,7 @@ export function start() {
       }
       win.__QuestHelperSelfBoot = { ref: result.ref, origin: result.origin };
       win.__QuestHelperBootstrappedRef = result.ref;
-      stop();
+      stop({ preserveOfflineFlag: isOffline });
       try {
         (0, eval)(result.code);
         if (reopen && win.QuestHelperApp && typeof win.QuestHelperApp.open === 'function') {
@@ -1158,7 +1172,7 @@ export function start() {
     stops.push(() => frameObs.disconnect());
   }
 
-  const stop = () => {
+  const stop = ({ preserveOfflineFlag = false } = {}) => {
     if (stopped) return;
     stopped = true;
     panelOpened = false;
@@ -1189,6 +1203,13 @@ export function start() {
     api = null;
     if (win.QuestHelperApp === surface) {
       delete win.QuestHelperApp;
+      if (!preserveOfflineFlag && hasOwnOffline && win.__QuestHelperOfflineBundle) {
+        try {
+          delete win.__QuestHelperOfflineBundle;
+        } catch {
+          /* 忽略 */
+        }
+      }
       try {
         delete win.__qhSandboxHelper;
       } catch {
@@ -1201,7 +1222,7 @@ export function start() {
     version: SCRIPT_VERSION,
     open,
     close,
-    stop,
+    stop: () => stop(),
     getEntryMode: () => entryMode,
     setEntryMode: (mode) => {
       const next = writeEntryMode(host.writeStorage, mode);

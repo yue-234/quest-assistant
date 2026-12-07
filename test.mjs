@@ -213,6 +213,7 @@ import {
   isQuestAssistantEntry,
   inspectWorldbookEntries,
   checkWorldbookCompatibility,
+  detectScriptMetaConflict,
   summarizeWorldbookReleaseCompatibility,
   evaluateSettingsUpdateNotice,
   buildImportSnippet,
@@ -235,6 +236,7 @@ import {
 import {
   readMessages,
   readActiveWorldbookInfo,
+  readGeoData,
 } from './src/host.js';
 import {
   assembleWorldbookSource,
@@ -5571,6 +5573,68 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   assert.match(conflictCompatEl.textContent, /多版本条目冲突/, '双条目冲突时应展示冲突警告');
   assert.equal(conflictCompatBtn.hidden, true, '双条目版本冲突时不得误提供切向低版的按钮');
 
+  // 6d-2) 真实 panel.js 设置页 DOM 验证：重复存活旧脚本接管 + 加载器版本冲突时，展示「脚本冲突 · 请去重」徽章、真实版本、亮红点且隐藏切版按钮
+  const envPanelDupScript = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: SCRIPT_VERSION }, { name: 'v3.2.0' }],
+    remoteLoaderMock: {
+      defaultRef: 'main',
+      loadedRef: 'v3.6.0',
+      loadedOrigin: 'https://cdn.jsdelivr.net',
+      switchRef: async () => ({}),
+    },
+    worldbooks: [
+      { name: `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role update\n<任务情报板变量更新协议>` },
+    ],
+  });
+  let dupOldStopped = false;
+  envPanelDupScript.hostWin.QuestHelperApp = {
+    version: 'v3.2.0',
+    stop() {
+      dupOldStopped = true;
+      delete envPanelDupScript.hostWin.QuestHelperApp;
+    },
+  };
+  vm.runInNewContext(builtDistCode, envPanelDupScript.ctx);
+  await envPanelDupScript.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const dupPanelDoc = envPanelDupScript.createdNodes.get('quest-helper-studio').contentWindow.document;
+  assert.equal(dupOldStopped, true, '重复脚本接管时须先停用旧存活实例');
+  assert.equal(dupPanelDoc.querySelector('.qh-setting-wb-badge').textContent, '脚本冲突 · 请去重');
+  assert.equal(dupPanelDoc.querySelector('.qh-setting-wb-badge').classList.contains('is-warn'), true);
+  assert.match(dupPanelDoc.querySelector('.qh-setting-ver-meta').textContent, new RegExp(`实际运行：${String(SCRIPT_VERSION).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`));
+  assert.match(dupPanelDoc.querySelector('.qh-setting-wb-compat').textContent, /关闭多余重复脚本/);
+  assert.equal(dupPanelDoc.querySelector('.qh-setting-wb-compat-btn').hidden, true, '重复脚本冲突时不得展示切版按钮');
+  assert.equal(dupPanelDoc.querySelector('[data-tab="settings"]').classList.contains('has-update'), true, '重复脚本冲突时设置页签应亮起红点');
+  assert.match(dupPanelDoc.querySelector('.qh-setting-wb-sub').textContent, /先前实例 v3\.2\.0/);
+  envPanelDupScript.hostWin.QuestHelperApp?.stop();
+
+  // 6d-3) 真实 panel.js 设置页 DOM 验证：无重复旧实例、仅加载器标注版本与真实 SCRIPT_VERSION 不符（ref_version_mismatch）时，明确提示「加载器标注」并隐藏切版按钮
+  const envPanelRefMismatch = makeRuntimeEnv({
+    realPanel: true,
+    remoteTagsResp: [{ name: SCRIPT_VERSION }, { name: 'v3.2.0' }],
+    remoteLoaderMock: {
+      defaultRef: 'main',
+      loadedRef: 'v3.2.0',
+      loadedOrigin: 'https://cdn.jsdelivr.net',
+      switchRef: async () => ({}),
+    },
+    worldbooks: [
+      { name: `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role plot\n/事件/任务情报板` },
+      { name: `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`, enabled: true, content: `// @version ${WORLDBOOK_VERSION}\n// @role update\n<任务情报板变量更新协议>` },
+    ],
+  });
+  vm.runInNewContext(builtDistCode, envPanelRefMismatch.ctx);
+  await envPanelRefMismatch.hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await new Promise((r) => setTimeout(r, 40));
+  const refMisDoc = envPanelRefMismatch.createdNodes.get('quest-helper-studio').contentWindow.document;
+  assert.equal(refMisDoc.querySelector('.qh-setting-wb-badge').textContent, '脚本冲突 · 请去重');
+  assert.match(refMisDoc.querySelector('.qh-setting-ver-meta').textContent, /加载器标注 v3\.2\.0/);
+  assert.equal(refMisDoc.querySelector('.qh-setting-wb-compat-btn').hidden, true);
+  assert.equal(refMisDoc.querySelector('[data-tab="settings"]').classList.contains('has-update'), true);
+  envPanelRefMismatch.hostWin.QuestHelperApp?.stop();
+
   const envPanelOutdated = makeRuntimeEnv({
     realPanel: true,
     remoteTagsResp: [{ name: 'v3.2.0' }, { name: 'v3.1.0' }],
@@ -8181,6 +8245,7 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     ['MACRO_REGION_SUFFIX', '_macroRegionRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
     ['PROVINCE_REGION_SUFFIX', '_provinceRegionRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
     ['SETTLEMENT_NAME_SUFFIX', '_settlementNameRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
+    ['WILD_REGION_SUFFIX', '_wildRegionRe', '(\\/\\(\\?:[^;]+\\$\\/)'],
     ['SETTLEMENT_LABEL_RE', '_settlementLabelRe', '(\\/\\^[^;]+\\$\\/)'],
     ['PROVINCE_LABEL_RE', '_provinceLabelRe', '(\\/\\^[^;]+\\/)'],
   ]) {
@@ -17202,4 +17267,461 @@ test('羁绊页防堆叠：本地好感门槛持久化、三视图一致口径�
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('跨区刷新死锁与版本假匹配综合加固：防重复脚本冲突、双端 geoData 读取对齐与自然地理区/断链树下钻', async () => {
+  // 1) 版本自检防假匹配与重复脚本冲突检测
+  const wb360 = { supported: true, found: true, enabled: true, version: 'v3.6.0', dualMode: true };
+  const fakeMatchMeta = {
+    runtimeVerified: true,
+    remoteManaged: true,
+    scriptVersion: 'v3.2.0',
+    loadedRef: 'v3.6.0',
+  };
+  const fakeConflict = detectScriptMetaConflict(fakeMatchMeta);
+  assert.equal(fakeConflict.conflict, true);
+  assert.equal(fakeConflict.reason, 'ref_version_mismatch');
+  const fakeCheck = checkWorldbookCompatibility(wb360, fakeMatchMeta);
+  assert.equal(fakeCheck.status, 'script_duplicate');
+  assert.equal(fakeCheck.mismatch, true);
+  assert.equal(fakeCheck.scriptVersion, 'v3.2.0', 'runtimeVerified 模式下必须以真实运行的 scriptVersion 为准，不被加载器 loadedRef 蒙蔽');
+  assert.deepEqual(worldbookCompatibilityBadge(fakeCheck, wb360), { text: '脚本冲突 · 请去重', tone: 'warn' });
+  assert.equal(evaluateSettingsUpdateNotice({ wbCheck: fakeCheck, meta: fakeMatchMeta }).showSettingsDot, true);
+  assert.equal(hasNewerScriptVersion('v3.6.0', fakeMatchMeta), true, '实际运行 v3.2.0 时不应因假 loadedRef=v3.6.0 跳过更新判断');
+  const sumFake = summarizeWorldbookReleaseCompatibility(['v3.6.0', 'v3.5.0', 'v3.2.0'], wb360, fakeMatchMeta);
+  assert.equal(sumFake.currentScriptVersion, 'v3.2.0');
+
+  // 远程与本地离线共存 / 运行时检测到残留旧实例共存
+  const dualLoaderCheck = checkWorldbookCompatibility(wb360, {
+    runtimeVerified: true,
+    remoteManaged: true,
+    dualLoaderConflict: true,
+    scriptVersion: 'v3.6.0',
+    loadedRef: 'v3.6.0',
+  });
+  assert.equal(dualLoaderCheck.status, 'script_duplicate');
+  assert.equal(dualLoaderCheck.mismatch, true);
+  assert.match(dualLoaderCheck.message, /远程自动更新脚本与本地离线版/);
+
+  const dupInstCheck = checkWorldbookCompatibility(wb360, {
+    runtimeVerified: true,
+    duplicateScriptDetected: true,
+    duplicatePrevVersion: 'v3.2.0',
+    scriptVersion: 'v3.6.0',
+    loadedRef: 'main',
+  });
+  assert.equal(dupInstCheck.status, 'script_duplicate');
+  assert.equal(dupInstCheck.mismatch, true);
+  assert.match(dupInstCheck.message, /先前实例 v3\.2\.0.*当前接管 v3\.6\.0/);
+
+  // 同号 prerelease 差异（如加载器标 v3.6.0 但实际跑 v3.6.0-dev）同样必须报 ref_version_mismatch
+  const devMismatchMeta = {
+    runtimeVerified: true,
+    remoteManaged: true,
+    scriptVersion: 'v3.6.0-dev',
+    loadedRef: 'v3.6.0',
+  };
+  assert.equal(detectScriptMetaConflict(devMismatchMeta).conflict, true);
+  assert.equal(detectScriptMetaConflict(devMismatchMeta).reason, 'ref_version_mismatch');
+  assert.equal(checkWorldbookCompatibility(wb360, devMismatchMeta).status, 'script_duplicate');
+
+  // 正常同版本与 main 分支绝不误报冲突
+  const okMainMeta = { runtimeVerified: true, remoteManaged: true, scriptVersion: 'v3.6.0', worldbookVersion: 'v3.6.0', loadedRef: 'main' };
+  assert.equal(detectScriptMetaConflict(okMainMeta).conflict, false);
+  assert.equal(checkWorldbookCompatibility(wb360, okMainMeta).status, 'matched');
+  const okPinnedMeta = { runtimeVerified: true, remoteManaged: true, scriptVersion: 'v3.6.0', worldbookVersion: 'v3.6.0', loadedRef: 'v3.6.0' };
+  assert.equal(detectScriptMetaConflict(okPinnedMeta).conflict, false);
+  assert.equal(checkWorldbookCompatibility(wb360, okPinnedMeta).status, 'matched');
+
+  // 2) 前端 readGeoData()：支持 JSON 字符串、places 空数组不短路、chatMetadata.variables 兜底、参数校验与三路皆空返回 null
+  const prevGetVars = globalThis.getVariables;
+  const prevST = globalThis.SillyTavern;
+  const sampleGeo = { places: [{ id: 'valentia', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: '' }] };
+  try {
+    const getVarCalls = [];
+    globalThis.getVariables = (opts) => {
+      getVarCalls.push(opts);
+      return { runtime_geo_compact_data: JSON.stringify(sampleGeo) };
+    };
+    globalThis.SillyTavern = undefined;
+    assert.deepEqual(readGeoData(), sampleGeo, 'readGeoData 应支持解析 JSON 字符串形态的 runtime_geo_compact_data');
+    assert.deepEqual(getVarCalls, [{ type: 'chat' }], 'readGeoData 必须以 { type: "chat" } 调用 getVariables');
+
+    globalThis.getVariables = () => ({ runtime_geo_compact_data: { places: [] } });
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: { variables: { runtime_geo_compact_data: sampleGeo } } }) };
+    assert.deepEqual(readGeoData(), sampleGeo, 'getVariables 返回空 places 数组时不得短路，应继续回退 chatMetadata.variables');
+
+    globalThis.getVariables = () => ({ runtime_geo_compact_data: {} });
+    assert.deepEqual(readGeoData(), sampleGeo, 'getVariables 返回缺 places 的空对象时应回退 chatMetadata.variables');
+
+    globalThis.getVariables = undefined;
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: { variables: { runtime_geo_compact_data: JSON.stringify(sampleGeo) } } }) };
+    assert.deepEqual(readGeoData(), sampleGeo, '无 getVariables 时应支持从 chatMetadata.variables 解析 JSON 字符串');
+
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: { variables: { runtime_geo_compact_data: '{bad json' } } }) };
+    assert.equal(readGeoData(), null, '损坏 JSON 应安全返回 null');
+
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: { variables: {} } }) };
+    assert.equal(readGeoData(), null, '所有通道均无图谱时应返回 null');
+  } finally {
+    globalThis.getVariables = prevGetVars;
+    globalThis.SillyTavern = prevST;
+  }
+
+  // 3) 世界书 EJS 端 _geoData 读取对齐：支持 getvar(scope:'local') JSON 字符串与 chatMetadata.variables 兜底
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const updateSrc = dual.entries['1'].content;
+  const chat2 = [{ is_user: true, mes: '继续前进' }, { is_user: false, mes: '雷云在树冠上方翻涌' }];
+  const valentiaWithThunderGeo = {
+    places: [
+      { id: 'valentia_duchy', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: '' },
+      { id: 'val_thunder_forest', name: '永寂雷林', labels: ['高危区域', '森林'], is_geographic: true, parent: 'valentia_duchy' },
+    ],
+  };
+  const baseRelocateStat = {
+    世界: { 地点: '瓦伦蒂亚公国-永寂雷林', 时间: '复兴纪元488年-4月-13日-14:00' },
+    事件: {
+      任务情报板: {
+        区域键: 'valentia_duchy',
+        区域: '瓦伦蒂亚公国',
+        更新日: '复兴纪元488年-4月-13日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'C', 标题: '失踪商队', 预期收益: ['金币 ×100'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '城防排查', 预期收益: ['金币 ×50'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '草药补给', 预期收益: ['金币 ×20'] },
+        ],
+      },
+    },
+  };
+  const outFromGetvarJson = ejs.render(updateSrc, {
+    getvar: (k) => {
+      if (k === 'stat_data') return baseRelocateStat;
+      if (k === 'runtime_geo_compact_data') return JSON.stringify(valentiaWithThunderGeo);
+      return undefined;
+    },
+    SillyTavern: { getContext: () => ({ chat: chat2 }) },
+    lastUserMessageId: 1,
+  });
+  assert.match(outFromGetvarJson, /已跨区域迁入「永寂雷林」（原「瓦伦蒂亚公国」）/);
+  assert.match(outFromGetvarJson, /"val_thunder_forest"/, '无 getLocalVar 时世界书应通过 getvar(scope:local) 解析 JSON 图谱并拿到节点 ID');
+
+  const outFromChatMeta = ejs.render(updateSrc, {
+    getvar: (k) => (k === 'stat_data' ? baseRelocateStat : undefined),
+    SillyTavern: {
+      getContext: () => ({
+        chat: chat2,
+        chatMetadata: { variables: { runtime_geo_compact_data: JSON.stringify(valentiaWithThunderGeo) } },
+      }),
+    },
+    lastUserMessageId: 1,
+  });
+  assert.match(outFromChatMeta, /已跨区域迁入「永寂雷林」（原「瓦伦蒂亚公国」）/);
+  assert.match(outFromChatMeta, /"val_thunder_forest"/, 'getvar 与 getLocalVar 均无图谱时应回退 SillyTavern.chatMetadata.variables');
+
+  // 4) 自然地理大区与断链节点树下钻（前端 state.js 与世界书 EJS 双端一致，消除 瓦伦蒂亚公国-永寂雷林 死锁）
+  const valentiaOnlyGeo = {
+    places: [
+      { id: 'valentia_duchy', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: '' },
+      { id: 'other_empire', name: '他国帝国', labels: ['帝国'], is_geographic: true, parent: '' },
+      { id: 'far_thunder_town', name: '远方雷林镇', labels: ['城镇'], is_geographic: true, parent: 'other_empire', keywords: ['雷林'] },
+    ],
+  };
+  const valentiaOrphanGeo = {
+    places: [
+      { id: 'valentia_duchy', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: '' },
+      { id: 'orphan_thunder_forest', name: '永寂雷林', labels: ['高危区域', '森林'], is_geographic: true, parent: '' },
+      { id: 'broken_valley', name: '龙骨峡谷', labels: ['高危区域'], is_geographic: true, parent: 'non_existent_parent' },
+    ],
+  };
+  // 4a) 图谱未收录「永寂雷林」时：前端与世界书均下钻至「永寂雷林」，且不被子地点祭坛带跑，也不跨国关键词误跳
+  assert.equal(resolveRegionText('瓦伦蒂亚公国-永寂雷林', valentiaOnlyGeo).name, '永寂雷林');
+  assert.equal(resolveRegionText('瓦伦蒂亚公国-永寂雷林-雷霆祭坛', valentiaOnlyGeo).name, '永寂雷林');
+  const ejsUnlistedWild = renderEjs(baseRelocateStat, { chat: chat2, lastUserMessageId: 1, geoData: valentiaOnlyGeo, source: updateSrc });
+  assert.match(ejsUnlistedWild, /已跨区域迁入「永寂雷林」（原「瓦伦蒂亚公国」）/, '图谱仅收录瓦伦蒂亚公国时，世界书端也须下钻至永寂雷林触发 relocate');
+  assert.doesNotMatch(ejsUnlistedWild, /远方雷林镇/);
+  assert.doesNotMatch(ejsUnlistedWild, /同区域常规停留/);
+
+  // 4b) 图谱中「永寂雷林」或「龙骨峡谷」漏填 parent / 断链时：双端精确下钻并保留注册节点 ID；祖先断链节点不得倒退误跳
+  const ancestorGuardGeo = {
+    places: [
+      { id: 'astalia_cont', name: '阿斯塔利亚大陆', labels: ['大陆'], is_geographic: true, parent: '' },
+      { id: 'valentia_duchy', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: 'astalia_cont' },
+      { id: 'orphan_thunder_forest', name: '永寂雷林', labels: ['高危区域', '森林'], is_geographic: true, parent: '' },
+      { id: 'broken_valley', name: '龙骨峡谷', labels: ['高危区域'], is_geographic: true, parent: 'non_existent_parent' },
+      { id: 'other_cont', name: '北境帝国', labels: ['帝国'], is_geographic: true, parent: '' },
+      { id: 'other_forest', name: '永寂雷林', labels: ['高危区域', '森林'], is_geographic: true, parent: 'other_cont' },
+    ],
+  };
+  assert.deepEqual(
+    (() => { const r = resolveRegionText('瓦伦蒂亚公国-阿斯塔利亚大陆', ancestorGuardGeo); return { key: r.key, name: r.name }; })(),
+    { key: 'valentia_duchy', name: '瓦伦蒂亚公国' },
+    'curPlace 的祖先节点（即使无 parent）不得被 orphanPool 反向命中导致倒退',
+  );
+  const orphanRes = resolveRegionText('瓦伦蒂亚公国-永寂雷林-外围', valentiaOrphanGeo);
+  assert.deepEqual({ key: orphanRes.key, name: orphanRes.name }, { key: 'orphan_thunder_forest', name: '永寂雷林' });
+  const brokenRes = resolveRegionText('瓦伦蒂亚公国-龙骨峡谷', valentiaOrphanGeo);
+  assert.deepEqual({ key: brokenRes.key, name: brokenRes.name }, { key: 'broken_valley', name: '龙骨峡谷' });
+  // 异支有效 parent 节点不得进入 orphanPool：当无孤儿同名节点时，绝不跨分支跳到 other_cont 下的 other_forest
+  const crossBranchOnlyGeo = {
+    places: [
+      { id: 'valentia_duchy', name: '瓦伦蒂亚公国', labels: ['公国'], is_geographic: true, parent: '' },
+      { id: 'other_cont', name: '北境帝国', labels: ['帝国'], is_geographic: true, parent: '' },
+      { id: 'other_forest', name: '永寂雷林', labels: ['高危区域', '森林'], is_geographic: true, parent: 'other_cont' },
+    ],
+  };
+  assert.equal(resolveRegionText('瓦伦蒂亚公国-永寂雷林', crossBranchOnlyGeo).key, '永寂雷林', '异支有效父节点不得进入 orphanPool 冒充本国节点 ID');
+  assert.notEqual(resolveRegionText('瓦伦蒂亚公国-永寂雷林', crossBranchOnlyGeo).key, 'other_forest');
+  assert.equal(
+    resolveRegionText('瓦伦蒂亚公国-翠风镇-永寂雷林', valentiaOrphanGeo).name,
+    '翠风镇',
+    '已落定未收录聚落后，后续孤儿节点同名段不得反向覆盖该聚落',
+  );
+
+  // 4c) 双端共用矩阵差分比对：确保前端 resolveRegionText 与世界书 EJS 对同一组 (rawText, geoData) 产出完全一致的 (key, name)
+  const dualMatrix = [
+    ['瓦伦蒂亚公国-永寂雷林', valentiaOnlyGeo, '永寂雷林', '永寂雷林'],
+    ['瓦伦蒂亚公国-永寂雷林-雷霆祭坛', valentiaOnlyGeo, '永寂雷林', '永寂雷林'],
+    ['瓦伦蒂亚公国-永寂雷林-外围', valentiaOrphanGeo, 'orphan_thunder_forest', '永寂雷林'],
+    ['瓦伦蒂亚公国-龙骨峡谷', valentiaOrphanGeo, 'broken_valley', '龙骨峡谷'],
+    ['瓦伦蒂亚公国-阿斯塔利亚大陆', ancestorGuardGeo, 'valentia_duchy', '瓦伦蒂亚公国'],
+  ];
+  for (const [loc, geo, expectKey, expectName] of dualMatrix) {
+    const fe = resolveRegionText(loc, geo);
+    assert.equal(fe.key, expectKey, `前端 key 应一致: ${loc}`);
+    assert.equal(fe.name, expectName, `前端 name 应一致: ${loc}`);
+    const ejsInit = renderEjs(
+      { 世界: { 地点: loc, 时间: '复兴纪元488年-4月-13日' }, 事件: {} },
+      { chat: chat2, lastUserMessageId: 1, geoData: geo, source: updateSrc },
+    );
+    assert.match(ejsInit, new RegExp(`"区域键":\\s*${JSON.stringify(expectKey).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`), `世界书区域键应与前端一致: ${loc}`);
+    assert.match(ejsInit, new RegExp(`"区域":\\s*${JSON.stringify(expectName).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`), `世界书区域名应与前端一致: ${loc}`);
+  }
+
+  // 4d) 未收录自然大区后接未收录聚落应继续细化至聚落；已有护栏（枯木林中、港口不误下钻）保持不变
+  const nordGeo = {
+    places: [
+      { id: 'nord_league', name: '诺斯加德联盟', labels: ['联盟'], is_geographic: true, parent: '' },
+      { id: 'redhill', name: '红丘省', labels: ['行省'], is_geographic: true, parent: '' },
+      { id: 'silver_coast', name: '银湾海岸', labels: ['港口'], is_geographic: true, parent: '' },
+    ],
+  };
+  assert.equal(resolveRegionText('诺斯加德联盟-云息盆地-白曜城', nordGeo).name, '白曜城');
+  assert.equal(resolveRegionText('红丘省-东境山林区-枯木林中', nordGeo).name, '红丘省');
+  assert.equal(resolveRegionText('银湾海岸-星月镇', nordGeo).name, '银湾海岸');
+
+  // 5) 真实打包运行时 + 设置页 DOM 端到端验证：页面已存在存活旧脚本实例时，设置页明确报「脚本冲突 · 请去重」并亮红点
+  const builtDistCode = fs.readFileSync(path.join(__dirname, 'dist', 'quest-assistant.js'), 'utf8');
+  const dupHostState = {
+    createdNodes: new Map(),
+  };
+  let oldStopCalled = false;
+  const dupDoc = {
+    readyState: 'complete',
+    documentElement: { style: {}, dataset: {}, append() {}, appendChild() {}, querySelector: () => null },
+    body: {
+      append() {},
+      appendChild() {},
+      contains: () => true,
+      querySelector: () => null,
+    },
+    head: { append() {}, appendChild() {} },
+    querySelector: () => null,
+    getElementById: (id) => dupHostState.createdNodes.get(id) || null,
+    createElement: (tag) => {
+      const classes = new Set();
+      const children = [];
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        style: {},
+        dataset: {},
+        attrs: {},
+        children,
+        classList: {
+          add: (...cs) => cs.forEach((c) => classes.add(c)),
+          remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+          toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+          contains: (c) => classes.has(c),
+        },
+        append(...items) { children.push(...items); },
+        appendChild(item) { children.push(item); return item; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 48, height: 48, right: 48, bottom: 48 }),
+        setAttribute(k, v) {
+          this.attrs[k] = String(v);
+          if (k === 'id') this.id = String(v);
+        },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        removeAttribute(k) { delete this.attrs[k]; },
+        remove() { if (this.id) dupHostState.createdNodes.delete(this.id); },
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      if (tag === 'iframe') {
+        Object.defineProperty(node, 'id', {
+          get() { return this._id || ''; },
+          set(v) { this._id = String(v); dupHostState.createdNodes.set(this._id, this); },
+        });
+      }
+      return node;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const dupHostWin = {
+    document: dupDoc,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout,
+    QuestHelperApp: {
+      version: 'v3.2.0',
+      stop() {
+        oldStopCalled = true;
+        delete dupHostWin.QuestHelperApp;
+      },
+    },
+    __QuestHelperRemoteLoader: {
+      defaultRef: 'main',
+      loadedRef: 'v3.6.0',
+      loadedOrigin: 'https://cdn.jsdelivr.net',
+      switchRef: async () => ({}),
+    },
+  };
+  dupHostWin.window = dupHostWin;
+  dupHostWin.parent = dupHostWin;
+  dupHostWin.self = dupHostWin;
+  const dupCtx = vm.createContext({
+    window: dupHostWin,
+    globalThis: dupHostWin,
+    document: dupDoc,
+    localStorage: dupHostWin.localStorage,
+    setTimeout,
+    clearTimeout,
+    console,
+    URL,
+    Event,
+    CustomEvent,
+  });
+  vm.runInContext(builtDistCode, dupCtx);
+  try {
+    assert.equal(oldStopCalled, true, '新脚本接管时应清理旧存活实例');
+    const meta = dupHostWin.QuestHelperApp.getScriptMeta();
+    assert.equal(meta.runtimeVerified, true);
+    assert.equal(meta.duplicateScriptDetected, true, '检测到残留存活实例时应标记 duplicateScriptDetected');
+    assert.equal(meta.duplicatePrevVersion, 'v3.2.0');
+    const runtimeCheck = checkWorldbookCompatibility(wb360, meta);
+    assert.equal(runtimeCheck.status, 'script_duplicate');
+    assert.equal(runtimeCheck.mismatch, true);
+  } finally {
+    dupHostWin.QuestHelperApp?.stop?.();
+  }
+
+  // 5b) 真实打包运行时验证：离线版与远程加载器共存时 dualLoaderConflict=true、loadedRef 隔离不串台；正常先 stop() 后启动不误报，且离线版 stop() 清理 window.__QuestHelperOfflineBundle
+  dupHostWin.__QuestHelperOfflineBundle = true;
+  dupHostWin.__QuestHelperSelfBoot = { ref: 'v3.5.0', origin: 'https://fastly.jsdelivr.net' };
+  const dualCtx = vm.createContext({
+    window: dupHostWin,
+    globalThis: dupHostWin,
+    document: dupDoc,
+    localStorage: dupHostWin.localStorage,
+    setTimeout,
+    clearTimeout,
+    console,
+    URL,
+    Event,
+    CustomEvent,
+  });
+  vm.runInContext(builtDistCode, dualCtx);
+  try {
+    const dualMeta = dupHostWin.QuestHelperApp.getScriptMeta();
+    assert.equal(dualMeta.duplicateScriptDetected, false, '前序实例已 stop() 清理后再启动不应误报 duplicateScriptDetected');
+    assert.equal(dualMeta.dualLoaderConflict, true, '同时存在离线标记与远程加载器时应判定 dualLoaderConflict');
+    assert.equal(dualMeta.loadedRef, 'v3.5.0', '离线沙箱下 loadedRef 应取 selfBoot.ref 而不受远程 loader.loadedRef 污染');
+    assert.equal(checkWorldbookCompatibility(wb360, dualMeta).status, 'script_duplicate');
+  } finally {
+    dupHostWin.QuestHelperApp?.stop?.();
+  }
+  assert.equal(dupHostWin.__QuestHelperOfflineBundle, undefined, '离线版 stop() 卸载时必须清理 window.__QuestHelperOfflineBundle，避免同页残留误报');
+  delete dupHostWin.__QuestHelperSelfBoot;
+
+  // 5c) 同窗口离线版执行 switchSelfRef 热切预览时：须保留离线隔离标记、不写入 localStorage、不被残留锁版键劫持
+  const offLs = new Map([['quest_helper_script_ref_v1', 'v3.2.0']]);
+  let previewEvaluated = false;
+  const offHostWin = {
+    document: dupDoc,
+    localStorage: {
+      getItem: (k) => (offLs.has(k) ? offLs.get(k) : null),
+      setItem: (k, v) => { offLs.set(k, String(v)); },
+      removeItem: (k) => { offLs.delete(k); },
+    },
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => `// @version ${SCRIPT_VERSION}\nwindow.__previewSawOffline = Boolean(window.__QuestHelperOfflineBundle); window.QuestHelperApp = { version: ${JSON.stringify(SCRIPT_VERSION)}, stop() { delete window.QuestHelperApp; } };`,
+    }),
+    __QuestHelperOfflineBundle: true,
+  };
+  offHostWin.window = offHostWin;
+  offHostWin.parent = offHostWin;
+  offHostWin.self = offHostWin;
+  const offCtx = vm.createContext({
+    window: offHostWin,
+    globalThis: offHostWin,
+    document: dupDoc,
+    localStorage: offHostWin.localStorage,
+    setTimeout,
+    clearTimeout,
+    fetch: offHostWin.fetch,
+    console,
+    URL,
+    Event,
+    CustomEvent,
+  });
+  // 通过 panel 挂载拿到 onScriptRefChange，直接触发同窗口离线版 switchSelfRef
+  const offPanelShim = { open() {}, close() {}, refresh() {} };
+  const prevCreateEl = dupDoc.createElement;
+  dupDoc.createElement = (tag) => {
+    const node = prevCreateEl(tag);
+    if (tag === 'iframe') {
+      const loadCbs = [];
+      node.contentWindow = { questHelperPanel: offPanelShim };
+      node.addEventListener = (ev, fn) => {
+        if (ev === 'load' && typeof fn === 'function') loadCbs.push(fn);
+      };
+      Object.defineProperty(node, 'srcdoc', {
+        set() {
+          setTimeout(() => {
+            node.onload?.();
+            for (const fn of loadCbs) fn();
+          }, 0);
+        },
+        get() { return ''; },
+      });
+    }
+    return node;
+  };
+  try {
+    vm.runInContext(builtDistCode, offCtx);
+    await offHostWin.QuestHelperApp.open();
+    assert.equal(typeof offPanelShim.onScriptRefChange, 'function');
+    await offPanelShim.onScriptRefChange(SCRIPT_VERSION);
+    previewEvaluated = true;
+    assert.equal(offHostWin.__QuestHelperOfflineBundle, true, '同窗口离线版热切预览期间必须保留 __QuestHelperOfflineBundle');
+    assert.equal(offHostWin.__previewSawOffline, true, '热切后新评估的预览脚本应继续识别到离线隔离标记');
+    assert.equal(offLs.get('quest_helper_script_ref_v1'), 'v3.2.0', '离线版热切预览不得覆写 localStorage 中的正式版锁版键');
+  } finally {
+    dupDoc.createElement = prevCreateEl;
+    offHostWin.QuestHelperApp?.stop?.();
+  }
+  assert.equal(previewEvaluated, true);
 });

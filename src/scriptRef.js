@@ -94,13 +94,82 @@ export function compareSemverTags(a, b) {
   return String(b ?? '').localeCompare(String(a ?? ''));
 }
 
+function resolveCurrentScriptVersion(meta = {}) {
+  const scriptVersion = normalizeScriptRef(meta?.scriptVersion);
+  if (meta?.runtimeVerified && scriptVersion) {
+    return scriptVersion;
+  }
+  const loadedRef = normalizeScriptRef(meta?.loadedRef);
+  return (!loadedRef || !parseSemverTag(loadedRef)) ? scriptVersion : loadedRef;
+}
+
+/** 检测当前运行时是否存在重复脚本共存、离线/远程混开或加载器宣称版本与实际代码版本不符。 */
+export function detectScriptMetaConflict(meta = {}) {
+  if (!meta || typeof meta !== 'object') {
+    return { conflict: false, reason: '', actualVersion: '', reportedRef: '', prevVersion: '', message: '' };
+  }
+  const actualRaw = normalizeScriptRef(meta.scriptVersion);
+  const actualVersion = extractVersionFromText(actualRaw) || actualRaw;
+  const reportedRef = normalizeScriptRef(meta.loadedRef);
+  const prevVersion = normalizeScriptRef(meta.duplicatePrevVersion);
+
+  if (meta.dualLoaderConflict) {
+    return {
+      conflict: true,
+      reason: 'dual_loader',
+      actualVersion,
+      reportedRef,
+      prevVersion,
+      message: `检测到同时启用了远程自动更新脚本与本地离线版脚本（当前实际运行 ${actualVersion || '未知'}），请在酒馆脚本助手中关闭多余副本后刷新页面`,
+    };
+  }
+
+  if (meta.duplicateScriptDetected) {
+    const prevPart = prevVersion && prevVersion !== actualVersion
+      ? `（先前实例 ${prevVersion}，当前接管 ${actualVersion || '未知'}）`
+      : (actualVersion ? `（当前运行 ${actualVersion}）` : '');
+    return {
+      conflict: true,
+      reason: 'duplicate_instance',
+      actualVersion,
+      reportedRef,
+      prevVersion,
+      message: `检测到同时启用了多份任务助手脚本${prevPart}，请在酒馆脚本助手中关闭重复或旧版脚本仅保留一份后刷新页面`,
+    };
+  }
+
+  if (meta.runtimeVerified && actualVersion && reportedRef) {
+    const actualParsed = parseSemverTag(actualVersion);
+    const refParsed = parseSemverTag(reportedRef);
+    if (
+      actualParsed
+      && refParsed
+      && (
+        actualParsed.major !== refParsed.major
+        || actualParsed.minor !== refParsed.minor
+        || actualParsed.patch !== refParsed.patch
+        || actualParsed.pre !== refParsed.pre
+      )
+    ) {
+      return {
+        conflict: true,
+        reason: 'ref_version_mismatch',
+        actualVersion,
+        reportedRef,
+        prevVersion,
+        message: `检测到实际运行脚本（${actualVersion}）与加载器标注版本（${reportedRef}）不符，请检查酒馆脚本助手中是否启用了重复旧版脚本或残留缓存，清理后刷新页面`,
+      };
+    }
+  }
+
+  return { conflict: false, reason: '', actualVersion, reportedRef, prevVersion, message: '' };
+}
+
 /** 判断远端最新 Tag 是否严格高于当前运行版本。 */
 export function hasNewerScriptVersion(latestTag, meta = {}) {
   const latest = normalizeScriptRef(latestTag);
   if (!latest) return false;
-  const loadedRef = normalizeScriptRef(meta?.loadedRef);
-  const scriptVersion = normalizeScriptRef(meta?.scriptVersion);
-  const current = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptVersion : loadedRef;
+  const current = resolveCurrentScriptVersion(meta);
   if (!current) return false;
   return compareSemverTags(latest, current) < 0;
 }
@@ -341,8 +410,20 @@ export function inspectWorldbookEntries(bookEntriesList = []) {
 /** 校验世界书版本与当前脚本运行版本是否匹配（决定设置按钮是否显示红点提醒）。 */
 export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
   const loadedRef = normalizeScriptRef(scriptMeta?.loadedRef);
-  const scriptRaw = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptMeta?.scriptVersion : loadedRef;
+  const scriptRaw = resolveCurrentScriptVersion(scriptMeta);
   const scriptVer = extractVersionFromText(scriptRaw) || normalizeScriptRef(scriptRaw);
+  const scriptConflict = detectScriptMetaConflict(scriptMeta);
+
+  if (scriptConflict.conflict) {
+    return {
+      status: 'script_duplicate',
+      mismatch: true,
+      worldbookVersion: wbInfo?.version || '',
+      scriptVersion: scriptVer,
+      scriptConflict,
+      message: scriptConflict.message,
+    };
+  }
 
   if (!wbInfo || wbInfo.supported === false) {
     return {
@@ -492,6 +573,7 @@ export function worldbookCompatibilityBadge(wbCheck, wbInfo, { loading = false }
   if (loading && !wbInfo) return { text: '检测中', tone: 'muted' };
   if (wbCheck?.status === 'matched') return { text: '✓ 与脚本匹配', tone: 'ok' };
   if (wbCheck?.mismatch) {
+    if (wbCheck.status === 'script_duplicate') return { text: '脚本冲突 · 请去重', tone: 'warn' };
     if (wbCheck.status === 'disabled') return { text: '条目未启用', tone: 'warn' };
     if (wbCheck.status === 'partial_disabled') return { text: '双条目未全开', tone: 'warn' };
     if (wbCheck.status === 'duplicate_role') return { text: '同角色条目重复', tone: 'warn' };
@@ -708,8 +790,7 @@ export function summarizeWorldbookReleaseCompatibility(remoteTags = [], wbInfo =
   wbVersions.sort(compareSemverTags);
   const latestWorldbookVersion = wbVersions[0] || '';
 
-  const loadedRef = normalizeScriptRef(scriptMeta?.loadedRef);
-  const scriptRaw = (!loadedRef || !parseSemverTag(loadedRef)) ? scriptMeta?.scriptVersion : loadedRef;
+  const scriptRaw = resolveCurrentScriptVersion(scriptMeta);
   const currentScriptVersion = extractVersionFromText(scriptRaw) || '';
   const currentWorldbookVersion = wbInfo?.version ? extractVersionFromText(wbInfo.version) : '';
 

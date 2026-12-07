@@ -498,14 +498,35 @@ export function readLastFloor() {
   return id >= 0 ? id : null;
 }
 
+function parseGeoDataValue(raw) {
+  let v = raw;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s || s[0] !== '{') return null;
+    try {
+      v = JSON.parse(s);
+    } catch {
+      return null;
+    }
+  }
+  return (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.places) && v.places.length > 0) ? v : null;
+}
+
 export function readGeoData() {
   try {
     const getVars = helper('getVariables');
-    if (typeof getVars !== 'function') return null;
-    const vars = getVars({ type: 'chat' });
-    if (vars && vars.runtime_geo_compact_data && typeof vars.runtime_geo_compact_data === 'object') {
-      return vars.runtime_geo_compact_data;
+    if (typeof getVars === 'function') {
+      const vars = getVars({ type: 'chat' });
+      const parsed = parseGeoDataValue(vars?.runtime_geo_compact_data);
+      if (parsed) return parsed;
     }
+  } catch {
+    /* 退回 chatMetadata */
+  }
+  try {
+    const metaVars = stContext()?.chatMetadata?.variables;
+    const parsed = parseGeoDataValue(metaVars?.runtime_geo_compact_data);
+    if (parsed) return parsed;
   } catch {
     /* 退回路径兜底 */
   }
