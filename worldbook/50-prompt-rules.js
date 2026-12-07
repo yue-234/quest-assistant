@@ -411,7 +411,7 @@ const _loreUsedCatSet = new Set(_localLoreContemporary.map((x) => (_loreAllCateg
 const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.has(c));
 const _userCheckBoardRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|任务板|情报板|公会委托|什么任务|什么委托|有什么任务|有什么委托|接点委托|接个委托|看看委托|看下委托|打听委托|打听任务)/;
 const _userAskingBoard = !_isIsolatedLoc && !!_lastMsgRaw && _userCheckBoardRe.test(_lastMsgRaw);
-const _qbQuietBoardCatalog = _isIsolatedLoc
+const _qbQuietBoardCatalog = (_isIsolatedLoc && !_qbWildBoardUnmuted)
   || ((_bondIs100Active || _mainEventActive || _hookYieldActive) && !_userAskingBoard);
 const _qbShowLoreRule = _emitUpdate
   && _hasQb
@@ -641,7 +641,9 @@ const _renderBoardCatalog = (indent) => {
     });
     return `${indent}在板可接（${compactReason}，不主动展开；${replyCond}按原标题与渠道回应，不改名重编）: ${items.join('、')}\n`;
   }
-  const head = `${indent}在板可接（本地任务沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
+  const head = _qbWildBoardUnmuted
+    ? `${indent}在板可接（当前野外区域机遇，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表）:`
+    : `${indent}在板可接（本地任务沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
   const rows = _qbBoardCatalogItems.map((it) => {
     const t = _stripBackendTags(it.title) || it.title;
     const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
@@ -754,6 +756,6 @@ const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length
       ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`
       : `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`))
   : '';
-const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && _advDlcProfile)
+const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile)
   ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
   : '';

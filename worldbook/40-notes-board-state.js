@@ -597,15 +597,20 @@ const _existingPreservedKeys = _hasQb
 const _preservedKeysText = _existingPreservedKeys.length
   ? `已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段`
   : '未触发的控制键不预先创建空字段';
+const _qbPauseAutoGen = _isIsolatedLoc || _isWildRegion;
 const _qbMode = _qbRescanDue
   ? 'rescan'
-  : (_qbOpenCount === 0 && _qbItems.length === 0
+  : (!_qbPauseAutoGen && _qbOpenCount === 0 && _qbItems.length === 0
     ? 'init'
-    : (_qbRegionChanged
+    : (!_qbPauseAutoGen && _qbRegionChanged
       ? 'relocate'
-      : (_qbOpenCount < 3 && !_interludeActive
+      : (!_qbPauseAutoGen && _qbOpenCount < 3 && !_interludeActive
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
+const _qbWildRescan = _qbMode === 'rescan' && _isWildRegion;
+const _qbRescanIsWildExplore = _qbRescan['野外免费探索'] === true || _qbRescan['免费探索'] === true;
+const _qbWildFrozen = _isWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
+const _qbWildBoardUnmuted = _isWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
 
 const _revisitDue = _qbMode === 'relocate'
   && _localAftermathShown.length > 0
@@ -1068,6 +1073,7 @@ const _qbShownLocalCount = _qbShownItems.filter(
 ).length;
 const _allowAftershockSlot = _emitUpdate
   && _qbNeedGen
+  && !_qbWildRescan
   && _aftershockCooldown <= 0
   && _validLeadCount === 0
   && !_hasBoardAftershock

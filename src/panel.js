@@ -680,6 +680,7 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
       (s) => requestQuestRescan(s, lastFloor(), chatCount(), {
         nullCore: isNullCore,
         chat: chatArray(),
+        geoData: currentGeoData(),
         ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
       }),
       {
@@ -766,14 +767,29 @@ function buildFocusAndRescanControls(state, qb, regionDisplay) {
       el(
         'button',
         'qh-btn qh-btn--seal is-pending',
-        '取消预约重扫',
+        qb.rescanPendingWildExplore ? '取消探索预约' : '取消预约重扫',
         {
           type: 'button',
-          title: qb.nullCore
-            ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
-            : `点击取消本次地区情报重扫预约（退还 ${qb.rescanFp} FP）`,
+          title: qb.rescanPendingWildExplore
+            ? '点击取消本次野外区域机遇探索预约'
+            : (qb.nullCore
+              ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
+              : `点击取消本次地区情报重扫预约（退还 ${qb.rescanFp} FP）`),
         },
         { click: () => triggerCancelRescan(qb.nullCore) },
+      ),
+    );
+  } else if (qb.wildFreeExplore) {
+    actBox.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal',
+        '探索本区机遇（免费）',
+        {
+          type: 'button',
+          title: '探索当前野外冒险区域的无雇主机遇与线索（免费，不消耗 FP 且不占每日重扫次数；保留已接取与已锁定委托）',
+        },
+        { click: () => triggerRescan(qb.nullCore) },
       ),
     );
   } else if (qb.nullCore) {
@@ -1747,7 +1763,29 @@ function renderBoardView(state, qb, { regionDisplay, compact }) {
     );
   } else if (qb.rescanPending) {
     notices.push(
-      renderNoteCallout('地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的委托（含未接取剧情任务），已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。'),
+      renderNoteCallout(
+        qb.rescanPendingWildExplore
+          ? '野外区域机遇探索已预约（免费）：下一回合将生成当前野外区域的无雇主机遇与线索，已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消探索预约」撤销）。'
+          : '地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的委托（含未接取剧情任务），已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。',
+      ),
+    );
+  } else if (qb.wildFrozen) {
+    notices.push(
+      renderNoteCallout(
+        `当前位于野外冒险区「${qb.regionName}」，已暂留「${qb.boardRegionName}」情报板；抵达城镇/营地后自动刷新，或可点击「探索本区机遇（免费）」获取本地机遇。`,
+      ),
+    );
+  } else if (qb.isWildRegion && !qb.boardRegionName && !qb.boardRegionKey) {
+    notices.push(
+      renderNoteCallout(
+        `当前位于野外冒险区「${qb.regionName}」，抵达城镇/营地后自动建立情报板，或可点击「探索本区机遇（免费）」获取本地机遇。`,
+      ),
+    );
+  } else if (qb.regionChanged && qb.isIsolatedLoc) {
+    notices.push(
+      renderNoteCallout(
+        `当前身处隔绝环境，暂缓自动同步「${qb.regionName}」情报，回到常规区域后自动刷新。`,
+      ),
     );
   } else if (qb.regionChanged) {
     notices.push(
@@ -3528,8 +3566,13 @@ function render(options = {}) {
       regionName: '',
       boardRegionName: '',
       regionChanged: false,
+      isWildRegion: false,
+      isIsolatedLoc: false,
+      wildFreeExplore: false,
+      wildFrozen: false,
       updatedDay: '',
       rescanPending: false,
+      rescanPendingWildExplore: false,
       rescanInFlight: false,
       rescanFp: DATA.questBoard.rescanFp,
       focus: { text: '', mode: 'long', active: false },
@@ -3978,6 +4021,8 @@ function render(options = {}) {
           rescanPending: qb.rescanPending,
           rescanInFlight: qb.rescanInFlight,
           rescanCooldownToday: qb.rescanCooldownToday,
+          rescanPendingWildExplore: qb.rescanPendingWildExplore,
+          wildFreeExplore: qb.wildFreeExplore,
           rescanFp: qb.rescanFp,
           fp: stateNow.fp,
         },
@@ -4035,6 +4080,7 @@ function render(options = {}) {
               const res = requestQuestRescan(s, lastFloor(), chatCount(), {
                 nullCore: qb.nullCore,
                 chat: chatArray(),
+                geoData: currentGeoData(),
                 focusText: textVal,
                 focusMode: draftMode,
                 ...(shouldSeed ? { genPrefs: storedPrefs } : {}),

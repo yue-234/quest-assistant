@@ -2640,15 +2640,31 @@ export function renderQuestCustomizeView({
       rescanBtn = el(
         'button',
         'qh-btn qh-btn--seal is-pending qh-cust-rescan-btn',
-        '取消预约重扫',
+        rescanState.rescanPendingWildExplore ? '取消探索预约' : '取消预约重扫',
         {
           type: 'button',
-          title: rescanState.nullCore
-            ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
-            : `点击取消本次地区情报重扫预约（退还 ${rescanState.rescanFp} FP）`,
+          title: rescanState.rescanPendingWildExplore
+            ? '点击取消本次野外区域机遇探索预约'
+            : (rescanState.nullCore
+              ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
+              : `点击取消本次地区情报重扫预约（退还 ${rescanState.rescanFp} FP）`),
         },
         { click: () => onCancelRescanFromCustomize?.() },
       );
+    } else if (rescanState.wildFreeExplore) {
+      const label = hasUnsavedFocusDraft ? '保存方向并探索（免费）' : '探索本区机遇（免费）';
+      rescanBtn = el(
+        'button',
+        'qh-btn qh-btn--seal qh-cust-rescan-btn',
+        label,
+        { type: 'button', title: '自动保存当前关注方向草稿，并免费探索当前野外冒险区域的无雇主机遇与线索（不消耗 FP 且不占每日重扫次数）' },
+        { click: () => onRescanFromCustomize?.(focusInput.value, curFocusMode) },
+      );
+      syncCustRescanBtnLabel = (val) => {
+        const dirty = String(val ?? '').trim() !== savedFocusText.trim()
+          || (!!String(val ?? '').trim() && curFocusMode !== savedFocusMode);
+        rescanBtn.textContent = dirty ? '保存方向并探索（免费）' : '探索本区机遇（免费）';
+      };
     } else if (rescanState.nullCore) {
       if (rescanState.rescanCooldownToday) {
         rescanBtn = el('button', 'qh-btn qh-btn--seal qh-cust-rescan-btn', '今日已重扫', { type: 'button', disabled: true });

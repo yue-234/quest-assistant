@@ -424,25 +424,6 @@ const _lastMsgNorm = _stripTaskTitle(_lastMsgRaw);
 const _storyAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyAdvanceDays)) || 5;
 const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 2;
 const _storyRaceAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyRaceAdvanceDays)) || 3;
-const _populatedLocRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)/;
-const _populatedEndRe = /(?:城|镇|村|港|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
-const _isolatedLocRe = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|峡谷|墓穴|地宫|地下城|古墓|禁地|荒原|山谷|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
-const _rawWorldLoc = _txt(_world['地点']).trim();
-const _isIsolatedLoc = (() => {
-  if (!_rawWorldLoc) return false;
-  const segs = _splitLoc(_rawWorldLoc);
-  const list = segs.length ? segs : [_rawWorldLoc];
-  for (let i = list.length - 1; i >= 0; i -= 1) {
-    const seg = list[i];
-    const segForPop = seg.replace(/地下城/g, '');
-    const hitIso = _isolatedLocRe.test(seg);
-    const hitPop = !!segForPop && _populatedLocRe.test(segForPop);
-    if (hitIso && !hitPop) return true;
-    if (hitPop && !hitIso) return false;
-    if (hitIso && hitPop) return !_populatedEndRe.test(segForPop);
-  }
-  return false;
-})();
 const _diaryIndexMeta = _rawDiaryArr
   .map((entry, idx) => {
     const d = _obj(entry);

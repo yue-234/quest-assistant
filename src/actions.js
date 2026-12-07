@@ -4,7 +4,7 @@
 import { DATA } from './data.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
-  normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, normalizeQuestCategory,
+  normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
   cleanRewardText, parseClaimedSet, parseLostSet,
@@ -1050,12 +1050,12 @@ function shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs = false }
   return validateQuestGenPrefs(norm).ok;
 }
 
-/** 预约下一回合重扫当前区域任务情报（保留已接取与已锁定项，未接取未锁定的旧剧情/主线/支线一并刷新）。 */
+/** 预约下一回合重扫当前区域任务情报（保留已接取与已锁定项，未接取未锁定的旧剧情/主线/支线一并刷新；跨入新野外冒险区首次探索免费）。 */
 export function requestQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, stance, genPrefs } = {},
+  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, stance, genPrefs, geoData = null } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const effCountStr = effectiveCount !== undefined && effectiveCount !== null ? String(effectiveCount) : '';
@@ -1064,36 +1064,49 @@ export function requestQuestRescan(
   if (rescanFresh(obj(boardNow['待重扫']), { floor, chatCount: effectiveCount, chat, lastIsAssistant })) {
     return { error: '本回合已经预约过地区重扫了，等下一回合刷新' };
   }
-  const curDay = nullCore ? worldDay(stat) : '';
+  const region = resolveRegion(stat, geoData);
+  const boardKeyNow = safeStr(boardNow['区域键'] || boardNow['区域']).trim();
+  const boardNameNow = safeStr(boardNow['区域'] || boardNow['区域名']).trim();
+  const hasBoardRegion = !!(boardKeyNow || boardNameNow);
+  const isWildFree = isWildRegion(region, geoData)
+    && (!hasBoardRegion || !sameRegion(region, boardKeyNow, boardNameNow, geoData));
+
+  const curDay = (!isWildFree && nullCore) ? worldDay(stat) : '';
   const prevLastRescanDay = typeof boardNow['上次重扫日'] === 'string' ? boardNow['上次重扫日'] : '';
-  if (nullCore) {
-    if (!curDay) {
-      return { error: '当前存档尚未读取到世界时间，请先推进一轮或检查角色卡变量后再重扫' };
-    }
-    const lastDay = normalizeDay(boardNow['上次重扫日']);
-    if (lastDay && curDay === lastDay) {
-      return { error: '今日已重扫过本地情报，请等次日再试' };
-    }
-  } else {
-    const cost = DATA.questBoard.rescanFp;
-    if (fpOf(stat) < cost) {
-      return { error: `命运点数不足：地区重扫需要 ${cost} FP，现有 ${fpOf(stat)} FP` };
+  if (!isWildFree) {
+    if (nullCore) {
+      if (!curDay) {
+        return { error: '当前存档尚未读取到世界时间，请先推进一轮或检查角色卡变量后再重扫' };
+      }
+      const lastDay = normalizeDay(boardNow['上次重扫日']);
+      if (lastDay && curDay === lastDay) {
+        return { error: '今日已重扫过本地情报，请等次日再试' };
+      }
+    } else {
+      const cost = DATA.questBoard.rescanFp;
+      if (fpOf(stat) < cost) {
+        return { error: `命运点数不足：地区重扫需要 ${cost} FP，现有 ${fpOf(stat)} FP` };
+      }
     }
   }
 
   const next = draft(stat);
   const board = ensureBoard(next);
-  if (nullCore) {
-    if (curDay) board['上次重扫日'] = curDay;
-  } else {
-    next['命运点数'] = fpOf(stat) - DATA.questBoard.rescanFp;
+  if (!isWildFree) {
+    if (nullCore) {
+      if (curDay) board['上次重扫日'] = curDay;
+    } else {
+      next['命运点数'] = fpOf(stat) - DATA.questBoard.rescanFp;
+    }
   }
   board['待重扫'] = {
     楼层: floor === undefined || floor === null ? '' : String(floor),
     消息数: effCountStr,
-    ...(nullCore
-      ? { 免费重扫: true, 原上次重扫日: prevLastRescanDay }
-      : { 花费FP: DATA.questBoard.rescanFp }),
+    ...(isWildFree
+      ? { 野外免费探索: true, 免费重扫: true }
+      : (nullCore
+        ? { 免费重扫: true, 原上次重扫日: prevLastRescanDay }
+        : { 花费FP: DATA.questBoard.rescanFp })),
   };
   applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode, {
     floor,
@@ -1114,9 +1127,11 @@ export function requestQuestRescan(
   }
   return {
     stat: next,
-    done: nullCore
-      ? '已启动今日免费地区情报重扫，下一回合刷新未接取且未锁定情报'
-      : `已扣除 ${DATA.questBoard.rescanFp} FP 启动地区情报重扫，下一回合刷新未接取且未锁定情报`,
+    done: isWildFree
+      ? '已启动当前野外区域机遇探索（免费），下一回合将生成本地遭遇与线索（已接取与已锁定委托保留）'
+      : (nullCore
+        ? '已启动今日免费地区情报重扫，下一回合刷新未接取且未锁定情报'
+        : `已扣除 ${DATA.questBoard.rescanFp} FP 启动地区情报重扫，下一回合刷新未接取且未锁定情报`),
   };
 }
 
@@ -1140,6 +1155,10 @@ export function cancelQuestRescan(
   const next = draft(stat);
   const board = ensureBoard(next);
   delete board['待重扫'];
+
+  if (pending['野外免费探索'] === true || pending['免费探索'] === true) {
+    return { stat: next, done: '已取消野外区域探索预约' };
+  }
 
   const isFree = pending['免费重扫'] === true
     || (pending['花费FP'] === undefined && nullCore === true);
@@ -3191,6 +3210,7 @@ export function needsProvinceRegionRefine(stat, { geoData = null } = {}) {
   const boardName = safeStr(board['区域']).trim();
   if (!boardKey && !boardName) return false;
   if (boardName === region.name && (!region.key || boardKey === region.key)) return false;
+  if (isWildRegion(region, geoData)) return false;
   return isDirectProvinceChild(region, boardKey, boardName, geoData);
 }
 
