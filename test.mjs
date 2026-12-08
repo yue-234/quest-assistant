@@ -2045,7 +2045,8 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
-  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞，无雇主的主动机会直接交代目标动向、戒备情况与潜在收获（回报来自现场劫掠、秘藏或黑市变现），不强设委托方；涉及护物、限损、活捉、场所禁忌或事后善后等明面要求时正常写入摘要，不算泄露真相；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
+  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
+  assert.match(initOut, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
@@ -12867,7 +12868,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   assert.match(multiPlot, /【护送突围】[\s\S]*进入途中行进节点时再遭遇截击或接应变故/);
   assert.match(multiPlot, /【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
   assert.match(multiPlot, /【协同守防】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
-  assert.match(multiPlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系/);
+  assert.match(multiPlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道/);
   assert.match(multiPlot, /\[契约漏洞\][\s\S]*不直接写出隐藏条款内容，也不替 <user> 当场点破），由 <user> 主动追问、翻看或委托同行成员核对确认/);
   assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底|直给|暗款|抖出|查核|待 <user>/);
 });
@@ -19106,4 +19107,115 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const wildSecondPaidUpd = renderEjs(wildSecondPaidReq.stat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildSecondPaidUpd, /已支付 100 FP 启动野外区域重扫：/);
   assert.match(wildSecondPaidUpd, /野外轻模式（共 2~3 条，全部非公开/);
+});
+
+test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口回归（不误伤地下反派与野外轻模式）', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const closedAntiArchaicRe = /有主托付|钱币酬金|保渠道|无处收尾|纯旁观|事后善后|直接挂钩|严禁|务必|切勿/;
+
+  // 1) 常规建板：悬疑反转 + 平衡势力推荐均包含明确托付/获益前提与可行出口，且不触犯反古风黑名单
+  const mysteryInitStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'off', craft: 'off', explore: 'off', mystery: 'prefer' },
+          禁用骨架: ['骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停'],
+          禁用微词条: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞', '舆论掌控'],
+        },
+      },
+    },
+  };
+  const mysteryInitUpd = renderEjs(mysteryInitStat, { source: updTpl });
+  assertCleanOutput(mysteryInitUpd, 'quest-closure-mystery-init');
+  assert.match(mysteryInitUpd, /【悬疑反转】[^）\n]*写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案/);
+  assert.match(mysteryInitUpd, /\[平衡势力\][^｜\n]*基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道）/);
+  assert.match(mysteryInitUpd, /包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一/);
+  assert.match(mysteryInitUpd, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
+  assert.doesNotMatch(mysteryInitUpd, closedAntiArchaicRe);
+
+  // 2) 地下反派立场：黑市悬赏与无雇主主动机会照常保留，仅屏蔽替无关陌生方守禁忌/保渠道
+  const underworldStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  };
+  const underworldUpd = renderEjs(underworldStat, { source: updTpl });
+  assertCleanOutput(underworldUpd, 'quest-closure-underworld-init');
+  assert.match(underworldUpd, /立场视角（地下与反派）:[\s\S]*主体任务取自黑市悬赏、地下密托、同行交易或无雇主的主动机会/);
+  assert.match(underworldUpd, /无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求/);
+  assert.doesNotMatch(underworldUpd, closedAntiArchaicRe);
+
+  // 3) 野外轻模式：不被常规城镇有委托分流误伤，保持无雇主生态与战利品自洽，同时带可行交割/变现路径
+  const wildScanStat = {
+    世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '永寂雷林',
+        区域: '永寂雷林',
+        待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 },
+        列表: [],
+      },
+    },
+  };
+  const wildScanUpd = renderEjs(wildScanStat, { source: updTpl, chat: [{ is_user: true, mes: '探索森林' }] });
+  assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
+  assert.match(wildScanUpd, /野外轻模式（共 2~3 条，全部非公开/);
+  assert.match(wildScanUpd, /平实交代环境异象、生态威胁、目标动向与潜在收获，不强设委托方/);
+  assert.match(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
+  assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
+  assert.doesNotMatch(wildScanUpd, closedAntiArchaicRe);
+
+  // 4) 活跃平衡势力微词条剧情引导与日常闲置零增量边界
+  const activeBalancePlotStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-14:00' },
+    任务列表: { 河道商船密约: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-8日',
+        列表: [{
+          id: 'p_bal',
+          类别: '剧情任务',
+          等级: 'C',
+          标题: '河道商船密约',
+          方式: '周旋',
+          引导: '商会副管事私下托付核对',
+          地点: '风车镇',
+          摘要: '受商会副管事委托调停河道货船争议并回报结果。',
+          真相: '【悬疑反转】[遵守禁忌][平衡势力] 暗市与公会牵制。',
+          预期收益: ['1', '2', '3', '4', '5', '6'],
+        }],
+      },
+    },
+  };
+  const activeBalancePlot = renderEjs(activeBalancePlotStat, { source: plotTpl });
+  assert.match(activeBalancePlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道/);
+  assert.doesNotMatch(activeBalancePlot, /\*\*[^*]+\*\*/);
+  assert.doesNotMatch(activeBalancePlot, closedAntiArchaicRe);
+
+  const idleStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-14:00' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-8日',
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '送达磨坊账单', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '送达账单。', 预期收益: ['银币 ×10', '黑麦面包 ×2'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '南坡采集草药', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '采集草药。', 预期收益: ['银币 ×15', '绷带 ×2'] },
+          { id: 's3', 类别: '本地主线', 等级: 'C', 标题: '修理西渠木槽', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '清理浮木并更换闸板。', 真相: '【工程修筑】水渠年久失修。', 预期收益: ['银币 ×50', '木料 ×2', '面包 ×2'] },
+        ],
+      },
+    },
+  };
+  const idlePlot = renderEjs(idleStat, { source: plotTpl });
+  const idleUpd = renderEjs(idleStat, { source: updTpl });
+  assert.match(idleUpd, /同区域常规停留/);
+  assert.doesNotMatch(idlePlot, /\*\*[^*]+\*\*/, 'plot 剧情引导条应维持 0 加粗');
+  assert.doesNotMatch(idlePlot, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一/);
+  assert.doesNotMatch(idleUpd, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一|避免只列限制却缺少收尾方案/);
 });
