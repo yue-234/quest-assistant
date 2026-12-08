@@ -1,0 +1,1060 @@
+/* 模块化样式分片：03b-rewards-actions.css（由 src/panel.css 统一汇入） */
+
+/* 剧情任务专属 1 + 2 + 3 金字塔与顶部「★ 圆满奖励」通栏横幅 */
+.qh-reward-pyramid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qh-reward-pyramid.is-plain {
+  gap: 6px;
+}
+
+.qh-reward-pyramid .qh-quest-reward-grid.is-plain-mid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.qh-reward-pyramid .qh-quest-reward-grid.is-plain-base {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  position: relative;
+  padding: 10px 12px 10px 54px;
+  min-height: 64px;
+  overflow: visible;
+  background: var(--qh-paper-card);
+  border-color: var(--qh-tier-border, rgba(139, 96, 36, 0.36));
+  box-shadow: 0 2px 8px rgba(58, 36, 23, 0.1), inset 0 1px 0 var(--qh-inner-hi);
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-claimed {
+  background: linear-gradient(120deg, rgba(47, 122, 87, 0.15) 0%, transparent 56%),
+    var(--qh-paper-hi);
+  border-color: var(--qh-moss);
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-lost {
+  background: repeating-linear-gradient(
+      -45deg,
+      rgba(169, 50, 38, 0.06) 0 4px,
+      transparent 4px 9px
+    ),
+    var(--qh-paper-deep);
+}
+
+.qh-perfect-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qh-perfect-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qh-perfect-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(176, 127, 36, 0.45);
+  background: linear-gradient(180deg, rgba(235, 198, 108, 0.34), rgba(198, 148, 52, 0.18));
+  color: #7c5210;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+
+.qh-perfect-tier {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--qh-tier-fg);
+}
+
+.qh-reward-perfect-banner.is-lost .qh-perfect-tier {
+  text-decoration: line-through;
+  color: #8f261b;
+}
+
+.qh-perfect-desc {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--qh-ink-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.qh-perfect-state {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(139, 96, 36, 0.25);
+  background: rgba(255, 252, 244, 0.72);
+  color: var(--qh-ink-sub);
+}
+
+.qh-perfect-state.is-claimed {
+  border-color: rgba(47, 122, 87, 0.42);
+  background: var(--qh-moss-soft);
+  color: var(--qh-moss);
+}
+
+.qh-perfect-state.is-lost {
+  border-color: rgba(169, 50, 38, 0.4);
+  background: var(--qh-crimson-soft);
+  color: var(--qh-crimson);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--qh-paper-hi);
+  border-color: var(--qh-tier-border, rgba(139, 96, 36, 0.34));
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-editable {
+  border-style: dashed;
+  border-color: rgba(47, 122, 87, 0.56);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-editable:hover {
+  border-style: solid;
+  background: linear-gradient(120deg, rgba(235, 198, 108, 0.22) 0%, #fffdf8 60%);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-claimed {
+  border-color: rgba(47, 122, 87, 0.46);
+  background: linear-gradient(120deg, rgba(47, 122, 87, 0.16) 0%, var(--qh-moss-soft) 65%);
+  color: #1f533a;
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-lost {
+  border-color: rgba(169, 50, 38, 0.42);
+  background: linear-gradient(120deg, rgba(169, 50, 38, 0.14) 0%, var(--qh-crimson-soft) 65%);
+  color: #8f261b;
+}
+
+.qh-perfect-plain-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qh-perfect-plain-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qh-perfect-plain-sub {
+  font-size: 10.5px;
+  color: var(--qh-ink-muted);
+}
+
+/* 盲盒下方：已兑现战利品自动揭晓区 */
+.qh-mystery-revealed {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(139, 96, 36, 0.26);
+}
+
+.qh-mystery-revealed-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--qh-moss);
+  margin-bottom: 5px;
+}
+
+.qh-mystery-revealed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.qh-mystery-revealed-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--qh-moss-soft);
+  border: 1px solid rgba(47, 122, 87, 0.3);
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--qh-ink);
+}
+
+.qh-mystery-revealed-mark {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--qh-moss);
+}
+
+.qh-mystery-revealed-idx {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--qh-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-mystery-revealed-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--qh-tier-border);
+  background: var(--qh-tier-bg);
+  color: var(--qh-tier-fg);
+}
+
+.qh-mystery-revealed-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.qh-quest-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding-top: 0;
+}
+
+.qh-quest-accepted-bar {
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--qh-moss-soft);
+  border: 1px solid rgba(47, 122, 87, 0.28);
+  color: #1f563c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 关联日记右下折角按钮 */
+.qh-dossier-diary-corner {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.qh-fold-jump-btn {
+  position: relative;
+  padding: 6px 14px 6px 12px;
+  border: 1px solid rgba(139, 96, 36, 0.38);
+  border-radius: 6px 6px 2px 6px;
+  background: linear-gradient(135deg, #fbf3df 0%, #ead6ae 100%);
+  color: var(--qh-teal-deep);
+  font-family: var(--qh-font-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(58, 36, 23, 0.12);
+}
+
+.qh-fold-jump-btn:hover {
+  background: linear-gradient(135deg, #fff9ec 0%, #f0dcaf 100%);
+  border-color: var(--qh-teal);
+}
+
+/* 3. 右页卷宗头 + PC 固定尺寸回形针叠放「行动笔记」入口按钮 + 紧凑分隔线 + 切入指引基线对齐 */
+.qh-detail-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.qh-detail-hero-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qh-flourish-hr {
+  height: 1px;
+  margin: 11px 0;
+  background: linear-gradient(90deg, rgba(98, 64, 30, 0.36) 0%, rgba(118, 80, 42, 0.18) 75%, transparent 100%);
+  opacity: 0.78;
+}
+
+.qh-notes-stack-btn {
+  position: relative;
+  flex-shrink: 0;
+  width: 160px;
+  height: 92px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  margin-top: 2px;
+  margin-right: 4px;
+  font-family: var(--qh-font-sans);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qh-notes-stack-btn:hover {
+  transform: translateY(-2px);
+}
+
+.qh-stack-layer-back,
+.qh-stack-layer-mid {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(102, 72, 38, 0.28);
+  box-shadow: 0 2px 5px rgba(38, 22, 8, 0.14);
+  transition: transform 0.2s ease;
+  pointer-events: none;
+}
+
+.qh-stack-layer-back {
+  background: var(--qh-sticky-back);
+  transform: rotate(-4.5deg) translate(-6px, 2px);
+}
+
+.qh-stack-layer-mid {
+  background: var(--qh-sticky-mid);
+  transform: rotate(3.2deg) translate(4px, 3px);
+}
+
+.qh-notes-stack-btn:hover .qh-stack-layer-back {
+  transform: rotate(-7deg) translate(-8px, 3px);
+}
+
+.qh-notes-stack-btn:hover .qh-stack-layer-mid {
+  transform: rotate(5deg) translate(6px, 4px);
+}
+
+.qh-notes-stack-btn.is-empty .qh-stack-layer-back,
+.qh-notes-stack-btn.is-empty .qh-stack-layer-mid {
+  opacity: 0.32;
+}
+
+.qh-notes-stack-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 9px 10px 7px;
+  border-radius: 3px;
+  background: linear-gradient(165deg, var(--qh-sticky-top) 0%, var(--qh-sticky-mid) 100%);
+  border: 1px solid rgba(110, 78, 38, 0.34);
+  box-shadow: 0 4px 10px rgba(42, 24, 8, 0.18), inset 0 1px 0 var(--qh-inner-hi);
+  transform: rotate(0.8deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.qh-paperclip {
+  position: absolute;
+  top: -11px;
+  left: 14px;
+  width: 21px;
+  height: 30px;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(1px 2px 2px rgba(24, 14, 6, 0.3));
+}
+
+.qh-paperclip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qh-stack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 19px;
+  padding-bottom: 3px;
+  border-bottom: 1px dashed rgba(112, 78, 42, 0.28);
+}
+
+.qh-stack-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--qh-ink);
+}
+
+.qh-stack-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--qh-crimson);
+  flex-shrink: 0;
+}
+
+.qh-stack-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.qh-stack-lines li {
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.qh-stack-line-txt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.qh-mini-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--qh-ink-sub);
+  border-radius: 1.5px;
+  flex-shrink: 0;
+  font-size: 7.5px;
+  line-height: 1;
+}
+
+.qh-mini-box.is-checked {
+  background: var(--qh-teal-solid-bg);
+  border-color: var(--qh-teal-solid-bg);
+  color: var(--qh-teal-solid-fg);
+}
+
+.qh-stack-empty-txt {
+  font-size: 11.5px;
+  color: var(--qh-ink-muted);
+  justify-content: center;
+  text-align: center;
+}
+
+.qh-stack-cta {
+  font-size: 10.5px;
+  color: var(--qh-teal);
+  font-weight: 700;
+  text-align: right;
+  line-height: 1.2;
+}
+
+/* 委托卷宗详情页 & 行动笔记二级页：上方正文独立滚动 + 底部操作栏恒定吸底不漂浮 */
+.qh-page-right.has-dossier,
+.qh-page-right.is-notes-mode {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 14px;
+}
+
+.qh-mobile-detail-scroll.is-notes-mode {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.qh-page-right.has-dossier > .qh-dossier,
+.qh-page-right.is-notes-mode > .qh-dossier,
+.qh-mobile-detail-scroll.is-notes-mode > .qh-dossier {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+.qh-page-right.has-dossier .qh-dossier-pane--detail,
+.qh-page-right.is-notes-mode .qh-dossier-pane--notes,
+.qh-mobile-detail-scroll.is-notes-mode .qh-dossier-pane--notes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 0;
+}
+
+.qh-dossier-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 96, 36, 0.34) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 2px 4px 12px 2px;
+}
+
+.qh-dossier-detail-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.qh-dossier-detail-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 96, 36, 0.3);
+  border-radius: 999px;
+}
+
+.qh-dossier-footer {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(118, 80, 42, 0.22);
+  overflow: visible;
+}
+
+.qh-notes-board-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(118, 80, 42, 0.22);
+}
+
+.qh-notes-list-btn {
+  flex-shrink: 0;
+}
+
+.qh-notes-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 96, 36, 0.34) transparent;
+  padding-right: 2px;
+  padding-bottom: 10px;
+}
+
+.qh-notes-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.qh-notes-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 96, 36, 0.3);
+  border-radius: 999px;
+}
+
+.qh-page-right.is-notes-mode > .qh-notes-sticky-bar {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+
+.qh-notes-board-count {
+  font-size: 11.5px;
+  color: var(--qh-ink-muted);
+  font-weight: 600;
+}
+
+.qh-btn--quest-accept {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  margin-left: 5px;
+  padding: 0 20px 0 46px;
+  border-radius: 6px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  justify-content: center;
+  overflow: visible;
+}
+
+.qh-btn--quest-lock,
+.qh-btn--quest-ignore,
+.qh-btn--quest-ignore-confirm,
+.qh-btn--quest-ignore-cancel {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 15px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.qh-quest-foot.is-confirming {
+  gap: 7px;
+}
+
+.qh-quest-foot.is-confirming .qh-btn--quest-lock {
+  display: none;
+}
+
+.qh-accept-seal {
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(24, 8, 4, 0.4));
+}
+
+.qh-accept-seal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner) {
+  position: relative;
+  min-height: 76px;
+  padding: 34px 4px 10px;
+  border-radius: 5px;
+  justify-content: flex-end;
+  align-items: center;
+  background: linear-gradient(180deg, var(--qh-env-body) 0%, var(--qh-paper-deep) 100%);
+  border: 1.2px solid var(--qh-tier-border, var(--qh-env-border));
+  box-shadow: 0 2px 5px rgba(48, 28, 10, 0.1), inset 0 1px 0 var(--qh-inner-hi);
+  overflow: hidden;
+}
+
+.qh-env-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 48px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.qh-env-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qh-env-seal-dot {
+  position: absolute;
+  top: 23px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--qh-tier-border, #b28442);
+  border: 1.4px solid rgba(255, 250, 238, 0.78);
+  box-shadow: 0 1px 2px rgba(42, 22, 8, 0.25);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.qh-env-claimed-mark {
+  position: absolute;
+  top: 10px;
+  right: 16%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(59, 111, 78, 0.18);
+  border: 1.3px solid #3b6f4e;
+  color: #3b6f4e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.qh-env-lost-stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -62%) rotate(-12deg);
+  z-index: 4;
+  padding: 1px 6px;
+  border: 1.5px solid var(--qh-crimson);
+  border-radius: 3px;
+  color: var(--qh-crimson);
+  background: rgba(250, 240, 224, 0.86);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(60, 14, 10, 0.16);
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner) .qh-mystery-idx {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  z-index: 3;
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner) .qh-mystery-tier {
+  position: relative;
+  z-index: 3;
+  font-size: 11.8px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner).is-claimed {
+  background: linear-gradient(180deg, var(--qh-paper-card) 0%, var(--qh-accepted-bg-bot) 100%);
+  border-color: var(--qh-moss);
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner).is-lost {
+  background: linear-gradient(180deg, rgba(140, 126, 110, 0.22) 0%, rgba(110, 96, 82, 0.28) 100%);
+  border-color: rgba(130, 112, 96, 0.46);
+  border-style: dashed;
+  opacity: 0.78;
+  filter: saturate(0.45);
+}
+
+.qh-mystery-slot:not(.qh-reward-perfect-banner).is-lost .qh-mystery-tier {
+  color: var(--qh-ink-muted);
+  text-decoration: line-through;
+}
+
+/* 信封右下角分类线稿小图标（极淡不喧宾夺主） */
+.qh-env-mini-icon {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  width: 17px;
+  height: 17px;
+  color: var(--qh-ink-muted);
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.qh-env-mini-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qh-mystery-slot.is-lost .qh-env-mini-icon {
+  opacity: 0.24;
+}
+
+/* 圆满奖励横幅与明文圆满卡：按品质带柔和渐变底（普通品质无渐变底，一眼辨别品质） */
+.qh-mystery-slot.qh-reward-perfect-banner,
+.qh-quest-reward-chip.qh-reward-perfect-chip {
+  --qh-perfect-grad-a: transparent;
+  --qh-perfect-grad-b: transparent;
+  --qh-perfect-badge-bg: rgba(139, 96, 36, 0.1);
+  --qh-perfect-badge-border: rgba(139, 96, 36, 0.32);
+  --qh-perfect-badge-fg: var(--qh-ink-sub);
+}
+
+/* 非普通品质：横幅与「★ 圆满奖励」标签均按品质铺一层淡淡渐变底 */
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-uncommon,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-uncommon {
+  --qh-tier-border: #64ab6d;
+  --qh-perfect-grad-a: rgba(96, 178, 108, 0.24);
+  --qh-perfect-grad-b: rgba(96, 178, 108, 0.08);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(96, 178, 108, 0.32) 0%, rgba(96, 178, 108, 0.12) 100%);
+  --qh-perfect-badge-border: rgba(62, 138, 74, 0.5);
+  --qh-perfect-badge-fg: #205728;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-rare,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-rare {
+  --qh-tier-border: #6f8ad6;
+  --qh-perfect-grad-a: rgba(111, 138, 214, 0.25);
+  --qh-perfect-grad-b: rgba(111, 138, 214, 0.08);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(111, 138, 214, 0.32) 0%, rgba(111, 138, 214, 0.12) 100%);
+  --qh-perfect-badge-border: rgba(82, 110, 192, 0.52);
+  --qh-perfect-badge-fg: #243d82;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-epic,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-epic {
+  --qh-tier-border: #a665df;
+  --qh-perfect-grad-a: rgba(166, 101, 223, 0.24);
+  --qh-perfect-grad-b: rgba(166, 101, 223, 0.08);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(166, 101, 223, 0.3) 0%, rgba(166, 101, 223, 0.12) 100%);
+  --qh-perfect-badge-border: rgba(142, 80, 198, 0.52);
+  --qh-perfect-badge-fg: #59228f;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-legendary,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-legendary {
+  --qh-tier-border: #e09c19;
+  --qh-perfect-grad-a: rgba(236, 174, 48, 0.28);
+  --qh-perfect-grad-b: rgba(236, 174, 48, 0.09);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(236, 174, 48, 0.36) 0%, rgba(224, 156, 25, 0.14) 100%);
+  --qh-perfect-badge-border: rgba(196, 132, 18, 0.55);
+  --qh-perfect-badge-fg: #7a4b00;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-mythic,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-mythic {
+  --qh-tier-border: #e5494d;
+  --qh-perfect-grad-a: rgba(236, 78, 82, 0.24);
+  --qh-perfect-grad-b: rgba(236, 78, 82, 0.08);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(236, 78, 82, 0.3) 0%, rgba(220, 62, 66, 0.12) 100%);
+  --qh-perfect-badge-border: rgba(196, 48, 52, 0.52);
+  --qh-perfect-badge-fg: #991a1e;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-unique,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-unique {
+  --qh-tier-border: #48ad98;
+  --qh-perfect-grad-a: rgba(72, 173, 152, 0.25);
+  --qh-perfect-grad-b: rgba(72, 173, 152, 0.09);
+  --qh-perfect-badge-bg: linear-gradient(120deg, rgba(72, 173, 152, 0.32) 0%, rgba(72, 173, 152, 0.12) 100%);
+  --qh-perfect-badge-border: rgba(48, 142, 122, 0.52);
+  --qh-perfect-badge-fg: #14594b;
+}
+
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-uncommon,
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-rare,
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-epic,
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-legendary,
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-mythic,
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-unique {
+  background:
+    linear-gradient(108deg, var(--qh-perfect-grad-a) 0%, var(--qh-perfect-grad-b) 48%, transparent 82%),
+    var(--qh-paper-card);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-uncommon,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-rare,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-epic,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-legendary,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-mythic,
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-unique {
+  background:
+    linear-gradient(108deg, var(--qh-perfect-grad-a) 0%, var(--qh-perfect-grad-b) 48%, transparent 82%),
+    var(--qh-paper-hi);
+}
+
+/* 普通品质明确无渐变底 */
+.qh-mystery-slot.qh-reward-perfect-banner.is-tier-common {
+  background: var(--qh-paper-card);
+}
+
+.qh-quest-reward-chip.qh-reward-perfect-chip.is-tier-common {
+  background: var(--qh-paper-hi);
+}
+
+.qh-reward-perfect-banner .qh-perfect-badge,
+.qh-reward-perfect-chip .qh-perfect-badge {
+  background: var(--qh-perfect-badge-bg);
+  border-color: var(--qh-perfect-badge-border);
+  color: var(--qh-perfect-badge-fg);
+}
+
+.qh-perfect-medal {
+  position: absolute;
+  left: 5px;
+  top: -4px;
+  width: 42px;
+  height: 68px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(34, 18, 6, 0.28));
+}
+
+.qh-perfect-medal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ===========================================================================
+ * 进行中委托底栏操作（事件链前端隐藏 / 普通委托放弃）与列表底「已隐藏事件链」折叠入口
+ * ========================================================================= */
+
+.qh-quest-accepted-bar.has-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qh-quest-accepted-bar.has-action.is-confirming {
+  background: rgba(176, 52, 42, 0.08);
+  border-color: rgba(176, 52, 42, 0.34);
+  color: #8f3025;
+}
+
+.qh-quest-accepted-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.qh-quest-accepted-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.qh-hidden-chains {
+  margin-top: 10px;
+  border: 1px dashed rgba(118, 80, 42, 0.28);
+  border-radius: 8px;
+  background: rgba(244, 236, 219, 0.52);
+  overflow: hidden;
+}
+
+.qh-hidden-chains-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.qh-hidden-chains-toggle:hover {
+  background: rgba(139, 96, 36, 0.08);
+  color: var(--qh-ink);
+}
+
+.qh-hidden-chains-arrow {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.qh-hidden-chains-body {
+  padding: 6px 10px 9px;
+  border-top: 1px dashed rgba(118, 80, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-hidden-chains-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qh-hidden-chains-hint {
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+  line-height: 1.35;
+}
+
+.qh-hidden-chains-restore-all {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--qh-teal);
+  font-family: var(--qh-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.qh-hidden-chains-restore-all:hover {
+  text-decoration: underline;
+}
+
+.qh-hidden-chains-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-hidden-chains-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 251, 243, 0.78);
+  border: 1px solid rgba(118, 80, 42, 0.16);
+}
+
+.qh-hidden-chains-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qh-hidden-chains-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qh-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-hidden-chains-sub {
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-hidden-chains-restore-btn {
+  flex-shrink: 0;
+}

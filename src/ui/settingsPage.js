@@ -1,0 +1,623 @@
+// 设置页开关控制、版本/兼容性面板与双页视图渲染。
+
+import { SCRIPT_VERSION, WORLDBOOK_VERSION } from '../data.js';
+import { el, renderNoteCallout } from '../panelViews.js';
+import { writeBondLockEnabled } from '../bond.js';
+import { ENTRY_MODES, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
+import { writeMotionEnabled } from '../motionPref.js';
+import { THEME_PREFS, writeThemePref } from '../themePref.js';
+import { REWARD_DISPLAY_MODES, writeRewardDisplayMode } from '../rewardDisplay.js';
+import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
+import * as host from '../host.js';
+import {
+  ui,
+  ps,
+  render,
+  switchTab,
+  toast,
+  applyTheme,
+} from './panelStore.js';
+import {
+  getVersionMeta,
+  syncVersionControls,
+  refreshWorldbookStatus,
+  refreshLatestTag,
+  copyImportSnippetForRef,
+  applyScriptRef,
+} from './settingsVersion.js';
+import { persistScriptRefToHost } from './settingsVersion.js';
+
+export function switchEntryMode(nextMode) {
+  const normalized = writeEntryMode(host.writeStorage, nextMode);
+  const changed = normalized !== ui.entryMode;
+  ui.entryMode = normalized;
+  if (changed && typeof ps.app?.onEntryModeChange === 'function') {
+    ps.app.onEntryModeChange(normalized);
+  }
+  render();
+  if (changed) {
+    const msg = normalized === ENTRY_MODES.WAND
+      ? '已切换为「魔法棒（扩展程序）」入口，可在左下角魔法棒菜单中打开'
+      : (normalized === ENTRY_MODES.FAB_MIN
+        ? '已切换为「极简手记」入口（隐藏侧边线索快捷栏）'
+        : '已切换为「手记 + 线索快捷栏」入口');
+    toast(msg, 'ok');
+  }
+}
+
+export function switchClueNotify(enabled) {
+  const next = writeClueNotifyEnabled(host.writeStorage, enabled);
+  const changed = next !== ui.clueNotifyEnabled;
+  ui.clueNotifyEnabled = next;
+  if (changed && typeof ps.app?.onClueNotifyChange === 'function') {
+    ps.app.onClueNotifyChange(next);
+  }
+  render();
+  if (changed) {
+    toast(next ? '已开启外部线索动态提示' : '已关闭外部线索动态提示', 'ok');
+  }
+}
+
+export function switchMotionPref(enabled) {
+  const next = writeMotionEnabled(host.writeStorage, enabled);
+  const changed = next !== ui.motionEnabled;
+  ui.motionEnabled = next;
+  if (ps.root) ps.root.classList.toggle('qh-no-motion', !ui.motionEnabled);
+  if (changed && typeof ps.app?.onMotionChange === 'function') {
+    ps.app.onMotionChange(next);
+  }
+  render();
+  if (changed) {
+    toast(next ? '已开启手记开合动画' : '已关闭手记开合动画（瞬时切换）', 'ok');
+  }
+}
+
+
+export function switchThemePref(nextPref) {
+  const normalized = writeThemePref(host.writeStorage, nextPref);
+  const changed = normalized !== ui.themePref;
+  ui.themePref = normalized;
+  const resolved = applyTheme(normalized);
+  if (typeof ps.app?.onThemeChange === 'function') {
+    ps.app.onThemeChange(normalized, resolved);
+  }
+  render();
+  if (changed) {
+    const label = normalized === THEME_PREFS.DARK
+      ? '已切换为「暮夜炭纸」暗色皮肤'
+      : (normalized === THEME_PREFS.AUTO
+        ? `已设为「跟随系统」皮肤（当前：${resolved === THEME_PREFS.DARK ? '暗色' : '浅色'}）`
+        : '已切换为「暖昼羊皮」浅色皮肤');
+    toast(label, 'ok');
+  }
+}
+
+export function switchRewardDisplayMode(nextMode) {
+  const normalized = writeRewardDisplayMode(host.writeStorage, nextMode);
+  const changed = normalized !== ui.rewardDisplayMode;
+  ui.rewardDisplayMode = normalized;
+  render();
+  if (changed) {
+    toast(
+      normalized === REWARD_DISPLAY_MODES.MYSTERY
+        ? '已切换为「神秘盲盒」收益预览（仅示品质，兑现揭晓）'
+        : '已切换为「完整明文」收益显示',
+      'ok',
+    );
+  }
+}
+
+export function switchEditMode(enabled) {
+  const next = !!enabled;
+  const changed = next !== ui.questEditRewards;
+  ui.questEditRewards = next;
+  if (!next) {
+    ui.confirmDeleteTrait = '';
+    ui.confirmDeleteLore = '';
+    ui.confirmDeleteNote = '';
+    ui.confirmIgnoreQuest = '';
+    ui.confirmAbandonBond = false;
+  }
+  render();
+  if (changed) {
+    toast(
+      next
+        ? '已开启修改模式：可前往「委托板」调整收益、「羁绊任务」解 50 锁或「风物志」删除词条（合上手记自动关闭）'
+        : '已关闭修改模式',
+      'ok',
+    );
+  }
+}
+
+export function switchBondLock(enabled) {
+  const next = writeBondLockEnabled(host.writeStorage, enabled);
+  ui.bondLockEnabled = next;
+  ps.app?.onBondLockChange?.(next);
+  toast(next ? '已开启角色 50 好感上限硬锁' : '已切换为无锁模式（羁绊任务页仍保留任务入口）', 'ok');
+  render();
+}
+
+export function renderSettingsView({ compact }) {
+  const meta = getVersionMeta();
+  const verVal = ui.verDraftText !== null
+    ? ui.verDraftText
+    : (meta.overrideRef || meta.loadedRef || meta.defaultRef);
+
+  const entryGroup = el('section', 'qh-setting-group', [
+    el('div', 'qh-sheet-kicker', 'APPEARANCE & ENTRY · 外观与入口偏好'),
+    el('h2', 'qh-sheet-title', '外观与入口偏好'),
+    el('div', 'qh-setting-label', '手记皮肤主题'),
+    el('div', 'qh-setting-choices qh-setting-choices--3', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.LIGHT ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-light', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '暖昼羊皮'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '胡桃皮框与暖米羊皮纸'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.LIGHT ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.LIGHT,
+        },
+        { click: () => switchThemePref(THEME_PREFS.LIGHT) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.DARK ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-dark', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '暮夜炭纸'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '黑曜皮面与暗炭纸，夜间护眼'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.DARK ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.DARK,
+        },
+        { click: () => switchThemePref(THEME_PREFS.DARK) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.themePref === THEME_PREFS.AUTO ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-theme-swatch is-auto', null, { 'aria-hidden': 'true' }),
+            el('span', 'qh-setting-choice-name', '跟随系统'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '随设备深浅模式自动切换'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.themePref === THEME_PREFS.AUTO ? 'true' : 'false',
+          'data-theme-pref': THEME_PREFS.AUTO,
+        },
+        { click: () => switchThemePref(THEME_PREFS.AUTO) },
+      ),
+    ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '面板入口位置'),
+    el('div', 'qh-setting-choices qh-setting-choices--3', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.FAB ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '手记 + 线索栏'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '边缘悬浮小书本，有线索时可抽出双行快捷栏'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.entryMode === ENTRY_MODES.FAB ? 'true' : 'false',
+          'data-mode': ENTRY_MODES.FAB,
+        },
+        { click: () => switchEntryMode(ENTRY_MODES.FAB) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.FAB_MIN ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '极简手记'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '只保留纯净悬浮小书本，关闭侧边线索快捷栏'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.entryMode === ENTRY_MODES.FAB_MIN ? 'true' : 'false',
+          'data-mode': ENTRY_MODES.FAB_MIN,
+        },
+        { click: () => switchEntryMode(ENTRY_MODES.FAB_MIN) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.entryMode === ENTRY_MODES.WAND ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '魔法棒菜单'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '隐藏悬浮本，由左下角魔法棒菜单打开'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.entryMode === ENTRY_MODES.WAND ? 'true' : 'false',
+          'data-mode': ENTRY_MODES.WAND,
+        },
+        { click: () => switchEntryMode(ENTRY_MODES.WAND) },
+      ),
+    ]),
+    ...(ui.entryMode !== ENTRY_MODES.WAND
+      ? [
+          el('div', 'qh-setting-label', '外部线索动态提示'),
+          el('div', 'qh-setting-choices', [
+            el(
+              'button',
+              'qh-setting-choice' + (ui.clueNotifyEnabled ? ' is-active' : ''),
+              [
+                el('div', 'qh-setting-choice-top', [
+                  el('span', 'qh-setting-choice-name', '开启 4 秒提示'),
+                  el('span', 'qh-setting-choice-badge', '默认'),
+                ]),
+                el('div', 'qh-setting-choice-desc', '展开栏第二行闪字，收起/极简书本冒对话气泡'),
+              ],
+              {
+                type: 'button',
+                role: 'radio',
+                'aria-checked': ui.clueNotifyEnabled ? 'true' : 'false',
+                'data-clue-notify': 'on',
+              },
+              { click: () => switchClueNotify(true) },
+            ),
+            el(
+              'button',
+              'qh-setting-choice' + (!ui.clueNotifyEnabled ? ' is-active' : ''),
+              [
+                el('div', 'qh-setting-choice-top', [
+                  el('span', 'qh-setting-choice-name', '关闭提示'),
+                ]),
+                el('div', 'qh-setting-choice-desc', '获得或更新线索时不弹气泡、不闪字'),
+              ],
+              {
+                type: 'button',
+                role: 'radio',
+                'aria-checked': !ui.clueNotifyEnabled ? 'true' : 'false',
+                'data-clue-notify': 'off',
+              },
+              { click: () => switchClueNotify(false) },
+            ),
+          ]),
+        ]
+      : [
+          el(
+            'div',
+            'qh-setting-hint',
+            '切换为「魔法棒」后不再显示悬浮本；点击聊天输入框左下角魔法棒图标中的「任务情报」即可重新打开手记。',
+          ),
+        ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '手记开合动画'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.motionEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启书脊展开'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', 'PC 端播放约 300ms 对开合拢动效，移动端轻盈淡入'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.motionEnabled ? 'true' : 'false',
+          'data-motion': 'on',
+        },
+        { click: () => switchMotionPref(true) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.motionEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '关闭动画'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '瞬时展开与关闭手记，零动效开销'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.motionEnabled ? 'true' : 'false',
+          'data-motion': 'off',
+        },
+        { click: () => switchMotionPref(false) },
+      ),
+    ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '预期收益显示'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '神秘品质盲盒'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '仅展示品质色信封与封口印，已兑现后自动拆封揭晓，修改模式临时展开'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? 'true' : 'false',
+          'data-reward-display': REWARD_DISPLAY_MODES.MYSTERY,
+        },
+        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.MYSTERY) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '完整明文列表'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '直接列出每栏预期收益名称与数量'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? 'true' : 'false',
+          'data-reward-display': REWARD_DISPLAY_MODES.DETAIL,
+        },
+        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
+      ),
+    ]),
+  ]);
+
+  const verInput = el(
+    'input',
+    'qh-setting-ver-input',
+    null,
+    {
+      type: 'text',
+      value: verVal,
+      list: 'qh-setting-ver-list',
+      placeholder: `${DEFAULT_SCRIPT_REF} 或 ${BASELINE_SCRIPT_TAG}`,
+      'aria-label': '输入脚本版本号',
+    },
+    {
+      compositionstart: () => {
+        ps.verComposing = true;
+      },
+      compositionend: (ev) => {
+        ps.verComposing = false;
+        ui.verDraftText = ev.target.value;
+        if (ps.pendingDeferredRefresh) {
+          ps.pendingDeferredRefresh = false;
+          render();
+        }
+      },
+      input: (ev) => {
+        ui.verDraftText = ev.target.value;
+      },
+      keydown: (e) => {
+        if (e.isComposing || e.keyCode === 229) {
+          if (e.key === 'Escape') e.stopPropagation();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void applyScriptRef(verInput.value);
+        }
+      },
+    },
+  );
+
+  const verGroup = el('section', 'qh-setting-group', [
+    el('div', 'qh-sheet-kicker', 'DIAGNOSTICS & VERSION · 世界书与脚本版本'),
+    el('h2', 'qh-sheet-title', '兼容性检查与版本'),
+    el('div', 'qh-setting-wb-box', [
+      el('div', 'qh-setting-wb-row', [
+        el('div', 'qh-setting-wb-ver', '当前世界书：检测中…'),
+        el('span', 'qh-setting-wb-badge is-muted', '检测中'),
+      ]),
+      el('div', 'qh-setting-ver-line', [
+        el('div', 'qh-setting-ver-meta', `当前脚本：${SCRIPT_VERSION}`),
+        el(
+          'button',
+          'qh-setting-ver-check',
+          '检查更新',
+          { type: 'button', title: '绕过 5 分钟缓存立即检查远端版本' },
+          { click: () => void refreshLatestTag({ force: true, notifyResult: true }) },
+        ),
+      ]),
+      el('div', 'qh-setting-wb-compat-row', [
+        el('div', 'qh-setting-wb-compat', ''),
+        el(
+          'button',
+          'qh-setting-wb-compat-btn',
+          '',
+          { type: 'button', hidden: true },
+          {
+            click: (e) => {
+              const targetRef = e?.currentTarget?.dataset?.ref || '';
+              if (targetRef) void applyScriptRef(targetRef);
+            },
+          },
+        ),
+      ], { hidden: true }),
+      el('div', 'qh-setting-wb-sub', '正在检查当前启用的世界书条目…'),
+    ]),
+    el('div', 'qh-setting-ver-actions', [
+      el(
+        'button',
+        'qh-setting-wb-compat-btn qh-setting-ver-persist',
+        '',
+        { type: 'button', hidden: true },
+        {
+          click: (e) => {
+            const targetRef = e?.currentTarget?.dataset?.ref || '';
+            if (targetRef) void persistScriptRefToHost(targetRef);
+          },
+        },
+      ),
+    ], { hidden: true }),
+    el('div', 'qh-setting-ver-feedback', '', { hidden: true }),
+    el('div', 'qh-setting-ver-adv', [
+      el(
+        'button',
+        'qh-setting-ver-adv-toggle',
+        ui.verAdvancedOpen ? '▾ 收起手动切换与高级工具' : '▸ 手动切换指定版本 / 高级工具',
+        { type: 'button', 'aria-expanded': ui.verAdvancedOpen ? 'true' : 'false' },
+        {
+          click: () => {
+            ui.verAdvancedOpen = !ui.verAdvancedOpen;
+            syncVersionControls();
+          },
+        },
+      ),
+      el(
+        'div',
+        'qh-setting-ver-adv-body',
+        [
+          el('datalist', null, null, { id: 'qh-setting-ver-list' }),
+          el('div', 'qh-setting-ver-row', [
+            verInput,
+            el(
+              'button',
+              'qh-btn qh-btn--sm qh-btn--teal qh-setting-ver-apply',
+              '切换版本',
+              { type: 'button' },
+              { click: () => void applyScriptRef(verInput.value) },
+            ),
+          ]),
+          el('div', 'qh-setting-ver-adv-foot', [
+            el(
+              'button',
+              'qh-setting-ver-copy',
+              '复制 import',
+              { type: 'button', title: '复制当前选中版本的单行 import 直链脚本' },
+              { click: () => void copyImportSnippetForRef(verInput.value) },
+            ),
+            el('span', 'qh-setting-hint qh-setting-ver-hint', '用于回退历史 Tag 或切换测试分支'),
+          ]),
+        ],
+        { hidden: !ui.verAdvancedOpen },
+      ),
+    ]),
+  ]);
+
+  const editGroup = el('section', 'qh-setting-group', [
+    el('div', 'qh-sheet-kicker', 'EDIT MODE · 数据纠错与词条维护'),
+    el('h2', 'qh-sheet-title', '修改模式'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.questEditRewards ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '关闭修改'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '防误触保护，保持只读与神秘盲盒状态'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.questEditRewards ? 'true' : 'false',
+          'data-edit-mode': 'off',
+        },
+        { click: () => switchEditMode(false) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.questEditRewards ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启修改'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '可在「委托板」调整已接取收益、「风物志」删除词条'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.questEditRewards ? 'true' : 'false',
+          'data-edit-mode': 'on',
+        },
+        { click: () => switchEditMode(true) },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '开启后，已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。',
+    ),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '角色 50 好感上限硬锁'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.bondLockEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启硬锁'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '好感升至 50 暂停上浮（放行下降与契约/外力跃迁），完成破冰后开放至 100'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.bondLockEnabled ? 'true' : 'false',
+          'data-bond-lock': 'on',
+        },
+        { click: () => switchBondLock(true) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.bondLockEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '无锁模式'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '不限制好感数值成长，到 50 / 100 时「羁绊任务」页仍照常开放专属任务入口'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.bondLockEnabled ? 'true' : 'false',
+          'data-bond-lock': 'off',
+        },
+        { click: () => switchBondLock(false) },
+      ),
+    ]),
+  ]);
+
+  if (compact) {
+    return el('div', 'qh-mobile-scroll qh-pocket-settings', [entryGroup, editGroup, verGroup]);
+  }
+
+  return el('div', 'qh-spread qh-spread--settings', [
+    el('section', 'qh-page-sheet qh-page-left', [
+      el('div', 'qh-setting-stack', [entryGroup]),
+    ]),
+    el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
+    el('section', 'qh-page-sheet qh-page-right', [
+      el('div', 'qh-setting-stack', [verGroup, el('div', 'qh-setting-divider'), editGroup]),
+    ]),
+  ]);
+}

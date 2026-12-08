@@ -52,13 +52,9 @@ const _extractMicroTags = (truthRaw) => {
 const _aftermathArr = (raw) => (Array.isArray(raw)
   ? raw.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean)
   : (typeof raw === 'string' && raw.trim() ? [raw.trim()] : []));
-const _claimedMarkRe = /(?:[✓✔☑]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|[✓✔☑])\s*[\]】）)]|\[\s*\d+\s*[✓✔☑]\s*\])/;
-const _lostMarkRe = /(?:[✕✗✘]|[\[【（(]\s*(?:已失效|已错失|已作废|[✕✗✘×])\s*[\]】）)]|\[\s*\d+\s*[✕✗✘×]\s*\]|^\s*×(?!\s*\d)|(?:\s+×|(?<!\d)×)\s*$)/;
-const _cleanRw = (s) => _txt(s)
-  .replace(/^\s*\[\s*\d+\s*[✓✔☑✕✗✘×□☐]?\s*\]\s*/g, '')
-  .replace(/(?:\s*(?:[✓✔☑✕✗✘]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])|(?:\s+×|(?<!\d)×))+\s*$/g, '')
-  .replace(/^\s*(?:[✓✔☑✕✗✘]|×(?!\s*\d)|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])+\s*/g, '')
-  .trim();
+const _claimedMarkRe = _qa.CLAIMED_MARK_RE;
+const _lostMarkRe = _qa.LOST_MARK_RE;
+const _cleanRw = _qa.cleanRewardText;
 const _parseClaimed = (raw) => {
   const slots = new Set();
   const texts = new Set();

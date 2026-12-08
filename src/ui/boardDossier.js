@@ -1,0 +1,705 @@
+// 委托板顶部关注方向控件与任务卷宗详情渲染。
+
+import { el, renderNoteCallout, renderQuestRewardsBox, formatQuestDeadline, renderQuestNotesPane, renderNotesStickyBar } from '../panelViews.js';
+import { QUEST_STANCE_META, formatQuestRankLabel } from '../state.js';
+import { deleteQuestNote, setQuestStance, setQuestFocus, requestQuestRescan, cancelQuestRescan } from '../actions.js';
+import { defaultQuestGenPrefs } from '../questPrefs.js';
+import { isNoteUnread, countUnreadNotes } from '../notesSeen.js';
+import * as host from '../host.js';
+import {
+  ui,
+  ps,
+  render,
+  switchTab,
+  jumpToDiary,
+  run,
+  toast,
+  buildQuestDraft,
+  questCatClass,
+  questKeyOf,
+  copyTextToClipboard,
+  resetTransientFocusUi,
+} from './panelStore.js';
+import {
+  ensureNotesSeenSnapshot,
+  recordQuestNotesSeen,
+  syncNoteSelectionForItem,
+  handleNoteAppendAction,
+  handleNoteCopyAction,
+  executeIgnoreQuest,
+  executeAbandonQuest,
+  executeHideEventChain,
+  renderCardQuickActions,
+} from './boardActions.js';
+import { createCompassWatermarkSvg, createPaperclipSvg, createWaxSealSvg, MAX_NOTE_SELECTION, defaultNoteActionKind } from '../panelViews.js';
+import { toggleQuestIntent, cycleQuestRewardState } from '../actions.js';
+import { hasChatPrefsSeeded, isDefaultQuestGenPrefs, markChatPrefsSeeded, normalizeQuestGenPrefs, readStoredQuestPrefs } from '../questPrefs.js';
+import { clearCustomPresetPanelUi, chatArray, lastFloor, chatCount, currentGeoData } from './panelStore.js';
+import { rememberViewedClueQuest } from './boardActions.js';
+
+export function buildFocusAndRescanControls(state, qb, regionDisplay) {
+  const focus = qb.focus || { text: '', mode: 'long', active: false };
+  const stance = qb.stance || 'auto';
+  const hasCustomStance = stance !== 'auto';
+  const stanceMeta = QUEST_STANCE_META[stance] || QUEST_STANCE_META.auto;
+  const hasCustomPrefs = !!qb.hasCustomPrefs;
+  const focusShort = focus.text.length > 6 ? `${focus.text.slice(0, 6)}…` : focus.text;
+  const focusModeTag = focus.mode === 'once' ? '本次' : '长期';
+  const customizeActive = (focus.active && !!focus.text) || hasCustomStance || hasCustomPrefs;
+  const focusToggleText = focus.active && focus.text
+    ? `定制：${focusShort} · ${focusModeTag}`
+    : (hasCustomStance
+      ? `定制 · ${stanceMeta.shortLabel}`
+      : (hasCustomPrefs ? '委托定制 · 已选' : '委托定制'));
+  const customizeParts = [];
+  if (hasCustomStance) customizeParts.push(`行动立场：${stanceMeta.label}`);
+  if (focus.active && focus.text) customizeParts.push(`关注方向（${focusModeTag}）：${focus.text}`);
+  if (hasCustomPrefs && qb.genPrefsSummary) customizeParts.push(`风格偏好：${qb.genPrefsSummary}`);
+  const focusToggleTitle = customizeParts.length
+    ? `${customizeParts.join('；')}（点击打开委托定制页）`
+    : '打开委托定制页（设置当前存档行动立场、关注方向、风格偏好与词条开关）';
+
+  const triggerRescan = (isNullCore) => {
+    ui.confirmDeleteTrait = '';
+    const curChatId = host.readChatId?.() || '';
+    const storedPrefs = readStoredQuestPrefs(host.readStorage);
+    const shouldSeed = Boolean(
+      !hasCustomPrefs
+      && curChatId
+      && !hasChatPrefsSeeded(host.readStorage, curChatId)
+      && !isDefaultQuestGenPrefs(storedPrefs),
+    );
+    return run(
+      '已预约重扫',
+      (s) => requestQuestRescan(s, lastFloor(), chatCount(), {
+        nullCore: isNullCore,
+        chat: chatArray(),
+        geoData: currentGeoData(),
+        ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
+      }),
+      {
+        redraw: true,
+        after: () => {
+          if (shouldSeed && curChatId) markChatPrefsSeeded(host.writeStorage, curChatId);
+        },
+      },
+    );
+  };
+
+  const triggerCancelRescan = (isNullCore) => {
+    ui.confirmDeleteTrait = '';
+    return run(
+      '已取消预约重扫',
+      (s) => cancelQuestRescan(s, lastFloor(), chatCount(), {
+        nullCore: isNullCore,
+        chat: chatArray(),
+      }),
+      { redraw: true },
+    );
+  };
+
+  const mobileDay = state?.day || qb.updatedDay || '';
+  const regionCard = el('section', 'qh-region-header', [createCompassWatermarkSvg()]);
+  const regionTop = el('div', 'qh-region-top');
+  const regionInfo = el('div', 'qh-region-info', [
+    el('div', 'qh-region-name-row', [
+      el('span', 'qh-quest-region', regionDisplay),
+      el('span', 'qh-region-kicker', '当前位置'),
+      mobileDay ? el('span', 'qh-region-day-mobile', `· ${mobileDay}`) : null,
+    ]),
+  ]);
+
+  const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
+  const footText = qb.counts.total > 0
+    ? `共 ${qb.counts.total} 份（剧情 ${qb.counts.story} · 主线 ${qb.counts.local} · 支线 ${qb.counts.side}）· 锁定 ${qb.counts.intent}${acceptedBit}`
+    : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
+  regionInfo.append(el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText));
+  regionTop.append(regionInfo);
+
+  const actBox = el('div', 'qh-quest-rescan');
+  actBox.append(
+    el(
+      'button',
+      'qh-focus-toggle' + (customizeActive ? ' is-active' : ''),
+      focusToggleText,
+      {
+        type: 'button',
+        title: focusToggleTitle,
+      },
+      {
+        click: () => {
+          const curChatId = host.readChatId?.() || '';
+          const storedPrefs = readStoredQuestPrefs(host.readStorage);
+          const initialPrefs = hasCustomPrefs
+            ? qb.genPrefs
+            : (!hasChatPrefsSeeded(host.readStorage, curChatId) && !isDefaultQuestGenPrefs(storedPrefs)
+              ? storedPrefs
+              : defaultQuestGenPrefs());
+          ui.boardSubPage = 'customize';
+          ui.focusDraftText = focus.active ? focus.text : '';
+          ui.focusDraftMode = focus.active && focus.mode === 'once' ? 'once' : 'long';
+          ui.prefsDraft = normalizeQuestGenPrefs(initialPrefs);
+          ui.prefsDetailOpen = false;
+          clearCustomPresetPanelUi();
+          ps.focusComposing = false;
+          render({ resetScroll: true });
+        },
+      },
+    ),
+  );
+
+  if (qb.rescanInFlight) {
+    actBox.append(
+      el('button', 'qh-btn qh-btn--seal is-pending', '重扫生成中…', {
+        type: 'button',
+        disabled: true,
+        title: '本轮地区情报重扫正在随 AI 回复生成中，请等待本轮回复结束',
+      }),
+    );
+  } else if (qb.rescanPending) {
+    actBox.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal is-pending',
+        qb.rescanPendingWildExplore ? '取消探索预约' : '取消预约重扫',
+        {
+          type: 'button',
+          title: qb.rescanPendingWildExplore
+            ? '点击取消本次野外区域机遇探索预约'
+            : (qb.nullCore
+              ? '点击取消本次地区情报重扫预约（恢复今日免费次数）'
+              : `点击取消本次地区情报重扫预约（退还 ${qb.rescanFp} FP）`),
+        },
+        { click: () => triggerCancelRescan(qb.nullCore) },
+      ),
+    );
+  } else if (qb.wildFreeExplore) {
+    actBox.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal',
+        '探索本区机遇（免费）',
+        {
+          type: 'button',
+          title: '探索当前野外冒险区域的无雇主机遇与线索（免费，不消耗 FP 且不占每日重扫次数；保留已接取与已锁定委托）',
+        },
+        { click: () => triggerRescan(qb.nullCore) },
+      ),
+    );
+  } else if (qb.nullCore) {
+    if (qb.rescanCooldownToday) {
+      actBox.append(el('button', 'qh-btn qh-btn--seal', '今日已重扫', { type: 'button', disabled: true }));
+    } else {
+      actBox.append(
+        el(
+          'button',
+          'qh-btn qh-btn--seal',
+          '重扫 · 每日 1 次',
+          { type: 'button', title: '每日免费重扫 1 次未接取且未锁定情报（含未接取剧情）' },
+          { click: () => triggerRescan(true) },
+        ),
+      );
+    }
+  } else if (state.fp < qb.rescanFp) {
+    actBox.append(el('button', 'qh-btn qh-btn--seal', `FP 不足 (${qb.rescanFp})`, { type: 'button', disabled: true }));
+  } else {
+    actBox.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal',
+        `重扫 · ${qb.rescanFp} FP`,
+        { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未接取且未锁定情报（含未接取剧情）` },
+        { click: () => triggerRescan(false) },
+      ),
+    );
+  }
+  regionTop.append(actBox);
+  regionCard.append(regionTop);
+
+  return regionCard;
+}
+
+export function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, siblingItems = null, onSubTabChange = null, onBackToList = null } = {}) {
+  const catCls = questCatClass(item.category);
+  const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
+  const qKey = questKeyOf(item);
+  const notesList = Array.isArray(item.notes) ? item.notes : [];
+  const hasNotes = notesList.length > 0;
+  const notesKey = item.notesKey || item.stableNoteId || item.id || '';
+  const seenSnapshot = ensureNotesSeenSnapshot();
+  const unreadNotesCount = hasNotes ? countUnreadNotes(seenSnapshot, notesKey, notesList) : 0;
+  const allowNotesSubView = hasNotes || !compact;
+  const activeSubTab = allowNotesSubView && ui.questSubTab[qKey] === 'notes' ? 'notes' : 'detail';
+
+  const dossier = el(
+    'article',
+    `qh-dossier ${catCls}${item.accepted ? ' is-accepted' : ''}${item.intent && !item.accepted ? ' is-intent' : ''}${item.staleRegion ? ' is-stale' : ''}${inPocket ? ' is-pocket-body' : ''}`,
+  );
+
+  // 详情内容容器（拆分上方独立正文滚区 + 底部恒定吸底操作栏，不随上下文长度漂移）
+  const detailPane = el('div', 'qh-dossier-pane qh-dossier-pane--detail');
+  const detailScroll = el('div', 'qh-dossier-detail-scroll');
+  const detailFooter = el('div', 'qh-dossier-footer');
+
+  // 顶部徽章与地点/时限纸条
+  const badges = el('div', 'qh-quest-badges', [
+    el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
+    item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
+    item.rank && item.rank !== '事件链'
+      ? el('span', 'qh-qbadge qh-qbadge--rank', formatQuestRankLabel(item.rank, { spaced: true }))
+      : null,
+    el('span', 'qh-qbadge qh-qbadge--way', item.way || '委托接取'),
+  ]);
+  if (item.fromFormalOnly && !item.isEventChain) badges.append(el('span', 'qh-qbadge qh-qbadge--sync', '剧情同步'));
+  if (item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--accepted', '进行中'));
+  if (item.progress) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', '局势变动'));
+  if (item.intent && !item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--intent', '★ 已锁定'));
+  if (item.staleRegion) badges.append(el('span', 'qh-qbadge qh-qbadge--stale', '异地旧档'));
+
+  const head = el('div', 'qh-dossier-head', [badges]);
+  const dlInfo = formatQuestDeadline(item);
+  const showChannelSlip = !item.fromFormalOnly && !!item.channelLabel;
+  if (item.location || dlInfo || showChannelSlip) {
+    const slips = el('div', 'qh-meta-slips', [
+      showChannelSlip
+        ? el('span', `qh-meta-slip ${item.channelType === 'public' ? 'is-channel-public' : 'is-channel-private'}`, item.channelType === 'public' ? '公开' : '非公开')
+        : null,
+      item.location ? el('span', 'qh-meta-slip', `地点 · ${item.location}`) : null,
+      dlInfo ? el('span', `qh-meta-slip is-deadline is-${dlInfo.urgency}`, dlInfo.slipText) : null,
+    ]);
+    head.append(slips);
+  }
+
+  // 右上角固定尺寸回形针「行动笔记」入口按钮（PC 空态显示「暂无线索」；手机无笔记时自动隐藏）
+  let notesEntryBtn = null;
+  if (allowNotesSubView) {
+    const previewItems = hasNotes
+      ? notesList.slice(0, 2).map((n) => {
+          const isDone = n.status === '已核实' || n.status === '已准备';
+          return el('li', null, [
+            el('span', 'qh-mini-box' + (isDone ? ' is-checked' : ''), isDone ? '✓' : '', { 'aria-hidden': 'true' }),
+            el('span', 'qh-stack-line-txt', n.tag || n.content || '行动线索'),
+          ]);
+        })
+      : [el('li', 'qh-stack-empty-txt', '暂无线索')];
+
+    notesEntryBtn = el(
+      'button',
+      'qh-notes-stack-btn' + (hasNotes ? '' : ' is-empty'),
+      [
+        el('span', 'qh-stack-layer-back', null, { 'aria-hidden': 'true' }),
+        el('span', 'qh-stack-layer-mid', null, { 'aria-hidden': 'true' }),
+        createPaperclipSvg(),
+        el('div', 'qh-notes-stack-card', [
+          el('div', 'qh-stack-head', [
+            el('span', 'qh-stack-title', hasNotes ? `行动笔记 (${item.noteCount})` : '行动笔记'),
+            unreadNotesCount > 0 ? el('span', 'qh-stack-dot', null, { 'aria-label': `${unreadNotesCount} 条未读` }) : null,
+          ]),
+          el('ul', 'qh-stack-lines', previewItems),
+          el('div', 'qh-stack-cta', hasNotes ? '点击展开平铺 ▸' : '展开查看 ▸'),
+        ]),
+      ],
+      {
+        type: 'button',
+        'data-dossier-tab': 'notes',
+        title: hasNotes ? `查看本任务的 ${item.noteCount} 条行动笔记` : '当前暂无线索，点击可查看行动笔记页',
+      },
+    );
+  }
+
+  // 头部左右双栏（左：徽章+纸条+标题；右：固定尺寸回形针便签按钮）
+  const heroMain = el('div', 'qh-detail-hero-main', [
+    head,
+    !inPocket ? el('h3', 'qh-quest-title', item.displayTitle || item.title) : null,
+  ]);
+  detailScroll.append(el('div', 'qh-detail-hero', [heroMain, notesEntryBtn]));
+  detailScroll.append(el('div', 'qh-flourish-hr', null, { 'aria-hidden': 'true' }));
+
+  if (item.summary) {
+    detailScroll.append(el('p', 'qh-quest-summary', item.summary));
+  }
+
+  // 最新进展条
+  if (item.progress) {
+    const progMeta = item.isEventChain
+      ? '同步自事件链'
+      : (item.accepted ? '同步自任务面板' : item.updatedDay);
+    detailScroll.append(
+      el('div', 'qh-quest-progress', [
+        el('div', 'qh-quest-progress-head', [
+          el('span', 'qh-quest-progress-label', '最新进展'),
+          progMeta ? el('span', 'qh-quest-progress-day', progMeta) : null,
+        ]),
+        el('div', 'qh-quest-progress-text', item.progress),
+      ]),
+    );
+  }
+
+  // 切入指引纸条
+  if (item.guide) {
+    detailScroll.append(
+      el('div', 'qh-quest-guide', [
+        el('span', 'qh-quest-guide-label', item.guideLabel || '切入指引'),
+        el('span', 'qh-quest-guide-text', item.guide),
+      ]),
+    );
+  }
+
+  // 预期收益印章勾选区（剧情 6 栏启用专属圆满奖励横幅 + 固定 5 列信封）
+  const rewardBox = renderQuestRewardsBox(item, {
+    rewardDisplayMode: ui.rewardDisplayMode,
+    questEditRewards: ui.questEditRewards,
+    onCycleSlot: (questId, slotNo, questTitle) => run(
+      '已更新收益状态',
+      (s) => cycleQuestRewardState(s, questId, slotNo, questTitle),
+      { redraw: false },
+    ),
+  });
+  detailScroll.append(rewardBox);
+
+  // 右下折角跳转冒险日记（留在正文滚动区末尾，避免遮挡固定底栏）
+  if (diaryIdx >= 0) {
+    detailScroll.append(
+      el('div', 'qh-dossier-diary-corner', [
+        el(
+          'button',
+          'qh-fold-jump-btn',
+          '翻阅关联冒险日记 ↗',
+          { type: 'button', title: '跳转到对应的冒险日记' },
+          { click: () => jumpToDiary(diaryIdx) },
+        ),
+      ]),
+    );
+  }
+
+  // 底部固定操作栏（事件链仅提供前端隐藏，普通进行中提供放弃委托，未接取保留火漆印接取与忽略）
+  if (item.isEventChain) {
+    const hideConfirmToken = `hide-chain:${qKey}`;
+    const hideConfirming = ui.confirmIgnoreQuest === hideConfirmToken;
+    detailFooter.append(
+      el('div', 'qh-quest-accepted-bar has-action' + (hideConfirming ? ' is-confirming' : ''), [
+        el(
+          'span',
+          'qh-quest-accepted-text',
+          hideConfirming
+            ? '仅从手记隐藏，不改动原事件链变量，可在列表底部恢复'
+            : '✓ 来自独立事件链，进度与收获以原事件链为准',
+        ),
+        el(
+          'div',
+          'qh-quest-accepted-actions',
+          hideConfirming
+            ? [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--danger qh-btn--chain-hide-confirm',
+                  '确认隐藏',
+                  { type: 'button', title: '仅从手记隐藏该事件链，不改动原事件链变量' },
+                  { click: () => executeHideEventChain(item, siblingItems) },
+                ),
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--paper qh-btn--chain-hide-cancel',
+                  '取消',
+                  { type: 'button', title: '取消隐藏' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = '';
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ]
+            : [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--chain-hide',
+                  '隐藏',
+                  { type: 'button', title: '仅从手记隐藏该事件链，不改动原事件链变量（需二次确认）' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = hideConfirmToken;
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ],
+        ),
+      ]),
+    );
+  } else if (item.fromFormalOnly || item.accepted) {
+    const abandonConfirmToken = `abandon:${qKey}`;
+    const abandonConfirming = ui.confirmIgnoreQuest === abandonConfirmToken;
+    const baseAcceptedText = item.fromFormalOnly
+      ? '✓ 来自原版任务列表，进度自动同步'
+      : '✓ 已接取并追踪中 · 进展同步自任务面板，收益随推进分批兑现';
+    detailFooter.append(
+      el('div', 'qh-quest-accepted-bar has-action' + (abandonConfirming ? ' is-confirming' : ''), [
+        el(
+          'span',
+          'qh-quest-accepted-text',
+          abandonConfirming ? '确认放弃该委托并同步从任务列表移出？' : baseAcceptedText,
+        ),
+        el(
+          'div',
+          'qh-quest-accepted-actions',
+          abandonConfirming
+            ? [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--danger qh-btn--quest-abandon-confirm',
+                  '确认放弃',
+                  { type: 'button', title: '确认放弃该委托并同步移出任务列表' },
+                  { click: () => { void executeAbandonQuest(item, siblingItems); } },
+                ),
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--paper qh-btn--quest-abandon-cancel',
+                  '取消',
+                  { type: 'button', title: '取消放弃' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = '';
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ]
+            : [
+                el(
+                  'button',
+                  'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--quest-abandon',
+                  '放弃委托',
+                  { type: 'button', title: '放弃该委托并同步移出任务列表（需二次确认）' },
+                  {
+                    click: () => {
+                      ui.confirmIgnoreQuest = abandonConfirmToken;
+                      render({ resetScroll: false });
+                    },
+                  },
+                ),
+              ],
+        ),
+      ]),
+    );
+  } else {
+    const draftHint = item.wayKind === 'crisis'
+      ? '将现场介入草稿追加到输入框末尾'
+      : (item.wayKind === 'clue' ? '将线索行动草稿追加到输入框末尾' : '将寻人接取草稿追加到输入框末尾');
+    const detailConfirming = ui.confirmIgnoreQuest === `detail:${qKey}`;
+    detailFooter.append(
+      el('div', 'qh-quest-foot' + (detailConfirming ? ' is-confirming' : ''), [
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--teal qh-btn--quest-accept',
+          [
+            createWaxSealSvg(),
+            el('span', 'qh-accept-btn-label', '接取委托'),
+          ],
+          { type: 'button', title: draftHint },
+          {
+            click: async () => {
+              const draftText = buildQuestDraft(item);
+              const res = await host.appendInput(draftText);
+              if (res.mode === 'appended') {
+                host.toast('行动草稿已追加到输入框末尾，可微调后发送', 'ok');
+                ps.app.close({ focusInputBox: true });
+              } else if (res.mode === 'clipboard') {
+                host.toast('未能直接写入输入框，行动草稿已复制到剪贴板', 'ok');
+              } else {
+                toast('未能写入输入框，请在聊天框手动输入行动', 'err');
+              }
+            },
+          },
+        ),
+        !compact
+          ? el(
+              'button',
+              'qh-btn qh-btn--sm qh-btn--paper qh-btn--quest-lock' + (item.intent ? ' is-intent-on' : ''),
+              item.intent ? '★ 取消锁定' : '☆ 锁定委托',
+              { type: 'button', title: '锁定后不会被换区或重扫刷掉；若为限时委托，到期仍会自动清除' },
+              {
+                click: () => {
+                  ui.confirmIgnoreQuest = '';
+                  void run(
+                    item.intent ? '已取消锁定' : '已锁定任务',
+                    (s) => toggleQuestIntent(s, item.id, item.title),
+                    { redraw: false },
+                  );
+                },
+              },
+            )
+          : null,
+        ...(detailConfirming
+          ? [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--danger qh-btn--quest-ignore-confirm',
+                '确认忽略',
+                { type: 'button', title: '确认忽略并移出当前委托板' },
+                { click: () => { void executeIgnoreQuest(item, siblingItems); } },
+              ),
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--paper qh-btn--quest-ignore-cancel',
+                '取消',
+                { type: 'button', title: '取消忽略' },
+                {
+                  click: () => {
+                    ui.confirmIgnoreQuest = '';
+                    render();
+                  },
+                },
+              ),
+            ]
+          : [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--ghost-ink qh-btn--quest-ignore',
+                '✕ 忽略',
+                { type: 'button', title: '忽略该委托（需二次确认）' },
+                {
+                  click: () => {
+                    ui.confirmIgnoreQuest = `detail:${qKey}`;
+                    render();
+                  },
+                },
+              ),
+            ]),
+      ]),
+    );
+  }
+
+  detailPane.append(detailScroll, detailFooter);
+
+  if (!allowNotesSubView) {
+    dossier.append(detailPane);
+    return dossier;
+  }
+
+  // 行动笔记二级页：顶部唯一「← 返回委托详情」单行顶栏 + 原版便签布局，同一次渲染原地切换
+  const selectedList = syncNoteSelectionForItem(item);
+  const selectedUidSet = new Set(selectedList.map((n) => n.uid));
+
+  const notesPaneContent = renderQuestNotesPane(item, {
+    compact,
+    editMode: ui.questEditRewards,
+    seenSnapshot,
+    selectedUids: selectedUidSet,
+    confirmDeleteNote: ui.confirmDeleteNote,
+    isNoteUnreadFn: isNoteUnread,
+    onToggleSelect: (targetItem, note, rowEl) => {
+      const targetQKey = targetItem.notesKey || targetItem.stableNoteId || targetItem.id || '';
+      const uid = `${targetQKey}:${note.key}`;
+      if (ui.noteSelQuestKey !== targetQKey) {
+        ui.noteSel = [];
+        ui.noteSelQuestKey = targetQKey;
+        ui.noteActionKind = '';
+      }
+      const idx = ui.noteSel.findIndex((s) => s.uid === uid);
+      if (idx >= 0) {
+        ui.noteSel.splice(idx, 1);
+        rowEl.classList.remove('is-selected');
+        rowEl.setAttribute('aria-checked', 'false');
+        const chk = rowEl.querySelector('.qh-note-check');
+        if (chk) chk.textContent = '';
+      } else {
+        if (ui.noteSel.length >= MAX_NOTE_SELECTION) {
+          toast(`单次最多勾选 ${MAX_NOTE_SELECTION} 条行动笔记`, 'err');
+          return;
+        }
+        ui.noteSel.push({
+          uid,
+          questKey: targetQKey,
+          noteKey: note.key,
+          tag: note.tag,
+          status: note.status,
+        });
+        rowEl.classList.add('is-selected');
+        rowEl.setAttribute('aria-checked', 'true');
+        const chk = rowEl.querySelector('.qh-note-check');
+        if (chk) chk.textContent = '✓';
+      }
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), true);
+    },
+    onToggleConfirmDelete: (uid) => {
+      ui.confirmDeleteNote = uid;
+      render();
+    },
+    onDeleteNote: (targetQKey, targetNKey) => run(
+      '已删除该条行动笔记',
+      (s) => deleteQuestNote(s, targetQKey, targetNKey),
+      {
+        redraw: true,
+        after: () => {
+          ui.confirmDeleteNote = '';
+          const delUid = `${targetQKey}:${targetNKey}`;
+          ui.noteSel = ui.noteSel.filter((x) => x.uid !== delUid);
+        },
+      },
+    ),
+  });
+
+  const backDetailBtn = el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--paper qh-notes-back-btn',
+    compact && typeof onBackToList === 'function' ? '委托详情' : '← 返回委托详情',
+    { type: 'button', 'data-dossier-tab': 'detail' },
+  );
+
+  const notesHeadChildren = compact && typeof onBackToList === 'function'
+    ? [
+        el(
+          'button',
+          'qh-mobile-back-btn qh-notes-list-btn',
+          '← 列表',
+          { type: 'button', title: '直接返回委托列表' },
+          { click: () => onBackToList() },
+        ),
+        el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+        backDetailBtn,
+      ]
+    : [
+        backDetailBtn,
+        el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+      ];
+
+  const notesPane = el('div', 'qh-dossier-pane qh-dossier-pane--notes', [
+    el('div', 'qh-notes-board-head', notesHeadChildren),
+    el('div', 'qh-notes-scroll', [
+      !inPocket ? el('h3', 'qh-quest-title qh-notes-quest-title', item.displayTitle || item.title) : null,
+      notesPaneContent,
+    ]),
+  ]);
+
+  detailPane.hidden = activeSubTab !== 'detail';
+  notesPane.hidden = activeSubTab !== 'notes';
+
+  const switchSubTab = (target) => {
+    const nextTab = target === 'notes' ? 'notes' : 'detail';
+    ui.questSubTab[qKey] = nextTab;
+    detailPane.hidden = nextTab !== 'detail';
+    notesPane.hidden = nextTab !== 'notes';
+    onSubTabChange?.(nextTab);
+    if (nextTab === 'notes') {
+      if (hasNotes) recordQuestNotesSeen(item);
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), hasNotes);
+    } else {
+      stickyBar?._sync?.(ui.noteSel, ui.noteActionKind || defaultNoteActionKind(ui.noteSel), false);
+    }
+  };
+
+  notesEntryBtn?.addEventListener('click', () => {
+    rememberViewedClueQuest(item);
+    switchSubTab('notes');
+  });
+  backDetailBtn.addEventListener('click', () => switchSubTab('detail'));
+
+  dossier.append(detailPane, notesPane);
+
+  if (activeSubTab === 'notes' && hasNotes) {
+    recordQuestNotesSeen(item);
+  }
+
+  return dossier;
+}

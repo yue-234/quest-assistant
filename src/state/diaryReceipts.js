@@ -1,0 +1,364 @@
+// 收益标记、任务日记与结案回执解析。
+
+import {
+  obj,
+  text,
+  safeStr,
+  toNum,
+  normalizeDay,
+  normalizeQuestCategory,
+  stripQuestBackendTags,
+  stripTaskTitle,
+  CLAIMED_MARK_RE,
+  LOST_MARK_RE,
+  cleanRewardText,
+  normalizeQuestRank,
+} from './common.js';
+
+function toRewardRawArray(raw) {
+  if (Array.isArray(raw)) {
+    const out = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const x = raw[i];
+      if (typeof x === 'string' || (typeof x === 'number' && Number.isFinite(x))) out.push(x);
+    }
+    return out;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.split(/[、，,;\n；|｜]+/).map((x) => x.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+/** 合并奖励状态 map 中同一任务通过 id、rawKey 与 title 保存的条目，兼容对象带空格键名。 */
+export function mergeRewardMapEntries(map, id, title = '', rawKey = '', extraKeys = []) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return [];
+  const k1 = text(id).trim();
+  const k2 = text(title).trim();
+  const seen = new Set();
+  const out = [];
+  const collectKey = (k) => {
+    if (!k || seen.has(k) || !Object.prototype.hasOwnProperty.call(map, k)) return;
+    seen.add(k);
+    out.push(...toRewardRawArray(map[k]));
+  };
+  const candidates = [k1, text(id), k2, text(rawKey)];
+  const trimMatchSet = new Set();
+  if (k1) trimMatchSet.add(k1);
+  if (Array.isArray(extraKeys)) {
+    for (const ek of extraKeys) {
+      const rawEk = text(ek);
+      const trimEk = rawEk.trim();
+      if (rawEk) candidates.push(rawEk);
+      if (trimEk) {
+        candidates.push(trimEk);
+        trimMatchSet.add(trimEk);
+      }
+    }
+  }
+  for (const k of candidates) collectKey(k);
+  if (trimMatchSet.size) {
+    for (const k of Object.keys(map)) {
+      if (trimMatchSet.has(text(k).trim())) collectKey(k);
+    }
+  }
+  return out;
+}
+
+function parseRewardSlotSet(raw) {
+  const slots = new Set();
+  const texts = new Set();
+  const arr = toRewardRawArray(raw);
+  for (const item of arr) {
+    if (typeof item === 'number' && Number.isFinite(item) && item >= 1) {
+      slots.add(Math.floor(item));
+      continue;
+    }
+    const s = text(item).trim();
+    if (!s) continue;
+    if (/^\d+$/.test(s)) {
+      const n = Number(s);
+      if (n >= 1) slots.add(n);
+    } else {
+      const cleaned = cleanRewardText(s);
+      if (cleaned) texts.add(cleaned.replace(/\s+/g, ''));
+    }
+  }
+  return { slots, texts };
+}
+
+export function parseClaimedSet(raw) {
+  return parseRewardSlotSet(raw);
+}
+
+export function parseLostSet(raw) {
+  return parseRewardSlotSet(raw);
+}
+
+export function normalizeQuestRewards(raw) {
+  if (Array.isArray(raw)) {
+    const out = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const s = safeStr(raw[i]).trim();
+      if (s) out.push(s);
+    }
+    return out;
+  }
+  const s = safeStr(raw).trim();
+  if (!s) return [];
+  return s
+    .split(/[、，,;\n；|｜]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function isDiaryItemRecord(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  return Boolean(
+    text(item['标题'] ?? item.title).trim()
+    || text(item['正文'] ?? item['内容'] ?? item.body).trim(),
+  );
+}
+
+/** 将数组、单条对象或对象映射形态（如 { "-": {...} } / { "0": {...} }）的原始任务日记统一提取为条目数组。 */
+export function normalizeRawDiaryItems(rawDiary) {
+  if (Array.isArray(rawDiary)) {
+    return rawDiary.filter((item) => isDiaryItemRecord(item));
+  }
+  if (!rawDiary || typeof rawDiary !== 'object') return [];
+  if (isDiaryItemRecord(rawDiary)) return [rawDiary];
+  const keys = Object.keys(rawDiary);
+  const allNumeric = keys.length > 1 && keys.every((k) => /^\d+$/.test(k));
+  const orderedKeys = allNumeric ? keys.slice().sort((a, b) => Number(a) - Number(b)) : keys;
+  const out = [];
+  for (const key of orderedKeys) {
+    const val = rawDiary[key];
+    if (isDiaryItemRecord(val)) {
+      out.push(val);
+    }
+  }
+  return out;
+}
+
+function parseDiaryEntries(rawDiary) {
+  const rawList = Array.isArray(rawDiary) ? rawDiary : normalizeRawDiaryItems(rawDiary);
+  if (!rawList.length) return [];
+  const out = [];
+  for (let idx = 0; idx < rawList.length; idx += 1) {
+    const item = rawList[idx];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const r = obj(item);
+    const title = text(r['标题'] ?? r.title).trim();
+    const body = text(r['正文'] ?? r['内容'] ?? r.body).trim();
+    if (!title && !body) continue;
+    const id = text(r['id'] ?? r['编号'] ?? '').trim() || `d${idx + 1}`;
+    const questId = text(r['任务id'] ?? r['任务ID'] ?? r['任务编号'] ?? r.questId ?? '').trim();
+    const displayTitle = stripQuestBackendTags(title) || title;
+    const rawCat = text(r['类别'] ?? r.category).trim();
+    const category = rawCat ? normalizeQuestCategory(rawCat) : '';
+    const region = text(r['区域'] ?? r['地点'] ?? r.region).trim();
+    const rawDate = text(r['日期'] ?? r['结案日'] ?? r['记录日'] ?? r.date).trim();
+    const date = normalizeDay(rawDate) || rawDate;
+    const outcome = text(r['结局'] ?? r['终局'] ?? r.outcome).trim();
+    const mood = text(r['心情'] ?? r['情绪'] ?? r.mood).trim();
+    const note = text(r['角注'] ?? r['附注'] ?? r['备注'] ?? r.note).trim();
+    const rawBondNote = r['角色附记'] ?? r.bondNote;
+    let bondNote = null;
+    if (rawBondNote && typeof rawBondNote === 'object' && !Array.isArray(rawBondNote)) {
+      const bnChar = text(rawBondNote['角色'] ?? rawBondNote.character).trim();
+      const bnThought = text(rawBondNote['想法'] ?? rawBondNote.thought).trim();
+      const bnAttitude = text(rawBondNote['态度'] ?? rawBondNote.attitude).trim();
+      const rawTier = rawBondNote['档位'] ?? rawBondNote.tier;
+      const bnTier = (rawTier === 100 || rawTier === '100' || /100|终章|归宿/.test(text(rawTier)))
+        ? 100
+        : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(text(rawTier))) ? 50 : 0);
+      if (bnChar && (bnThought || bnAttitude)) {
+        bondNote = {
+          character: bnChar,
+          tier: bnTier,
+          thought: bnThought,
+          attitude: bnAttitude,
+        };
+      }
+    }
+    const rawSequels = r['续篇'] ?? r['后续'] ?? r.sequels;
+    const seqArr = Array.isArray(rawSequels)
+      ? rawSequels
+      : (rawSequels && typeof rawSequels === 'object' ? [rawSequels] : (typeof rawSequels === 'string' && rawSequels.trim() ? [rawSequels] : []));
+    const sequels = seqArr
+      .map((item) => {
+        if (typeof item === 'string') {
+          const sb = item.trim();
+          return sb ? { date: '', tag: '', mood: '', body: sb } : null;
+        }
+        const s = obj(item);
+        const sb = text(s['正文'] ?? s['内容'] ?? s.body).trim();
+        if (!sb) return null;
+        const sRawDate = text(s['日期'] ?? s.date).trim();
+        return {
+          date: normalizeDay(sRawDate) || sRawDate,
+          tag: text(s['标签'] ?? s['类型'] ?? s.tag).trim(),
+          mood: text(s['心情'] ?? s['情绪'] ?? s.mood).trim(),
+          body: sb,
+        };
+      })
+      .filter(Boolean);
+    out.push({
+      index: idx,
+      id,
+      questId,
+      title,
+      displayTitle,
+      category,
+      region,
+      date,
+      outcome,
+      mood,
+      body,
+      note,
+      bondNote,
+      sequels,
+    });
+  }
+  return out;
+}
+
+const DIARY_CORE_STOP_RE = /(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g;
+
+function diarySharedCoreScore(normA, normB) {
+  if (!normA || !normB || normA.length < 3 || normB.length < 3) return 0;
+  let best = 0;
+  for (let i = 0; i < normA.length; i += 1) {
+    for (let len = normA.length - i; len >= 3; len -= 1) {
+      if (len <= best) break;
+      const sub = normA.slice(i, i + len);
+      if (/[的之与和在]/.test(sub) || !normB.includes(sub)) continue;
+      const stripped = sub.replace(DIARY_CORE_STOP_RE, '');
+      if (stripped.length >= 3 || (sub.length >= 4 && stripped.length >= 2)) {
+        best = len;
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+function findDiaryIndex(diaryEntries, questId, title) {
+  if (!Array.isArray(diaryEntries) || !diaryEntries.length) return -1;
+  const qid = text(questId).trim();
+  if (qid) {
+    const byId = diaryEntries.find((d) => d.questId && d.questId === qid);
+    if (byId) return byId.index;
+  }
+  const clean = stripQuestBackendTags(title) || text(title).trim();
+  const norm = stripTaskTitle(clean);
+  if (!clean && !norm) return -1;
+  const exact = diaryEntries.find((d) => {
+    if (clean && (d.displayTitle === clean || d.title === clean)) return true;
+    const dNorm = stripTaskTitle(d.displayTitle || d.title);
+    return !!(norm && dNorm && dNorm === norm);
+  });
+  if (exact) return exact.index;
+  if (norm.length >= 3) {
+    const sub = diaryEntries.find((d) => {
+      const dNorm = stripTaskTitle(d.displayTitle || d.title);
+      return dNorm.length >= 3 && (norm.includes(dNorm) || dNorm.includes(norm));
+    });
+    if (sub) return sub.index;
+    let bestEntry = null;
+    let bestScore = 0;
+    for (const d of diaryEntries) {
+      const dNorm = stripTaskTitle(d.displayTitle || d.title);
+      const score = diarySharedCoreScore(norm, dNorm);
+      if (score > bestScore) {
+        bestScore = score;
+        bestEntry = d;
+      }
+    }
+    if (bestEntry) return bestEntry.index;
+  }
+  return -1;
+}
+
+function normalizeReceiptOutcome(raw) {
+  const s = text(raw).trim();
+  const low = s.toLowerCase();
+  if (low === 'abandoned' || /(?:放弃|已放弃|取消|已取消)/.test(s)) {
+    return { outcome: 'abandoned', outcomeLabel: '已放弃' };
+  }
+  if (low === 'failed' || /(?:失败|已失败)/.test(s)) {
+    return { outcome: 'failed', outcomeLabel: '已失败' };
+  }
+  if (low === 'degraded' || /(?:折损|止损|普通完成|普通结案|有憾)/.test(s)) {
+    return { outcome: 'degraded', outcomeLabel: /普通完成|普通结案/.test(s) ? '普通完成' : '折损结案' };
+  }
+  return { outcome: 'done', outcomeLabel: '已完成' };
+}
+
+function parseReceipts(rawReceipts, diaryEntries) {
+  if (!Array.isArray(rawReceipts)) return [];
+  const out = [];
+  for (let idx = 0; idx < rawReceipts.length; idx += 1) {
+    const item = rawReceipts[idx];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const r = obj(item);
+    if (r['已收起'] === true || r.dismissed === true) continue;
+    const title = text(r['标题'] ?? r.title).trim();
+    if (!title) continue;
+    const id = text(r['id'] ?? r['编号'] ?? r.id ?? '').trim() || `rcpt${idx + 1}`;
+    const displayTitle = stripQuestBackendTags(title) || title;
+    const category = normalizeQuestCategory(r['类别'] ?? r.category);
+    const rank = normalizeQuestRank(r['等级'] ?? r.rank, { fallback: 'C', allowSpecial: true });
+    const { outcome, outcomeLabel } = normalizeReceiptOutcome(r['终局'] ?? r['结局'] ?? r.outcomeLabel ?? r.outcome);
+    const reason = text(r['原因'] ?? r.reason).trim();
+    const rawClosedDay = text(r['结案日'] ?? r['日期'] ?? r.closedDay).trim();
+    const closedDay = normalizeDay(rawClosedDay) || rawClosedDay;
+    const rawRewards = Array.isArray(r['收益结算'])
+      ? r['收益结算']
+      : (Array.isArray(r.rewards) ? r.rewards : []);
+    const rewards = rawRewards
+      .map((item, rwIdx) => {
+        if (typeof item === 'string') {
+          const rawStr = item.trim();
+          if (!rawStr) return null;
+          const clean = cleanRewardText(rawStr) || rawStr;
+          const claimed = CLAIMED_MARK_RE.test(rawStr);
+          const lost = !claimed && LOST_MARK_RE.test(rawStr);
+          const state = claimed ? 'claimed' : (lost ? 'lost' : 'open');
+          return { slot: rwIdx + 1, text: clean, state, claimed, lost };
+        }
+        const rw = obj(item);
+        const rwText = text(rw['文本'] ?? rw.text).trim();
+        if (!rwText) return null;
+        const slotNum = toNum(rw['栏号'] ?? rw.slot);
+        const slot = slotNum !== null && slotNum >= 1 ? Math.floor(slotNum) : rwIdx + 1;
+        const rawState = text(rw['状态'] ?? rw.state).trim().toLowerCase();
+        const claimed = rw.claimed === true || rawState === 'claimed' || rawState === '已兑现';
+        const lost = !claimed && (rw.lost === true || rawState === 'lost' || rawState === '已失效');
+        const state = claimed ? 'claimed' : (lost ? 'lost' : 'open');
+        return { slot, text: cleanRewardText(rwText) || rwText, state, claimed, lost };
+      })
+      .filter(Boolean);
+    const read = Boolean(r['已阅'] ?? r.read);
+    const readMsgCount = toNum(r['已阅消息数'] ?? r.readMsgCount);
+    const diaryIndex = findDiaryIndex(diaryEntries, id, title);
+    out.push({
+      id,
+      title,
+      displayTitle,
+      category,
+      rank,
+      outcome,
+      outcomeLabel,
+      reason,
+      closedDay,
+      rewards,
+      read,
+      readMsgCount,
+      diaryIndex,
+    });
+  }
+  return out;
+}
+
+export { parseDiaryEntries, findDiaryIndex, parseReceipts };

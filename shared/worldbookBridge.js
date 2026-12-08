@@ -1,0 +1,43 @@
+// 世界书 EJS 专用单一真源桥接模块（仅导出世界书所需的纯逻辑与配置，构建时经 tree-shaking 编译注入）。
+
+export { DATA } from './config.js';
+export {
+  validMD,
+  ymdOrd,
+  normalizeDay,
+  parseEraYmd,
+  classifyLoreNote,
+  normalizeRawLoreItems,
+} from './calendar.js';
+export {
+  normGeo,
+  splitLoc,
+  isProvincePlace,
+  resolveRegionText,
+  isWildRegion,
+  isIsolatedLoc,
+  isDirectProvinceChild,
+  sameRegion,
+  PROVINCE_REGION_SUFFIX,
+  MACRO_REGION_SUFFIX,
+} from './geo.js';
+export {
+  OLD_SKELETON_ALIASES,
+  OLD_MICRO_ALIASES,
+  resolveSkeletonTag,
+  resolveMicroTag,
+} from './skeletons.js';
+export {
+  buildWorldbookSkeletonDefs,
+  buildWorldbookMicroDefs,
+} from './skeletonPrompts.js';
+export {
+  CLAIMED_MARK_RE,
+  LOST_MARK_RE,
+  cleanRewardText,
+  isClosedTaskStatus,
+  classifyQuestChannel,
+  PRIVATE_UNDERWORLD_CUE_RE,
+  stripTaskTitleWith,
+  matchFormalTaskWith,
+} from './statusRules.js';

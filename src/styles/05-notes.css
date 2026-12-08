@@ -1,0 +1,431 @@
+/* 模块化样式分片：05-notes.css（由 src/panel.css 统一汇入） */
+
+/* ==========================================================================
+   任务「行动笔记」：卷宗双页签、来源便签卡、五态徽章与底部固定操作栏
+   ========================================================================== */
+
+.qh-qbadge--notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(160, 112, 42, 0.14);
+  color: #7c4f13;
+  border: 1px solid rgba(160, 112, 42, 0.32);
+}
+
+button.qh-qbadge--notes.is-clickable {
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+button.qh-qbadge--notes.is-clickable:hover {
+  background: rgba(160, 112, 42, 0.24);
+  border-color: rgba(160, 112, 42, 0.54);
+}
+
+button.qh-qbadge--notes.is-clickable:active {
+  transform: scale(0.96);
+}
+
+.qh-note-unread-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c82b3a;
+  box-shadow: 0 0 0 1.5px rgba(200, 43, 58, 0.22);
+  flex-shrink: 0;
+}
+
+.qh-dossier-pane[hidden] {
+  display: none !important;
+}
+
+.qh-dossier-pane--detail,
+.qh-dossier-pane--notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qh-notes-quest-title {
+  margin: 0 0 2px;
+}
+
+.qh-notes-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.qh-notes-mini-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(139, 96, 36, 0.08);
+  border: 1px dashed rgba(139, 96, 36, 0.24);
+  font-size: 11px;
+  color: var(--qh-ink-sub);
+}
+
+.qh-notes-mini-text {
+  font-weight: 700;
+  color: var(--qh-ink);
+}
+
+.qh-notes-pc-tip {
+  color: var(--qh-ink-muted);
+}
+
+.qh-notes-empty {
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--qh-ink-muted);
+}
+
+/* 便签小纸条墙（彩色便利贴：常驻完整展示，PC 双列瀑布流、手机单列，整卡可点勾选） */
+.qh-note-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+}
+
+.qh-note-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qh-notes-pane.is-compact .qh-note-board,
+.qh-note-board.is-edit-mode {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+
+.qh-notes-pane.is-compact .qh-note-col,
+.qh-note-board.is-edit-mode .qh-note-col {
+  display: contents;
+}
+
+.qh-notes-pane.is-compact .qh-note-row,
+.qh-note-board.is-edit-mode .qh-note-row {
+  order: var(--qh-note-order, 0);
+}
+
+/* 单枚彩色便利贴（整卡即超大勾选区） */
+.qh-note-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-radius: 4px 8px 8px 4px;
+  border: 1px solid rgba(139, 96, 36, 0.2);
+  border-left: 3.5px solid rgba(139, 96, 36, 0.45);
+  background: rgba(255, 252, 244, 0.96);
+  box-shadow: 0 2px 6px rgba(58, 36, 23, 0.08);
+  cursor: pointer;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.qh-note-row.is-memo {
+  border-left-color: rgba(154, 114, 58, 0.52);
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.98) 0%, rgba(250, 244, 232, 0.95) 100%);
+}
+
+.qh-note-row.is-verified {
+  border-left-color: #34815d;
+  background: linear-gradient(180deg, rgba(243, 250, 245, 0.97) 0%, rgba(234, 246, 238, 0.94) 100%);
+}
+
+.qh-note-row.is-prepared {
+  border-left-color: #217680;
+  background: linear-gradient(180deg, rgba(242, 250, 250, 0.98) 0%, rgba(232, 245, 245, 0.95) 100%);
+}
+
+.qh-note-row.is-refuted {
+  border-left-color: #a94438;
+  background: linear-gradient(180deg, rgba(247, 242, 236, 0.92) 0%, rgba(241, 235, 227, 0.9) 100%);
+  opacity: 0.86;
+}
+
+.qh-note-row:hover {
+  border-top-color: rgba(29, 107, 115, 0.45);
+  border-right-color: rgba(29, 107, 115, 0.45);
+  border-bottom-color: rgba(29, 107, 115, 0.45);
+  box-shadow: 0 3px 9px rgba(58, 36, 23, 0.11);
+}
+
+.qh-note-row.is-selected {
+  border-top-color: var(--qh-teal);
+  border-right-color: var(--qh-teal);
+  border-bottom-color: var(--qh-teal);
+  box-shadow: 0 0 0 1.5px rgba(29, 107, 115, 0.3);
+}
+
+.qh-note-row.is-confirming {
+  border-color: var(--qh-crimson);
+  box-shadow: 0 0 0 2px rgba(169, 50, 38, 0.2);
+}
+
+.qh-note-row.is-used {
+  opacity: 0.78;
+}
+
+.qh-note-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px 6px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qh-note-row-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.qh-note-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qh-note-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(139, 96, 36, 0.45);
+  background: rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.qh-note-row.is-selected .qh-note-check {
+  background: var(--qh-teal);
+  border-color: var(--qh-teal);
+}
+
+/* 五态状态微标 */
+.qh-note-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.qh-note-status.is-verified {
+  background: rgba(47, 122, 87, 0.14);
+  color: #1f5c3f;
+  border-color: rgba(47, 122, 87, 0.34);
+}
+
+.qh-note-status.is-prepared {
+  background: rgba(29, 107, 115, 0.13);
+  color: #14545b;
+  border-color: rgba(29, 107, 115, 0.32);
+}
+
+.qh-note-status.is-refuted {
+  background: rgba(169, 50, 38, 0.13);
+  color: #8d241a;
+  border-color: rgba(169, 50, 38, 0.32);
+}
+
+.qh-note-tag {
+  font-size: 12.4px;
+  font-weight: 800;
+  color: var(--qh-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.qh-note-row.is-refuted .qh-note-tag {
+  text-decoration: line-through;
+  color: var(--qh-ink-muted);
+}
+
+.qh-note-used-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(120, 104, 84, 0.15);
+  color: var(--qh-ink-muted);
+  flex-shrink: 0;
+}
+
+.qh-note-detail {
+  padding: 8px 10px 9px 10px;
+  border-top: 1px dashed rgba(139, 96, 36, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qh-note-detail[hidden] {
+  display: none !important;
+}
+
+.qh-note-body {
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--qh-ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.qh-note-detail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.qh-note-source-foot {
+  font-size: 10.8px;
+  color: var(--qh-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 已推翻：仅旧说法加删除线，推翻理由小字保持高对比可读 */
+.qh-note-body--refuted {
+  display: block;
+}
+
+.qh-note-old-claim {
+  color: var(--qh-ink-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.4px;
+  opacity: 0.86;
+}
+
+.qh-note-arrow {
+  color: var(--qh-crimson);
+  font-weight: 800;
+}
+
+.qh-note-refute-reason {
+  color: var(--qh-ink);
+  font-size: 11.8px;
+  font-weight: 600;
+}
+
+/* 底部固定操作栏（位于 .qh-page-right / .qh-mobile-scroll 直接子节点，防 overflow:hidden 截断） */
+.qh-notes-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 96, 36, 0.34);
+  background: rgba(251, 245, 232, 0.97);
+  box-shadow: 0 -4px 16px rgba(58, 36, 23, 0.12);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qh-notes-sticky-bar[hidden] {
+  display: none !important;
+}
+
+.qh-notes-sticky-active {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.qh-notes-sticky-active[hidden] {
+  display: none !important;
+}
+
+.qh-notes-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.qh-notes-mode-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 96, 36, 0.3);
+  background: var(--qh-paper-hi);
+  color: var(--qh-ink-sub);
+  font-family: var(--qh-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.qh-notes-mode-btn.is-active {
+  background: var(--qh-teal-solid-bg);
+  border-color: var(--qh-teal-solid-bg);
+  color: var(--qh-teal-solid-fg);
+}
+
+.qh-notes-preview {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(29, 107, 115, 0.08);
+  border: 1px dashed rgba(29, 107, 115, 0.28);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--qh-ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+}
+
+.qh-notes-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qh-notes-action-btns .qh-btn {
+  max-width: 100%;
+}

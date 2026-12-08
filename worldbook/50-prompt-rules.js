@@ -608,28 +608,8 @@ const _notesStateRule = _qbHasAnyExistingNoteRows
   ? '状态四选一：(1) `备忘`：默认状态，记录未查证见闻、疑点与障碍（委托人说法、各方证词、传闻、准备提醒、环境障碍、敌人弱点或路线禁忌），无论真假都先标 `备忘`；利益相关 NPC 即使口径一致，在取得客观物证或实地查看前也保持 `备忘`，不提前标 `已核实`；<user> 临时主观猜测不记入。(2) `已核实`：仅当正文写出取得可指认物证，或经无关第三方、实地查看确认属实才可标记；后续出现反证仍可改判 `已推翻`。(3) `已准备`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时，对应单条改判 `已准备`；如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 `已准备` 记录并写明实际来源与办法（保留原合并备忘；标记 `已准备` 不代表来源一定可靠）；实际用完后标注 `用完: true`。(4) `已推翻`：当面对质承认撒谎、取得反证、证词前后矛盾或证人改口；填写 `原说法` 与 `推翻理由` 字段。'
   : '状态四选一：(1) `备忘`：默认状态，记录未查证见闻、疑点与障碍（委托人说法、各方证词、传闻、准备提醒、环境障碍、敌人弱点或路线禁忌），无论真假都先标 `备忘`；利益相关 NPC 即使口径一致，在取得客观物证或实地查看前也保持 `备忘`，不提前标 `已核实`；<user> 临时主观猜测不记入。(2) `已核实`：仅当正文写出取得可指认物证，或经无关第三方、实地查看确认属实才可标记。(3) `已准备`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时记录为 `已准备` 并写明实际来源与办法（不代表来源一定可靠）。(4) `已推翻`：仅当本轮当面对质承认撒谎或取得明确反证时使用，附 `原说法` 与 `推翻理由`。';
 const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文已发生事件定性，不看后台 \`真相\`。每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论；必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议按用途合并为 1 条实情备忘，不限定单件道具、不预拆成采购清单；\`标签\` 与 \`内容\` 用亲历实情与听闻口吻记录，不出现骨架名、微词条名、机制原话或指令式口吻）${_notesBootstrapClause}；结案当轮或单回合完结的任务不新建笔记，已有笔记随 \`完结移出\` 同步移除。${_notesStateRule}路径：${_notesWritePathRule}。`;
-const _privateWayRe = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
-const _publicWayRe = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
-const _explicitPublicGuideRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
-const _privateGuideStrongRe = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
-const _privateUnderworldCueRe = /(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/;
-const _privateGuideWeakRe = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
-const _privateSummaryCueRe = /(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;
-const _classifyQuestChannel = (it) => {
-  const way = String(it.way || '').trim() || '委托';
-  const guide = String(it.guide || '');
-  const summary = String(it.summary || '');
-  const isPublicWay = _publicWayRe.test(way) && !_privateWayRe.test(way);
-  const isExplicitPublicGuide = _explicitPublicGuideRe.test(guide);
-  const hasStrongPrivate = _privateGuideStrongRe.test(guide) || _privateSummaryCueRe.test(summary);
-  const hasUnderworldCue = (_privateUnderworldCueRe.test(guide) || _privateUnderworldCueRe.test(summary)) && !isExplicitPublicGuide;
-  const hasWeakPrivate = _privateGuideWeakRe.test(guide) && !isExplicitPublicGuide;
-  const isPublic = isPublicWay && !hasStrongPrivate && !hasUnderworldCue && !hasWeakPrivate;
-  return {
-    isPublic,
-    tag: isPublic ? '公开' : (guide ? '非公开' : `非公开·${way}`),
-  };
-};
+const _privateUnderworldCueRe = _qa.PRIVATE_UNDERWORLD_CUE_RE;
+const _classifyQuestChannel = (it) => _qa.classifyQuestChannel(it.way, it.guide, it.summary);
 const _renderBoardCatalog = (indent) => {
   if (!_qbBoardCatalogItems.length) return '';
   if (_qbQuietBoardCatalog) {

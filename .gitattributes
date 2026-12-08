@@ -1,0 +1,5 @@
+# 自动生成与打包交付产物标记（审校与 PR 统计时隔离噪音）
+dist/** linguist-generated=true
+dist/*.js text eol=lf
+任务助手-世界书.ejs linguist-generated=true text eol=lf
+命定任务助手*.json linguist-generated=true text eol=lf

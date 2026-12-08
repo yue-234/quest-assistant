@@ -1,0 +1,779 @@
+/* 模块化样式分片：08-responsive.css（由 src/panel.css 统一汇入） */
+
+/* ---------------------------------------------------------------------------
+ * 手机端「随身便签本」（<= 768px & 矮横屏）
+ * 100vw × 100dvh，顶部牛皮束带+装订环 <= 44px，折耳页签 36px，内容区 > 87%
+ * ------------------------------------------------------------------------- */
+
+.qh-mobile-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(255, 252, 244, 0.75) 0%, transparent 65%),
+    linear-gradient(180deg, var(--qh-paper-hi) 0%, var(--qh-paper) 100%);
+  -webkit-overflow-scrolling: touch;
+}
+
+.qh-pocket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-pocket-card {
+  position: relative;
+  border-radius: 9px;
+  background: var(--qh-paper-card);
+  border: 1px solid rgba(139, 96, 36, 0.26);
+  border-left: 3.5px solid var(--qh-teal);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(58, 36, 23, 0.06);
+}
+
+.qh-pocket-card.is-story { border-left-color: var(--qh-teal); }
+
+.qh-pocket-card.is-local { border-left-color: var(--qh-amber); }
+
+.qh-pocket-card.is-side { border-left-color: var(--qh-moss); }
+
+.qh-pocket-card-head {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--qh-font-sans);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qh-pocket-head-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.qh-pocket-card-head .qh-quest-title {
+  font-size: 15.5px;
+}
+
+.qh-pocket-preview {
+  font-size: 11.5px;
+  color: var(--qh-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qh-diary-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.qh-diary-mobile-drawer {
+  margin-bottom: 12px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(234, 220, 192, 0.48);
+  border: 1px solid rgba(139, 96, 36, 0.28);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.qh-pocket-lore {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.qh-pocket-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (max-width: 768px), (max-height: 540px) and (orientation: landscape) {
+  .qh-room {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .qh-room.enter {
+    animation: qh-pad-open 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .qh-room.leave {
+    animation: qh-pad-close 180ms ease-in both;
+  }
+
+  .qh-book-frame {
+    border-radius: 0;
+    border: 0;
+  }
+
+  .qh-brass-corners {
+    display: none;
+  }
+
+  /* 随身便签本顶边金属装订环 */
+  .qh-pad-rings {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    height: 6px;
+    background: linear-gradient(180deg, #21130b 0%, #3a2417 100%);
+    flex: 0 0 6px;
+  }
+
+  .qh-pad-ring {
+    width: 18px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #8b6024 0%, #ecd08b 50%, #8b6024 100%);
+  }
+
+  .qh-topbar {
+    flex: 0 0 auto;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 4px 10px 0;
+    gap: 4px 6px;
+  }
+
+  .qh-top-left {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .qh-top-right {
+    order: 2;
+    flex: 0 0 auto;
+  }
+
+  .qh-top-titles {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .qh-top-title {
+    font-size: 14px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .qh-top-sub,
+  .qh-top-close-text {
+    display: none;
+  }
+
+  .qh-top-close {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* 折耳页签栏：紧凑 36px 高度 */
+  .qh-tabs {
+    order: 3;
+    flex: 0 0 100%;
+    height: 36px;
+    padding-top: 2px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .qh-tab {
+    height: 34px;
+    padding: 0 4px;
+    justify-content: center;
+    font-size: 12px;
+  }
+
+  .qh-tab-label-full {
+    display: none;
+  }
+
+  .qh-tab-label-short {
+    display: inline;
+  }
+
+  .qh-setting-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .qh-quest-reward-grid,
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-mid,
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-base {
+    grid-template-columns: 1fr;
+  }
+
+  .qh-mystery-slot.qh-reward-perfect-banner {
+    gap: 8px;
+  }
+
+  .qh-perfect-state {
+    display: none;
+  }
+
+  /* 手机竖屏盲盒：默认 3 列（6 栏 2 行 / 3 栏 1 行），2 栏撑满 2 列 */
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-mystery-slot {
+    min-height: 64px;
+    padding: 10px 4px 7px;
+  }
+
+  .qh-mystery-tier {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 340px) {
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 980px) {
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-base {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 桌面窄宽（769px ~ 920px）：精简顶栏副标题与书签文案，避免合上按钮被裁切 */
+@media (min-width: 769px) and (max-width: 920px) {
+  .qh-topbar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .qh-top-sub,
+  .qh-top-close-text {
+    display: none;
+  }
+
+  .qh-tab {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .qh-tab-label-full {
+    display: none;
+  }
+
+  .qh-tab-label-short {
+    display: inline;
+  }
+
+  .qh-top-close {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .qh-setting-choices--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 矮横屏（高度 <= 540px 且宽屏横置）：压缩为单行 38px 顶栏，确保内容区 >= 85% */
+@media (max-height: 540px) and (orientation: landscape) and (min-width: 560px) {
+  .qh-perfect-state {
+    display: inline-flex;
+  }
+
+  .qh-reward-pyramid .qh-quest-reward-grid.is-plain-mid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qh-pad-rings {
+    display: none;
+  }
+
+  .qh-topbar {
+    flex: 0 0 38px;
+    height: 38px;
+    flex-wrap: nowrap;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .qh-top-left {
+    order: 1;
+    flex: 0 0 auto;
+  }
+
+  .qh-top-sub,
+  .qh-top-close-text {
+    display: none;
+  }
+
+  .qh-tabs {
+    order: 2;
+    flex: 0 1 auto;
+    height: 38px;
+    padding-top: 4px;
+    display: flex;
+    gap: 4px;
+  }
+
+  .qh-tab {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .qh-top-right {
+    order: 3;
+  }
+
+  /* 手机矮横屏：默认 3 列（2 栏 2 列、老 10 栏保持 5 列），节省垂直高度 */
+  .qh-quest-reward-grid.is-mystery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qh-quest-reward-grid.is-mystery.is-cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .qh-mystery-slot {
+    min-height: 58px;
+    padding: 9px 4px 6px;
+  }
+}
+
+@media (max-width: 768px) {
+  .qh-note-board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .qh-note-col {
+    display: contents;
+  }
+
+  .qh-note-row {
+    order: var(--qh-note-order, 0);
+  }
+}
+
+/* 移动端 <=768px：隐藏迷你计数与多余 PC 提示，保持紧凑 */
+@media (max-width: 768px) {
+  .qh-notes-mini-counts,
+  .qh-notes-pc-tip {
+    display: none !important;
+  }
+
+  .qh-notes-sticky-bar {
+    padding: 8px;
+    border-radius: 9px;
+  }
+}
+
+/* 极窄双指缩放 iframe（最窄至 200px）安全适配 */
+@media (max-width: 300px) {
+  .qh-note-row-top {
+    padding: 5px 6px;
+    min-height: 30px;
+  }
+
+  .qh-note-detail {
+    padding: 6px 8px 7px 8px;
+  }
+
+  .qh-note-tag,
+  .qh-note-body,
+  .qh-notes-preview {
+    font-size: 11px;
+  }
+
+  .qh-notes-mode-btn {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .qh-notes-sticky-bar {
+    padding: 6px;
+    gap: 5px;
+  }
+}
+
+/* 手机端独立二级详情页（顶部固定返回栏 + 中间独立滚动卷宗/便签 + 底部固定行动条） */
+.qh-mobile-detail-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(255, 252, 244, 0.75) 0%, transparent 65%),
+    linear-gradient(180deg, var(--qh-paper-hi) 0%, var(--qh-paper) 100%);
+}
+
+.qh-mobile-detail-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(139, 96, 36, 0.22);
+  background: rgba(250, 244, 231, 0.96);
+  min-width: 0;
+}
+
+.qh-mobile-back-btn {
+  appearance: none;
+  border: 1px solid rgba(139, 96, 36, 0.3);
+  background: rgba(255, 252, 244, 0.94);
+  color: var(--qh-ink);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.qh-mobile-back-btn:hover {
+  border-color: var(--qh-teal);
+  color: var(--qh-teal);
+  background: rgba(29, 107, 115, 0.08);
+}
+
+.qh-mobile-detail-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.qh-mobile-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.qh-mobile-detail-scroll > .qh-dossier {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-pane--detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 0;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-detail-scroll {
+  padding: 10px 12px 14px;
+}
+
+.qh-mobile-detail-scroll .qh-dossier-footer {
+  margin-top: 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(250, 244, 231, 0.96);
+  border-top: 1px solid rgba(139, 96, 36, 0.24);
+  box-shadow: 0 -4px 14px rgba(58, 36, 23, 0.1);
+}
+
+.qh-mobile-detail-scroll.is-notes-mode .qh-dossier-pane--notes {
+  padding: 10px 12px 0;
+}
+
+.qh-mobile-detail-page > .qh-notes-sticky-bar {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-top: 1px solid rgba(139, 96, 36, 0.32);
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -4px 16px rgba(58, 36, 23, 0.14);
+}
+
+@media (max-width: 960px) {
+  .qh-quest-foot.is-confirming .qh-btn--quest-ignore-confirm,
+  .qh-quest-foot.is-confirming .qh-btn--quest-ignore-cancel {
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 920px) and (min-width: 769px) {
+  .qh-quest-foot {
+    gap: 6px;
+  }
+
+  .qh-btn--quest-accept {
+    padding: 0 12px 0 42px;
+    font-size: 13px;
+  }
+
+  .qh-btn--quest-lock,
+  .qh-btn--quest-ignore,
+  .qh-btn--quest-ignore-confirm,
+  .qh-btn--quest-ignore-cancel {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 视觉升级层：手机随身便签本响应式规则（<= 768px & 矮横屏）
+ * ------------------------------------------------------------------------- */
+
+@media (max-width: 768px), (max-height: 540px) and (orientation: landscape) {
+  .qh-room {
+    overflow: hidden;
+  }
+
+  .qh-room::after,
+  .qh-brass-corners {
+    display: none;
+  }
+
+  .qh-tab.is-active::before,
+  .qh-tab.is-active::after {
+    display: none;
+  }
+
+  /* 驻地抬头：长地名允许按钮优雅折行，不压成竖排 */
+  .qh-region-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .qh-quest-region {
+    font-size: 23px;
+  }
+
+  .qh-region-day-mobile {
+    display: inline;
+  }
+
+  /* 手机端任务列表去 hover 动效与蓝色选中框，加大 ☆ / ✕ 触控热区至 32px */
+  .qh-pocket-card:hover {
+    transform: none;
+  }
+
+  .qh-pocket-card .qh-icon-mini {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+
+  .qh-pocket-card .qh-trait-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  .qh-pocket-head-top {
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+
+  /* 手机详情：竖排 hero、隐藏多余装饰分隔线、回形针按钮改为紧凑通栏条（无笔记自动隐藏） */
+  .qh-detail-hero {
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .qh-flourish-hr {
+    display: none;
+  }
+
+  .qh-notes-stack-btn {
+    width: 100%;
+    height: auto;
+    margin: 2px 0 0;
+  }
+
+  .qh-notes-stack-btn.is-empty {
+    display: none;
+  }
+
+  .qh-notes-stack-btn .qh-stack-layer-back,
+  .qh-notes-stack-btn .qh-stack-layer-mid {
+    display: none;
+  }
+
+  .qh-notes-stack-card {
+    height: auto;
+    transform: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 8px 34px;
+  }
+
+  .qh-paperclip {
+    top: -8px;
+    left: 10px;
+    width: 18px;
+    height: 26px;
+  }
+
+  .qh-stack-head {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+  }
+
+  .qh-stack-lines {
+    display: none;
+  }
+
+  .qh-stack-cta {
+    margin: 0;
+  }
+
+  /* 手机端预期收益：统一 3 列等宽不拉伸（覆盖矮横屏遗留 5 列），隐藏圆满状态小角标防拥挤 */
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5,
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .qh-mystery-slot:not(.qh-reward-perfect-banner) {
+    min-height: 66px;
+    padding: 28px 4px 8px;
+  }
+
+  .qh-perfect-state {
+    display: none;
+  }
+
+  /* 手机端底部操作栏：只留接取委托 + 忽略稳排一行不换行 */
+  .qh-quest-foot {
+    flex-wrap: nowrap;
+  }
+
+  .qh-btn--quest-accept {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .qh-btn--quest-ignore {
+    flex: 0 0 auto;
+    min-width: 82px;
+    height: 40px;
+    justify-content: center;
+  }
+
+  /* 手机风物志城邦站牌去 hover/selected 蓝框（作用于 .qh-footprint-card） */
+  .qh-footprint-station:hover .qh-footprint-card,
+  .qh-footprint-station.is-selected .qh-footprint-card {
+    box-shadow: none;
+    border-color: rgba(139, 96, 36, 0.24);
+    background: var(--qh-paper-card);
+  }
+
+  .qh[data-theme="dark"] .qh-footprint-station:hover .qh-footprint-card,
+  .qh[data-theme="dark"] .qh-footprint-station.is-selected .qh-footprint-card {
+    box-shadow: none;
+    border-color: rgba(201, 157, 86, 0.25);
+    background: rgba(36, 31, 26, 0.94);
+  }
+}
+
+@media (max-width: 340px) {
+  .qh-quest-reward-grid.is-mystery,
+  .qh-quest-reward-grid.is-mystery.is-cols-5,
+  .qh-quest-reward-grid.is-mystery.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .qh-modal-layer {
+    padding: 14px;
+  }
+
+  .qh-prefs-reset-dialog {
+    padding: 22px 18px 20px;
+    gap: 14px;
+  }
+
+  .qh-prefs-reset-title {
+    font-size: 16px;
+  }
+
+  .qh-prefs-reset-confirm {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .qh-bond-step-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .qh-bond-aff-input {
+    height: 30px;
+  }
+
+  .qh-bond-search-toggle {
+    width: 32px;
+    height: 30px;
+  }
+}

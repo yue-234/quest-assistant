@@ -1,0 +1,2817 @@
+import {
+  test,
+  assert,
+  fs,
+  path,
+  __dirname,
+  readPanelCss,
+  readPanelSources,
+  ejs,
+  ejsSource,
+  renderEjs,
+  assertCleanOutput,
+  WORLDBOOK_VERSION,
+  questBoardState,
+  stripQuestBackendTags,
+  normalizeQuestStance,
+  readState,
+  stripTaskTitle,
+  classifyQuestChannel,
+  setQuestStance,
+  setQuestGenPrefs,
+  requestQuestRescan,
+  sweepClosedQuests,
+  hasPendingMaintenance,
+  maintainQuestBoard,
+  cleanRewardDisplayText,
+  classifyRewardSlot,
+  buildWorldbookJson,
+  renderQuestRewardsBox,
+  renderPrefsResetModal,
+  renderQuestCustomizeView,
+  MICRO_ROLES,
+  QUEST_PREF_VERSION,
+  QUEST_PREF_STORAGE_KEY,
+  QUEST_PREF_LEGACY_SEED_PREFIX,
+  QUEST_PREF_MIGRATION_V2_KEY,
+  QUEST_PREF_RESET_NOTICE_KEY,
+  QUEST_PREF_RESET_NOTICE_DISMISSED,
+  SKELETON_CATALOG,
+  MICRO_CATALOG,
+  PREF_PRESETS,
+  QUEST_CUSTOM_PRESETS_STORAGE_KEY,
+  QUEST_PREF_EXPORT_FORMAT,
+  countEnabledMicroRoles,
+  defaultQuestGenPrefs,
+  dismissQuestPrefsResetNotice,
+  hasCurrentGenPrefsVersion,
+  hasQuestPrefsResetNotice,
+  isLegacyBoardGenPrefsValue,
+  isQuestPrefsResetNoticeDismissed,
+  markQuestPrefsResetNotice,
+  migrateLegacyQuestPrefsStorage,
+  isDefaultQuestGenPrefs,
+  serializeQuestGenPrefs,
+  validateQuestGenPrefs,
+  parseImportedQuestPrefs,
+  readStoredQuestPrefs,
+} from '../helpers/env.mjs';
+
+test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与本地起步提示词', () => {
+  const stat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '艾尔登大陆-巨龙山脉-铁炉堡-铁砧酒馆', 时间: '复兴纪元488年-3月-10日-12:00' },
+    事件: {},
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'init');
+  assert.match(out, /首次初始化任务情报板/);
+  assert.match(out, /"op": "insert", "path": "\/事件\/任务情报板"/);
+  assert.match(out, /外部事件隔离:/);
+  assert.match(out, /含原版与创意工坊事件/);
+  assert.match(out, /禁止改写、换名或包装为板上任务（包括剧情任务、本地主线或远程任务）/);
+  assert.match(out, /不从 `世界` 词条或远方事件衍生远程任务/);
+  assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
+  assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
+  assert.match(out, /生成规格/);
+  assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
+  assert.match(out, /收益 6 栏/);
+  assert.match(out, /高危、大范围的跨城或跨大区事件/);
+  assert.match(out, /第一阶段切入线索与首个行动目标落在当前驻地或相邻周边/);
+  assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 或「A至B」串联多站跨镇路线.*远程任务/);
+  assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
+});
+
+test('EJS maintain 模式：常规停留 + 已接取透传打勾Patch与结案移出', () => {
+  const stat = {
+    主角: { 等级: 8 },
+    世界: { 地点: '雾晶港-北码头', 时间: '复兴纪元488年-3月-12日-09:00' },
+    任务列表: {
+      '雾港走私案（个人）': { 状态: '进行中', 进展: '[3月-12日] 已追踪到仓库' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-3月-11日',
+        列表: [
+          {
+            id: 'q1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '雾港走私案',
+            方式: '调查',
+            摘要: '港口货船夜间异动',
+            真相: '商盟幕后转移禁运魔导核',
+            预期收益: ['史诗级武器 ×1', '稀有级材料 ×3'],
+            更新日: '复兴纪元488年-3月-11日',
+          },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '灯塔熄灭', 方式: '探索', 预期收益: ['金币 ×500'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '失踪渔船', 方式: '委托', 预期收益: ['药剂 ×2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '码头鼠患', 方式: '悬赏', 预期收益: ['金币 ×200'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '修补渔网', 方式: '委托', 预期收益: ['金币 ×100'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'maintain');
+  assert.match(out, /同区域常规停留/);
+  assert.match(out, /已接取:雾港走私案（个人）/);
+  assert.match(out, /"path": "\/事件\/任务情报板\/已兑现"/);
+  assert.match(out, /"op": "remove", "path": "\/事件\/任务情报板\/列表\/0"/);
+  assert.doesNotMatch(out, /生成规格/);
+});
+
+test('EJS relocate 模式：跨城迁移保留剧情任务与已锁定项', () => {
+  const stat = {
+    主角: { 等级: 6 },
+    世界: { 地点: '瓦伦蒂亚-城门广场', 时间: '复兴纪元488年-3月-15日-14:00' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-3月-10日',
+        意向: ['q2'],
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'A', 标题: '群山远征', 方式: '委托', 预期收益: ['传说武器 ×1'], 更新日: '复兴纪元488年-3月-10日' },
+          { id: 'q2', 类别: '本地主线', 等级: 'B', 标题: '熔炉异变', 方式: '危机', 预期收益: ['史诗护甲 ×1'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '酒馆杂务', 方式: '委托', 预期收益: ['金币 ×80'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'relocate');
+  assert.match(out, /已跨区域迁入「瓦伦蒂亚」/);
+  assert.match(out, /群山远征/);
+  assert.match(out, /熔炉异变/);
+  assert.doesNotMatch(out, /酒馆杂务/);
+  assert.match(out, /外部事件隔离:/);
+  assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
+});
+
+test('EJS refill 模式：未接取不足 3 条时触发补足空缺，满 3 条保持常规停留', () => {
+  const stat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '铁炉堡-商业街', 时间: '复兴纪元488年-3月-11日-10:00' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-3月-10日',
+        忽略: ['讨伐哥布林'],
+        列表: [
+          { id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '修补矿车', 方式: '委托', 预期收益: ['金币 ×100'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '护送矿石', 方式: '委托', 预期收益: ['金币 ×150'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'refill');
+  assert.match(out, /补足空缺/);
+  assert.match(out, /已忽略（不重复生成同类任务）: 讨伐哥布林/);
+
+  // 满 3 条未接取时不触发 refill，保持 maintain 常规停留
+  const threeOpenStat = JSON.parse(JSON.stringify(stat));
+  threeOpenStat.事件.任务情报板.列表.push(
+    { id: 'q3', 类别: '本地主线', 等级: 'C', 标题: '矿井排水', 方式: '委托', 预期收益: ['金币 ×200'] },
+  );
+  const outThree = renderEjs(threeOpenStat);
+  assertCleanOutput(outThree, 'refill-three-open');
+  assert.match(outThree, /同区域常规停留/);
+  assert.doesNotMatch(outThree, /补足空缺/);
+});
+
+test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定，未接取未锁定旧剧情与旧任务一并隐藏刷新）', () => {
+  const stat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-3月-11日-10:00' },
+    任务列表: {
+      '进行中主线': { 状态: '进行中', 进展: '[3月-10日] 已调查一半' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-3月-10日',
+        意向: ['q3'],
+        待重扫: { 楼层: '4', 消息数: '5' },
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'A', 标题: '群山远征', 方式: '委托', 预期收益: ['传说武器 ×1'], 更新日: '复兴纪元488年-3月-10日' },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '旧委托', 方式: '委托', 预期收益: ['金币 ×50'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '已锁定支线', 方式: '委托', 预期收益: ['金币 ×80'] },
+          { id: 'q4', 类别: '本地主线', 等级: 'C', 标题: '进行中主线', 方式: '调查', 预期收益: ['稀有装备 ×1'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assertCleanOutput(out, 'rescan');
+  assert.match(out, /已支付 100 FP 启动地区情报重扫/);
+  assert.doesNotMatch(out, /群山远征/, '未接取且未锁定的旧剧情任务在主动重扫时应被隐藏刷新');
+  assert.match(out, /没有保留剧情任务时全新生成 1 条剧情任务/);
+  assert.match(out, /已锁定支线/);
+  assert.match(out, /进行中主线/);
+  assert.doesNotMatch(out, /旧委托/);
+  assert.match(out, /保持原 `id`\/等级\/内容\/更新日不变，不重编、不新增 `进展`/);
+  assert.match(out, /未列出的旧未接取未锁定任务不保留，整个列表用 `replace` 写入 `列表`/);
+  assert.match(out, /未接取时不写 `进展` 字段/);
+  assert.match(out, /同步附 `更新日`（填 `复兴纪元488年-3月-11日`，不留空，支线不写）/);
+  const noDayInitOut = renderEjs({ 世界: { 地点: '铁炉堡-东区' }, 事件: {} });
+  assert.match(noDayInitOut, /同步附 `更新日`（填当前世界日期，不留空，支线不写）/);
+  assert.doesNotMatch(out, /进展（接取后演进填写）/);
+  assert.match(out, /OTHER SPECIFIC REQUIREMENTS/);
+
+  // 无任何需保留旧任务 + 同回合提及待淘汰旧支线：plot/update 同步不展示，状态栏注明 需保留：0 条，指令直接全新生成
+  const allDroppedRescanStat = {
+    世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-3月-11日-10:00' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-3月-10日',
+        待重扫: { 楼层: '4', 消息数: '5' },
+        列表: [
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '校准风向仪', 方式: '委托', 预期收益: ['金币 ×50'] },
+        ],
+      },
+    },
+  };
+  const chatMentionUserTurn = [
+    ...new Array(5).fill({ is_user: false, mes: '' }),
+    { is_user: true, is_system: false, mes: '我想顺手看看校准风向仪的任务。' },
+  ];
+  const allDropAll = renderEjs(allDroppedRescanStat, { chat: chatMentionUserTurn, lastUserMessageId: 5 });
+  const allDropPlot = renderEjs(allDroppedRescanStat, {
+    chat: chatMentionUserTurn,
+    lastUserMessageId: 5,
+    source: ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'plot';").replace('// @role all', '// @role plot'),
+  });
+  const allDropUpdate = renderEjs(allDroppedRescanStat, {
+    chat: chatMentionUserTurn,
+    lastUserMessageId: 5,
+    source: ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update'),
+  });
+  assert.doesNotMatch(allDropPlot, /校准风向仪/);
+  assert.doesNotMatch(allDropUpdate, /校准风向仪/);
+  assert.doesNotMatch(allDropAll, /校准风向仪/);
+  assert.match(allDropUpdate, /在板任务：1 条（需保留：0 条）/);
+  assert.match(allDropUpdate, /当前没有需保留的旧任务，按当前区域全新生成/);
+});
+
+test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透在板可接目录，用户主动提及后按需透传真相与收益', () => {
+  const stat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-3月-16日-10:00' },
+    事件: {
+      任务情报板: {
+        区域键: '白石镇',
+        区域: '白石镇',
+        更新日: '复兴纪元488年-3月-10日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '白石暗潮', 方式: '调查', 摘要: '远方商路异动', 真相: '教团跨城筹备仪式', 预期收益: ['史诗护符 ×1'], 更新日: '复兴纪元488年-3月-10日' },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '商队失联', 方式: '调查', 预期收益: ['金币 ×300'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '草药采集', 方式: '委托', 预期收益: ['药剂 ×2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '信件投递', 方式: '委托', 预期收益: ['金币 ×80'] },
+        ],
+      },
+    },
+  };
+  const frozenOut = renderEjs(stat);
+  assertCleanOutput(frozenOut, 'frozen');
+  assert.match(frozenOut, /同区域常规停留/);
+  assert.doesNotMatch(frozenOut, /待演进/);
+  // 常规长显仅输出无剧透的公开摘要目录，绝不泄露幕后真相与未兑现具体收益
+  assert.match(frozenOut, /在板可接（/);
+  assert.match(frozenOut, /白石暗潮：远方商路异动/);
+  assert.match(frozenOut, /商队失联/);
+  assert.doesNotMatch(frozenOut, /教团跨城筹备仪式|史诗护符|金币 ×300/);
+  assert.doesNotMatch(frozenOut, /板上任务(?:（[^）]+）)?:/);
+
+  const mentionedOut = renderEjs(stat, {
+    chat: [{ mes: '根据手头的地区情报，我顺着线索动身前往「白石暗潮」。' }],
+    lastUserMessageId: 0,
+  });
+  assertCleanOutput(mentionedOut, 'mentioned');
+  assert.match(mentionedOut, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(mentionedOut, /白石暗潮/);
+  assert.match(mentionedOut, /教团跨城筹备仪式/);
+  assert.match(mentionedOut, /史诗护符/);
+  assert.doesNotMatch(mentionedOut, /金币 ×300/);
+});
+
+test('EJS advance 模式：已接取剧情任务搁置满 5 日自动演进', () => {
+  const stat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-3月-16日-10:00' },
+    任务列表: {
+      '白石暗潮': { 状态: '进行中', 进展: '[488年-3月-10日] 取得初步线索' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '白石镇',
+        区域: '白石镇',
+        更新日: '复兴纪元488年-3月-10日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '白石暗潮', 方式: '调查', 预期收益: ['史诗护符 ×1'], 更新日: '复兴纪元488年-3月-10日' },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '商队失联', 方式: '调查', 预期收益: ['金币 ×300'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '草药采集', 方式: '委托', 预期收益: ['药剂 ×2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '信件投递', 方式: '委托', 预期收益: ['金币 ×80'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '修缮栅栏', 方式: '委托', 预期收益: ['金币 ×60'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'advance');
+  assert.match(out, /剧情任务搁置演进/);
+  assert.match(out, /待演进:已搁置 6 天/);
+  assert.match(out, /静默同步至 `\/任务列表`（不双写任务情报板），需要时在正文中通过当地传闻或情报渠道自然带出一句/);
+  assert.doesNotMatch(out, /\[q2｜本地主线｜C级/);
+  assert.doesNotMatch(out, /金币 ×300/);
+});
+
+// ---------------------------------------------------------------------------
+// 2. actions 与 state 全流程测试
+// ---------------------------------------------------------------------------
+
+test('空壳任务情报板（仅含 待重扫）时区分 insert/replace，不对不存在键输出 replace', () => {
+  const shellStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-3月-11日-09:00' },
+    事件: {
+      任务情报板: {
+        待重扫: { 楼层: '4', 消息数: '5' },
+      },
+    },
+  };
+  const out = renderEjs(shellStat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assertCleanOutput(out, 'shell-rescan');
+  assert.match(out, /仅含控制字段，分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
+  assert.doesNotMatch(out, /分别用 `replace` 更新 `\/事件\/任务情报板`/);
+
+  const partialStat = {
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-3月-11日-09:00' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        待重扫: { 楼层: '4', 消息数: '5' },
+      },
+    },
+  };
+  const outPartial = renderEjs(partialStat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assertCleanOutput(outPartial, 'partial-shell');
+  assert.match(outPartial, /对已存在键（`区域键`）用 `replace`、对缺失键（`区域`、`更新日`、`列表`）用 `insert`/);
+});
+
+test('剧情追加规则与参考配额非硬上限断言', () => {
+  const stat = {
+    世界: { 地点: '白石镇', 时间: '复兴纪元488年-3月-10日-12:00' },
+    事件: {},
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'story-on-wall');
+  assert.match(out, /剧情追加/);
+  assert.match(out, /不受参考配额限制/);
+  assert.match(out, /\/事件\/任务情报板\/列表\/-/);
+  assert.match(out, /按下方对应体量的等级、栏位与字段规格补全/);
+  assert.match(out, /剧情任务与本地主线附加 `真相`/);
+  assert.match(out, /下列条数为参考配额，剧情追加不受上限限制/);
+});
+
+test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与余波衍生任务', () => {
+  const stat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-10日-12:00' },
+    事件: {},
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'twist-init');
+  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐紧跟微词条标签（剧情任务附 2 个 `\[4字词条\]`，本地主线附 0~1 个 `\[4字词条\]`/);
+  assert.match(out, /本轮剧情推荐：/);
+  assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
+  assert.match(out, /禁止预设固定线性步骤或唯一解法/);
+  assert.match(out, /按上方推荐的跨城骨架轮换/);
+  assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
+  assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
+  assert.match(out, /直接推进不设反转/);
+  assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
+  assert.doesNotMatch(out, /本区与世界现有/);
+  assert.match(out, /完结写 `\[绿\]` 且 `真相` 留有受损势力或权力真空时可同步写 1 条 `\[黄\]` 隐患词条/);
+});
+
+test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁空降反派且不引入选择题', () => {
+  const stat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: {
+      '暗潮港湾': { 状态: '进行中', 进展: '[488年-6月-12日] 刚接触码头工团。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-12日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'A', 标题: '暗潮港湾', 方式: '调查', 摘要: '港口账册失窃', 真相: '三方争夺潮闸钥匙', 更新日: '488年-6月-12日', 预期收益: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'B', 标题: '仓库暗影', 方式: '探索', 摘要: '旧仓库异响', 真相: '走私与商会共谋', 预期收益: ['1', '2', '3', '4', '5'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '找回商船日志', 方式: '委托', 摘要: '船长丢了日志', 预期收益: ['1', '2', '3'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '清理水鬼', 方式: '悬赏', 摘要: '南码头出现水鬼', 预期收益: ['1', '2', '3'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'C', 标题: '运送灯油', 方式: '委托', 摘要: '灯塔缺油', 预期收益: ['1', '2', '3'] },
+        ],
+      },
+    },
+  };
+  const out = renderEjs(stat);
+  assertCleanOutput(out, 'twist-maintain');
+  assert.doesNotMatch(out, /生成规格/);
+  assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
+  assert.match(out, /单轮步幅:/);
+  assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
+  assert.match(out, /波折节拍:/);
+  assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
+  assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
+  assert.match(out, /动态刷新该条 `时限` 与 `地点`/);
+  assert.match(out, /终局按达成度结算第 1 栏核心奖励并承担不可逆后果/);
+  assert.match(out, /不临时引入缺乏铺垫的反派或万能解法/);
+  assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
+  assert.match(out, /限时项拖过关键节点关闭最优窗口转入补救/);
+  assert.doesNotMatch(out, /选择题|决策卡|quest_choice/);
+});
+
+test('EJS 长线波折结构（advance）与全模式去古风/语体回归', () => {
+  const initOut = renderEjs({ 世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-10日' }, 事件: {} });
+  const advOut = renderEjs({
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-20日' },
+    任务列表: {
+      '暗潮港湾': { 状态: '进行中', 进展: '[488年-6月-10日] 刚拿到第一份证词。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-10日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'A', 标题: '暗潮港湾', 方式: '调查', 摘要: '港口账册失窃', 真相: '三方争夺潮闸钥匙', 更新日: '488年-6月-10日', 预期收益: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'B', 标题: '仓库暗影', 方式: '探索', 摘要: '旧仓库异响', 真相: '走私与商会共谋', 预期收益: ['1', '2', '3', '4', '5'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '找回商船日志', 方式: '委托', 摘要: '船长丢了日志', 预期收益: ['1', '2', '3'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '清理水鬼', 方式: '悬赏', 摘要: '南码头出现水鬼', 预期收益: ['1', '2', '3'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'C', 标题: '运送灯油', 方式: '委托', 摘要: '灯塔缺油', 预期收益: ['1', '2', '3'] },
+        ],
+      },
+    },
+  });
+  assertCleanOutput(advOut, 'twist-advance');
+  assert.match(advOut, /第 1 步筹码转移或原路失效；第 2 步冲突公开化、中间站恶化；第 3 步造成不可逆后果/);
+  assert.match(advOut, /继续搁置按失败结案并移出 `\/任务列表` 与任务情报板，未过时限不判失败/);
+  assert.match(advOut, /静默同步至 `\/任务列表`（不双写任务情报板），需要时在正文中通过当地传闻或情报渠道自然带出一句/);
+
+  for (const sample of [initOut, advOut]) {
+    assert.doesNotMatch(sample, /玩家|白嫖|刷好感|一口气|找乐子|不主动下场|井口传闻/);
+    assert.doesNotMatch(sample, /皆|亦|乃|均可|血气|斗气|以太|灵气|渡劫|飞升|统一置|视格局|待重返|既往委托|不添 `进展`|剩余无可兑现|若对某条|若为 1 条|其 `真相`/);
+    assert.doesNotMatch(sample, /选择题|决策卡|quest_choice/);
+  }
+});
+
+test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n✕]/[n□] 渲染', () => {
+  // 1) init 输出：收益高→低分层规格（剧情 1 / 2~3 / 4~6；本地主线 1 / 2 / 3；支线 2 栏最高 B 级；未限定等级区域常规最高 A 级）
+  const initOut = renderEjs({
+    世界: { 地点: '雾晶港-主城', 时间: '复兴纪元488年-6月-10日-12:00' },
+    事件: {},
+  });
+  assertCleanOutput(initOut, 'reward-tier-init');
+  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
+  assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（C 级本地主线第 1 栏核心可放至多 1 件实用工具，团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）/);
+  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚按原等级/);
+  assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
+  assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶：第 1 栏按原等级/);
+  assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
+  assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
+  assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
+  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
+  assert.match(initOut, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
+  assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
+  assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
+  assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
+  assert.match(initOut, /圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放/);
+  assert.doesNotMatch(initOut, /禁塞|精选小件|上探|可开 S|不靠主观|不使用主观|未限区域|止于|大区声望|当地声望人情/);
+
+  // 2) maintain 输出：4 档折损与失效、已兑现不倒扣、追回边界、失效Patch 范围（剧情+主线有，支线无）与三态标记渲染
+  const maintainStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: {
+      '潮汐密钥': { 状态: '进行中', 进展: '[488年-6月-12日] 刚拿到码头密信。' },
+      '旧仓库谜案': { 状态: '进行中', 进展: '[488年-6月-12日] 发现密室暗门。' },
+      '清点海盐': { 状态: '进行中', 进展: '[488年-6月-12日] 清点第一批货箱。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-12日',
+        意向: ['q4', 'q5'],
+        已兑现: { q1: [1, 2] },
+        已失效: { q1: [2, 5] },
+        列表: [
+          {
+            id: 'q1',
+            类别: '剧情任务',
+            等级: 'A',
+            标题: '潮汐密钥',
+            方式: '调查',
+            摘要: '潮闸钥匙失窃',
+            真相: '三方势力竞逐控制权',
+            更新日: '488年-6月-12日',
+            预期收益: [
+              '传说潮汐权杖 ×1',
+              '古龙鳞片 ×2',
+              '[已失效] 暗影典籍 ×1',
+              '[✕] 秘银锭 ×3',
+              '星辉药水×3',
+              '金币 ×500',
+              '药水×3',
+              '精炼盐晶 ×4',
+              '港务通行证 ×1',
+              '商会声望 +15',
+            ],
+          },
+          {
+            id: 'q2',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '旧仓库谜案',
+            方式: '探索',
+            摘要: '旧仓库深夜响动',
+            真相: '走私商与港口官员勾结',
+            预期收益: ['史诗短刀 ×1', '秘银甲片 ×2', '稀有图纸 ×1', '金币 ×240', '补给包 ×2'],
+          },
+          {
+            id: 'q3',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '清点海盐',
+            方式: '委托',
+            摘要: '帮商行核对海盐仓单',
+            预期收益: ['金币 ×80', '药水×2', '码头好感 +5'],
+          },
+          {
+            id: 'q4',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '灯塔熄火',
+            方式: '危机',
+            摘要: '外港主灯塔突然熄灭',
+            真相: '海雾教团破坏镜片',
+            预期收益: ['史诗棱镜 ×1', '魔导透镜 ×2', '秘银灯油 ×3', '金币 ×200', '港务嘉奖 ×1'],
+          },
+          {
+            id: 'q5',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '修补渔网',
+            方式: '委托',
+            摘要: '帮老渔夫修补破网',
+            预期收益: ['金币 ×50', '海鱼干 ×4', '渔村声望 +3'],
+          },
+          { id: 'q6', 类别: '支线任务', 等级: 'D', 标题: '搬运缆绳', 方式: '委托', 摘要: '搬运码头缆绳', 预期收益: ['金币 ×40', '麻绳 ×3', '体力药水×1'] },
+          { id: 'q7', 类别: '支线任务', 等级: 'D', 标题: '送达信件', 方式: '委托', 摘要: '给灯塔守望者送信', 预期收益: ['金币 ×45', '草药×2', '声望 +2'] },
+        ],
+      },
+    },
+  };
+  // 用户消息主动提及已锁定的本地主线「灯塔熄火」与已锁定支线「修补渔网」，使两者一并在 maintain 中展示
+  const maintainOut = renderEjs(maintainStat, {
+    chat: [{ is_user: true, mes: '我想先顺路打听一下灯塔熄火和修补渔网的事。' }],
+  });
+  assertCleanOutput(maintainOut, 'reward-loss-maintain');
+
+  // 4 档折损规则与边界口径
+  assert.match(maintainOut, /折损与失效: 剧情任务与本地主线（剧情 1 核心 \/ 2~3 中坚 \/ 4~6 基础，本地主线 1 \/ 2 \/ 3）/);
+  assert.match(maintainOut, /已标记 `\[✓\]` 不转为失效/);
+  assert.match(maintainOut, /轻度折损划除剧情 2 栏（中坚 1 \+ 基础 1）或本地主线 1 栏（中坚优先）/);
+  assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）/);
+  assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
+  assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
+  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击）；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
+  assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
+  assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
+  assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
+  assert.match(maintainOut, /标记 `\[✕\]` 的栏位本任务不再发放，剩余有效 `\[□\]` 照常兑现/);
+  assert.match(maintainOut, /如果 <user> 后续在剧情外另行设法追回对应物件，按正常剧情判定成败，不得因曾标记 `\[✕\]` 而强行判定失败/);
+  assert.match(maintainOut, /无需再写 `兑现Patch` 或 `失效Patch`/);
+  assert.match(maintainOut, /发生折损失效时按 `失效Patch` 写入/);
+
+  const lines = maintainOut.split('\n');
+  const q1Line = lines.find((l) => l.includes('[q1｜剧情任务'));
+  const q2Line = lines.find((l) => l.includes('[q2｜本地主线'));
+  const q3Line = lines.find((l) => l.includes('[q3｜支线任务'));
+  const q4Line = lines.find((l) => l.includes('[q4｜本地主线'));
+  const q5Line = lines.find((l) => l.includes('[q5｜支线任务'));
+  assert.ok(q1Line && q2Line && q3Line && q4Line && q5Line, '5 条相关任务均应展示');
+
+  // [n✓] / [n✕] / [n□] 渲染，同栏位同时在已兑现与已失效时强制 [2✓]，行内 [已失效]/[✕] 剥离，且不误伤 ×500 / ×3
+  assert.match(q1Line, /\[1✓\]传说潮汐权杖 ×1/);
+  assert.match(q1Line, /\[2✓\]古龙鳞片 ×2/);
+  assert.doesNotMatch(q1Line, /\[2✕\]/);
+  assert.match(q1Line, /\[3✕\]暗影典籍 ×1/);
+  assert.match(q1Line, /\[4✕\]秘银锭 ×3/);
+  assert.match(q1Line, /\[5✕\]星辉药水×3/);
+  assert.match(q1Line, /\[6□\]金币 ×500/);
+  assert.match(q1Line, /\[7□\]药水×3/);
+  assert.doesNotMatch(q1Line, /\[已失效\]|\[✕\]/);
+
+  // 失效Patch：已接取剧情(replace)、已接取本地主线(insert)、★已锁定本地主线(insert)均带，支线（已接取与已锁定）均不带
+  assert.match(q1Line, /｜失效Patch：\{ "op": "replace", "path": "\/事件\/任务情报板\/已失效\/q1", "value": \[累计失效栏号\] \}/);
+  assert.match(q2Line, /｜失效Patch：\{ "op": "insert", "path": "\/事件\/任务情报板\/已失效\/q2", "value": \[累计失效栏号\] \}/);
+  assert.match(q4Line, /｜★已锁定\].*｜失效Patch：\{ "op": "insert", "path": "\/事件\/任务情报板\/已失效\/q4", "value": \[累计失效栏号\] \}/);
+  assert.doesNotMatch(q3Line, /失效Patch/);
+  assert.doesNotMatch(q5Line, /失效Patch/);
+
+  // 3) _qbLostMergeNote 在 maintain 模式下：无 已失效 且 >= 2 条可失效非支线任务时恰好出现 1 次
+  const maintainNoLost = JSON.parse(JSON.stringify(maintainStat));
+  delete maintainNoLost.事件.任务情报板.已失效;
+  const maintainNoLostOut = renderEjs(maintainNoLost);
+  const mergeNoteRe = /同轮首次记录多条任务时，合并写入同一个 `insert \/事件\/任务情报板\/已失效` 对象，不要重复 `insert` 同一路径/g;
+  assert.equal((maintainNoLostOut.match(mergeNoteRe) || []).length, 1, 'maintain 有 2 条可失效非支线任务且无 已失效 时应恰好提示 1 次合并写入');
+
+  // 4) 正则防回溯与前后端对齐：× 2 宝石 / [已作废] / × 宝石 / 宝石 × / [✓] 在 EJS 与前端一致
+  const alignStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: { '对齐校验任务': { 状态: '进行中', 进展: '[488年-6月-12日] 测试中' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-12日',
+        已兑现: { qAlign: [8], '对齐校验任务': [9] },
+        已失效: { qAlign: [10] },
+        列表: [
+          {
+            id: 'qAlign',
+            类别: '剧情任务',
+            等级: 'A',
+            标题: '对齐校验任务',
+            方式: '调查',
+            摘要: '校验两端解析一致性',
+            真相: '内部测试',
+            更新日: '488年-6月-12日',
+            预期收益: [
+              '× 2 宝石',
+              '[已作废] 龙晶',
+              '× 宝石',
+              '宝石 ×',
+              '[✓] 圣杯',
+              '金币 ×500',
+              '药水×3',
+              '双键兑现甲',
+              '双键兑现乙',
+              '双键失效丙',
+            ],
+          },
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '支线一', 方式: '委托', 预期收益: ['金币 ×10'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '支线二', 方式: '委托', 预期收益: ['金币 ×20'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '支线三', 方式: '委托', 预期收益: ['金币 ×30'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '支线四', 方式: '委托', 预期收益: ['金币 ×40'] },
+        ],
+      },
+    },
+  };
+  const alignEjsOut = renderEjs(alignStat);
+  assertCleanOutput(alignEjsOut, 'reward-align-ejs');
+  const alignLine = alignEjsOut.split('\n').find((l) => l.includes('[qAlign｜剧情任务'));
+  assert.ok(alignLine);
+  assert.match(alignLine, /\[1□\]× 2 宝石/);
+  assert.match(alignLine, /\[2✕\]龙晶/);
+  assert.match(alignLine, /\[3✕\]宝石/);
+  assert.match(alignLine, /\[4✕\]宝石/);
+  assert.match(alignLine, /\[5✓\]圣杯/);
+  assert.match(alignLine, /\[6□\]金币 ×500/);
+  assert.match(alignLine, /\[7□\]药水×3/);
+  assert.match(alignLine, /\[8✓\]双键兑现甲/);
+  assert.match(alignLine, /\[9✓\]双键兑现乙/);
+  assert.match(alignLine, /\[10✕\]双键失效丙/);
+
+  const alignFrontItem = questBoardState(alignStat).items.find((x) => x.id === 'qAlign');
+  assert.deepEqual(
+    alignFrontItem.rewardItems.map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`),
+    [
+      '[1□]× 2 宝石',
+      '[2✕]龙晶',
+      '[3✕]宝石',
+      '[4✕]宝石',
+      '[5✓]圣杯',
+      '[6□]金币 ×500',
+      '[7□]药水×3',
+      '[8✓]双键兑现甲',
+      '[9✓]双键兑现乙',
+      '[10✕]双键失效丙',
+    ],
+  );
+});
+
+test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护栏与 Token 瘦身验证', () => {
+  const boardItems = [
+    { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '银月长线', 方式: '危机', 摘要: '港口传闻', 真相: '暗中转运', 更新日: '488年-6月-24日', 预期收益: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+    { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '防波堤蟹潮', 方式: '委托', 摘要: '清理巨钳蟹', 真相: '泄漏晶簇', 预期收益: ['1', '2', '3', '4', '5'] },
+    { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '校准风向仪', 方式: '委托', 摘要: '灯塔校准', 预期收益: ['1', '2', '3'] },
+    { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '收集旧图谱', 方式: '探索', 摘要: '补全图谱', 预期收益: ['1', '2', '3'] },
+    { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '清点货箱', 方式: '委托', 摘要: '核对货单', 预期收益: ['1', '2', '3'] },
+    { id: 'q6', 类别: '支线任务', 等级: 'D', 标题: '修补缆绳', 方式: '委托', 摘要: '修补绳索', 预期收益: ['1', '2', '3'] },
+  ];
+  const baseStat = (formalTasks = {}) => ({
+    世界: { 地点: '雾晶港-巨浪港区', 时间: '复兴纪元488年-6月-24日' },
+    任务列表: formalTasks,
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-24日',
+        区域访问日: { 雾晶港: '488年-6月-24日' },
+        列表: boardItems,
+        余波: {
+          雾晶港: [
+            '[绿]【法环护持】城墙魔导法环稳定运行。',
+            '[黄]【海雾残渣】外港残留偏高。',
+            '[黄]【黑市暗涌】旧货交易增多。',
+          ],
+        },
+      },
+    },
+  });
+
+  // 1) 0 接取、无提及闲聊：进一步瘦身，关闭层级护栏/波折/折损/默认3条/14天重返/锁定与换区，切入轻守门词条档，保留防覆写与完结红线
+  const outIdle = renderEjs(baseStat({}));
+  assertCleanOutput(outIdle, 'gating-idle');
+  const outIdleLen = outIdle.replace(/\r/g, '').length;
+  assert.ok(outIdleLen < 2400, `0 接取日常渲染（见闻开放态）应控制在 2400 字符以内，实际为 ${outIdleLen}`);
+  const mutedIdleStat = baseStat({});
+  mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
+  const outIdleMuted = renderEjs(mutedIdleStat);
+  const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
+  assert.ok(outIdleMutedLen < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.doesNotMatch(outIdle, /层级护栏:/, '0 接取闲聊轮不应冗余输出层级护栏');
+  assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
+  assert.match(outIdle, /剧情追加:/);
+  assert.match(outIdle, /未接取支线单回合接取并完结时从 `\/事件\/任务情报板\/列表` 移除/);
+  assert.doesNotMatch(outIdle, /波折节拍:|折损与失效:|默认写入 3 条常驻词条|离开满 14 天|锁定与换区:/);
+
+  // 2) 仅 1 条支线已接取：关闭波折/演化/4档折损，但保留支线节奏、层级与串联及分批兑现
+  const outSideOnly = renderEjs(baseStat({ 校准风向仪: { 状态: '进行中' } }));
+  assertCleanOutput(outSideOnly, 'gating-side-only');
+  assert.match(outSideOnly, /支线任务限本区单点闭环直接推进，不设反转/);
+  assert.match(outSideOnly, /层级与串联:/);
+  assert.match(outSideOnly, /分批兑现:/);
+  assert.doesNotMatch(outSideOnly, /波折节拍:|演化与完结:|折损与失效:/);
+
+  // 3) 板上 0 接取但原版 /任务列表 有未上墙进行中任务：走轻量「外部任务推进」，不再强套情报板波折/折损/分批兑现
+  const outFormalOnly = renderEjs(baseStat({ 学院突发委托: { 状态: '进行中', 进展: '正在调查' } }));
+  assertCleanOutput(outFormalOnly, 'gating-formal-only');
+  assert.match(outFormalOnly, /外部任务推进:/);
+  assert.match(outFormalOnly, /单轮只推进 1 个场面或行动节点/);
+  assert.doesNotMatch(outFormalOnly, /波折节拍:|折损与失效:|分批兑现:/);
+});
+
+test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与非 10 栏老存档降级', () => {
+  const storyRewards10 = [
+    '传说圣剑 ×1',
+    '神话核心 ×1',
+    '古龙心核 ×1',
+    '史诗护甲 ×1',
+    '秘银配方 ×1',
+    '稀有魔晶 ×4',
+    '星辉锻石 ×3',
+    '金币 ×600',
+    '治疗药水×5',
+    '公会声望 +20',
+  ];
+  const makeAdvanceStat = ({ claimedMap, lostMap, extraStory, rewards = storyRewards10 } = {}) => ({
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-20日-12:00' },
+    任务列表: {
+      '暗潮港湾': { 状态: '进行中', 进展: '[488年-6月-10日] 拿到初步证词。' },
+      ...(extraStory ? { [extraStory.标题]: { 状态: '进行中', 进展: '[488年-6月-10日] 刚介入调查。' } } : {}),
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '488年-6月-10日',
+        ...(claimedMap ? { 已兑现: claimedMap } : {}),
+        ...(lostMap ? { 已失效: lostMap } : {}),
+        列表: [
+          {
+            id: 'q1',
+            类别: '剧情任务',
+            等级: 'A',
+            标题: '暗潮港湾',
+            方式: '调查',
+            摘要: '港口账册失窃',
+            真相: '三方争夺潮闸钥匙',
+            更新日: '488年-6月-10日',
+            预期收益: rewards,
+          },
+          ...(extraStory ? [extraStory] : []),
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '搬运货箱', 方式: '委托', 摘要: '搬货', 预期收益: ['金币 ×50'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '巡查码头', 方式: '委托', 摘要: '巡查', 预期收益: ['金币 ×60'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '清理藤壶', 方式: '委托', 摘要: '清理', 预期收益: ['金币 ×70'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '运送灯油', 方式: '委托', 摘要: '运油', 预期收益: ['金币 ×80'] },
+        ],
+      },
+    },
+  });
+
+  const parseAdvLine = (out, id) => {
+    const line = out.split('\n').find((l) => l.includes(`[${id}｜剧情任务`));
+    assert.ok(line, `应存在任务 ${id} 的输出行`);
+    const patchMatch = line.match(/｜失效Patch：(\{[^｜]+\})/);
+    const patch = patchMatch ? JSON.parse(patchMatch[1]) : null;
+    const lossMatch = line.match(/｜本步失效（(轻度演进|中度演进|重度止损|尾声折损)）：([^｜]+)/);
+    if (lossMatch) {
+      const slots = [...lossMatch[2].matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
+      return { line, failClose: false, stageLabel: lossMatch[1], newlyLost: slots, patch };
+    }
+    const failMatch = line.match(/｜本步演进：彻底失败（([^）]+)）/);
+    if (failMatch) {
+      const slots = [...failMatch[1].matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
+      return { line, failClose: true, stageLabel: '彻底失败', newlyLost: slots, failDetail: failMatch[1], patch };
+    }
+    assert.fail(`未能解析 ${id} 的演进失效片段: ${line}`);
+  };
+
+  const mergeNoteRe = /同轮首次记录多条任务时，合并写入同一个 `insert \/事件\/任务情报板\/已失效` 对象，不要重复 `insert` 同一路径/g;
+
+  // 阶段 1（lostCount=0）：抽 2 栏 = 中坚 1（4~7）+ 基础 1（8~10），不动核心（1~3）；确定性一致；单条可失效任务时 _qbLostMergeNote 为 0 次
+  const statS1 = makeAdvanceStat();
+  const outS1A = renderEjs(statS1);
+  const outS1B = renderEjs(statS1);
+  const outS1C = renderEjs(statS1);
+  assertCleanOutput(outS1A, 'adv-stage1');
+  assert.equal(outS1A, outS1B, '同状态多次渲染必须完全一致（确定性 RNG）');
+  assert.equal(outS1B, outS1C, '同状态多次渲染必须完全一致（确定性 RNG）');
+  assert.equal((outS1A.match(mergeNoteRe) || []).length, 0, '单条可失效任务时不应注入合并写入提示');
+
+  const s1 = parseAdvLine(outS1A, 'q1');
+  assert.equal(s1.stageLabel, '轻度演进');
+  assert.equal(s1.newlyLost.length, 2);
+  assert.equal(s1.newlyLost.filter((n) => n >= 1 && n <= 3).length, 0, '阶段 1 不动核心层（1~3）');
+  assert.equal(s1.newlyLost.filter((n) => n >= 4 && n <= 7).length, 1, '阶段 1 应抽中 1 栏中坚层（4~7）');
+  assert.equal(s1.newlyLost.filter((n) => n >= 8 && n <= 10).length, 1, '阶段 1 应抽中 1 栏基础层（8~10）');
+  assert.deepEqual(s1.patch, {
+    op: 'insert',
+    path: '/事件/任务情报板/已失效',
+    value: { q1: s1.newlyLost },
+  });
+
+  // 2 条可失效任务且无 已失效 时，_qbLostMergeNote 恰好出现 1 次（不会在 折损与失效 与 剧情演进 重复出现）
+  const extraStory = {
+    id: 'q2',
+    类别: '剧情任务',
+    等级: 'B',
+    标题: '霜脉裂隙',
+    方式: '异象',
+    摘要: '北境地脉异常',
+    真相: '封印柱松动',
+    更新日: '488年-6月-10日',
+    预期收益: storyRewards10,
+  };
+  const outTwoNoLost = renderEjs(makeAdvanceStat({ extraStory }));
+  assertCleanOutput(outTwoNoLost, 'adv-two-no-lost');
+  assert.equal((outTwoNoLost.match(mergeNoteRe) || []).length, 1, '2 条可失效任务且无 已失效 时合并提示应恰好出现 1 次');
+
+  // 2 条待演进任务但其中 1 条彻底失败（不写失效Patch）时，可写失效Patch任务数仅 1，合并提示为 0 次
+  const outOneFailOneAdv = renderEjs(makeAdvanceStat({
+    rewards: ['唯一遗物 ×1'],
+    extraStory,
+  }));
+  assert.equal((outOneFailOneAdv.match(mergeNoteRe) || []).length, 0, '仅有 1 条非彻底失败任务需写 失效Patch 时不注入合并提示');
+
+  // 阶段 2（lostCount=2，沿用阶段 1 抽出的 1 中 1 基）：抽 2 栏含核心 1（1~3），且已有 已失效 时区分 replace/insert
+  const outS2 = renderEjs(makeAdvanceStat({ lostMap: { q1: s1.newlyLost }, extraStory }));
+  assertCleanOutput(outS2, 'adv-stage2');
+  const s2 = parseAdvLine(outS2, 'q1');
+  assert.equal(s2.stageLabel, '中度演进');
+  assert.equal(s2.newlyLost.length, 2);
+  assert.equal(s2.newlyLost.filter((n) => n >= 1 && n <= 3).length, 1, '阶段 2 应抽中 1 栏核心层（1~3）且不清空核心');
+  const expectedS2Next = [...new Set([...s1.newlyLost, ...s2.newlyLost])].sort((a, b) => a - b);
+  assert.deepEqual(s2.patch, {
+    op: 'replace',
+    path: '/事件/任务情报板/已失效/q1',
+    value: expectedS2Next,
+  });
+  const s2Extra = parseAdvLine(outS2, 'q2');
+  assert.equal(s2Extra.patch.op, 'insert', '已存在 已失效 对象但缺少 q2 键时应使用 insert');
+  assert.equal(s2Extra.patch.path, '/事件/任务情报板/已失效/q2');
+  assert.deepEqual(s2Extra.patch.value, s2Extra.newlyLost);
+
+  // 阶段 2 边界（lostCount=2，仅剩 1 栏核心 [3] 且非核心充足时，核心层至少保留 1 栏不清空）
+  const outS2KeepCore = renderEjs(makeAdvanceStat({ lostMap: { q1: [1, 2] } }));
+  const s2KeepCore = parseAdvLine(outS2KeepCore, 'q1');
+  assert.equal(s2KeepCore.stageLabel, '中度演进');
+  assert.equal(s2KeepCore.newlyLost.length, 2);
+  assert.equal(s2KeepCore.newlyLost.includes(3), false, '阶段 2 非空核心在非核心充足时应至少保留 1 栏');
+
+  // 阶段 3（lostCount=4）：累计划至仅留 2~3 栏，优先剥离剩余核心
+  const outS3 = renderEjs(makeAdvanceStat({ lostMap: { q1: expectedS2Next } }));
+  assertCleanOutput(outS3, 'adv-stage3');
+  const s3 = parseAdvLine(outS3, 'q1');
+  assert.equal(s3.stageLabel, '重度止损');
+  const remainingAfterS3 = 10 - s3.patch.value.length;
+  assert.ok(remainingAfterS3 === 2 || remainingAfterS3 === 3, `阶段 3 结束后应仅留 2~3 栏，实际剩 ${remainingAfterS3} 栏`);
+  const remainingCoreBeforeS3 = [1, 2, 3].filter((n) => !expectedS2Next.includes(n));
+  for (const coreSlot of remainingCoreBeforeS3) {
+    assert.equal(s3.newlyLost.includes(coreSlot), true, `阶段 3 应优先剥离剩余核心栏位 ${coreSlot}`);
+  }
+  assert.deepEqual(
+    s3.patch.value,
+    [...new Set([...expectedS2Next, ...s3.newlyLost])].sort((a, b) => a - b),
+    '阶段 3 Patch value 应为历史+本步去重升序',
+  );
+
+  // 阶段 4（lostCount=7，剩余 3 栏无核心继续搁置）：彻底失败且不再输出 失效Patch，直接移出两板
+  const s4PrevLost = [1, 2, 3, 4, 5, 6, 8];
+  const outS4 = renderEjs(makeAdvanceStat({ lostMap: { q1: s4PrevLost } }));
+  assertCleanOutput(outS4, 'adv-stage4');
+  const s4 = parseAdvLine(outS4, 'q1');
+  assert.equal(s4.failClose, true);
+  assert.match(s4.failDetail, /剩余全失效/);
+  assert.match(s4.failDetail, /确认搁置且不在等待回信或交割阶段时直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
+  assert.deepEqual(s4.newlyLost, [7, 9, 10]);
+  assert.equal(s4.patch, null, '彻底失败不应再输出 失效Patch，避免留下孤儿 已失效 键');
+  assert.doesNotMatch(s4.line, /｜失效Patch：/);
+
+  // 阶段 4 兜底（已全失效无剩余开放栏位）：同样无 失效Patch
+  const outS4Empty = renderEjs(makeAdvanceStat({ lostMap: { q1: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }));
+  const s4Empty = parseAdvLine(outS4Empty, 'q1');
+  assert.equal(s4Empty.failClose, true);
+  assert.match(s4Empty.failDetail, /没有剩余可兑现栏位，确认搁置且不在等待回信或交割阶段时直接移出 \/任务列表 并执行完结移出，无需再写兑现Patch或失效Patch/);
+  assert.equal(s4Empty.patch, null);
+
+  // P0 回归：10 栏先兑现 8~10（剩 1~7）完整经过 S1 → S2 → S3（剥离核心保留非核心）→ S4（无 失效Patch），绝不跳过 S3
+  const claimedBase = { q1: [8, 9, 10] };
+  const cS1 = parseAdvLine(renderEjs(makeAdvanceStat({ claimedMap: claimedBase })), 'q1');
+  assert.equal(cS1.stageLabel, '轻度演进');
+  assert.equal(cS1.newlyLost.length, 2);
+  assert.equal(cS1.newlyLost.every((n) => n >= 4 && n <= 7), true, '先兑现 8~10 后 S1 应只划中坚 4~7，不动核心 1~3');
+
+  const cS2 = parseAdvLine(renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS1.patch.value.q1 } })), 'q1');
+  assert.equal(cS2.stageLabel, '中度演进');
+  assert.equal(cS2.newlyLost.length, 2);
+  assert.equal(cS2.newlyLost.filter((n) => n >= 1 && n <= 3).length, 1, 'S2 应抽 1 核心 + 1 中坚');
+  assert.equal(cS2.newlyLost.filter((n) => n >= 4 && n <= 7).length, 1);
+
+  const cS3 = parseAdvLine(renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS2.patch.value } })), 'q1');
+  assert.equal(cS3.stageLabel, '重度止损', '剩 2 核心 + 1 中坚时必须进入 S3 重度止损，绝不跳过 S3');
+  assert.equal(cS3.failClose, false);
+  const remainCoreAfterCS2 = [1, 2, 3].filter((n) => !cS2.patch.value.includes(n));
+  assert.deepEqual(cS3.newlyLost, remainCoreAfterCS2, 'S3 应剥离全部剩余核心并保留最后 1 栏非核心');
+  assert.ok(cS3.patch, 'S3 仍应输出 失效Patch');
+
+  const cS4 = parseAdvLine(renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS3.patch.value } })), 'q1');
+  assert.equal(cS4.failClose, false, '已兑现过栏位时，即使仅剩最后 1 栏非核心也绝不触发彻底失败');
+  assert.equal(cS4.stageLabel, '尾声折损');
+  assert.equal(cS4.newlyLost.length, 1);
+  assert.ok(cS4.patch, '尾声折损仍应输出 失效Patch');
+  const outCS4Done = renderEjs(makeAdvanceStat({ claimedMap: claimedBase, lostMap: { q1: cS4.patch.value } }));
+  assert.doesNotMatch(outCS4Done, /待演进:/, '已兑现过栏位且无剩余未兑现栏位时不再触发待演进或彻底失败');
+
+  // 非 10 栏老存档（5 栏、2 栏、1 栏）安全降级：不报错、不越界、不一步清零、无僵尸态
+  const outLegacy5 = renderEjs(makeAdvanceStat({
+    rewards: ['核心神器 ×1', '中坚护符 ×1', '中坚宝石 ×2', '金币 ×200', '药水×3'],
+  }));
+  assertCleanOutput(outLegacy5, 'adv-legacy-5');
+  const leg5 = parseAdvLine(outLegacy5, 'q1');
+  assert.equal(leg5.stageLabel, '轻度演进');
+  assert.equal(leg5.newlyLost.length, 2);
+  assert.ok(leg5.newlyLost.every((n) => n >= 1 && n <= 5));
+  assert.equal(leg5.newlyLost.includes(1), false, '5 栏老存档阶段 1 不动第 1 栏核心');
+
+  // 2 栏老存档（open.length === 2 && lostCount === 0）：S1 仅划 1 栏不一步清零；再推进（open.length === 1）直接进 S4 无 失效Patch
+  const legacy2Rewards = ['核心遗物 ×1', '金币 ×100'];
+  const outLegacy2Step1 = renderEjs(makeAdvanceStat({ rewards: legacy2Rewards }));
+  assertCleanOutput(outLegacy2Step1, 'adv-legacy-2-s1');
+  const leg2S1 = parseAdvLine(outLegacy2Step1, 'q1');
+  assert.equal(leg2S1.stageLabel, '轻度演进');
+  assert.equal(leg2S1.failClose, false);
+  assert.equal(leg2S1.newlyLost.length, 1, 'open.length === 2 且 lostCount === 0 时 S1 应仅划 1 栏，不一步清零');
+  assert.deepEqual(leg2S1.newlyLost, [2], '应优先划除基础/非核心栏位 2');
+  assert.deepEqual(leg2S1.patch, {
+    op: 'insert',
+    path: '/事件/任务情报板/已失效',
+    value: { q1: [2] },
+  });
+
+  const outLegacy2Step2 = renderEjs(makeAdvanceStat({ rewards: legacy2Rewards, lostMap: { q1: [2] } }));
+  assertCleanOutput(outLegacy2Step2, 'adv-legacy-2-s4');
+  const leg2S2 = parseAdvLine(outLegacy2Step2, 'q1');
+  assert.equal(leg2S2.failClose, true, 'open.length === 1 应直接进入 S4 彻底失败，避免 rem=0 僵尸态');
+  assert.deepEqual(leg2S2.newlyLost, [1]);
+  assert.equal(leg2S2.patch, null, 'open.length === 1 彻底失败不应输出 失效Patch');
+
+  // 1 栏老存档（open.length === 1 && lostCount === 0 && claimedCount === 0）：直接进入 S4 彻底失败且无 失效Patch
+  const outLegacy1 = renderEjs(makeAdvanceStat({ rewards: ['唯一宝物 ×1'] }));
+  assertCleanOutput(outLegacy1, 'adv-legacy-1');
+  const leg1 = parseAdvLine(outLegacy1, 'q1');
+  assert.equal(leg1.failClose, true);
+  assert.deepEqual(leg1.newlyLost, [1]);
+  assert.equal(leg1.patch, null);
+
+  // 回归：已完成 9/10 栏（claimed=2..10, lost=0）仅剩 1 栏压轴核心时搁置，不直接误杀为彻底失败，先走尾声折损保留任务收尾；再次搁置才彻底失败结案
+  const claimedNine = { q1: [2, 3, 4, 5, 6, 7, 8, 9, 10] };
+  const outNineStep1 = renderEjs(makeAdvanceStat({ claimedMap: claimedNine }));
+  assertCleanOutput(outNineStep1, 'adv-nine-claimed-s1');
+  const nineS1 = parseAdvLine(outNineStep1, 'q1');
+  assert.equal(nineS1.failClose, false, '已完成 9/10 且从未折损时，首次搁置不得直接误判彻底失败');
+  assert.equal(nineS1.stageLabel, '尾声折损');
+  assert.deepEqual(nineS1.newlyLost, [1]);
+  assert.deepEqual(nineS1.patch, {
+    op: 'insert',
+    path: '/事件/任务情报板/已失效',
+    value: { q1: [1] },
+  });
+  const outNineStep2 = renderEjs(makeAdvanceStat({ claimedMap: claimedNine, lostMap: { q1: [1] } }));
+  assertCleanOutput(outNineStep2, 'adv-nine-claimed-done');
+  assert.doesNotMatch(outNineStep2, /待演进:/, '已完成 9/10 且尾声折损后无剩余未兑现栏位，不应误判彻底失败');
+
+  // 新版 6 栏剧情完整四阶段演进（1 核心 / 2~3 中坚 / 4~6 基础）：6 -> 4 -> 2 -> 1(剥离[1]) -> 0
+  const storyRewards6 = ['传说圣剑 ×1', '史诗护甲 ×1', '秘银配方 ×1', '金币 ×300', '药水×2', '公会声望 +10'];
+  const n6S1 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6 })), 'q1');
+  assert.equal(n6S1.stageLabel, '轻度演进');
+  assert.equal(n6S1.newlyLost.length, 2);
+  assert.equal(n6S1.newlyLost.includes(1), false, '6 栏剧情阶段 1 不动第 1 栏核心');
+  assert.equal(n6S1.newlyLost.filter((n) => n === 2 || n === 3).length, 1, '6 栏阶段 1 抽 1 中坚');
+  assert.equal(n6S1.newlyLost.filter((n) => n >= 4 && n <= 6).length, 1, '6 栏阶段 1 抽 1 基础');
+  const n6S2 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: n6S1.newlyLost } })), 'q1');
+  assert.equal(n6S2.stageLabel, '中度演进');
+  assert.equal(n6S2.newlyLost.length, 2);
+  assert.equal(n6S2.newlyLost.includes(1), false, '6 栏阶段 2 应保留唯一核心栏 1');
+  const n6S2All = [...n6S1.newlyLost, ...n6S2.newlyLost];
+  const n6S3 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: n6S2All } })), 'q1');
+  assert.equal(n6S3.stageLabel, '重度止损');
+  assert.deepEqual(n6S3.newlyLost, [1], '6 栏阶段 3 应剥离唯一核心并保留最后 1 栏基础');
+  const n6S4 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: storyRewards6, lostMap: { q1: [...n6S2All, ...n6S3.newlyLost] } })), 'q1');
+  assert.equal(n6S4.failClose, true);
+  assert.equal(n6S4.patch, null);
+
+  // 新版 3 栏本地主线（非竞速降级时轻度/中度均逐栏扣减：3 -> 2 -> 1 -> 0，不一次扣 2 栏）
+  const localRewards3 = ['史诗盾牌 ×1', '秘银甲片 ×2', '金币 ×150'];
+  const l3S1 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: localRewards3 })), 'q1');
+  assert.equal(l3S1.stageLabel, '轻度演进');
+  assert.deepEqual(l3S1.newlyLost, [2], '3 栏主线阶段 1 应先仅划 1 栏中坚 [2]，不动核心 [1]');
+  const l3S2 = parseAdvLine(renderEjs(makeAdvanceStat({ rewards: localRewards3, lostMap: { q1: [2] } })), 'q1');
+  assert.equal(l3S2.stageLabel, '中度演进');
+  assert.deepEqual(l3S2.newlyLost, [3], '3 栏主线阶段 2 保留核心 [1] 并划除基础 [3]');
+});
+
+test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档去声望与普通/圆满结案防偷种余震', () => {
+  const wbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = wbJson.entries['0'].content;
+  const updateSrc = wbJson.entries['1'].content;
+
+  // 1) 25 词精确白名单清洗：剥除新骨架与微词条，但完整保留玩家正常带方括号的任务名（如 [残卷] 灰港密信）
+  assert.equal(stripQuestBackendTags('【阵营调停】[派系制衡] 灰港停战协议'), '灰港停战协议');
+  assert.equal(stripQuestBackendTags('【假象余震】【收容干预】[规则禁忌] 古塔封印核查'), '古塔封印核查');
+  assert.equal(stripQuestBackendTags('[残卷] 灰港密信'), '[残卷] 灰港密信');
+  assert.notEqual(stripTaskTitle('[残卷] 密信'), stripTaskTitle('[密匙] 密信'), '非白名单方括号前缀不得被通配剥除导致撞名');
+  assert.equal(stripTaskTitle('【错案翻查】[活捉问讯] 旧港旧案（团队）'), '旧港旧案');
+
+  // 2) rewardDisplay 经济降档与估值括号防污染：C~S 级剧情第 1 栏可+1档、本地主线不升档、中坚降 1 档、括号内 (估值: 400Z) 不漏显且不误判货币
+  assert.equal(cleanRewardDisplayText('优良秘银短匕（估值: 400Z） ×1'), '优良秘银短匕 ×1');
+  assert.equal(classifyRewardSlot('优良秘银短匕（估值: 400Z） ×1').tier, 'uncommon');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'rare', 'C 级剧情第 1 栏可+1档至稀有');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'uncommon', 'C 级本地主线第 1 栏不升档');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'epic', 'B 级剧情第 1 栏可+1档');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'epic', 'A 级剧情中坚按原等级为史诗');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 4, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级剧情基础降 1 档为稀有');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
+
+  // 3) 预计算轮盘作用域隔离：剧情推荐绝不含本地专属骨架、本地推荐绝不含剧情专属骨架，且 30 组采样绝不抽空、无互斥组合
+  const storyOnlyRe = /【(?:重振产业|拼图寻踪|旧案重查)】/;
+  const localOnlyRe = /【(?:断后掩护|悬赏狩猎|斩首行动|珍稀采集|活体驯养|多方竞速|骗局反制|违约追讨|协同守防)】/;
+  for (let d = 1; d <= 15; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
+      事件: {},
+    }, { source: updateSrc });
+    const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
+    const [storyPart = '', localPart = ''] = line.split('｜本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    assert.ok(storyPart.includes('本轮剧情推荐：') && localPart.length > 0);
+    assert.doesNotMatch(storyPart, localOnlyRe, '剧情推荐池不得出现本地主线专属骨架');
+    assert.doesNotMatch(localPart, storyOnlyRe, '本地主线推荐池不得出现剧情专属骨架');
+    const localClean = localPart.split('（如果推荐组合')[0];
+    const localCombos = localClean.split(/；(?=【)/);
+    assert.equal(localCombos.length, 2, '本地主线应提供 2 组推荐');
+    const pureCount = localCombos.filter((c) => c.includes('纯骨架，不附加微词条')).length;
+    const microCount = localCombos.filter((c) => c.includes('＋[')).length;
+    assert.equal(pureCount, 1, '本地主线推荐应恰好 1 组纯骨架（0 微词条）');
+    assert.equal(microCount, 1, '本地主线推荐应恰好 1 组带 1 个微词条');
+    assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+    assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
+    assert.match(out, /D 级（含全部支线与本地主线）全栏最高普通，禁止放入武器、防具（含鞋靴、护具与防具部件）、饰品与图纸/);
+    assert.match(out, /D~B 级任务一律禁止发放技能书/);
+  }
+
+  // 4) 推进期内联微词条归属与 _stripPlotTruth 剥离微词条防剧透；plot 侧 0 加粗
+  const activeStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-5日' },
+    任务列表: {
+      '旧案重审': { 状态: '进行中', 进展: '[7月-5日] 已拿到旧卷宗' },
+      '海堤协防': { 状态: '进行中', 进展: '[7月-5日] 开始分配石料' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        列表: [
+          {
+            id: 'q_s1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '旧案重审',
+            真相: '【旧案重查】[活捉审问][核实真伪] 当年证词被伪造',
+            预期收益: ['史诗核心 ×1', '优良材料 ×2', '优良线索 ×1', '帝冕币 ×5万', '伤药 ×2', '商会引荐信 ×1'],
+          },
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '海堤协防',
+            真相: '【假象余震】【协同守防】[控制损失] 石料短缺｜余震引信：南段基石内有空蚀',
+            预期收益: ['优良工具 ×1', '普通材料 ×2', '帝冕币 ×2500'],
+          },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['帝冕币 ×300', '干粮 ×2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '抄账', 预期收益: ['帝冕币 ×350', '灯油 ×2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡码', 预期收益: ['帝冕币 ×400', '药水 ×1'] },
+        ],
+      },
+    },
+  };
+  const plotActive = renderEjs(activeStat, { source: plotSrc });
+  const updActive = renderEjs(activeStat, { source: updateSrc });
+  assert.equal((plotActive.match(/\*\*[^*]+\*\*/g) || []).length, 0);
+  assert.match(plotActive, /【旧案重查】/);
+  assert.match(plotActive, /【协同守防】/);
+  const s1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_s1｜')) || '';
+  const l1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
+  assert.doesNotMatch(s1PlotLine, /幕后真相：[^｜]*(?:\[活捉审问\]|\[核实真伪\])/, '幕后真相中应剥离微词条标签改由行末内联位注入');
+  assert.match(s1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[核实真伪\].*\[活捉审问\]/);
+  assert.match(l1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[控制损失\]/);
+  assert.doesNotMatch(l1PlotLine, /假象余震|余震引信|空蚀/, '一阶段假象余震仍须对 plot 侧严格盲演');
+  const l1UpdLine = updActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
+  assert.match(l1UpdLine, /｜结案核对（触发时按普通完成划除第 1 栏）：\[控制损失\]/);
+
+  // 5) 一阶段假象余震若以「普通完成 / 第 1 栏失效」结案：前端绝不偷种余震引信，且回执判为 折损结案 而非 已失败
+  const partialAftershockStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-6日' },
+    任务列表: { '海堤协防': { 状态: '普通完成', 进展: '[7月-6日] 勉强挡住潮汐但南段民房超损' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        已失效: { q_l1: [1] },
+        列表: [
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '海堤协防',
+            真相: '【假象余震】【防线共建】[限损代价] 石料短缺｜余震引信：南段基石内有空蚀',
+            预期收益: ['优良工具 ×1', '普通材料 ×2', '帝冕币 ×2500'],
+          },
+        ],
+      },
+    },
+  };
+  const partialSwept = sweepClosedQuests(partialAftershockStat, { chatCount: 10 }).stat;
+  assert.equal(partialSwept['事件']['任务情报板']['导演状态'], undefined, '普通完成的一阶段假象余震严禁留种余震引信');
+  const partialReceipt = partialSwept['事件']['任务情报板']['待阅回执']?.[0];
+  assert.ok(partialReceipt, '应留存待阅回执');
+  assert.equal(partialReceipt['终局'], '折损结案', '仅第 1 栏失效仍有其余栏位时不得误判为已失败');
+
+  // 6) 已过期引信不阻塞新余震槽位（_isLeadActive 过滤过期项）
+  const expiredLeadInitOut = renderEjs({
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-8日' },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        导演状态: {
+          余震冷却: 0,
+          待引爆: [{ 标题: '过期旧案', 类型: '假象余震', 引信: '旧痕', 触发后消息数: '2', 过期消息数: '5' }],
+        },
+        列表: [],
+      },
+    },
+  }, {
+    chat: Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'm' })),
+    lastUserMessageId: 9,
+    source: updateSrc,
+  });
+  assert.match(expiredLeadInitOut, /稀缺伏笔槽/, '已过期引信不应阻塞冷却归零后的稀缺伏笔槽');
+});
+
+test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情专属 1+2+3 圆满奖励金字塔 UI', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+
+  // 1) 闲置状态零膨胀：不注入门槛前置告知，不注入剧情动态刷新子句
+  const idleStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-10日' },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-7月-10日',
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '潮汐旧案', 预期收益: ['1', '2', '3', '4', '5', '6'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '码头税约', 预期收益: ['1', '2', '3'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['1', '2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修灯', 预期收益: ['1', '2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const idlePlot = renderEjs(idleStat, { source: plotSrc });
+  const idleUpd = renderEjs(idleStat, { source: updateSrc });
+  assert.doesNotMatch(idlePlot, /门槛前置告知:/);
+  assert.doesNotMatch(idleUpd, /跨地进入新阶段更新/);
+  const idleUpdLen = idleUpd.replace(/\r/g, '').length;
+  assert.ok(idleUpdLen < 2900, `闲置 update（见闻开放态）长度应保持 <2900，当前 ${idleUpdLen}`);
+  const idleStatMuted = JSON.parse(JSON.stringify(idleStat));
+  idleStatMuted.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-7月-10日', 分类: '风貌', 标题: '码头灯雾', 正文: '今早码头起雾。' }] };
+  const idleUpdMuted = renderEjs(idleStatMuted, { source: updateSrc });
+  const idleUpdMutedLen = idleUpdMuted.replace(/\r/g, '').length;
+  assert.ok(idleUpdMutedLen < 2700, `闲置 update（见闻静音态）长度应保持 <2700，当前 ${idleUpdMutedLen}`);
+
+  // 2) 活跃带微词条剧情任务：按需注入门槛前置告知、多方活棋、动态刷新时限/地点与赶路防误杀
+  const activeStoryStat = {
+    世界: { 地点: '灰港', 时间: '复兴纪元488年-7月-20日' },
+    任务列表: {
+      '潮汐旧案': { 状态: '进行中', 进展: '[7月-10日] 在雾晶港查到第一份伪造水单。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-7月-10日',
+        列表: [
+          {
+            id: 'q1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '潮汐旧案',
+            时限: '复兴纪元488年-7月-18日',
+            真相: '【悬疑反转】[真伪查证][善后稳控] 港务官、商会与走私团互持筹码。',
+            预期收益: ['史诗核心 ×1', '优良证物 ×1', '优良调阅函 ×1', '银币 ×80', '伤药 ×2', '引荐信 ×1'],
+          },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '码头税约', 预期收益: ['1', '2', '3'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '送盐', 预期收益: ['1', '2'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '修灯', 预期收益: ['1', '2'] },
+          { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '巡夜', 预期收益: ['1', '2'] },
+        ],
+      },
+    },
+  };
+  const activePlot = renderEjs(activeStoryStat, { source: plotSrc });
+  const activeUpd = renderEjs(activeStoryStat, { source: updateSrc });
+  const activeAll = renderEjs(activeStoryStat);
+  assert.match(activePlot, /门槛前置告知:/);
+  assert.match(activePlot, /不得设为未提前告知的隐性条件/);
+  assert.match(activePlot, /正在跨城赶路前往新目标地/);
+  assert.match(activePlot, /跨城多方动态博弈/);
+  assert.match(activePlot, /动态刷新/);
+  assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
+  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`\/`本地主线` 进入明确截止节点补写\/刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新/);
+  assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
+  assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+  assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+
+  // 3) 前端源码契约：仅 6 栏剧情任务渲染 1+2+3 金字塔与「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
+  const panelJsSrc = readPanelSources();
+  const panelViewsSrc = readPanelSources();
+  const panelCssSrc = readPanelCss();
+  assert.match(panelJsSrc, /renderQuestRewardsBox/);
+  assert.match(panelViewsSrc, /const isStoryPyramid = item\.category === '剧情任务' && rewardItems\.length === 6 && !item\.fromFormalOnly;/);
+  assert.match(panelViewsSrc, /qh-reward-perfect-banner/);
+  assert.match(panelViewsSrc, /★ 圆满奖励/);
+  assert.match(panelViewsSrc, /qh-reward-pyramid is-mystery/);
+  assert.match(panelViewsSrc, /qh-reward-pyramid is-plain/);
+  assert.match(panelCssSrc, /\.qh-mystery-slot\.qh-reward-perfect-banner/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-mystery-slot\.qh-reward-perfect-banner/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-reward-perfect-banner\.is-lost \.qh-perfect-tier/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-perfect-state\.is-claimed/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-perfect-state\.is-lost/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-quest-reward-chip\.qh-reward-perfect-chip\.is-claimed/);
+  assert.match(panelCssSrc, /\.qh\[data-theme="dark"\] \.qh-quest-reward-chip\.qh-reward-perfect-chip\.is-lost/);
+  assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-mid/);
+  assert.match(panelCssSrc, /\.qh-reward-pyramid \.qh-quest-reward-grid\.is-plain-base/);
+});
+
+test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源判定、在板目录禁贴规则、建板骨架推荐渠道与反回潮回归', () => {
+  // 1) 前端 classifyQuestChannel 全分支真值表
+  assert.deepEqual(
+    classifyQuestChannel('委托', '风车镇冒险者公会公告板接单', '清理南坡麦田灰爪地鼠。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('公会委托', '公会公告板接单，出发前可向车夫打听北道风声', '护送麦酒商队前往北坡驿站。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+    '带显式公告板载体时，弱线索词不应误伤正常公开护送委托',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('市政悬赏', '公告板悬赏，目击者称矿道外围岩甲野猪伤人', '驱赶或猎杀矿道口岩甲野猪。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('护送', '商队在东门驿站公开招募护卫', '押送铜齿轮前往风车镇。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('周旋', '橡木桶酒馆老板娘在后门低声打听可靠生面孔', '酒馆里外人多眼杂，想找生面孔暗中核对假麦酒账目。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '橡木桶酒馆老板娘在后门低声打听可靠生面孔', '清理假麦酒。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+    '即使方式误填委托，强私密引导词也应兜底判为非公开',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('私下委托', '公会柜台转交', '核对往来账目。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '风车镇北街商行办事处', '货栈丢了关键凭证，此事切勿声张。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+  );
+  assert.deepEqual(
+    classifyQuestChannel('委托', '酒馆邻桌闲谈提起矿场旧事', '矿场旧坑道近期常有异响。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+    '无显式公告板载体且引导仅为酒馆闲谈时应判为非公开',
+  );
+
+  // 2) 剧情引导条在板可接输出：准确标注公开/非公开且附带禁贴规则
+  const channelStat = {
+    主角: { 等级: 4 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-14日' },
+    事件: {
+      任务情报板: {
+        区域: '风车镇',
+        区域键: '风车镇',
+        更新日: '复兴纪元488年-3月-14日',
+        区域访问日: { 风车镇: '复兴纪元488年-3月-14日' },
+        列表: [
+          {
+            id: 's1',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '南坡麦田驱鼠杂务',
+            方式: '委托',
+            地点: '风车镇南门外',
+            引导: '公会公告板揭榜后前往农夫协会报到',
+            时限: '3天内',
+            摘要: '清理休耕麦田里的灰爪地鼠。',
+            预期收益: ['450Z 帝冕币', '普通杂物 ×1'],
+          },
+          {
+            id: 'l1',
+            类别: '本地主线',
+            等级: 'D',
+            标题: '暗账里的假麦酒坊',
+            方式: '周旋',
+            地点: '风车镇东侧橡木桶酒馆',
+            引导: '风味酒馆主街东侧的橡木桶酒馆老板娘在后门低声打听可靠生面孔',
+            时限: '6天内',
+            摘要: '橡木桶酒馆怀疑有人冒用徽记私酿劣酒，但酒馆里外人多眼杂，想找生面孔暗中摸清来源并对上账目。',
+            预期收益: ['优良道具 ×1', '普通材料 ×1', '600Z 帝冕币'],
+          },
+          {
+            id: 'l2',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '风磨工坊的铜齿轮竞标',
+            方式: '公会委托',
+            地点: '巴伦磨坊',
+            引导: '公会公告板接单，出发前可向车夫打听矿区运料风声',
+            时限: '5天内',
+            摘要: '巴伦磨坊公开征召铁匠与炼金助手抢修传动轴铜齿轮。',
+            预期收益: ['优良工具 ×1', '普通素材 ×1', '1200Z 帝冕币'],
+          },
+        ],
+      },
+    },
+  };
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updateSrc = dual.entries['1'].content;
+  const plotOut = renderEjs(channelStat, { source: plotSrc });
+  assert.doesNotMatch(plotOut, /undefined|NaN|\/事件\/任务情报板/);
+  assert.match(plotOut, /仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出/);
+  assert.match(plotOut, /\[支线\|D\|公开\|风车镇南门外\|时限3天内\] 南坡麦田驱鼠杂务/);
+  assert.match(plotOut, /\[主线\|D\|非公开\|风车镇东侧橡木桶酒馆\|时限6天内\] 暗账里的假麦酒坊/);
+  assert.match(plotOut, /\[主线\|C\|公开\|巴伦磨坊\|时限5天内\] 风磨工坊的铜齿轮竞标/);
+  assert.doesNotMatch(plotOut, /\*\*[^*]+\*\*/, 'plot 剧情引导条应保持 0 加粗');
+
+  // 3) 变量更新条建板轮：推荐组合携带渠道短签且无口语/古风回潮
+  const initOut = renderEjs({
+    主角: { 等级: 4 },
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-14日' },
+    事件: {},
+  }, { source: updateSrc });
+  assertCleanOutput(initOut, 'channel-init-update');
+  assert.match(initOut, /单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、黑市悬赏、查证、探索或无雇主的主动机会与突发目击按形态选悬赏、周旋、调查、探索、危机或异象/);
+  assert.match(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
+  const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位|均无/;
+  assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
+  assert.doesNotMatch(initOut, archaicChannelRe, 'update 建板输出不得出现审校已清理的中式古装、口语或半文言');
+
+  // 4) readState 返回的任务对象携带同源 channelType / channelLabel
+  const st = readState(channelStat);
+  const ratItem = st.questBoard.items.find((x) => x.id === 's1');
+  const aleItem = st.questBoard.items.find((x) => x.id === 'l1');
+  const gearItem = st.questBoard.items.find((x) => x.id === 'l2');
+  assert.equal(ratItem.channelType, 'public');
+  assert.equal(ratItem.channelLabel, '公开告示');
+  assert.equal(aleItem.channelType, 'private');
+  assert.equal(aleItem.channelLabel, '非公开线索');
+  assert.equal(gearItem.channelType, 'public');
+  assert.equal(gearItem.channelLabel, '公开告示');
+});
+
+test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const baseStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-3月-12日-09:40' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: 'windmill_town',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-3月-12日',
+        列表: [
+          {
+            id: 'main_windmill_02',
+            类别: '本地主线',
+            等级: 'D',
+            标题: '酒馆地下室的漏水阀',
+            方式: '调查',
+            引导: '风味酒馆后巷杂货商抱怨地窖麦酒发酸。',
+            摘要: '冷泉引水渠水量忽大忽小，新酿黑麦酒接连发酸。',
+            真相: '【骗局反制】[真伪查证] 冰窖新合伙人趁夜加装抽水铜管并掺入井水。',
+            预期收益: ['试纸 ×2', '麦芽糖 ×3', '450Z 帝冕币'],
+          },
+          {
+            id: 'side_windmill_01',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '采集晨露白屈菜',
+            方式: '委托',
+            摘要: '炼金铺收购清晨新鲜白屈菜。',
+            预期收益: ['400Z 帝冕币', '九折券 ×1'],
+          },
+          {
+            id: 'side_windmill_02',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '林务哨站的野猪驱赶',
+            方式: '悬赏',
+            摘要: '清理赤叶林带南缘游荡的野猪。',
+            预期收益: ['500Z 帝冕币', '肉干面包券 ×1'],
+          },
+          {
+            id: 'main_windmill_01',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '麦仓夜盗与焦痕',
+            方式: '委托',
+            摘要: '西郊备用麦仓夜间频频丢粮。',
+            真相: '【多方竞速】误食矿渣的巨獾夜间钻管偷吃。',
+            预期收益: ['行囊挂件 ×1', '兽皮料 ×2', '2000Z 帝冕币'],
+          },
+          {
+            id: 'plot_windmill_01',
+            类别: '剧情任务',
+            等级: 'C',
+            标题: '焦黑的封蜡麦车',
+            方式: '委托',
+            摘要: '补发车队八日内送往金谷城哨站。',
+            真相: '【护送破局】赤红封蜡箱内实为未登记不稳定火油结晶。',
+            预期收益: ['护身饰品 ×1', '素材 ×2', '草药包 ×1', '1500Z 帝冕币', '通行凭证 ×1', '商会人情 ×1'],
+          },
+        ],
+      },
+    },
+  };
+
+  // 1) 日常闲逛（未提及任务）严格 +0 Token：plot / all / update 均不注入单轮步幅或幕后真相锚点
+  const idlePlot = renderEjs(baseStat, { source: plotTpl });
+  const idleAll = renderEjs(baseStat, { source: ejsSource });
+  const idleUpd = renderEjs(baseStat, { source: updTpl });
+  for (const out of [idlePlot, idleAll, idleUpd]) {
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+  }
+
+  // 2) 纯支线活跃（含叠加【事件链】与 qa_event_hooks）且无主线/剧情时严格 +0 Token
+  const sideStat = {
+    ...baseStat,
+    任务列表: {
+      采集晨露白屈菜: { 状态: '进行中', 进展: '刚出东门' },
+      铁钟密谈: { 状态: '进行中', 进展: '已约定夜探' },
+    },
+    事件: {
+      任务情报板: {
+        ...baseStat.事件.任务情报板,
+        列表: [
+          ...baseStat.事件.任务情报板.列表,
+          { id: 'ec_bell', 类别: '剧情任务', 等级: 'B', 标题: '【事件链】铁钟密谈', 方式: '委托', 摘要: '钟楼密会', 预期收益: [] },
+        ],
+      },
+    },
+  };
+  const sideHooks = { bell_arc: { title: '铁钟密谈', stage: '初遇', active: true } };
+  const sidePlot = renderEjs(sideStat, { source: plotTpl, eventHooks: sideHooks });
+  const sideAll = renderEjs(sideStat, { source: ejsSource, eventHooks: sideHooks });
+  for (const out of [sidePlot, sideAll]) {
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+  }
+
+  // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入单轮步幅、轻锚点与防代演精明规则，update 不重复输出
+  const mentionedChat = [{ is_user: true, mes: '艾登查看了酒馆地下室的漏水阀线索，动身前往风味酒馆后巷看看情况。' }];
+  const mentionPlot = renderEjs(baseStat, { source: plotTpl, chat: mentionedChat, lastUserMessageId: 0 });
+  const mentionAll = renderEjs(baseStat, { source: ejsSource, chat: mentionedChat, lastUserMessageId: 0 });
+  const mentionUpd = renderEjs(baseStat, { source: updTpl, chat: mentionedChat, lastUserMessageId: 0 });
+
+  for (const out of [mentionPlot, mentionAll]) {
+    assert.match(out, /单轮步幅:/);
+    assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
+    assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
+    assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
+    assert.match(out, /如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相` 与 `机制门槛`，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案/);
+    assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
+    assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认/);
+  }
+  assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
+  assert.doesNotMatch(mentionUpd, /选项与选项思考/, '变量更新条不得注入行动选项规则');
+  assert.match(mentionUpd, /未查实的作案定性或未出现的特定证据形态/);
+  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(mentionAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅作演绎/, '变量更新条不得重复注入单轮步幅与锚点');
+
+  // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活单轮步幅、波折节拍与委托权责
+  const relocateStoryMentionStat = {
+    ...baseStat,
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-3月-14日-10:00' },
+  };
+  const storyMentionChat = [{ is_user: true, mes: '我在暮林城门口问了问焦黑的封蜡麦车那批货的去向。' }];
+  const relPlot = renderEjs(relocateStoryMentionStat, { source: plotTpl, chat: storyMentionChat, lastUserMessageId: 0 });
+  const relAll = renderEjs(relocateStoryMentionStat, { source: ejsSource, chat: storyMentionChat, lastUserMessageId: 0 });
+  for (const out of [relPlot, relAll]) {
+    assert.match(out, /单轮步幅:/, 'relocate 提及保留剧情任务时必须激活单轮步幅');
+    assert.match(out, /波折节拍:/, 'relocate 提及保留剧情任务时必须激活波折节拍');
+    assert.match(out, /委托权责:/, 'relocate 提及保留剧情任务时必须激活委托权责');
+  }
+  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(relAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+
+  // 4) 验证其余修改的骨架与微词条（阵营调停、违约追讨、护送突围、协同守防、平衡势力、契约漏洞）
+  const multiComboStat = {
+    ...baseStat,
+    任务列表: {
+      三镇契约与押运纠纷: { 状态: '进行中' },
+      抵押账目与哨墙防线: { 状态: '进行中' },
+    },
+    事件: {
+      任务情报板: {
+        ...baseStat.事件.任务情报板,
+        列表: [
+          {
+            id: 'q_s1',
+            类别: '剧情任务',
+            等级: 'B',
+            标题: '三镇契约与押运纠纷',
+            方式: '周旋',
+            真相: '【阵营调停】【护送突围】[契约漏洞][平衡势力] 各方互相牵制。',
+            预期收益: ['1', '2', '3', '4', '5', '6'],
+          },
+          {
+            id: 'q_l1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '抵押账目与哨墙防线',
+            方式: '调查',
+            真相: '【违约追讨】【协同守防】需要追回抵押线索并守住防线。',
+            预期收益: ['1', '2', '3'],
+          },
+        ],
+      },
+    },
+  };
+  const multiPlot = renderEjs(multiComboStat, { source: plotTpl });
+  assert.match(multiPlot, /【阵营调停】初段先说明委托方公开诉求/);
+  assert.match(multiPlot, /【护送突围】[\s\S]*进入途中行进节点时再遭遇截击或接应变故/);
+  assert.match(multiPlot, /【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向）/);
+  assert.match(multiPlot, /【协同守防】[\s\S]*各方人手与物资短缺（袭扰按时间窗或推进节点触发）/);
+  assert.match(multiPlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道/);
+  assert.match(multiPlot, /\[契约漏洞\][\s\S]*不直接写出隐藏条款内容，也不替 <user> 当场点破），由 <user> 主动追问、翻看或委托同行成员核对确认/);
+  assert.doesNotMatch(multiPlot, /当场核验|初段交锋|严禁|务必|切勿|实锤|交底|直给|暗款|抖出|查核|待 <user>/);
+});
+
+test('建板防错增强回归：动态保留控制键、断后掩护本地化、灾变探索互斥击倒头目、奖励防具与基础品质及防矛盾规则', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const updSrc = dual.entries['1'].content;
+
+  // 1) 空壳板仅含 待重扫 时，进入仅含控制字段分支、不列出未触发控制键且末尾移除待重扫
+  const emptyShellOut = renderEjs({
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: { 任务情报板: { 待重扫: { 楼层: '1', 消息数: '2' } } },
+  }, { chat: new Array(3).fill({}), lastUserMessageId: 2, source: updSrc });
+  assert.match(emptyShellOut, /仅含控制字段，分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
+  assert.match(emptyShellOut, /未触发的控制键不预先创建空字段/);
+  assert.match(emptyShellOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
+  assert.doesNotMatch(emptyShellOut, /「意向」|「忽略」|「已兑现」|「已失效」|「上次重扫日」/);
+
+  // 2) 混合 replace/insert 分支：自动保留 事件链配置 与未知扩展键，同时排除同轮消费的单次 关注方向（防与 remove 冲突）
+  const mixedCtrlOut = renderEjs({
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟嘉德',
+        关注方向: { 文本: '清理下水道', 模式: 'once' },
+        事件链配置: { ev_demo: { active: true, title: '旧城暗涌' } },
+        自定义扩展: { v: 1 },
+      },
+    },
+  }, { source: updSrc });
+  assert.match(mixedCtrlOut, /对已存在键（`区域键`）用 `replace`、对缺失键（`区域`、`更新日`、`列表`）用 `insert`/);
+  assert.match(mixedCtrlOut, /已有控制键「事件链配置」「自定义扩展」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
+  assert.doesNotMatch(mixedCtrlOut, /已有控制键[^；]*「关注方向」/, '同轮消费移除的单次关注方向不得再出现在保留清单中');
+  assert.match(mixedCtrlOut, /"op": "remove", "path": "\/事件\/任务情报板\/关注方向"/);
+
+  // 3) 全新 init 同样提醒不预先创建空控制字段，且包含基础栏品质上限、禁系统层级术语、禁跨镇与防词条矛盾约束
+  const freshInitOut = renderEjs({
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: {},
+  }, { source: updSrc });
+  assert.match(freshInitOut, /未触发的控制键不预先创建空字段/);
+  assert.match(freshInitOut, /第 2~3 栏中坚按原等级/);
+  assert.match(freshInitOut, /第 4~6 栏基础比任务等级降 1 档，最低普通/);
+  assert.match(freshInitOut, /仅限时骨架\/词条或急件设时限（3~15 天）/);
+  assert.match(freshInitOut, /第 2 栏比任务等级降 1 档，最低普通/);
+  // 支线任务 1/2 栏品质推断与世界书一致（第 1 栏原等级、第 2 栏降 1 档最低普通）
+  assert.equal(classifyRewardSlot('未知素材×1', { rank: 'B', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'rare');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'B', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('未知素材×1', { rank: 'C', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'C', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
+  assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'D', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
+  assert.match(freshInitOut, /第 3 栏基础比任务等级降 2 档，最低普通/);
+  assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
+  assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
+  assert.match(freshInitOut, /剧情与本地主线优先占用，满 2 条后其余任务省略该键/);
+  assert.match(freshInitOut, /活动范围限当前驻地及近郊，不跨往其他城镇/);
+
+  // 4) 骨架/微词条同步与按 combo 切分强断言：断后掩护入 local、灾变探索与击倒头目互斥（含采样命中计数与 qa_event_hooks 确定性过滤）
+  const rearSk = SKELETON_CATALOG.find((s) => s.tag === '断后掩护');
+  const disasterSk = SKELETON_CATALOG.find((s) => s.tag === '灾变探索');
+  assert.equal(rearSk?.scope, 'local');
+  assert.equal(disasterSk?.incompatMicros.includes('击倒头目'), true);
+  let sawDisaster = false;
+  let sawRearLocal = false;
+  for (let d = 1; d <= 30; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `采样城${d}`, 时间: `复兴纪元488年-5月-${((d - 1) % 28) + 1}日` },
+      事件: {},
+    }, { source: updSrc });
+    const recLine = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    assert.ok(recLine, '建板输出必须包含骨架与词条推荐行');
+    const [storyPart = '', localRaw = ''] = recLine.split('｜本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    const localPart = localRaw.split('（如果推荐组合')[0] || '';
+    assert.doesNotMatch(storyPart, /【断后掩护】/, '断后掩护改为本地主线后不得进入剧情推荐池');
+    if (localPart.includes('【断后掩护】')) sawRearLocal = true;
+    const combos = [
+      ...(storyPart.split('本轮剧情推荐：')[1] || '').split(/；(?=【)/),
+      ...localPart.split(/；(?=【)/),
+    ].filter(Boolean);
+    for (const c of combos) {
+      if (c.includes('【灾变探索】')) {
+        sawDisaster = true;
+        assert.ok(!c.includes('[击倒头目]'), `灾变探索与击倒头目互斥，不得同组出现：${c}`);
+      }
+    }
+  }
+  assert.ok(sawDisaster, '30 轮采样应至少命中 1 次灾变探索以验证互斥生效');
+  assert.ok(sawRearLocal, '断后掩护改为 local 后应能进入本地主线推荐池');
+
+  // 确定性互斥过滤：通过 qa_event_hooks 传入 灾变探索 + [击倒头目, 遵守禁忌]，必须剔除 击倒头目、保留 遵守禁忌
+  const hookMutexOut = renderEjs({
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟嘉德',
+        区域: '艾瑟嘉德',
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '杂务一', 预期收益: ['50Z'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '杂务二', 预期收益: ['50Z'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '杂务三', 预期收益: ['50Z'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '杂务四', 预期收益: ['50Z'] },
+        ],
+      },
+    },
+  }, {
+    eventHooks: {
+      ev_crack: {
+        active: true,
+        title: '裂隙涌动',
+        skeleton: '灾变探索',
+        micros: ['击倒头目', '遵守禁忌'],
+      },
+    },
+    source: updSrc,
+  });
+  assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
+  assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
+  // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线），活跃轮保留三档栏数口径
+  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（剧情任务 6 栏 \/ 本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要` 与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  const activeHookOut = renderEjs({
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
+    任务列表: { 杂务一: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟嘉德',
+        区域: '艾瑟嘉德',
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '杂务一', 预期收益: ['50Z', '面包'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '杂务二', 预期收益: ['50Z', '面包'] },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '杂务三', 预期收益: ['50Z', '面包'] },
+          { id: 's4', 类别: '支线任务', 等级: 'D', 标题: '杂务四', 预期收益: ['50Z', '面包'] },
+        ],
+      },
+    },
+  }, { source: updSrc });
+  assert.match(activeHookOut, /本地主线（D~S 级｜3 栏｜原等级封顶）、支线任务（D~B 级｜2 栏｜原等级封顶）/);
+
+  // 5) 前端脏 生成偏好 自愈（historyStats 按真实运行顺序：新→旧倒序）：
+  //    支持原始非对象 / null / [] / 数字 / 空对象 / 未知键对象 / 非法校验对象，支持跨多轮跳过脏层无损还原，且不复活已清空默认态
+  const pureAdvObj = serializeQuestGenPrefs(PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs);
+  const actionCraftPrefs = PREF_PRESETS.find((p) => p.key === 'action_craft').prefs;
+  const actionCraftObj = serializeQuestGenPrefs(actionCraftPrefs);
+  const prevWithPrefs = {
+    世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-14日' },
+    事件: { 任务情报板: { 生成偏好: pureAdvObj } },
+  };
+  const makeCorrupted = (badVal, day = '复兴纪元488年-3月-15日') => ({
+    世界: { 地点: '艾瑟嘉德', 时间: day },
+    事件: {
+      任务情报板: {
+        区域键: '艾瑟嘉德',
+        区域: '艾瑟嘉德',
+        生成偏好: badVal,
+        列表: [{ id: 's1', 类别: '支线任务', 等级: 'D', 标题: '采草', 预期收益: ['100Z'] }],
+      },
+    },
+  });
+  const corruptedStat = makeCorrupted('明面目标直推');
+  // 真实新→旧倒序 [corruptedStat, prevWithPrefs]：还原上一楼层偏好且不被默认播种覆盖
+  assert.equal(hasPendingMaintenance(corruptedStat, { historyStats: [corruptedStat, prevWithPrefs] }), true);
+  const restored = maintainQuestBoard(corruptedStat, {
+    historyStats: [corruptedStat, prevWithPrefs],
+    defaultGenPrefs: actionCraftPrefs,
+    seedGenPrefs: true,
+  });
+  assert.deepEqual(restored.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应从上一楼层无损恢复原生成偏好对象，不被本地默认覆盖');
+
+  // 跨两轮脏偏好（中间夹一层同样脏值）：应跳过脏层还原再上一层的合法偏好
+  const midCorrupted = makeCorrupted({ 风格: '明面直推' }, '复兴纪元488年-3月-15日');
+  const latestCorrupted = makeCorrupted('明面目标直推', '复兴纪元488年-3月-16日');
+  const restoredAcrossTwo = maintainQuestBoard(latestCorrupted, {
+    historyStats: [latestCorrupted, midCorrupted, prevWithPrefs],
+  });
+  assert.deepEqual(restoredAcrossTwo.stat['事件']['任务情报板']['生成偏好'], pureAdvObj, '应跨过连续脏层还原更早合法偏好');
+
+  // 中间存在用户已清空默认态层时，不得越过该层复活更久远的旧偏好
+  const prevDefault = { 世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' }, 事件: {} };
+  const cleanedNotRevived = maintainQuestBoard(latestCorrupted, {
+    historyStats: [latestCorrupted, prevDefault, prevWithPrefs],
+    defaultGenPrefs: actionCraftPrefs,
+    seedGenPrefs: false,
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(cleanedNotRevived.stat['事件']['任务情报板'], '生成偏好'), false, '遇到已清空默认态层应停止回溯并删除脏值');
+
+  // 各类脏值（null / [] / 数字 / {} / 未知键对象 / 四类全 off 非法对象）在无历史偏好 + seedGenPrefs=true 时清脏并自动播种
+  const allOffBad = { groups: { combat: 'off', craft: 'off', explore: 'off', mystery: 'off' } };
+  for (const badVal of [null, [], 123, {}, { 风格: '明面直推' }, allOffBad]) {
+    const sBad = makeCorrupted(badVal);
+    assert.equal(hasPendingMaintenance(sBad, { historyStats: [sBad] }), true, `脏值 ${JSON.stringify(badVal)} 必须触发维护`);
+    const seeded = maintainQuestBoard(sBad, {
+      historyStats: [sBad],
+      defaultGenPrefs: actionCraftPrefs,
+      seedGenPrefs: true,
+    });
+    assert.deepEqual(seeded.stat['事件']['任务情报板']['生成偏好'], actionCraftObj, `脏值 ${JSON.stringify(badVal)} 清理后应允许播种本地默认`);
+  }
+
+  // 无历史层（仅当前层）且前序维护会改写 cur（如补齐区域访问日）时，不得误把原始 stat 当成 prevStat
+  const soloBad = makeCorrupted('明面目标直推');
+  const soloCleaned = maintainQuestBoard(soloBad, { historyStats: [soloBad], seedGenPrefs: false });
+  assert.equal(Object.prototype.hasOwnProperty.call(soloCleaned.stat['事件']['任务情报板'], '生成偏好'), false, '无历史层时不得自引用且应清除脏值');
+});
+
+test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档、日记三分流、三档主线支线、强沉浸紧凑目录、笔记单路径、预计算折损、100档契约裁剪与refill伏笔门控', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updSrc = dual.entries['1'].content;
+  const countBold = (txt) => (txt.match(/\*\*[^*\n]+\*\*/g) || []).length;
+
+  const baseItems = [
+    { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '黑潮商路的断链', 方式: '调查', 引导: '在码头旧账房私下打听', 摘要: '两艘运银船失踪。', 真相: '【悬疑反转】[核实真伪] 副会长偷换舱单。', 更新日: '复兴纪元488年-4月-10日', 预期收益: ['史诗罗盘 ×1', '稀有海图 ×1', '稀有印章 ×1', '800Z', '干粮 ×3', '人情 ×1'] },
+    { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '旧磨坊的夜半钟声', 方式: '委托', 引导: '公告板张贴', 摘要: '水力磨坊午夜自行启动。', 真相: '【异常处置】[遵守禁忌] 地下晶脉波动。', 更新日: '复兴纪元488年-4月-12日', 预期收益: ['优良扳手 ×1', '晶砂 ×2', '300Z'] },
+    { id: 'q3', 类别: '本地主线', 等级: 'C', 标题: '失踪的测绘员', 方式: '调查', 引导: '灯塔酒馆打听', 摘要: '测绘师未按期归来。', 真相: '【拼图寻踪】困在南岬暗礁洞。', 更新日: '复兴纪元488年-4月-12日', 预期收益: ['海图尺 ×1', '药膏 ×2', '260Z'] },
+    { id: 'q4', 类别: '支线任务', 等级: 'C', 标题: '采集潮间带银藻', 方式: '委托', 引导: '炼金铺柜台', 摘要: '收集六束新鲜银藻。', 预期收益: ['200Z', '药水 ×2'] },
+    { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '清剿码头仓鼠群', 方式: '悬赏', 引导: '南区公告板', 摘要: '清理粮仓鼠患。', 预期收益: ['120Z', '面粉券 ×1'] },
+  ];
+
+  const makeStat = (overrides = {}) => ({
+    主角: { 等级: 5 },
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-14日 上午' },
+    任务列表: {},
+    关系列表: {
+      林薇: { 好感度: 100, 在场: true, 命定契约: false, 生命层级: '三层', 背景故事: '并肩同行。' },
+      艾拉: { 好感度: 100, 在场: true, 命定契约: true, 生命层级: '四层', 背景故事: '曾立契约。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        更新日: '复兴纪元488年-4月-14日',
+        区域访问日: { 风语港: '复兴纪元488年-4月-14日' },
+        列表: JSON.parse(JSON.stringify(baseItems)),
+        余波: { 风语港: ['[绿]【商船云集】货栈供应充裕。', '[黄]【海运延误】北线保费上浮。'] },
+      },
+    },
+    ...overrides,
+  });
+
+  // 1) 日常 0 任务闲聊：协议省略后台推演句、状态省略默认数组与0键、词条走轻守门档、plot无层级护栏
+  const idleStat = makeStat();
+  const idlePlot = renderEjs(idleStat, { source: plotSrc });
+  const idleUpd = renderEjs(idleStat, { source: updSrc });
+  assert.equal(countBold(idlePlot), 0);
+  assert.equal(countBold(idleUpd), 1);
+  assert.doesNotMatch(idlePlot, /层级护栏:/);
+  assert.doesNotMatch(idleUpd, /都属于后台推演指令/);
+  assert.doesNotMatch(idleUpd, /列表形态：数组|已兑现键：0|已失效键：0/);
+  assert.match(idleUpd, /绿安定\/黄隐患或暗面渗透\/红危机动荡；限时在色阶后附 `\[至YYYY年-M月-D日\]`/);
+  assert.match(idleUpd, /常驻最多 3 条、超出替换最旧项/);
+  assert.match(idleUpd, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
+  assert.doesNotMatch(idleUpd, /传闻、前兆、倒计时预告、征召令/);
+  assert.doesNotMatch(idleUpd, /无需口头声明即|仅遇|按实结算/, '审校收口后不得出现半文言或公文缩略回潮');
+
+  // 1b) all 角色 0 任务闲聊 + 非默认对象列表与非零已兑现/已失效键状态栏恢复显示
+  const idleAll = renderEjs(idleStat, { source: ejsSource });
+  assert.equal(countBold(idleAll), 1);
+  assert.doesNotMatch(idleAll, /层级护栏:/);
+  const nonDefaultMetaStat = makeStat({
+    事件: {
+      任务情报板: {
+        ...makeStat().事件.任务情报板,
+        列表: { q4: baseItems[3], q5: baseItems[4], q2: baseItems[1], q3: baseItems[2] },
+        已兑现: { q2: [3] },
+        已失效: { q2: [2] },
+      },
+    },
+  });
+  const nonDefaultMetaUpd = renderEjs(nonDefaultMetaStat, { source: updSrc });
+  assert.match(nonDefaultMetaUpd, /列表形态：对象/);
+  assert.match(nonDefaultMetaUpd, /已兑现键：1/);
+  assert.match(nonDefaultMetaUpd, /已失效键：1/);
+
+  // 2) 纯支线推进：支线轻版收益边界/委托权责/完结移出 + side_only 日记 + 轻守门词条
+  const sideStat = makeStat({ 任务列表: { 采集潮间带银藻: { 状态: '进行中' } } });
+  const sidePlot = renderEjs(sideStat, { source: plotSrc });
+  const sideUpd = renderEjs(sideStat, { source: updSrc });
+  assert.equal(countBold(sidePlot), 0);
+  assert.equal(countBold(sideUpd), 1);
+  assert.match(sidePlot, /支线按原等级封顶（D普通\/C优良\/B稀有）/);
+  assert.doesNotMatch(sidePlot, /第 1 栏核心品质可\+1 档|划除第 1 栏核心奖励/);
+  assert.match(sidePlot, /委托权责: 个人装备、常规药水与采集耗费默认自备或计入报酬.*按实际花费结算/);
+  assert.doesNotMatch(sidePlot, /指定赊账、调拨凭证/);
+  assert.match(sideUpd, /任务日记: 普通采集交付、常规移动或一般战斗支线不写日记/);
+  assert.doesNotMatch(sideUpd, /带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇|以变形、宠物或伪装身份/);
+  assert.match(sideUpd, /完结移出: 支线任务完结或彻底失败移出/);
+  assert.doesNotMatch(sideUpd, /如果剧情或本地主线按普通完成结案/);
+  assert.match(sideUpd, /品质与货币沿用<技能装备道具生成规则>与<经济价格指南>/, '双条目常规轮须保留装备与经济规则引用');
+  assert.match(sideUpd, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
+
+  // 2b) 支线 + 板上事件链同场活跃时，完结移出不走纯支线分支
+  const sidePlusChainStat = makeStat({
+    任务列表: { 采集潮间带银藻: { 状态: '进行中' }, 钟楼暗语: { 状态: '进行中' } },
+  });
+  sidePlusChainStat.事件.任务情报板.列表.push({
+    id: 'ec1',
+    类别: '剧情任务',
+    等级: 'B',
+    标题: '【事件链】钟楼暗语',
+    方式: '调查',
+    预期收益: [],
+  });
+  const sidePlusChainUpd = renderEjs(sidePlusChainStat, { source: updSrc });
+  assert.match(sidePlusChainUpd, /完结移出: 任务圆满完结/);
+
+  // 3) 纯本地主线推进（无历史笔记、无历史日记）：跳过剧情跨城/5天/10天/+1档，笔记走首轮无改判/单支新建路径，日记省略续写Patch，完整档词条
+  const localStat = makeStat({ 任务列表: { 旧磨坊的夜半钟声: { 状态: '进行中' } } });
+  localStat.事件.任务情报板.笔记 = { other_old: { c1: { 来源: '旧人', 标签: '旧线索', 状态: '备忘', 内容: '旧记录' } } };
+  const localPlot = renderEjs(localStat, { source: plotSrc });
+  const localUpd = renderEjs(localStat, { source: updSrc });
+  assert.equal(countBold(localPlot), 0);
+  assert.equal(countBold(localUpd), 1);
+  assert.match(localPlot, /节奏: 本地主线限本区/);
+  assert.doesNotMatch(localPlot, /已接取的剧情任务跨城多线推进|放宽到 10 天|动态刷新该条 `时限` 与 `地点`|第 1 栏核心品质可\+1 档/);
+  assert.match(localUpd, /仅 `本地主线` 进入明确截止节点补写或刷新 `时限` 时/);
+  assert.doesNotMatch(localUpd, /跨地进入新阶段更新 `地点`/);
+  assert.match(localUpd, /折损与失效: 本地主线（1 核心 \/ 2 中坚 \/ 3 基础）/);
+  assert.doesNotMatch(localUpd, /剧情 1 核心 \/ 2~3 中坚|剧情外另行设法追回/);
+  assert.match(localUpd, /本轮新建笔记用 `insert \/事件\/任务情报板\/笔记\/<笔记键>` 写入 `\{ "c1": \{ \.\.\. \} \}`/);
+  assert.doesNotMatch(localUpd, /已有任务键时禁止整块 `replace`|实际用完后标注 `用完: true`|后续出现反证仍可改判/);
+  assert.doesNotMatch(localUpd, /带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇/);
+  assert.match(localUpd, /传闻、前兆、倒计时预告、征召令/, '本地主线活跃必须升级为完整档词条规则');
+
+  // 3b) 行动笔记全已有桶（含已有行恢复完整四态）与混合桶（有桶 + 无桶）分支覆盖
+  const allBucketsNotesStat = makeStat({ 任务列表: { 旧磨坊的夜半钟声: { 状态: '进行中' } } });
+  allBucketsNotesStat.事件.任务情报板.笔记 = {
+    q2: { c1: { 来源: '老磨坊主', 标签: '午夜钟响', 状态: '备忘', 内容: '半月来每逢午夜水车自转' } },
+  };
+  const allBucketsUpd = renderEjs(allBucketsNotesStat, { source: updSrc });
+  assert.match(allBucketsUpd, /路径：已有任务键时禁止整块 `replace`/);
+  assert.doesNotMatch(allBucketsUpd, /未建立任务键时 `insert` 写入/);
+  assert.match(allBucketsUpd, /实际用完后标注 `用完: true`/);
+  assert.match(allBucketsUpd, /后续出现反证仍可改判 `已推翻`/);
+
+  const mixedBucketsNotesStat = makeStat({
+    任务列表: { 旧磨坊的夜半钟声: { 状态: '进行中' }, 失踪的测绘员: { 状态: '进行中' } },
+  });
+  mixedBucketsNotesStat.事件.任务情报板.笔记 = {
+    q2: { c1: { 来源: '老磨坊主', 标签: '午夜钟响', 状态: '备忘', 内容: '半月来每逢午夜水车自转' } },
+  };
+  const mixedBucketsUpd = renderEjs(mixedBucketsNotesStat, { source: updSrc });
+  assert.match(mixedBucketsUpd, /未建立任务键时 `insert` 写入 `\{ "c1": \{ \.\.\. \} \}`；已有任务键时禁止整块 `replace`/);
+
+  // 4) 纯羁绊 100 档进行中（未缔结契约 vs 已缔结契约）：bond_only 日记 + 强沉浸紧凑目录 + 暂缓见闻 + 契约分支裁剪 + 轻守门词条
+  const bondUncontracted = makeStat();
+  bondUncontracted.事件.任务情报板.羁绊 = {
+    解锁50: ['林薇'],
+    进行中: { 角色: '林薇', 档位: 100, 类型: '终章', 标题: '星轨之约', 阶段: '开端' },
+  };
+  const bondPlotNoC = renderEjs(bondUncontracted, { source: plotSrc });
+  const bondUpdNoC = renderEjs(bondUncontracted, { source: updSrc });
+  assert.equal(countBold(bondPlotNoC), 0);
+  assert.equal(countBold(bondUpdNoC), 1);
+  assert.match(bondPlotNoC, /在板可接（当前优先角色终章，不主动展开；仅 <user> 主动查问时按原标题与渠道回应，不改名重编）: \[剧情\|B\|非公开\] 黑潮商路的断链/);
+  assert.doesNotMatch(bondPlotNoC, /两艘运银船失踪/, '强沉浸紧凑目录不展开未提及任务摘要');
+  assert.match(bondPlotNoC, /与原版「命定契约」解耦（不得把命定契约设为 true）/);
+  assert.doesNotMatch(bondPlotNoC, /已缔结契约时只单向追加专属演出|通过外力或契约升到 100/);
+  assert.match(bondUpdNoC, /行动笔记: 仅面向下方列出的角色羁绊终章线；/, '纯 100 档羁绊轮行动笔记适用范围须与下方羁绊对象一致');
+  assert.match(bondUpdNoC, /任务日记: 仅在角色「林薇」的 100 档羁绊专属线正式结案时写入/);
+  assert.doesNotMatch(bondUpdNoC, /普通采集交付支线不写日记|以变形、宠物或伪装身份/);
+  assert.doesNotMatch(bondUpdNoC, /旅途见闻:/, '100 档羁绊进行中应暂缓旅途见闻');
+  assert.match(bondUpdNoC, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
+
+  // 已缔结契约的 100 档应保留契约专属分支；且提及具体在板任务时自动升格展示完整详情
+  const bondContracted = makeStat();
+  bondContracted.事件.任务情报板.羁绊 = {
+    解锁50: ['艾拉'],
+    进行中: { 角色: '艾拉', 档位: 100, 类型: '终章', 标题: '晨光誓言', 阶段: '代价与抉择' },
+  };
+  const mentionChat = [{ is_user: true, mes: '顺便打听一下黑潮商路的断链。' }];
+  const bondPlotC = renderEjs(bondContracted, { source: plotSrc, chat: mentionChat, lastUserMessageId: 0 });
+  assert.match(bondPlotC, /已缔结契约时只单向追加专属演出/);
+  assert.match(bondPlotC, /如果好感度是通过外力或契约升到 100/);
+  assert.match(bondPlotC, /黑潮商路的断链[\s\S]*两艘运银船失踪/, '强沉浸期主动提及在板任务时仍自动升格展示详情');
+
+  // 4b) 支线 + 羁绊同场活跃时，任务日记升格为 full（同时覆盖常规支线与角色羁绊结案）
+  const bondPlusSideStat = JSON.parse(JSON.stringify(bondUncontracted));
+  bondPlusSideStat.任务列表 = { 采集潮间带银藻: { 状态: '进行中' } };
+  const bondPlusSideUpd = renderEjs(bondPlusSideStat, { source: updSrc });
+  assert.match(bondPlusSideUpd, /常规任务以 <user> 第一人称及人设口吻书写；「林薇」羁绊线结案见后文/);
+
+  // 4c) 城镇 100 档羁绊期间用户泛问公告板/委托时，当轮自动豁免紧凑折叠并展开完整目录
+  const askBoardChat = [{ is_user: true, mes: '我去公会看看公告板上最近有什么委托。' }];
+  const bondAskBoardPlot = renderEjs(bondUncontracted, { source: plotSrc, chat: askBoardChat, lastUserMessageId: 0 });
+  assert.match(bondAskBoardPlot, /两艘运银船失踪/, '城镇强沉浸期主动查公告板应临时展开完整目录防止脑补');
+  assert.doesNotMatch(bondAskBoardPlot, /当前优先角色终章，不主动展开/);
+
+  // 5) 外部主线事件、yieldMainBoard Hook 与隔绝环境：均启用紧凑在板目录，主线事件暂停旅途见闻；间章期保持完整在板目录
+  const mainEvStat = makeStat();
+  mainEvStat.事件.开启 = true;
+  mainEvStat.事件.结束 = false;
+  mainEvStat.事件.标题 = '猩红潮汐之夜';
+  mainEvStat.事件.阶段 = '第二阶段';
+  const mainEvPlot = renderEjs(mainEvStat, { source: plotSrc });
+  const mainEvUpd = renderEjs(mainEvStat, { source: updSrc });
+  assert.match(mainEvPlot, /在板可接（当前优先进行中主线事件，不主动展开/);
+  assert.doesNotMatch(mainEvUpd, /旅途见闻:/, '外部主线事件进行中应暂缓旅途见闻');
+
+  const hookYieldPlot = renderEjs(makeStat(), {
+    source: plotSrc,
+    eventHooks: { crimson_arc: { active: true, title: '绯红祭典', stage: '初夜', yieldMainBoard: true } },
+  });
+  assert.match(hookYieldPlot, /在板可接（当前优先进行中主线事件，不主动展开/);
+
+  const isolatedStat = makeStat({ 世界: { 地点: '风语港-地下密室', 时间: '复兴纪元488年-4月-14日 深夜' } });
+  const isolatedPlot = renderEjs(isolatedStat, { source: plotSrc, chat: askBoardChat, lastUserMessageId: 0 });
+  assert.match(isolatedPlot, /在板可接（当前处于隔绝环境，不主动展开；仅回到城镇或 <user> 主动查问时按原标题与渠道回应，不改名重编）:/);
+  assert.doesNotMatch(isolatedPlot, /两艘运银船失踪/, '隔绝环境即使提及公告板字眼也保持紧凑目录');
+
+  const interludeStat = makeStat();
+  interludeStat.事件.任务情报板.导演状态 = { 间章至消息数: 20 };
+  const interludePlot = renderEjs(interludeStat, { source: plotSrc, chat: [{ is_user: true, mes: '休息会儿' }], lastUserMessageId: 0 });
+  assert.match(interludePlot, /两艘运银船失踪/, '间章期不得折叠在板可接目录');
+
+  // 6) 全部活跃任务均已输出预抽定失效Patch时省略手工比例表；若处于 failClose/warningOnly（无预抽定失效Patch）则回落到完整折损表避免空洞回指
+  const advStat = makeStat({
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-22日 上午' },
+    任务列表: { 黑潮商路的断链: { 状态: '进行中', 进展: '[复兴纪元488年-4月-10日] 刚接下线索。' } },
+  });
+  const advUpd = renderEjs(advStat, { source: updSrc });
+  assert.match(advUpd, /都属于后台推演指令/, 'advance 轮协议必须恢复后台推演指令句');
+  assert.match(advUpd, /按下方预抽定的 `失效Patch` 写入/);
+  assert.match(advUpd, /如果本轮跳过搁置演进但正文发生实时失误，按轻重划除相应未兑现栏位/);
+  assert.doesNotMatch(advUpd, /轻度折损划除|中度折损划除|重度折损/, '全部活跃任务已预抽定失效栏号时省略手工比例表');
+
+  const advFailCloseStat = makeStat({
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-5月-20日 上午' },
+    任务列表: { 黑潮商路的断链: { 状态: '进行中', 进展: '[复兴纪元488年-4月-10日] 一直搁置。' } },
+  });
+  advFailCloseStat.事件.任务情报板.列表[0].时限 = '复兴纪元488年-4月-28日';
+  advFailCloseStat.事件.任务情报板.已失效 = { q1: [1, 2, 3, 4] };
+  const advFailCloseUpd = renderEjs(advFailCloseStat, { source: updSrc });
+  assert.match(advFailCloseUpd, /彻底失败（剩余全失效：/);
+  assert.match(advFailCloseUpd, /轻度折损划除/, '处于彻底失败/无预抽定失效Patch演进态时必须回落完整折损表，防止空洞回指');
+  assert.doesNotMatch(advFailCloseUpd, /按下方预抽定的 `失效Patch` 写入/);
+
+  // 6b) warningOnly（未过时限进入止损边缘）与多条活跃主线仅部分待演进，均须回落完整折损表
+  const advWarnOnlyStat = makeStat({
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-22日 上午' },
+    任务列表: { 黑潮商路的断链: { 状态: '进行中', 进展: '[复兴纪元488年-4月-10日] 一直搁置。' } },
+  });
+  advWarnOnlyStat.事件.任务情报板.列表[0].时限 = '复兴纪元488年-4月-28日';
+  advWarnOnlyStat.事件.任务情报板.已失效 = { q1: [1, 2, 3, 4, 6] };
+  const advWarnOnlyUpd = renderEjs(advWarnOnlyStat, { source: updSrc });
+  assert.match(advWarnOnlyUpd, /局势已到止损边缘但未过时限，暂不新增失效栏位/);
+  assert.match(advWarnOnlyUpd, /轻度折损划除/, 'warningOnly 未输出失效Patch时必须回落完整折损表');
+
+  const advPartialStat = makeStat({
+    世界: { 地点: '风语港-码头区', 时间: '复兴纪元488年-4月-22日 上午' },
+    任务列表: {
+      黑潮商路的断链: { 状态: '进行中', 进展: '[复兴纪元488年-4月-10日] 刚接下线索。' },
+      旧磨坊的夜半钟声: { 状态: '进行中', 进展: '[复兴纪元488年-4月-21日] 正在排查水车。' },
+    },
+  });
+  const advPartialUpd = renderEjs(advPartialStat, { source: updSrc });
+  assert.match(advPartialUpd, /轻度折损划除/, '存在未到演进节点的另一条活跃主线时必须保留完整折损表');
+
+  // 7) 第 10 项：refill 且板上已有 >= 2 条本地主线时关闭稀缺伏笔槽；< 2 条本地主线时照常开启
+  const refill2LocalStat = makeStat();
+  refill2LocalStat.事件.任务情报板.列表 = [
+    JSON.parse(JSON.stringify(baseItems[1])),
+    JSON.parse(JSON.stringify(baseItems[2])),
+  ];
+  const refill2LocalUpd = renderEjs(refill2LocalStat, { source: updSrc });
+  assert.match(refill2LocalUpd, /补足空缺/);
+  assert.doesNotMatch(refill2LocalUpd, /稀缺伏笔槽/, 'refill 已有 2 条本地主线时应关闭稀缺伏笔槽');
+
+  const refill1LocalStat = makeStat();
+  refill1LocalStat.事件.任务情报板.列表 = [
+    JSON.parse(JSON.stringify(baseItems[1])),
+    JSON.parse(JSON.stringify(baseItems[3])),
+  ];
+  const refill1LocalUpd = renderEjs(refill1LocalStat, { source: updSrc });
+  assert.match(refill1LocalUpd, /补足空缺/);
+  assert.match(refill1LocalUpd, /稀缺伏笔槽/, 'refill 仅 1 条本地主线时应照常开放稀缺伏笔槽');
+});
+
+test('行动立场三档隔离、双向词条棋盘、渠道松绑与 rescan 刷新未接取旧剧情回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotSrc = dual.entries['0'].content;
+  const updSrc = dual.entries['1'].content;
+
+  // 1) normalizeQuestStance & setQuestStance 仅存当前存档，默认态清键不留脏字段
+  assert.equal(normalizeQuestStance(undefined), 'auto');
+  assert.equal(normalizeQuestStance(''), 'auto');
+  assert.equal(normalizeQuestStance('地下与反派'), 'underworld');
+  assert.equal(normalizeQuestStance('反派'), 'underworld');
+  assert.equal(normalizeQuestStance('常规秩序'), 'order');
+  assert.equal(normalizeQuestStance('未知乱写'), 'auto');
+
+  const baseStat = {
+    世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-4月-14日' },
+    命运点数: 300,
+    事件: { 任务情报板: { 区域键: '铁炉堡', 区域: '铁炉堡', 列表: [] } },
+  };
+  const setUnder = setQuestStance(baseStat, 'underworld');
+  assert.equal(setUnder.stat.事件.任务情报板.行动立场, 'underworld');
+  assert.equal(readState(setUnder.stat).questBoard.stance, 'underworld');
+  const setAuto = setQuestStance(setUnder.stat, 'auto');
+  assert.equal(Object.prototype.hasOwnProperty.call(setAuto.stat.事件.任务情报板, '行动立场'), false, '恢复随人设自动时应移除冗余键');
+  assert.equal(readState(setAuto.stat).questBoard.stance, 'auto');
+
+  // 2) 三档立场（auto / order / underworld）建板渲染对比：渠道切换、双向词条、支线解放与 plot 轻透传
+  const initOrderUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'order' } },
+  }, { source: updSrc });
+  const initOrderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'order' } },
+  }, { source: plotSrc });
+  assertCleanOutput(initOrderUpd, 'stance-order-upd');
+  assert.match(initOrderUpd, /立场视角（常规秩序）:/);
+  assert.match(initOrderUpd, /常规生成优先从当前驻地现有 `\[黄\]\/\[红\]` 词条矛盾中衍生委托或线索/);
+  assert.doesNotMatch(initOrderUpd, /｜黑市\/地下或主动机会/);
+  assert.doesNotMatch(initOrderPlot, /刷新情报板，正文氛围自然呼应/);
+
+  const initAutoUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: {},
+  }, { source: updSrc });
+  assertCleanOutput(initAutoUpd, 'stance-auto-upd');
+  assert.match(initAutoUpd, /立场视角（随人设自动）:/);
+  assert.match(initAutoUpd, /地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
+  assert.match(initAutoUpd, /如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类/);
+  assert.doesNotMatch(initAutoUpd, /｜常规公开（/, 'auto 档不应在每条推荐组合重复膨胀短签');
+
+  const initUnderUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  }, { source: updSrc });
+  const initUnderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  }, { source: plotSrc });
+  assertCleanOutput(initUnderUpd, 'stance-underworld-upd');
+  assert.doesNotMatch(initUnderPlot, /\/事件\/任务情报板/, 'plot 剧情引导条不应泄漏变量路径');
+  assert.match(initUnderUpd, /立场视角（地下与反派）:/);
+  assert.match(initUnderUpd, /｜黑市\/地下或主动机会（悬赏\/周旋\/探索\/危机）|｜黑市接洽或主动机会（周旋\/悬赏\/探索\/危机）/);
+  assert.match(initUnderUpd, /已有控制键「行动立场」未涉及本轮定向更新时保持原样/);
+  assert.match(initUnderPlot, /本轮按地下与反派立场刷新情报板，正文氛围自然呼应/);
+  assert.equal((initUnderPlot.match(/\*\*[^*]+\*\*/g) || []).length, 0);
+
+  // 非建板轮（maintain）下 plot 严格 0 额外立场透传
+  const maintainUnderPlot = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        行动立场: 'underworld',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '黑市秘藏', 方式: '周旋', 引导: '码头地下渠道中间人', 摘要: '暗中交易。', 预期收益: ['金币 ×100'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '城门巡查', 方式: '委托', 引导: '地下城入口公告板', 摘要: '常规巡逻。', 预期收益: ['金币 ×40'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '夜探旧墓', 方式: '探索', 引导: '墓园西墙戒备漏洞', 摘要: '无人看守。', 预期收益: ['骨粉 ×2'] },
+        ],
+      },
+    },
+  }, { source: plotSrc });
+  assert.doesNotMatch(maintainUnderPlot, /刷新情报板，正文氛围自然呼应/);
+  // 渠道前后端同源校验：地下渠道/戒备漏洞/summary 黑市中间人判非公开；显式公开告示（地下城入口公告板、市政布告清剿黑市、公告板清理暗渠）不被误杀
+  assert.match(maintainUnderPlot, /\[主线\|C\|非公开\] 黑市秘藏/);
+  assert.match(maintainUnderPlot, /\[支线\|D\|公开\] 城门巡查/);
+  assert.match(maintainUnderPlot, /\[支线\|D\|非公开\] 夜探旧墓/);
+  assert.equal(classifyQuestChannel('悬赏', '码头地下渠道中间人', '黑市悬赏').channelType, 'private');
+  assert.equal(classifyQuestChannel('委托', '地下城入口公告板', '清理史莱姆').channelType, 'public');
+  assert.equal(classifyQuestChannel('悬赏', '墓园西墙戒备漏洞', '趁夜潜入').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '市政布告：悬赏清剿黑市团伙', '协助治安队端掉城西黑市据点').channelType, 'public');
+  assert.equal(classifyQuestChannel('委托', '公会公告板招募清理城下暗渠', '清理排水暗渠魔物').channelType, 'public');
+  assert.equal(classifyQuestChannel('悬赏', '码头旧货栈', '黑市中间人找人截货').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '旧墓巷冷窖看门人捎话', '收一批无名坟骨料，不问来路').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '下水道口附近的掮客木牌', '高价收腐鼬腺体').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '熄灯香料铺后间贴出私活', '试制压尸臭的骨胶').channelType, 'private');
+  assert.equal(classifyQuestChannel('悬赏', '市政公告板通缉黑市掮客', '协助治安队查抄非法收赃窝点').channelType, 'public');
+  // underworld 外部事件隔离不出现「普通民生委托」矛盾；关注方向明确保留已接取与 ★已锁定项
+  assert.doesNotMatch(initUnderUpd, /普通民生委托/, 'underworld 档外部事件隔离不得再要求衍生普通民生委托');
+  assert.match(initUnderUpd, /暗面控制下的表面稳定仍记 `\[黄\]`/);
+  assert.match(initUnderUpd, /单点闭环委托或主动机会/);
+  const underWithFocusUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    事件: { 任务情报板: { 行动立场: 'underworld', 关注方向: { 文本: '黑市盗掘', 模式: 'long' } } },
+  }, { source: updSrc });
+  assert.match(underWithFocusUpd, /已接取与 `★已锁定` 项照常保留/);
+
+  // 3) 21 骨架原权保留验证：underworld 档下多轮抽签仍能正常抽到协同守防/护送突围/活体驯养，无隐式黑名单
+  const seenTags = new Set();
+  for (let d = 1; d <= 28; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `测试城${d}`, 时间: `复兴纪元488年-4月-${d}日` },
+      事件: { 任务情报板: { 行动立场: 'underworld' } },
+    }, { source: updSrc });
+    for (const tag of ['协同守防', '护送突围', '活体驯养']) {
+      if (out.includes(`【${tag}】`)) seenTags.add(tag);
+    }
+  }
+  assert.ok(seenTags.has('协同守防'), 'underworld 档应保留【协同守防】原权重不被硬禁用');
+  assert.ok(seenTags.has('护送突围'), 'underworld 档应保留【护送突围】原权重不被硬禁用');
+  assert.ok(seenTags.has('活体驯养'), 'underworld 档应保留【活体驯养】原权重不被硬禁用');
+
+  // 4) rescan vs relocate 区分验证：relocate 保留未接取旧剧情，rescan 刷新未接取未锁定旧剧情但保留已锁定/已接取剧情
+  const storyItems = [
+    { id: 's_open', 类别: '剧情任务', 等级: 'B', 标题: '圣殿护送旧线', 方式: '委托', 预期收益: ['稀有药剂 ×1'] },
+    { id: 's_lock', 类别: '剧情任务', 等级: 'A', 标题: '已锁定暗线', 方式: '周旋', 预期收益: ['史诗法器 ×1'] },
+    { id: 's_acc', 类别: '剧情任务', 等级: 'A', 标题: '进行中秘仪', 方式: '探索', 预期收益: ['史诗符文 ×1'] },
+  ];
+  const relocateOut = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    任务列表: { 进行中秘仪: { 状态: '进行中', 进展: '[4月-15日] 已启程' } },
+    事件: { 任务情报板: { 区域键: '风语港', 区域: '风语港', 意向: ['s_lock'], 列表: storyItems } },
+  }, { source: updSrc });
+  assert.match(relocateOut, /圣殿护送旧线/, '跨区 relocate 仍应保留未接取剧情任务');
+  assert.match(relocateOut, /已锁定暗线/);
+  assert.match(relocateOut, /进行中秘仪/);
+
+  const rescanKeepLockedOut = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-16日' },
+    任务列表: { 进行中秘仪: { 状态: '进行中', 进展: '[4月-15日] 已启程' } },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        意向: ['s_lock'],
+        待重扫: { 楼层: '4', 消息数: '5' },
+        列表: storyItems,
+      },
+    },
+  }, { chat: new Array(6).fill({}), lastUserMessageId: 5, source: updSrc });
+  assert.doesNotMatch(rescanKeepLockedOut, /圣殿护送旧线/, '主动 rescan 应刷新未接取且未锁定的旧剧情任务');
+  assert.match(rescanKeepLockedOut, /已锁定暗线/, '主动 rescan 应保留 ★已锁定 剧情任务');
+  assert.match(rescanKeepLockedOut, /进行中秘仪/, '主动 rescan 应保留已接取剧情任务');
+  assert.doesNotMatch(rescanKeepLockedOut, /没有保留剧情任务时全新生成 1 条剧情任务/, '仍有已锁定/已接取剧情任务时不重复补剧情');
+
+  // 5) relocate 下仅被提及的事件链剧情任务应计入活跃事件链（触发事件链豁免）
+  const relocateChainPlot = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'A', 标题: '古神回响', 方式: '事件链', 来源: '事件链', 预期收益: ['史诗遗物 ×1'] },
+        ],
+      },
+    },
+  }, { chat: [{ is_user: true, mes: '我想打听古神回响的最新线索' }], lastUserMessageId: 0, source: plotSrc });
+  assert.match(relocateChainPlot, /事件链豁免/, 'relocate 保留的未接取但被提及的事件链剧情任务须在剧情引导条激活事件链豁免');
+  const relocateChainUpd = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-4月-16日' },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          { id: 'ec1', 类别: '剧情任务', 等级: 'A', 标题: '古神回响', 方式: '事件链', 来源: '事件链', 预期收益: ['史诗遗物 ×1'] },
+        ],
+      },
+    },
+  }, { chat: [{ is_user: true, mes: '我想打听古神回响的最新线索' }], lastUserMessageId: 0, source: updSrc });
+  assert.match(relocateChainUpd, /任务日记:/, 'relocate 保留的未接取但被提及的事件链剧情任务须在变量更新条同步激活任务日记规则');
+
+  // 6) requestQuestRescan 四个失败分支原子性回归（FP 不足 / nullCore 缺世界时间 / 重复预约 / genPrefs 非法）
+  const failCases = [
+    {
+      name: 'FP不足',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 50, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: 'nullCore缺世界时间',
+      stat: { 世界: { 地点: '风语港' }, 命运点数: 0, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { nullCore: true, focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: '重复预约',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 300, 事件: { 任务情报板: { 行动立场: 'underworld', 待重扫: { 楼层: '2', 消息数: '3' } } } },
+      opts: { focusText: '黑市', focusMode: 'once' },
+    },
+    {
+      name: 'genPrefs非法全关',
+      stat: { 世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' }, 命运点数: 300, 事件: { 任务情报板: { 行动立场: 'underworld' } } },
+      opts: { focusText: '黑市', focusMode: 'once', genPrefs: { groups: { combat: 'off', craft: 'off', explore: 'off', mystery: 'off' } } },
+    },
+  ];
+  for (const fc of failCases) {
+    const before = JSON.parse(JSON.stringify(fc.stat));
+    const res = requestQuestRescan(fc.stat, 2, 3, fc.opts);
+    assert.ok(res.error, `${fc.name} 应返回 error`);
+    assert.equal(res.stat, undefined, `${fc.name} 失败时不应返回 stat`);
+    assert.deepEqual(fc.stat, before, `${fc.name} 失败时严禁就地污染原 stat（含命运点数/待重扫/关注方向/行动立场）`);
+  }
+});
+
+test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防饿死、每边 ≥ 5 及跨城 1+1 校验、版本 2 防复活与旧预设全清迁移', () => {
+  const updSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
+  const microRoleByTag = new Map(MICRO_CATALOG.map((m) => [m.tag, m.role]));
+
+  // 1) 剧情任务 1 演出 + 1 博弈抽选分布与防饿死验证（取消 late 硬截断后 span 词条不被饿死）
+  let storyComboCount = 0;
+  let storyRoleSplitHits = 0;
+  let combatControlLossHits = 0;
+  let mysteryTabooHits = 0;
+  const extractStoryCombos = (out) => {
+    const line = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    const m = line.match(/本轮剧情推荐：([\s\S]*?)｜本轮本地主线推荐/);
+    if (!m) return [];
+    return m[1].split(/；(?=【)/).filter(Boolean).map((seg) => {
+      const skMatch = seg.match(/【([^】]+)】/);
+      const mcMatches = Array.from(seg.matchAll(/\[([^\]]+)\]（/g)).map((x) => x[1]);
+      return { sk: skMatch ? skMatch[1] : '', micros: mcMatches };
+    });
+  };
+
+  for (let d = 1; d <= 24; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: d % 2 ? '霜语城' : '风语港', 时间: `复兴纪元488年-8月-${d}日-10:00` },
+      事件: {},
+    }, { source: updSrc });
+    for (const c of extractStoryCombos(out)) {
+      if (c.micros.length === 2) {
+        storyComboCount += 1;
+        const r1 = microRoleByTag.get(c.micros[0]);
+        const r2 = microRoleByTag.get(c.micros[1]);
+        if (r1 && r2 && r1 !== r2) storyRoleSplitHits += 1;
+      }
+    }
+  }
+  assert.ok(storyComboCount >= 40, `24 轮剧情任务应产出足够双词条组合（当前 ${storyComboCount}）`);
+  assert.ok(
+    storyRoleSplitHits >= Math.floor(storyComboCount * 0.8),
+    `剧情任务 1 演出 + 1 博弈配对率应占绝对主流（当前 ${storyRoleSplitHits}/${storyComboCount}）`,
+  );
+
+  // 战斗偏好下验证 [控制损失] (span) 不会被 [拦截报信] (late) 饿死
+  const combatPref = serializeQuestGenPrefs({
+    groups: { combat: 'prefer', craft: 'normal', explore: 'off', mystery: 'off' },
+    disabledSkeletons: ['打造试制', '工程修筑', '重振产业'],
+    disabledMicros: [],
+  });
+  for (let d = 1; d <= 30; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `铁壁堡${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
+      事件: { 任务情报板: { 生成偏好: combatPref } },
+    }, { source: updSrc });
+    for (const c of extractStoryCombos(out)) {
+      if (c.micros.includes('控制损失')) combatControlLossHits += 1;
+    }
+  }
+  assert.ok(combatControlLossHits >= 1, `取消 late 硬截断后，战斗骨架下 [控制损失](span) 不应被饿死（当前命中 ${combatControlLossHits} 次）`);
+
+  // 悬疑偏好下验证 [遵守禁忌] (span) 不会被 [收尾清理] (late) 锁死饿死
+  const mysteryPref = serializeQuestGenPrefs({
+    groups: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'prefer' },
+    disabledSkeletons: ['灾变探索', '护送突围', '异常处置'],
+    disabledMicros: [],
+  });
+  for (let d = 1; d <= 30; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `白塔城${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
+      事件: { 任务情报板: { 生成偏好: mysteryPref } },
+    }, { source: updSrc });
+    for (const c of extractStoryCombos(out)) {
+      if (c.micros.includes('遵守禁忌')) mysteryTabooHits += 1;
+    }
+  }
+  assert.ok(mysteryTabooHits >= 1, `取消 late 硬截断后，悬疑骨架下 [遵守禁忌](span) 不应被 [收尾清理] 锁死饿死（当前命中 ${mysteryTabooHits} 次）`);
+
+  // 1.5) 极端 5 演 + 5 博（含「隐秘行动」与其余 9 条全互斥）下，剧情抽选预筛搭档后绝不退化为单微词条
+  const stealthIsolated5v5 = {
+    groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'normal' },
+    disabledSkeletons: ['悬疑反转', '旧案重查', '阵营调停'],
+    disabledMicros: MICRO_CATALOG
+      .filter((m) => ![
+        '击倒头目', '速战速决', '坚守阵地', '遵守禁忌', '严防破损',
+        '隐秘行动', '核实真伪', '平衡势力', '活捉审问', '控制损失',
+      ].includes(m.tag))
+      .map((m) => m.tag),
+  };
+  assert.equal(validateQuestGenPrefs(stealthIsolated5v5).ok, true, '合法的 5 演 + 5 博跨城可配对组合必须通过校验（防 hasStoryPair 误杀 5+5）');
+  const stealthIsoSerialized = serializeQuestGenPrefs(stealthIsolated5v5);
+  let stealthComboCount = 0;
+  for (let d = 1; d <= 16; d += 1) {
+    const out = renderEjs({
+      世界: { 地点: `暗雾港${d % 4}`, 时间: `复兴纪元488年-10月-${d}日-10:00` },
+      事件: { 任务情报板: { 生成偏好: stealthIsoSerialized } },
+    }, { source: updSrc });
+    for (const c of extractStoryCombos(out)) {
+      stealthComboCount += 1;
+      assert.equal(c.micros.length, 2, `5+5 含孤立「隐秘行动」时剧情骨架【${c.sk}】不应退化为单词条（实际 ${JSON.stringify(c.micros)}）`);
+    }
+  }
+  assert.ok(stealthComboCount >= 24, `16 轮 5+5 孤立「隐秘行动」测试须实际提取到足够剧情组合（当前 ${stealthComboCount}）`);
+
+  // 1.6) 世界书强认 版本: 2：传入不带 版本: 2 的旧 v1 生成偏好时必须按全默认处理，绝不按旧偏好生效
+  const legacyV1EjsOut = renderEjs({
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-10月-18日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          大类: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' },
+          禁用微词条: MICRO_CATALOG.map((m) => m.tag),
+        },
+      },
+    },
+  }, { source: updSrc });
+  assert.doesNotMatch(legacyV1EjsOut, /委托风格偏好:/, '世界书遇到不带版本 2 的旧生成偏好时不应输出自定义偏好规则');
+  assert.ok(extractStoryCombos(legacyV1EjsOut).every((c) => c.micros.length === 2), '世界书忽略旧版全禁偏好后应正常按默认抽出双微词条');
+
+  // 2) 每边 ≥ 5 校验 + 4 套内置预设校验 + 跨城剧情 1+1 无互斥死局拦截
+  for (const preset of PREF_PRESETS) {
+    const rc = countEnabledMicroRoles(preset.prefs);
+    assert.ok(rc.total >= 10 && rc.performance >= 5 && rc.tactical >= 5, `内置预设 [${preset.key}] 须满足总数 ≥ 10 且演/博各 ≥ 5（当前 ${rc.performance}/${rc.tactical}）`);
+    assert.equal(validateQuestGenPrefs(preset.prefs).ok, true, `内置预设 [${preset.key}] 须通过完整校验`);
+  }
+
+  // 演 4 博 10（总数 14 ≥ 10 但演出不足 5）必须被拦截
+  const perfTags = MICRO_CATALOG.filter((m) => m.role === MICRO_ROLES.PERFORMANCE).map((m) => m.tag);
+  const tactTags = MICRO_CATALOG.filter((m) => m.role === MICRO_ROLES.TACTICAL).map((m) => m.tag);
+  const lowPerfRes = validateQuestGenPrefs({
+    groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+    disabledMicros: perfTags.slice(4),
+  });
+  assert.equal(lowPerfRes.ok, false);
+  assert.match(lowPerfRes.error, /演出型微词条至少保留 5 个/);
+
+  // 演 10 博 4（总数 14 ≥ 10 但博弈不足 5）必须被拦截
+  const lowTactRes = validateQuestGenPrefs({
+    groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+    disabledMicros: tactTags.slice(4),
+  });
+  assert.equal(lowTactRes.ok, false);
+  assert.match(lowTactRes.error, /博弈型微词条至少保留 5 个/);
+
+  // 纸面 5+5 但对仅剩的跨城骨架（如 阵营调停 + 旧案重查）跨类全不兼容/全互斥时，必须被 hasStoryPair 拦截
+  // 阵营调停(incompat 含 隐秘/收尾/资源/击倒/速战/坚守/拦截/现场加工/严守/成品/调试)
+  // 旧案重查(incompat 含 严防/平衡/控制/收尾/资源/坚守/现场加工/严守/成品/调试)
+  // 留 5 个演出：成品验收、现场调试、收尾清理、坚守阵地、严防破损（旧案重查全禁用；阵营调停仅兼容 严防破损）
+  // 留 5 个博弈：控制损失、核实真伪、隐秘行动、活捉审问、资源调度（全与 严防破损 mutex 或被阵营调停禁用！）
+  const deadlock5v5 = {
+    groups: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'normal' },
+    disabledSkeletons: ['灾变探索', '护送突围', '异常处置', '悬疑反转', '拼图寻踪'], // 跨城仅剩 阵营调停 + 旧案重查 (2)，本地保留 多方竞速+协同守防+骗局反制+违约追讨
+    disabledMicros: MICRO_CATALOG
+      .filter((m) => ![
+        '成品验收', '现场调试', '收尾清理', '坚守阵地', '严防破损',
+        '控制损失', '核实真伪', '隐秘行动', '活捉审问', '资源调度',
+      ].includes(m.tag))
+      .map((m) => m.tag),
+  };
+  const deadlockCounts = countEnabledMicroRoles(deadlock5v5);
+  assert.equal(deadlockCounts.performance, 5);
+  assert.equal(deadlockCounts.tactical, 5);
+  const deadlockRes = validateQuestGenPrefs(deadlock5v5);
+  assert.equal(deadlockRes.ok, false, '纸面 5+5 但跨城剧情无法配出 1 演出 + 1 博弈的死局必须被拦截');
+  assert.match(deadlockRes.error, /无法为跨城剧情骨架凑出 1 对互不冲突的「演出 \+ 博弈」组合/);
+
+  // 3) 旧预设全清一次性迁移 + 全默认不打扰 + 清理旧 seed 前缀键
+  const cleanMap = new Map();
+  const makeStorage = (m) => ({
+    read: (k) => m.get(k) || '',
+    write: (k, v) => { if (!v) m.delete(k); else m.set(k, String(v)); },
+    raw: {
+      get length() { return m.size; },
+      key: (i) => Array.from(m.keys())[i] ?? null,
+      removeItem: (k) => m.delete(k),
+    },
+  });
+  const sDefault = makeStorage(cleanMap);
+  const migDefault = migrateLegacyQuestPrefsStorage(sDefault.read, sDefault.write, { rawStorage: sDefault.raw });
+  assert.deepEqual(migDefault, { migrated: true, hadLegacyData: false });
+  assert.equal(hasQuestPrefsResetNotice(sDefault.read), false, '原本全默认玩家不应弹出重置提示');
+  assert.equal(cleanMap.get(QUEST_PREF_MIGRATION_V2_KEY), '1');
+
+  const legacyMap = new Map([
+    [QUEST_PREF_STORAGE_KEY, JSON.stringify({ 大类: { combat: 'prefer', craft: 'normal', explore: 'off', mystery: 'off' } })],
+    [QUEST_CUSTOM_PRESETS_STORAGE_KEY, JSON.stringify([{ id: 'old1', name: '旧爽刷', prefs: { 大类: { combat: 'prefer', craft: 'prefer', explore: 'off', mystery: 'off' } } }])],
+    [`${QUEST_PREF_LEGACY_SEED_PREFIX}chat_old`, '1'],
+  ]);
+  const sLegacy = makeStorage(legacyMap);
+  const migLegacy = migrateLegacyQuestPrefsStorage(sLegacy.read, sLegacy.write, { rawStorage: sLegacy.raw });
+  assert.deepEqual(migLegacy, { migrated: true, hadLegacyData: true });
+  assert.equal(legacyMap.has(QUEST_PREF_STORAGE_KEY), false, '迁移后应清空旧默认偏好');
+  assert.equal(legacyMap.has(QUEST_CUSTOM_PRESETS_STORAGE_KEY), false, '迁移后应清空旧自定义方案列表');
+  assert.equal(legacyMap.has(`${QUEST_PREF_LEGACY_SEED_PREFIX}chat_old`), false, '迁移后应清理旧 seeded_v1:* 键');
+  assert.equal(hasQuestPrefsResetNotice(sLegacy.read), true, '原本有旧偏好或方案的玩家应写入一次性重置提示标记');
+  // 二次调用幂等 + dismissed 永久防重弹（后台晚到落盘或切回其他老存档均不得覆写复活）
+  dismissQuestPrefsResetNotice(sLegacy.write);
+  assert.equal(hasQuestPrefsResetNotice(sLegacy.read), false);
+  assert.equal(isQuestPrefsResetNoticeDismissed(sLegacy.read), true);
+  assert.equal(legacyMap.get(QUEST_PREF_RESET_NOTICE_KEY), QUEST_PREF_RESET_NOTICE_DISMISSED);
+  assert.equal(markQuestPrefsResetNotice(sLegacy.write, sLegacy.read), false, '已 dismissed 后后台维护或其他老存档再次置位不得覆盖');
+  assert.equal(hasQuestPrefsResetNotice(sLegacy.read), false, '被阻断后提示状态应仍为关闭');
+  const migAgain = migrateLegacyQuestPrefsStorage(sLegacy.read, sLegacy.write, { rawStorage: sLegacy.raw });
+  assert.deepEqual(migAgain, { migrated: false, hadLegacyData: false });
+  assert.equal(hasQuestPrefsResetNotice(sLegacy.read), false, '关闭提示后再跑迁移不得重复弹出');
+
+  // 4) 版本: 2 校验、防历史楼层捞回复活旧偏好、以及手动导入外部 JSON 免版本字段
+  const legacyV1BoardPrefs = {
+    大类: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'off' },
+    禁用微词条: ['核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+  };
+  assert.equal(hasCurrentGenPrefsVersion(legacyV1BoardPrefs), false);
+  assert.equal(isLegacyBoardGenPrefsValue(legacyV1BoardPrefs), true);
+
+  const v1HistoryStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-1日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [], 生成偏好: legacyV1BoardPrefs } },
+  };
+  const v1CurStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-2日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [], 生成偏好: legacyV1BoardPrefs } },
+  };
+  const v1StateRead = readState(v1CurStat);
+  assert.equal(v1StateRead.questBoard.hasLegacyPrefs, true, 'readState 应识别老存档不带版本 2 的旧偏好');
+  assert.equal(v1StateRead.questBoard.hasCustomPrefs, false, '老存档旧偏好不应作为当前自定义偏好生效');
+  assert.equal(hasPendingMaintenance(v1CurStat), true, '老存档旧偏好应触发后台清理维护');
+  const cleanedV1 = maintainQuestBoard(v1CurStat, { historyStats: [v1HistoryStat] });
+  assert.equal(cleanedV1.clearedLegacyGenPrefs, true, '清理老存档旧偏好应返回 clearedLegacyGenPrefs 标记');
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(cleanedV1.stat['事件']['任务情报板'], '生成偏好'),
+    false,
+    '清理旧存档时严禁从历史楼层把不带版本 2 的旧偏好捞回复活',
+  );
+  // 尚未等到后台维护落盘时直接点击重扫（genPrefs=undefined），也须顺手清掉残留的 v1 旧生成偏好
+  const rescanV1Stat = { ...v1CurStat, 命运点数: 300 };
+  const rescanV1Res = requestQuestRescan(rescanV1Stat, 2, 3);
+  assert.ok(!rescanV1Res.error, rescanV1Res.error);
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(rescanV1Res.stat['事件']['任务情报板'], '生成偏好'),
+    false,
+    '未传 genPrefs 直接重扫老存档时须顺手清掉不带版本 2 的残留旧偏好',
+  );
+  // readStoredQuestPrefs 防护：即使存储层残留不带版本 2 的旧串或非法底线数据，也安全回退默认均衡
+  const dirtyStore = new Map([
+    [QUEST_PREF_STORAGE_KEY, JSON.stringify(legacyV1BoardPrefs)],
+  ]);
+  assert.equal(isDefaultQuestGenPrefs(readStoredQuestPrefs((k) => dirtyStore.get(k) || '')), true, 'readStoredQuestPrefs 遇到无版本 2 旧存储必须回退默认均衡');
+  dirtyStore.set(QUEST_PREF_STORAGE_KEY, JSON.stringify({ 版本: QUEST_PREF_VERSION, 大类: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } }));
+  assert.equal(isDefaultQuestGenPrefs(readStoredQuestPrefs((k) => dirtyStore.get(k) || '')), true, 'readStoredQuestPrefs 遇到未通过新底线的脏存储必须回退默认均衡');
+
+  // 新版带 版本: 2 的存档若被 AI 写坏，仍可从历史楼层中的 版本: 2 记录无损自愈
+  const v2ValidPrefs = serializeQuestGenPrefs(PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs);
+  assert.equal(v2ValidPrefs['版本'], QUEST_PREF_VERSION);
+  const v2HistStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-3日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [], 生成偏好: v2ValidPrefs } },
+  };
+  const v2BrokenCur = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-4日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [], 生成偏好: 'AI写坏的字符串' } },
+  };
+  const healedV2 = maintainQuestBoard(v2BrokenCur, { historyStats: [v2HistStat] });
+  assert.equal(healedV2.clearedLegacyGenPrefs, undefined, '恢复新版偏好不应误标 clearedLegacyGenPrefs');
+  assert.deepEqual(healedV2.stat['事件']['任务情报板']['生成偏好'], v2ValidPrefs, '新版带版本 2 的偏好应可从历史楼层无损自愈');
+
+  // 手动导入外部 JSON 不要求带 版本: 2，只要通过新每边 ≥ 5 校验即接收，保存时自动补 版本: 2
+  const importedNoVersion = parseImportedQuestPrefs(JSON.stringify({
+    format: QUEST_PREF_EXPORT_FORMAT,
+    name: '外部导入方案',
+    prefs: {
+      groups: { combat: 'prefer', craft: 'normal', explore: 'normal', mystery: 'off' },
+      disabledMicros: ['核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+    },
+  }));
+  assert.equal(importedNoVersion.ok, true, '外部导入 JSON 无版本字段但满足新底线时应正常放行');
+  const savedImported = setQuestGenPrefs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' }, 事件: {} }, importedNoVersion.prefs);
+  assert.equal(savedImported.stat['事件']['任务情报板']['生成偏好']['版本'], QUEST_PREF_VERSION, '导入后保存入存档应自动补上 版本: 2');
+
+  const importedLowTact = parseImportedQuestPrefs(JSON.stringify({
+    name: '不达标旧方案',
+    prefs: {
+      groups: { combat: 'prefer', craft: 'prefer', explore: 'off', mystery: 'off' },
+      disabledMicros: ['严守工序', '控制损失', '资源调度', '主次取舍', '核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+    },
+  }));
+  assert.equal(importedLowTact.ok, false, '不满足新每边 ≥ 5 底线的外部导入方案应被拦截');
+  assert.match(importedLowTact.error, /博弈型微词条至少保留 5 个/);
+
+  // 5) 委托定制 DOM：演出/博弈标识与实时计数 + 首次点开重置提示条展示与关闭
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const clsSet = new Set();
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      className: '',
+      textContent: '',
+      value: '',
+      disabled: false,
+      hidden: false,
+      classList: {
+        add: (...xs) => { xs.forEach((x) => clsSet.add(x)); node.className = Array.from(clsSet).join(' '); },
+        remove: (...xs) => { xs.forEach((x) => clsSet.delete(x)); node.className = Array.from(clsSet).join(' '); },
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute: (k, v) => {
+        attrs.set(k, String(v));
+        if (k === 'class') { clsSet.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); node.className = Array.from(clsSet).join(' '); }
+      },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      addEventListener: (t, fn) => { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
+      appendChild: (it) => {
+        if (it !== null && it !== undefined && it !== false) {
+          node.children.push(typeof it === 'object' ? it : { textContent: String(it), children: [] });
+        }
+        return it;
+      },
+      append: (...items) => {
+        for (const it of items) node.appendChild(it);
+      },
+      click: () => { for (const fn of (listeners.get('click') || [])) fn({ target: node, preventDefault() {}, stopPropagation() {} }); },
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+    });
+    return node;
+  };
+  const findAll = (root, pred, out = []) => {
+    if (!root || typeof root !== 'object') return out;
+    if (pred(root)) out.push(root);
+    for (const c of root.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const collectText = (n) => (!n ? '' : `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`);
+  globalThis.document = { createElement: makeNode, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
+  try {
+    let dismissed = false;
+    const modalNode = renderPrefsResetModal({
+      onConfirm: () => { dismissed = true; },
+    });
+    assert.equal(modalNode.classList.contains('qh-prefs-reset-dialog'), true, '应渲染居中大弹窗根节点');
+    assert.equal(modalNode.getAttribute('role'), 'alertdialog');
+    assert.equal(modalNode.getAttribute('aria-modal'), 'true');
+    assert.match(collectText(modalNode), /委托定制规则已升级，原有偏好已重置/);
+    assert.match(collectText(modalNode), /演出.*博弈.*1 演出 \+ 1 博弈/);
+    const confirmBtn = findAll(modalNode, (n) => n.classList?.contains('qh-prefs-reset-confirm'))[0];
+    assert.ok(confirmBtn, '大弹窗应包含确认主按钮');
+    assert.equal(confirmBtn.classList.contains('qh-btn--teal'), true, '确认按钮应带彩色主按钮样式');
+    assert.equal(collectText(confirmBtn).trim(), '我知道了', '确认按钮文案应为「我知道了」');
+    confirmBtn.click();
+    assert.equal(dismissed, true, '点击「我知道了」应触发关闭弹窗回调');
+
+    const panelSrc = readPanelSources();
+    assert.match(panelSrc, /el\('div',\s*'qh-modal-layer'/, '冒险手记外壳应挂载居中模态弹窗层');
+    assert.match(panelSrc, /renderPrefsResetModal\(\{/, '进入冒险手记渲染时应直接弹出居中重置大弹窗');
+
+    const detailRoleTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: defaultQuestGenPrefs(),
+      prefsDetailOpen: true,
+    });
+    assert.equal(findAll(detailRoleTree, (n) => n.classList?.contains('qh-cust-reset-notice')).length, 0, '委托定制页顶部不应再残留旧细提示条');
+    const rightCol = findAll(detailRoleTree, (n) => n.classList?.contains('qh-page-right'))[0];
+    assert.match(collectText(rightCol), /演出 11\/11/);
+    assert.match(collectText(rightCol), /博弈 12\/12/);
+    assert.equal(findAll(rightCol, (n) => n.classList?.contains('qh-cust-tag-role') && n.classList?.contains('is-performance')).length, 11);
+    assert.equal(findAll(rightCol, (n) => n.classList?.contains('qh-cust-tag-role') && n.classList?.contains('is-tactical')).length, 12);
+
+    // 负例 1：总数 14 ≥ 10 但演出仅 4 < 5 时，主徽章与演出角标均高亮 is-warn，博弈角标不高亮，保存禁用
+    const lowPerfTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: {
+        groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+        disabledMicros: perfTags.slice(4),
+      },
+      prefsDetailOpen: true,
+    });
+    const lowPerfRight = findAll(lowPerfTree, (n) => n.classList?.contains('qh-page-right'))[0];
+    const lowPerfBadges = findAll(lowPerfRight, (n) => n.classList?.contains('qh-cust-count-badge'));
+    assert.equal(lowPerfBadges[0].classList.contains('is-warn'), true, '演出不足 5 时主徽章应高亮 is-warn');
+    assert.equal(lowPerfBadges[1].classList.contains('is-warn'), true, '演出角标不足 5 时应高亮 is-warn');
+    assert.equal(lowPerfBadges[2].classList.contains('is-warn'), false, '博弈达标时博弈角标不应高亮 is-warn');
+    assert.equal(findAll(lowPerfTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
+
+    // 负例 2：纸面 5+5 但跨城死局时，主徽章应高亮 is-warn 且保存按钮禁用
+    const deadlockTree = renderQuestCustomizeView({
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: deadlock5v5,
+      prefsDetailOpen: true,
+    });
+    const deadlockRight = findAll(deadlockTree, (n) => n.classList?.contains('qh-page-right'))[0];
+    const deadlockBadges = findAll(deadlockRight, (n) => n.classList?.contains('qh-cust-count-badge'));
+    assert.equal(deadlockBadges[0].classList.contains('is-warn'), true, '5+5 跨城死局时主徽章应高亮 is-warn');
+    assert.equal(deadlockBadges[1].classList.contains('is-warn'), false);
+    assert.equal(deadlockBadges[2].classList.contains('is-warn'), false);
+    assert.equal(findAll(deadlockTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口回归（不误伤地下反派与野外轻模式）', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const closedAntiArchaicRe = /有主托付|钱币酬金|保渠道|无处收尾|纯旁观|事后善后|直接挂钩|严禁|务必|切勿/;
+
+  // 1) 常规建板：悬疑反转 + 平衡势力推荐均包含明确托付/获益前提与可行出口，且不触犯反古风黑名单
+  const mysteryInitStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'off', craft: 'off', explore: 'off', mystery: 'prefer' },
+          禁用骨架: ['骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停'],
+          禁用微词条: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞', '舆论掌控'],
+        },
+      },
+    },
+  };
+  const mysteryInitUpd = renderEjs(mysteryInitStat, { source: updTpl });
+  assertCleanOutput(mysteryInitUpd, 'quest-closure-mystery-init');
+  assert.match(mysteryInitUpd, /【悬疑反转】[^）\n]*写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案/);
+  assert.match(mysteryInitUpd, /\[平衡势力\][^｜\n]*基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道）/);
+  assert.match(mysteryInitUpd, /包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一/);
+  assert.match(mysteryInitUpd, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
+  assert.doesNotMatch(mysteryInitUpd, closedAntiArchaicRe);
+
+  // 2) 地下反派立场：黑市悬赏与无雇主主动机会照常保留，仅屏蔽替无关陌生方守禁忌/保渠道
+  const underworldStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: { 任务情报板: { 行动立场: 'underworld' } },
+  };
+  const underworldUpd = renderEjs(underworldStat, { source: updTpl });
+  assertCleanOutput(underworldUpd, 'quest-closure-underworld-init');
+  assert.match(underworldUpd, /立场视角（地下与反派）:[\s\S]*主体任务取自黑市悬赏、地下密托、同行交易或无雇主的主动机会/);
+  assert.match(underworldUpd, /无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求/);
+  assert.doesNotMatch(underworldUpd, closedAntiArchaicRe);
+
+  // 3) 野外轻模式：不被常规城镇有委托分流误伤，保持无雇主生态与战利品自洽，同时带可行交割/变现路径
+  const wildScanStat = {
+    世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-4月-8日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '永寂雷林',
+        区域: '永寂雷林',
+        待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 },
+        列表: [],
+      },
+    },
+  };
+  const wildScanUpd = renderEjs(wildScanStat, { source: updTpl, chat: [{ is_user: true, mes: '探索森林' }] });
+  assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
+  assert.match(wildScanUpd, /野外轻模式（共 2~3 条，全部非公开/);
+  assert.match(wildScanUpd, /平实交代环境异象、生态威胁、目标动向与潜在收获，不强设委托方/);
+  assert.match(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
+  assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
+  assert.doesNotMatch(wildScanUpd, closedAntiArchaicRe);
+
+  // 4) 活跃平衡势力微词条剧情引导与日常闲置零增量边界
+  const activeBalancePlotStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-14:00' },
+    任务列表: { 河道商船密约: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-8日',
+        列表: [{
+          id: 'p_bal',
+          类别: '剧情任务',
+          等级: 'C',
+          标题: '河道商船密约',
+          方式: '周旋',
+          引导: '商会副管事私下托付核对',
+          地点: '风车镇',
+          摘要: '受商会副管事委托调停河道货船争议并回报结果。',
+          真相: '【悬疑反转】[遵守禁忌][平衡势力] 暗市与公会牵制。',
+          预期收益: ['1', '2', '3', '4', '5', '6'],
+        }],
+      },
+    },
+  };
+  const activeBalancePlot = renderEjs(activeBalancePlotStat, { source: plotTpl });
+  assert.match(activeBalancePlot, /\[平衡势力\]初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道/);
+  assert.doesNotMatch(activeBalancePlot, /\*\*[^*]+\*\*/);
+  assert.doesNotMatch(activeBalancePlot, closedAntiArchaicRe);
+
+  const idleStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-14:00' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-8日',
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '送达磨坊账单', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '送达账单。', 预期收益: ['银币 ×10', '黑麦面包 ×2'] },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '南坡采集草药', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '采集草药。', 预期收益: ['银币 ×15', '绷带 ×2'] },
+          { id: 's3', 类别: '本地主线', 等级: 'C', 标题: '修理西渠木槽', 方式: '委托', 引导: '公告板', 地点: '风车镇', 摘要: '清理浮木并更换闸板。', 真相: '【工程修筑】水渠年久失修。', 预期收益: ['银币 ×50', '木料 ×2', '面包 ×2'] },
+        ],
+      },
+    },
+  };
+  const idlePlot = renderEjs(idleStat, { source: plotTpl });
+  const idleUpd = renderEjs(idleStat, { source: updTpl });
+  assert.match(idleUpd, /同区域常规停留/);
+  assert.doesNotMatch(idlePlot, /\*\*[^*]+\*\*/, 'plot 剧情引导条应维持 0 加粗');
+  assert.doesNotMatch(idlePlot, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一/);
+  assert.doesNotMatch(idleUpd, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一|避免只列限制却缺少收尾方案/);
+});

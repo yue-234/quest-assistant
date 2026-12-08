@@ -1,0 +1,633 @@
+/* 模块化样式分片：00-tokens-shell.css（由 src/panel.css 统一汇入） */
+
+/* panel.css - 独立任务助手「冒险手记」原创视觉样式
+ * 深胡桃牛皮外封 + 黄铜包角 + 暖米无横线羊皮手记纸 + 青金/琥珀/苔绿/绯红火漆与印章。
+ * 零外链图片，100% 纯 CSS 材质与内联 SVG；PC 双页手记（净阅读面积 ~90%）与手机随身便签本（>88%）。
+ */
+
+:root {
+  --qh-leather-dark: #21140c;
+  --qh-leather-mid: #3a2316;
+  --qh-leather-light: #523421;
+  --qh-brass: #cfa154;
+  --qh-brass-bright: #ecd08b;
+  --qh-brass-deep: #8b6024;
+  --qh-paper: #f4e9d2;
+  --qh-paper-hi: #f6ecd7;
+  --qh-paper-card: #fcf6e8;
+  --qh-paper-deep: #ecdcba;
+  --qh-paper-edge: #d6c09a;
+  --qh-ink: #291a0f;
+  --qh-ink-sub: #654d38;
+  --qh-ink-muted: #8a6f54;
+  --qh-teal: #1e6b72;
+  --qh-teal-deep: #144a50;
+  --qh-teal-solid-bg: #1e6b72;
+  --qh-teal-solid-fg: #f8f2e4;
+  --qh-teal-soft: rgba(30, 107, 114, 0.14);
+  --qh-amber: #b3711a;
+  --qh-amber-soft: rgba(179, 113, 26, 0.15);
+  --qh-moss: #3b6f4e;
+  --qh-moss-soft: rgba(59, 111, 78, 0.15);
+  --qh-crimson: #9d3024;
+  --qh-crimson-soft: rgba(157, 48, 36, 0.14);
+  --qh-inner-hi: rgba(255, 252, 244, 0.52);
+  --qh-accepted-bg-top: #edf5f2;
+  --qh-accepted-bg-bot: #e3eee9;
+  --qh-accepted-border: rgba(34, 100, 107, 0.58);
+  --qh-sticky-top: #fbf2d4;
+  --qh-sticky-mid: #efe3be;
+  --qh-sticky-back: #d4dfd5;
+  --qh-env-body: #f1e3c4;
+  --qh-env-flap: #e7d4ab;
+  --qh-env-border: rgba(118, 82, 44, 0.36);
+  --qh-env-letter: #fffdf6;
+  --qh-env-letter-border: rgba(59, 111, 78, 0.48);
+  --qh-env-letter-line: rgba(118, 82, 44, 0.22);
+  --qh-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+  --qh-font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.qh [hidden] {
+  display: none !important;
+}
+
+.qh button:focus-visible,
+.qh [role="button"]:focus-visible,
+.qh [role="checkbox"]:focus-visible {
+  outline: 2px solid var(--qh-teal);
+  outline-offset: 2px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: var(--qh-ink);
+  font-family: var(--qh-font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+ * 外层容器与 3D 书脊开合动效
+ * ------------------------------------------------------------------------- */
+
+.qh {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qh.qh-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.qh-backdrop {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 16, 9, 0.56) 0%, rgba(12, 7, 4, 0.74) 100%);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.qh.qh-open .qh-backdrop {
+  animation: qh-backdrop-in 240ms ease-out both;
+}
+
+.qh.qh-closing .qh-backdrop {
+  animation: qh-backdrop-out 240ms ease-in both;
+}
+
+/* PC 双页冒险手记外框：厚实胡桃牛皮外封 + 车缝线 + 外探锻铜长翼包角 */
+.qh-room {
+  position: relative;
+  z-index: 2;
+  width: min(1140px, 95vw);
+  height: min(840px, 93vh);
+  max-height: 93dvh;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 15% 10%, rgba(236, 208, 139, 0.14) 0%, transparent 55%),
+    radial-gradient(90% 80% at 88% 90%, rgba(0, 0, 0, 0.36) 0%, transparent 58%),
+    repeating-linear-gradient(132deg, rgba(255, 240, 210, 0.022) 0 3px, transparent 3px 7px),
+    linear-gradient(160deg, var(--qh-leather-light) 0%, var(--qh-leather-mid) 46%, var(--qh-leather-dark) 100%);
+  border: 1px solid rgba(207, 161, 84, 0.44);
+  box-shadow:
+    0 26px 64px rgba(8, 4, 2, 0.78),
+    0 4px 14px rgba(8, 4, 2, 0.45),
+    0 1px 0 rgba(246, 219, 162, 0.28) inset,
+    0 -2px 0 rgba(12, 6, 3, 0.65) inset;
+  overflow: visible;
+}
+
+/* 皮革外封内圈车缝线 */
+.qh-room::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 11px;
+  border: 1px dashed rgba(226, 186, 118, 0.24);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.qh-book-frame {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--qh-paper);
+  border: 1px solid rgba(226, 188, 122, 0.44);
+  box-shadow: 0 0 0 1px rgba(255, 246, 224, 0.28) inset;
+}
+
+/* 四角厚实锻铜长翼包角（沿牛皮外沿微微外探） */
+.qh-brass-corners {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.qh-brass-corner {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.56));
+}
+
+.qh-brass-corner svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qh-brass-corner.is-tl { top: -5px; left: -5px; }
+
+.qh-brass-corner.is-tr { top: -5px; right: -5px; transform: scaleX(-1); }
+
+.qh-brass-corner.is-bl { bottom: -5px; left: -5px; transform: scaleY(-1); }
+
+.qh-brass-corner.is-br { bottom: -5px; right: -5px; transform: scale(-1); }
+
+/* PC 端 3D 书脊展开 / 合拢动画 */
+@media (min-width: 769px) {
+  .qh-room.enter {
+    animation: qh-book-open 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .qh-room.enter .qh-page-left {
+    transform-origin: right center;
+    animation: qh-page-unfold-left 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .qh-room.enter .qh-page-right {
+    transform-origin: left center;
+    animation: qh-page-unfold-right 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .qh-room.leave {
+    animation: qh-book-close 260ms cubic-bezier(0.4, 0, 0.85, 0.35) both;
+  }
+  .qh-room.leave .qh-page-left {
+    transform-origin: right center;
+    animation: qh-page-fold-left 250ms cubic-bezier(0.4, 0, 0.85, 0.35) both;
+  }
+  .qh-room.leave .qh-page-right {
+    transform-origin: left center;
+    animation: qh-page-fold-right 250ms cubic-bezier(0.4, 0, 0.85, 0.35) both;
+  }
+}
+
+@keyframes qh-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes qh-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes qh-book-open {
+  0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes qh-book-close {
+  0% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(0.92) translateY(6px); }
+}
+
+@keyframes qh-page-unfold-left {
+  0% { opacity: 0.35; transform: perspective(1200px) rotateY(26deg) scaleX(0.92); }
+  100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) scaleX(1); }
+}
+
+@keyframes qh-page-unfold-right {
+  0% { opacity: 0.35; transform: perspective(1200px) rotateY(-26deg) scaleX(0.92); }
+  100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) scaleX(1); }
+}
+
+@keyframes qh-page-fold-left {
+  0% { opacity: 1; transform: perspective(1200px) rotateY(0deg); }
+  100% { opacity: 0.3; transform: perspective(1200px) rotateY(24deg) scaleX(0.93); }
+}
+
+@keyframes qh-page-fold-right {
+  0% { opacity: 1; transform: perspective(1200px) rotateY(0deg); }
+  100% { opacity: 0.3; transform: perspective(1200px) rotateY(-24deg) scaleX(0.93); }
+}
+
+@keyframes qh-pad-open {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes qh-pad-close {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(12px); }
+}
+
+.qh.qh-no-motion *,
+.qh.qh-no-motion .qh-room,
+.qh.qh-no-motion .qh-backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qh *,
+  .qh .qh-room,
+  .qh .qh-backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 顶部书眉与硬卡书签页签（严格控制在 44px）
+ * ------------------------------------------------------------------------- */
+
+.qh-pad-rings {
+  display: none;
+}
+
+.qh-topbar {
+  flex: 0 0 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #3c2517 0%, #2b190f 100%);
+  border-bottom: 1px solid rgba(207, 161, 84, 0.45);
+  color: #f6e7c6;
+  user-select: none;
+}
+
+.qh-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.qh-crest-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(20, 11, 6, 0.55);
+  border: 1px solid rgba(207, 161, 84, 0.55);
+  flex-shrink: 0;
+}
+
+.qh-top-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qh-top-title {
+  margin: 0;
+  font-family: var(--qh-font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f7e4b5;
+  white-space: nowrap;
+}
+
+.qh-top-sub {
+  font-size: 11.5px;
+  color: rgba(242, 222, 184, 0.78);
+  white-space: nowrap;
+}
+
+/* 无缝缝线硬卡书签页签 */
+.qh-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 100%;
+  padding-top: 6px;
+}
+
+.qh-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 37px;
+  padding: 0 14px;
+  border: 1px solid rgba(207, 161, 84, 0.34);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: rgba(245, 236, 218, 0.08);
+  color: rgba(247, 232, 198, 0.82);
+  font-family: var(--qh-font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.qh-tab-stitch {
+  position: absolute;
+  inset: 3px 3px 0 3px;
+  border: 1px dashed rgba(232, 198, 134, 0.28);
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  pointer-events: none;
+}
+
+.qh-tab:hover {
+  background: rgba(245, 236, 218, 0.16);
+  color: #fff3d4;
+}
+
+.qh-tab.is-active {
+  z-index: 3;
+  height: 38px;
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  background: var(--qh-paper-hi);
+  color: var(--qh-ink);
+  font-weight: 700;
+  border-color: rgba(207, 161, 84, 0.56);
+  box-shadow: 0 -2px 8px rgba(12, 6, 3, 0.24);
+}
+
+.qh-tab.is-active .qh-tab-stitch {
+  border-color: rgba(139, 96, 36, 0.32);
+}
+
+.qh-tab.is-active::before,
+.qh-tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+}
+
+.qh-tab.is-active::before {
+  left: -7px;
+  background: radial-gradient(circle at 0 0, transparent 6.5px, var(--qh-paper-hi) 7px);
+}
+
+.qh-tab.is-active::after {
+  right: -7px;
+  background: radial-gradient(circle at 100% 0, transparent 6.5px, var(--qh-paper-hi) 7px);
+}
+
+.qh-tab-label-short {
+  display: none;
+}
+
+.qh-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(207, 161, 84, 0.24);
+  color: #f6e2b3;
+}
+
+.qh-tab.is-active .qh-tab-badge {
+  background: rgba(29, 107, 115, 0.16);
+  color: var(--qh-teal-deep);
+}
+
+.qh-tab-badge.is-alert,
+.qh-tab.is-active .qh-tab-badge.is-alert {
+  background: var(--qh-crimson);
+  color: #fff6e8;
+}
+
+.qh-tab-dot {
+  display: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffca99, #d43828 65%, #8b1c12);
+  box-shadow: 0 0 0 1.5px rgba(255, 240, 210, 0.45);
+}
+
+.qh-tab.has-update .qh-tab-dot {
+  display: inline-block;
+}
+
+.qh-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.qh-top-fp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(20, 11, 6, 0.48);
+  border: 1px solid rgba(207, 161, 84, 0.4);
+  font-size: 12px;
+}
+
+.qh-top-fp-label {
+  color: rgba(236, 208, 139, 0.72);
+  font-weight: 700;
+  font-size: 10.5px;
+}
+
+.qh-top-fp-val {
+  color: var(--qh-brass-bright);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-top-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(207, 161, 84, 0.4);
+  background: rgba(245, 236, 218, 0.08);
+  color: #f6e7c6;
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.qh-top-close:hover {
+  background: rgba(169, 50, 38, 0.35);
+  border-color: rgba(236, 178, 148, 0.6);
+  color: #fff6e8;
+}
+
+/* ---------------------------------------------------------------------------
+ * 羊皮纸双页主体与中缝书脊折痕
+ * ------------------------------------------------------------------------- */
+
+.qh-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--qh-paper);
+  position: relative;
+}
+
+.qh-spread {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 44%) 14px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  background: var(--qh-paper);
+}
+
+.qh-spread--lore,
+.qh-spread--settings,
+.qh-spread--customize {
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+}
+
+.qh-spread--diary {
+  grid-template-columns: minmax(0, 38%) 14px minmax(0, 1fr);
+}
+
+/* 暖米无横线羊皮手记纸：固定滚动条槽位防筛选抖动，保留通透纸质感 */
+.qh-page-sheet {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 15px 15px 18px 18px;
+  background:
+    radial-gradient(90% 70% at 20% 12%, rgba(255, 252, 242, 0.62) 0%, transparent 62%),
+    radial-gradient(85% 75% at 85% 88%, rgba(212, 188, 145, 0.22) 0%, transparent 65%),
+    linear-gradient(180deg, var(--qh-paper-hi) 0%, var(--qh-paper) 45%, var(--qh-paper-deep) 100%);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 96, 36, 0.34) transparent;
+}
+
+.qh-page-sheet::-webkit-scrollbar,
+.qh-mobile-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.qh-page-sheet::-webkit-scrollbar-thumb,
+.qh-mobile-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 96, 36, 0.32);
+  border-radius: 999px;
+}
+
+.qh-page-left {
+  box-shadow: inset -10px 0 18px -12px rgba(58, 36, 23, 0.24);
+}
+
+.qh-page-right {
+  box-shadow: inset 10px 0 18px -12px rgba(58, 36, 23, 0.24);
+}
+
+/* 14px 柔和中缝折痕 */
+.qh-spine-crease {
+  position: relative;
+  width: 14px;
+  background: linear-gradient(
+    90deg,
+    rgba(92, 62, 36, 0.04) 0%,
+    rgba(72, 46, 24, 0.16) 44%,
+    rgba(46, 28, 14, 0.28) 50%,
+    rgba(72, 46, 24, 0.16) 56%,
+    rgba(92, 62, 36, 0.04) 100%
+  );
+  pointer-events: none;
+}
+
+.qh-spine-crease::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 50%;
+  width: 0;
+  border-left: 1px dashed rgba(114, 79, 43, 0.24);
+}
+
+/* ===========================================================================
+ * 冒险手记视觉升级层（复古牛皮包角 · 缝线页签 · 无问号三态信封 · 回形针笔记卡 · 城邦红绿灯）
+ * ========================================================================= */
+
+.qh-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

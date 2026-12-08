@@ -1,0 +1,530 @@
+/* 模块化样式分片：03-dossier-rewards.css（由 src/panel.css 统一汇入） */
+
+/* ---------------------------------------------------------------------------
+ * 委托徽章与右页卷宗档案
+ * ------------------------------------------------------------------------- */
+
+.qh-quest-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.qh-qbadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 1px solid transparent;
+}
+
+.qh-qbadge--cat.is-story {
+  background: var(--qh-teal-soft);
+  color: var(--qh-teal-deep);
+  border-color: rgba(29, 107, 115, 0.25);
+}
+
+.qh-qbadge--cat.is-local {
+  background: var(--qh-amber-soft);
+  color: #8c510a;
+  border-color: rgba(194, 120, 22, 0.28);
+}
+
+.qh-qbadge--cat.is-side {
+  background: var(--qh-moss-soft);
+  color: #215b40;
+  border-color: rgba(47, 122, 87, 0.25);
+}
+
+.qh-qbadge--rank {
+  background: rgba(139, 96, 36, 0.12);
+  color: var(--qh-ink-sub);
+}
+
+.qh-qbadge--way {
+  background: rgba(91, 69, 52, 0.08);
+  color: var(--qh-ink-sub);
+}
+
+.qh-qbadge--accepted {
+  background: var(--qh-teal-solid-bg);
+  color: var(--qh-teal-solid-fg);
+  border-color: var(--qh-teal-deep);
+}
+
+.qh-qbadge--sync {
+  background: rgba(29, 107, 115, 0.18);
+  color: var(--qh-teal-deep);
+}
+
+.qh-qbadge--chain {
+  background: rgba(124, 58, 178, 0.14);
+  color: #5b248a;
+  border: 1px solid rgba(124, 58, 178, 0.34);
+  font-weight: 700;
+}
+
+.qh-qbadge--progress {
+  background: rgba(194, 120, 22, 0.2);
+  color: #7d4506;
+}
+
+.qh-qbadge--intent {
+  background: rgba(207, 161, 84, 0.26);
+  color: #7a4b0b;
+}
+
+.qh-qbadge--stale {
+  background: rgba(120, 105, 92, 0.16);
+  color: #5e5145;
+}
+
+.qh-dossier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 2px 2px 12px;
+}
+
+.qh-dossier.is-pocket-body {
+  padding: 10px 11px 11px;
+  border-top: 1px dashed rgba(139, 96, 36, 0.26);
+  background: rgba(255, 252, 245, 0.65);
+}
+
+.qh-dossier-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.qh-meta-slips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qh-meta-slip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 4px;
+  background: rgba(234, 220, 192, 0.65);
+  border: 1px solid rgba(139, 96, 36, 0.26);
+  color: var(--qh-ink-sub);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.qh-meta-slip.is-deadline,
+.qh-meta-slip.is-deadline.is-urgent {
+  background: rgba(169, 50, 38, 0.1);
+  border-color: rgba(169, 50, 38, 0.34);
+  color: #8f261b;
+}
+
+.qh-meta-slip.is-deadline.is-soon {
+  background: rgba(179, 113, 26, 0.13);
+  border-color: rgba(179, 113, 26, 0.38);
+  color: #854e0a;
+}
+
+.qh-meta-slip.is-deadline.is-calm {
+  background: rgba(48, 98, 148, 0.12);
+  border-color: rgba(48, 98, 148, 0.36);
+  color: #255382;
+}
+
+.qh-meta-slip.is-channel-public {
+  background: rgba(43, 122, 108, 0.09);
+  border-color: rgba(43, 122, 108, 0.28);
+  color: #215e53;
+}
+
+.qh-meta-slip.is-channel-private {
+  background: rgba(116, 98, 78, 0.11);
+  border-color: rgba(116, 98, 78, 0.3);
+  color: #5b4b3a;
+}
+
+.qh-quest-reward-empty.is-chain {
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px dashed rgba(124, 58, 178, 0.34);
+  background: rgba(124, 58, 178, 0.06);
+  color: #5b248a;
+}
+
+.qh-quest-title {
+  margin: 0;
+  font-family: var(--qh-font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--qh-ink);
+}
+
+.qh-quest-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--qh-ink);
+}
+
+.qh-quest-progress {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(194, 120, 22, 0.09);
+  border: 1px solid rgba(194, 120, 22, 0.3);
+  border-left: 3px solid var(--qh-amber);
+}
+
+.qh-quest-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.qh-quest-progress-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8c510a;
+}
+
+.qh-quest-progress-day {
+  font-size: 11px;
+  color: var(--qh-ink-muted);
+}
+
+.qh-quest-progress-text {
+  font-size: 12.5px;
+  color: var(--qh-ink);
+  line-height: 1.55;
+}
+
+.qh-quest-guide {
+  display: flex;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(29, 107, 115, 0.07);
+  border: 1px solid rgba(29, 107, 115, 0.2);
+  align-items: baseline;
+}
+
+.qh-quest-guide-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--qh-teal-deep);
+  border-radius: 4px;
+  background: rgba(29, 107, 115, 0.13);
+  line-height: 1.35;
+  padding: 1.5px 7px;
+}
+
+.qh-quest-guide-text {
+  font-size: 12.5px;
+  color: var(--qh-ink);
+  line-height: 1.6;
+}
+
+/* 预期收益印章勾选区 */
+.qh-quest-rewards {
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: rgba(253, 249, 239, 0.9);
+  border: 1px solid rgba(139, 96, 36, 0.25);
+}
+
+.qh-quest-rewards.is-editing {
+  border-color: var(--qh-moss);
+  box-shadow: 0 0 0 2px rgba(47, 122, 87, 0.14);
+}
+
+.qh-quest-rewards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.qh-quest-rewards-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--qh-ink);
+}
+
+.qh-quest-rewards-note,
+.qh-quest-rewards-subnote {
+  font-size: 11px;
+  color: var(--qh-ink-muted);
+}
+
+.qh-quest-rewards-subnote {
+  margin-bottom: 7px;
+  color: var(--qh-moss);
+  font-weight: 600;
+}
+
+.qh-quest-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 6px;
+}
+
+.qh-quest-reward-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(139, 96, 36, 0.22);
+  background: var(--qh-paper-hi);
+  color: var(--qh-ink);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.4;
+}
+
+.qh-quest-reward-chip.is-editable {
+  cursor: pointer;
+  border-style: dashed;
+  border-color: rgba(47, 122, 87, 0.5);
+}
+
+.qh-quest-reward-chip.is-editable:hover {
+  background: #fffdf8;
+  border-style: solid;
+}
+
+.qh-quest-reward-chip.is-claimed {
+  background: var(--qh-moss-soft);
+  border-color: rgba(47, 122, 87, 0.4);
+  color: #1f533a;
+}
+
+.qh-quest-reward-chip.is-lost {
+  background: var(--qh-crimson-soft);
+  border-color: rgba(169, 50, 38, 0.35);
+  color: #8f261b;
+}
+
+.qh-quest-reward-chip.is-lost .qh-quest-reward-text {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.qh-reward-stamp {
+  flex-shrink: 0;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.qh-reward-stamp.is-claimed { color: var(--qh-moss); }
+
+.qh-reward-stamp.is-lost { color: var(--qh-crimson); }
+
+.qh-reward-stamp.is-open { color: var(--qh-ink-muted); }
+
+.qh-quest-reward-idx {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--qh-ink-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+
+.qh-quest-reward-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.qh-quest-reward-empty {
+  font-size: 12px;
+  color: var(--qh-ink-muted);
+}
+
+/* 预期收益神秘品质盲盒网格（PC 默认 3 列：6 栏两行 / 3 栏一行；2 栏走 2 列，老 10 栏兼容 5 列） */
+.qh-quest-reward-grid.is-mystery {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qh-quest-reward-grid.is-mystery.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.qh-quest-reward-grid.is-mystery.is-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.qh-mystery-slot {
+  --qh-tier-border: #87735d;
+  --qh-tier-fg: #5e4d3b;
+  --qh-tier-bg: rgba(135, 115, 93, 0.1);
+  --qh-tier-glow: rgba(135, 115, 93, 0.18);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 74px;
+  padding: 12px 6px 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--qh-tier-border);
+  background:
+    radial-gradient(85% 65% at 50% 25%, var(--qh-tier-bg) 0%, transparent 78%),
+    var(--qh-paper-card);
+  box-shadow:
+    0 2px 6px rgba(58, 36, 23, 0.08),
+    0 0 0 1px rgba(255, 250, 238, 0.45) inset;
+  user-select: none;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.qh-mystery-slot:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 10px var(--qh-tier-glow),
+    0 0 0 1px var(--qh-tier-bg) inset;
+}
+
+.qh-mystery-idx {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--qh-ink-sub);
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.qh-mystery-tier {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: var(--qh-tier-fg);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 暖昼（浅色）七档官方品质色阶 + 货币/凭证收敛区分 */
+.qh-mystery-slot.is-tier-unique,
+.qh-mystery-revealed-item.is-tier-unique {
+  --qh-tier-border: #48ad98;
+  --qh-tier-fg: #1d6b5b;
+  --qh-tier-bg: rgba(90, 197, 175, 0.16);
+  --qh-tier-glow: rgba(90, 197, 175, 0.28);
+}
+
+.qh-mystery-slot.is-tier-mythic,
+.qh-mystery-revealed-item.is-tier-mythic {
+  --qh-tier-border: #f2464a;
+  --qh-tier-fg: #b02024;
+  --qh-tier-bg: rgba(242, 70, 74, 0.12);
+  --qh-tier-glow: rgba(242, 70, 74, 0.24);
+}
+
+.qh-mystery-slot.is-tier-legendary,
+.qh-mystery-revealed-item.is-tier-legendary {
+  --qh-tier-border: #e09c19;
+  --qh-tier-fg: #8c5a00;
+  --qh-tier-bg: rgba(244, 179, 48, 0.16);
+  --qh-tier-glow: rgba(244, 179, 48, 0.28);
+}
+
+.qh-mystery-slot.is-tier-epic,
+.qh-mystery-revealed-item.is-tier-epic {
+  --qh-tier-border: #a665df;
+  --qh-tier-fg: #6b2fa8;
+  --qh-tier-bg: rgba(190, 128, 244, 0.15);
+  --qh-tier-glow: rgba(190, 128, 244, 0.26);
+}
+
+.qh-mystery-slot.is-tier-rare,
+.qh-mystery-revealed-item.is-tier-rare {
+  --qh-tier-border: #6f8ad6;
+  --qh-tier-fg: #344d96;
+  --qh-tier-bg: rgba(123, 149, 221, 0.15);
+  --qh-tier-glow: rgba(123, 149, 221, 0.26);
+}
+
+.qh-mystery-slot.is-tier-uncommon,
+.qh-mystery-revealed-item.is-tier-uncommon {
+  --qh-tier-border: #64ab6d;
+  --qh-tier-fg: #2c6b34;
+  --qh-tier-bg: rgba(100, 171, 109, 0.15);
+  --qh-tier-glow: rgba(100, 171, 109, 0.24);
+}
+
+.qh-mystery-slot.is-tier-common,
+.qh-mystery-revealed-item.is-tier-common {
+  --qh-tier-border: #cbb186;
+  --qh-tier-fg: #6b5638;
+  --qh-tier-bg: rgba(228, 209, 176, 0.3);
+  --qh-tier-glow: rgba(203, 177, 134, 0.28);
+}
+
+.qh-mystery-slot.is-tier-currency,
+.qh-mystery-revealed-item.is-tier-currency {
+  --qh-tier-border: rgba(166, 138, 92, 0.56);
+  --qh-tier-fg: #755b33;
+  --qh-tier-bg: rgba(186, 158, 112, 0.11);
+  --qh-tier-glow: rgba(166, 138, 92, 0.16);
+}
+
+.qh-mystery-slot.is-tier-reputation,
+.qh-mystery-revealed-item.is-tier-reputation {
+  --qh-tier-border: rgba(106, 128, 138, 0.54);
+  --qh-tier-fg: #445863;
+  --qh-tier-bg: rgba(106, 128, 138, 0.1);
+  --qh-tier-glow: rgba(106, 128, 138, 0.15);
+}
+
+.qh-mystery-slot.is-tier-currency,
+.qh-mystery-slot.is-tier-reputation {
+  border-width: 1px;
+}
+
+.qh-mystery-slot.is-claimed {
+  background:
+    radial-gradient(85% 65% at 50% 25%, var(--qh-moss-soft) 0%, transparent 80%),
+    var(--qh-paper-hi);
+}
+
+.qh-mystery-slot.is-lost {
+  border-style: dashed;
+  opacity: 0.72;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(169, 50, 38, 0.06) 0 4px,
+      transparent 4px 9px
+    ),
+    var(--qh-paper-deep);
+}
+
+.qh-mystery-slot.is-lost .qh-mystery-tier {
+  text-decoration: line-through;
+  color: #8f261b;
+}

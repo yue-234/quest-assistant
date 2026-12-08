@@ -6,7 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { SCRIPT_VERSION, WORLDBOOK_VERSION } from './src/data.js';
+import { DATA, SCRIPT_VERSION, WORLDBOOK_VERSION } from './shared/config.js';
+import {
+  CDN_ORIGINS,
+  SCRIPT_REPO,
+  SCRIPT_ASSET_PATH,
+  SCRIPT_REF_KEY,
+  CDN_ORIGIN_KEY,
+} from './shared/cdn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -108,24 +115,20 @@ export function offlineScriptFilename(version = SCRIPT_VERSION) {
 export function buildRemoteLoaderCode(defaultRef = 'main') {
   const normalizedDefault = String(defaultRef || 'main').trim() || 'main';
   const refLiteral = JSON.stringify(normalizedDefault);
-  const refStorageLiteral = JSON.stringify(normalizedDefault === 'main' ? 'quest_helper_script_ref_v1' : '');
+  const refStorageLiteral = JSON.stringify(normalizedDefault === 'main' ? SCRIPT_REF_KEY : '');
+  const cdnLiteral = JSON.stringify(CDN_ORIGINS);
   return `// 命定之诗 · 独立任务助手（jsDelivr 远程版本切换加载器）
 // 项目地址：https://github.com/yue-234/quest-assistant
 // 默认跟随 ${normalizedDefault} 分支最新构建（推送后自动同步）；如需固定老版本，可在面板「⚙ 设置」中切换为指定 Tag（如 v3.0.0）。
 
 (function () {
   const DEFAULT_REF = ${refLiteral};
-  const REPO = 'yue-234/quest-assistant';
-  const ASSET_PATH = 'dist/quest-assistant.js';
-  const ORIGIN_STORAGE_KEY = 'quest_helper_cdn_origin_v1';
+  const REPO = ${JSON.stringify(SCRIPT_REPO)};
+  const ASSET_PATH = ${JSON.stringify(SCRIPT_ASSET_PATH)};
+  const ORIGIN_STORAGE_KEY = ${JSON.stringify(CDN_ORIGIN_KEY)};
   const REF_STORAGE_KEY = ${refStorageLiteral};
   const TIMEOUT_MS = 8000;
-  const CDN_ORIGINS = [
-    'https://fastly.jsdelivr.net',
-    'https://cdn.jsdelivr.net',
-    'https://gcore.jsdelivr.net',
-    'https://testingcf.jsdelivr.net',
-  ];
+  const CDN_ORIGINS = ${cdnLiteral};
 
   function parentWindow() {
     let cur = window;
@@ -566,7 +569,32 @@ export function stripWorldbookAutogenBanner(ejsContent) {
   return String(ejsContent ?? '').replace(WORLDBOOK_AUTOGEN_BANNER_RE, '');
 }
 
-/** 按数字前缀顺序读取 `worldbook/` 分片并拼装完整世界书 EJS 源码。 */
+let cachedWorldbookBridge = null;
+
+/** 编译共享模块为世界书 EJS 内联单行 IIFE（`var _qa = ...;`），实现前后端零重复单一真源。 */
+export function buildWorldbookSharedBundle() {
+  if (cachedWorldbookBridge !== null) return cachedWorldbookBridge;
+  const esbuild = loadEsbuild();
+  const res = esbuild.buildSync({
+    entryPoints: [path.join(__dirname, 'shared', 'worldbookBridge.js')],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: '_qa',
+    target: ['es2020'],
+    charset: 'utf8',
+    minify: true,
+    treeShaking: true,
+  });
+  const code = res.outputFiles[0].text.trim();
+  if (/%>/.test(code) || /<\/script/i.test(code)) {
+    throw new Error('世界书共享桥接编译产物包含非法 EJS/HTML 闭合序列');
+  }
+  cachedWorldbookBridge = code;
+  return code;
+}
+
+/** 按数字前缀顺序读取 `worldbook/` 分片，自动注入 DATA 与共享桥接并拼装完整世界书 EJS 源码。 */
 export function assembleWorldbookSource({
   worldbookDir = path.join(__dirname, 'worldbook'),
   includeBanner = true,
@@ -582,12 +610,19 @@ export function assembleWorldbookSource({
   if (!partNames.length) {
     throw new Error(`世界书分片目录为空：${worldbookDir}`);
   }
-  const body = partNames
+  let body = partNames
     .map((name) => {
       const raw = fs.readFileSync(path.join(worldbookDir, name), 'utf8').replace(/\r\n/g, '\n');
       return raw.endsWith('\n') ? raw : `${raw}\n`;
     })
     .join('');
+  if (body.includes('// @shared-bundle')) {
+    body = body.replace('// @shared-bundle', buildWorldbookSharedBundle());
+  }
+  const dataBlockRe = /\/\/\s*@data-begin\s*\nconst\s+_data\s*=[\s\S]*?\/\/\s*@data-end/;
+  if (dataBlockRe.test(body)) {
+    body = body.replace(dataBlockRe, `// @data-begin\nconst _data = ${JSON.stringify(DATA)};\n// @data-end`);
+  }
   const combined = includeBanner ? `${WORLDBOOK_AUTOGEN_BANNER}\n${body}` : body;
   return eol === '\r\n' ? combined.replace(/\n/g, '\r\n') : combined;
 }
@@ -643,9 +678,13 @@ export async function build() {
   const outDistFile = path.join(__dirname, 'dist', 'quest-assistant.js');
 
   // 1. 打包并压缩 iframe 面板 CSS 与 JS
-  const rawCss = fs.readFileSync(path.join(srcDir, 'panel.css'), 'utf8');
-  const cssResult = await esbuild.transform(rawCss, { loader: 'css', minify: true });
-  const panelCss = cssResult.code.trim();
+  const cssBundle = await esbuild.build({
+    entryPoints: [path.join(srcDir, 'panel.css')],
+    bundle: true,
+    write: false,
+    minify: true,
+  });
+  const panelCss = cssBundle.outputFiles[0].text.trim();
 
   const panelBundle = await esbuild.build({
     entryPoints: [path.join(srcDir, 'panel.js')],
