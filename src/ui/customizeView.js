@@ -676,6 +676,9 @@ export function renderQuestCustomizeView({
         if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);
         syncCustRescanBtnLabel?.(ev.target.value);
       },
+      blur: (ev) => {
+        onFocusCompose?.(false, ev.target.value, { blurOnly: true });
+      },
       input: (ev) => {
         onFocusDraftChange?.(ev.target.value);
         if (clearFocusBtn) clearFocusBtn.hidden = !(ev.target.value.trim() || focus.active);

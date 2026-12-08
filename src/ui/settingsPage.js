@@ -410,6 +410,10 @@ export function renderSettingsView({ compact }) {
           render();
         }
       },
+      blur: (ev) => {
+        ps.verComposing = false;
+        ui.verDraftText = ev.target.value;
+      },
       input: (ev) => {
         ui.verDraftText = ev.target.value;
       },

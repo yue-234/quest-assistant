@@ -232,7 +232,9 @@ export function render(options = {}) {
       .then((result) => {
         ps.sweeping = false;
         if (result && !result.error && !result.skipped) {
-          render();
+          if (ps.root && ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing')) {
+            render();
+          }
           ps.app?.onUnreadSync?.();
         }
       })
@@ -354,7 +356,7 @@ export function render(options = {}) {
           ui.confirmDisableBond = '';
           ui.confirmAbandonBond = false;
           if (compact) ui.mobileBondDetailOpen = true;
-          render({ resetScroll: compact });
+          render({ resetScroll: compact, resetRightScroll: !compact });
         },
         onBackMobileList: () => {
           ui.mobileBondDetailOpen = false;
@@ -736,7 +738,7 @@ export function render(options = {}) {
     const nextLeft = body.querySelector('.qh-page-left');
     if (nextLeft) nextLeft.scrollTop = prevScroll.left;
     const nextRight = body.querySelector('.qh-page-right');
-    if (nextRight) nextRight.scrollTop = prevScroll.right;
+    if (nextRight) nextRight.scrollTop = options.resetRightScroll ? 0 : prevScroll.right;
     const nextDetail = body.querySelector('.qh-dossier-detail-scroll');
     if (nextDetail) nextDetail.scrollTop = prevScroll.detail;
     const nextMobile = body.querySelector('.qh-mobile-scroll');
@@ -815,7 +817,35 @@ function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSna
       ps.receiptRetryTimer = 0;
       if (waitEpoch !== ps.chatEpoch || ui.activeTab !== 'board') return;
       if (!ps.root || !ps.root.classList.contains('qh-open') || ps.root.classList.contains('qh-closing')) return;
-      syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb });
+      const liveChatId = host.readChatId?.() || '';
+      const liveChat = chatArray();
+      const liveCount = effectiveChatCount(liveChat);
+      const liveEffCount = liveCount ?? 0;
+      if (ps.lastAttemptChatCount !== null && liveEffCount < ps.lastAttemptChatCount) {
+        ps.receiptMarkGen += 1;
+        ps.receiptMarkAttemptKey = '';
+        ps.lastAttemptChatCount = liveEffCount;
+      }
+      const liveState = readState(currentStat(), {
+        floor: lastFloor(),
+        chatCount: liveCount,
+        geoData: currentGeoData(),
+        eventHooks: currentEventHooks(),
+        hiddenChains: readHiddenChains(host.readStorage, liveChatId),
+        chat: liveChat,
+        nullCore: host.isNullCore(),
+        generating: generating(),
+        bondLockEnabled: ui.bondLockEnabled,
+      });
+      const liveQb = liveState?.questBoard;
+      if (!liveQb || !(liveQb.unreadReceiptCount > 0)) return;
+      syncBoardReceiptsRead({
+        curChatId: liveChatId,
+        curCount: liveCount,
+        effectiveCountNow: liveEffCount,
+        chatSnapshot: liveChat,
+        qb: liveQb,
+      });
     }, settleWaitMs + 40);
     return;
   }

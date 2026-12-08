@@ -168,7 +168,7 @@ function shouldAnimateMotion() {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-app = {
+const app = {
   open(openOpts = {}) {
     if (!ps.root) {
       try {
@@ -464,6 +464,7 @@ app = {
 };
 
 ps.app = app;
+ps._cancelOpenFn = cancelOpen;
 window.questHelperPanel = app;
 
 export function mount(options = {}) {

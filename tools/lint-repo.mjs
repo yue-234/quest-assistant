@@ -161,6 +161,279 @@ if (fs.existsSync(cssPath)) {
   }
 }
 
+// 5. 模块拆分防漏 import / 漏声明静态扫描（覆盖 src/**/*.js 与 shared/**/*.js）
+{
+  const JS_KEYWORDS = new Set([
+    'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else',
+    'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in', 'instanceof', 'let',
+    'new', 'null', 'return', 'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void',
+    'while', 'with', 'yield', 'async', 'await', 'of', 'from', 'as', 'static', 'get', 'set', 'undefined',
+  ]);
+  const JS_GLOBALS = new Set([
+    'window', 'document', 'globalThis', 'self', 'console', 'Math', 'Date', 'Number', 'String', 'Boolean',
+    'Array', 'Object', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Symbol', 'BigInt', 'Promise', 'Proxy', 'Reflect',
+    'JSON', 'RegExp', 'Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URL', 'URLSearchParams',
+    'AbortController', 'AbortSignal', 'Event', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'MutationObserver',
+    'ResizeObserver', 'IntersectionObserver', 'HTMLElement', 'Element', 'Node', 'NodeList', 'Document',
+    'DocumentFragment', 'Text', 'CSS', 'DOMParser', 'XMLSerializer', 'Blob', 'File', 'FileReader', 'FormData',
+    'Headers', 'Request', 'Response', 'fetch', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+    'requestAnimationFrame', 'cancelAnimationFrame', 'queueMicrotask', 'structuredClone', 'parseInt', 'parseFloat',
+    'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'atob', 'btoa',
+    'navigator', 'location', 'history', 'localStorage', 'sessionStorage', 'performance', 'crypto', 'Intl',
+    'Uint8Array', 'ArrayBuffer', 'TextEncoder', 'TextDecoder', 'alert', 'confirm', 'prompt', 'getComputedStyle',
+    'matchMedia', 'Image', 'Option', 'Audio', 'screen', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'scrollTo',
+    'top', 'parent', 'frames', 'opener', 'eval', 'arguments', 'Infinity', 'NaN', 'module', 'exports', 'require',
+    'process', 'Buffer', '__dirname', '__filename', 'SillyTavern', 'TavernHelper', 'eventOn', 'eventOff', 'eventOnce',
+    'eventEmit', 'getVariables', 'insertOrAssignVariables', 'replaceVariables', 'getChatMessages', 'getLastMessageId',
+    'getCurrentMessageId', 'setChatMessages', 'getWorldbook', 'getWorldbookNames', 'getCharWorldbookNames',
+    'getGlobalWorldbookNames', 'triggerSlash', 'toastr', 'jQuery', '$', '_', 'eventRemoveListener',
+    'registerMacroLike', 'unregisterMacroLike', 'getCurrentCharPrimaryLorebook', 'updateVariablesWith',
+    'saveSettingsDebounced', 'reloadCurrentChat', 'substitudeMacros', 'substituteParams', 'eventSource', 'event_types',
+  ]);
+  const REGEX_AFTER = new Set([
+    '(', '[', '{', ',', ';', ':', '=', '!', '?', '&', '|', '^', '~', '+', '-', '*', '/', '%', '<', '>',
+    'return', 'case', 'throw', 'in', 'of', 'typeof', 'void', 'delete', 'new', 'else', 'do', 'yield', 'await', '=>', '',
+  ]);
+  const tokenizeJs = (src) => {
+    const tokens = [];
+    const n = src.length;
+    const tplBraceStack = [];
+    let i = 0;
+    let line = 1;
+    let prevType = 'punct';
+    let prevVal = '';
+    while (i < n) {
+      const c = src[i];
+      if (c === '\n') { line += 1; i += 1; continue; }
+      if (/\s/.test(c)) { i += 1; continue; }
+      if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i += 1; continue; }
+      if (c === '/' && src[i + 1] === '*') {
+        i += 2;
+        while (i < n && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') line += 1; i += 1; }
+        i += 2;
+        continue;
+      }
+      if (c === '\'' || c === '"') {
+        const q = c;
+        i += 1;
+        while (i < n && src[i] !== q) {
+          if (src[i] === '\\') { if (src[i + 1] === '\n') line += 1; i += 2; continue; }
+          if (src[i] === '\n') line += 1;
+          i += 1;
+        }
+        i += 1;
+        tokens.push({ type: 'lit', val: 'str', line });
+        prevType = 'lit'; prevVal = 'str';
+        continue;
+      }
+      if (c === '`') {
+        i += 1;
+        let entered = false;
+        while (i < n) {
+          if (src[i] === '\\') { if (src[i + 1] === '\n') line += 1; i += 2; continue; }
+          if (src[i] === '\n') { line += 1; i += 1; continue; }
+          if (src[i] === '`') { i += 1; break; }
+          if (src[i] === '$' && src[i + 1] === '{') {
+            i += 2;
+            tplBraceStack.push(0);
+            tokens.push({ type: 'punct', val: '(', line });
+            prevType = 'punct'; prevVal = '(';
+            entered = true;
+            break;
+          }
+          i += 1;
+        }
+        if (!entered) { tokens.push({ type: 'lit', val: 'tpl', line }); prevType = 'lit'; prevVal = 'tpl'; }
+        continue;
+      }
+      if (c === '}' && tplBraceStack.length > 0 && tplBraceStack[tplBraceStack.length - 1] === 0) {
+        tplBraceStack.pop();
+        tokens.push({ type: 'punct', val: ')', line });
+        i += 1;
+        let entered = false;
+        while (i < n) {
+          if (src[i] === '\\') { if (src[i + 1] === '\n') line += 1; i += 2; continue; }
+          if (src[i] === '\n') { line += 1; i += 1; continue; }
+          if (src[i] === '`') { i += 1; break; }
+          if (src[i] === '$' && src[i + 1] === '{') {
+            i += 2;
+            tplBraceStack.push(0);
+            tokens.push({ type: 'punct', val: '(', line });
+            prevType = 'punct'; prevVal = '(';
+            entered = true;
+            break;
+          }
+          i += 1;
+        }
+        if (!entered) { prevType = 'lit'; prevVal = 'tpl'; }
+        continue;
+      }
+      if (c === '{' && tplBraceStack.length > 0) tplBraceStack[tplBraceStack.length - 1] += 1;
+      if (c === '}' && tplBraceStack.length > 0) tplBraceStack[tplBraceStack.length - 1] -= 1;
+      if (c === '/' && (prevType === 'punct' || prevType === 'kw') && REGEX_AFTER.has(prevVal)) {
+        i += 1;
+        let inClass = false;
+        while (i < n) {
+          if (src[i] === '\\') { i += 2; continue; }
+          if (src[i] === '[') inClass = true;
+          else if (src[i] === ']') inClass = false;
+          else if (src[i] === '/' && !inClass) { i += 1; break; }
+          else if (src[i] === '\n') break;
+          i += 1;
+        }
+        while (i < n && /[a-z]/i.test(src[i])) i += 1;
+        tokens.push({ type: 'lit', val: 're', line });
+        prevType = 'lit'; prevVal = 're';
+        continue;
+      }
+      if (/[0-9]/.test(c)) {
+        while (i < n && /[0-9a-zA-Z_.]/.test(src[i])) i += 1;
+        tokens.push({ type: 'lit', val: 'num', line });
+        prevType = 'lit'; prevVal = 'num';
+        continue;
+      }
+      if (/[A-Za-z_$]/.test(c)) {
+        const start = i;
+        while (i < n && /[A-Za-z0-9_$]/.test(src[i])) i += 1;
+        const val = src.slice(start, i);
+        tokens.push({ type: 'id', val, line });
+        prevType = JS_KEYWORDS.has(val) ? 'kw' : 'id';
+        prevVal = val;
+        continue;
+      }
+      const two = src.slice(i, i + 2);
+      if (two === '=>' || two === '?.') {
+        tokens.push({ type: 'punct', val: two, line });
+        prevType = 'punct'; prevVal = two;
+        i += 2;
+        continue;
+      }
+      tokens.push({ type: 'punct', val: c, line });
+      prevType = 'punct'; prevVal = c;
+      i += 1;
+    }
+    return tokens;
+  };
+  const collectJsFiles = (relDir, out = []) => {
+    const full = path.join(ROOT, relDir);
+    if (!fs.existsSync(full)) return out;
+    for (const ent of fs.readdirSync(full, { withFileTypes: true })) {
+      const rel = `${relDir}/${ent.name}`;
+      if (ent.isDirectory()) collectJsFiles(rel, out);
+      else if (ent.name.endsWith('.js')) out.push(rel);
+    }
+    return out;
+  };
+  for (const relFile of [...collectJsFiles('src'), ...collectJsFiles('shared')]) {
+    const toks = tokenizeJs(fs.readFileSync(path.join(ROOT, relFile), 'utf8'));
+    const declared = new Set();
+    const skipIdx = new Set();
+    for (let i = 0; i < toks.length; i += 1) {
+      const t = toks[i];
+      if (t.type !== 'id') continue;
+      const prev = toks[i - 1];
+      const next = toks[i + 1];
+      if (prev && prev.type === 'id' && (prev.val === 'function' || prev.val === 'class' || prev.val === 'as')) {
+        declared.add(t.val);
+      }
+      if (t.val === 'import') {
+        let j = i + 1;
+        while (j < toks.length && !(toks[j].type === 'id' && toks[j].val === 'from') && toks[j].val !== ';') {
+          if (toks[j].type === 'id' && toks[j].val !== 'as') declared.add(toks[j].val);
+          j += 1;
+        }
+      }
+      if (t.val === 'export' && next?.val === '{') {
+        let j = i + 2;
+        while (j < toks.length && toks[j].val !== '}') { skipIdx.add(j); j += 1; }
+      }
+      if (next?.val === '(' && prev && (prev.val === ',' || prev.val === '{' || prev.val === 'async' || prev.val === 'get' || prev.val === 'set')) {
+        let depth = 1;
+        let j = i + 2;
+        while (j < toks.length && depth > 0) {
+          if (toks[j].val === '(') depth += 1;
+          else if (toks[j].val === ')') depth -= 1;
+          j += 1;
+        }
+        if (toks[j]?.val === '{') skipIdx.add(i);
+      }
+      if (t.val === 'const' || t.val === 'let' || t.val === 'var') {
+        let depth = 0;
+        let j = i + 1;
+        while (j < toks.length) {
+          const x = toks[j];
+          if (x.val === '{' || x.val === '[') depth += 1;
+          else if (x.val === '}' || x.val === ']') { depth -= 1; if (depth < 0) break; }
+          else if (depth === 0 && (x.val === ';' || x.val === 'in' || x.val === 'of')) break;
+          else if (depth === 0 && x.val === '=') {
+            let idDepth = 0;
+            j += 1;
+            while (j < toks.length) {
+              const y = toks[j];
+              if (y.val === '(' || y.val === '[' || y.val === '{') idDepth += 1;
+              else if (y.val === ')' || y.val === ']' || y.val === '}') { idDepth -= 1; if (idDepth < 0) break; }
+              else if (idDepth === 0 && (y.val === ',' || y.val === ';')) break;
+              j += 1;
+            }
+            if (toks[j]?.val === ';') break;
+            j += 1;
+            continue;
+          } else if (x.type === 'id' && !(depth > 0 && toks[j + 1]?.val === ':')) {
+            declared.add(x.val);
+          }
+          j += 1;
+        }
+      }
+      if (t.val === 'catch' && next?.val === '(' && toks[i + 2]?.type === 'id') declared.add(toks[i + 2].val);
+      if (next?.val === '=>') declared.add(t.val);
+    }
+    for (let i = 0; i < toks.length; i += 1) {
+      if (toks[i].val !== '(') continue;
+      let depth = 1;
+      let j = i + 1;
+      while (j < toks.length && depth > 0) {
+        if (toks[j].val === '(') depth += 1;
+        else if (toks[j].val === ')') depth -= 1;
+        j += 1;
+      }
+      const afterClose = toks[j];
+      const beforeOpen = toks[i - 1];
+      const before2 = toks[i - 2];
+      const isParamList = (afterClose && (afterClose.val === '=>' || afterClose.val === '{'))
+        && !(beforeOpen && ['if', 'for', 'while', 'switch', 'with', 'catch'].includes(beforeOpen.val))
+        && (afterClose.val === '=>' || (beforeOpen && beforeOpen.val === 'function') || (before2 && before2.val === 'function') || (beforeOpen && beforeOpen.type === 'id' && afterClose.val === '{'));
+      if (!isParamList) continue;
+      let inDefault = false;
+      let dDepth = 0;
+      for (let k = i + 1; k < j - 1; k += 1) {
+        const x = toks[k];
+        if (x.val === '=' && dDepth === 0) { inDefault = true; continue; }
+        if (x.val === '{' || x.val === '[' || x.val === '(') dDepth += 1;
+        if (x.val === '}' || x.val === ']' || x.val === ')') dDepth -= 1;
+        if (x.val === ',' && dDepth === 0) { inDefault = false; continue; }
+        if (!inDefault && x.type === 'id' && toks[k + 1]?.val !== ':') declared.add(x.val);
+      }
+    }
+    const missing = new Map();
+    for (let i = 0; i < toks.length; i += 1) {
+      if (skipIdx.has(i)) continue;
+      const t = toks[i];
+      if (t.type !== 'id') continue;
+      if (JS_KEYWORDS.has(t.val) || JS_GLOBALS.has(t.val) || declared.has(t.val)) continue;
+      const prev = toks[i - 1];
+      const next = toks[i + 1];
+      if (prev && (prev.val === '.' || prev.val === '?.')) continue;
+      if (next && next.val === ':') continue;
+      if (prev && prev.val === 'as') continue;
+      if (!missing.has(t.val)) missing.set(t.val, []);
+      missing.get(t.val).push(t.line);
+    }
+    for (const [name, lines] of missing) {
+      errors.push(`${relFile} 存在未声明/未导入标识符 "${name}"（第 ${lines.slice(0, 5).join(', ')} 行）`);
+    }
+  }
+}
+
 console.log('[lint-repo] 检查完成：');
 if (warnings.length) {
   for (const w of warnings) console.log(`  WARN: ${w}`);

@@ -124,6 +124,7 @@ export const ps = {
   _renderFn: null,
   _switchTabFn: null,
   _jumpToDiaryFn: null,
+  _cancelOpenFn: null,
   _syncVersionControlsFn: null,
   _refreshWorldbookStatusFn: null,
   _refreshLatestTagFn: null,
@@ -132,6 +133,7 @@ export const ps = {
 export const render = (options) => ps._renderFn?.(options);
 export const switchTab = (nextTab, opts) => ps._switchTabFn?.(nextTab, opts);
 export const jumpToDiary = (diaryIndex) => ps._jumpToDiaryFn?.(diaryIndex);
+export const cancelOpen = () => ps._cancelOpenFn?.();
 export const syncVersionControls = () => ps._syncVersionControlsFn?.();
 export const refreshWorldbookStatus = () => ps._refreshWorldbookStatusFn?.();
 export const refreshLatestTag = (opts) => ps._refreshLatestTagFn?.(opts);

@@ -295,7 +295,6 @@
   --qh-perfect-badge-bg: rgba(201, 157, 86, 0.14);
   --qh-perfect-badge-border: rgba(201, 157, 86, 0.34);
   --qh-perfect-badge-fg: var(--qh-ink-sub);
-  background: var(--qh-paper-card);
   border-color: var(--qh-tier-border, rgba(201, 157, 86, 0.32));
 }
 

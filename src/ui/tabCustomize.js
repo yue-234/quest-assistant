@@ -225,10 +225,11 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
           ui.focusDraftMode = mode;
           render();
         },
-        onFocusCompose: (composing, val) => {
+        onFocusCompose: (composing, val, opts = {}) => {
           ps.focusComposing = composing;
           if (!composing) {
             if (val !== undefined) ui.focusDraftText = val;
+            if (opts?.blurOnly) return;
             if (ps.pendingDeferredRefresh) {
               ps.pendingDeferredRefresh = false;
               render();

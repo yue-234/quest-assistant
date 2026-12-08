@@ -2151,8 +2151,38 @@ test('事件链隐藏与普通委托放弃真实 DOM 交互：PC双页选态落�
   assert.ok(fabEl, '应挂载外部悬浮导航入口');
   assert.match(fabEl.querySelector('.qh-fab-drawer')?.textContent || '', /裂月的选择/, '隐藏前外部悬浮抽屉应包含带笔记的事件链');
 
-  // 1) 首条默认选中事件链「裂月的选择」：只渲染「隐藏」按钮，绝不渲染「放弃委托」
+  // 1) 首条默认选中事件链「裂月的选择」：验证 PC 左栏点击切换右页、取消残留 .enter 动画与笔记角标直达
   assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择');
+  const pcRows = pDoc.querySelectorAll('.qh-index-item');
+  assert.equal(pcRows.length, 3, 'PC 左栏应渲染全部 3 条任务卡片');
+  assert.ok(pcRows[0].classList.contains('is-selected') && pcRows[0].getAttribute('aria-current') === 'true');
+  const roomNode = pDoc.querySelector('.qh-room');
+  assert.ok(roomNode, '应挂载 .qh-room 容器');
+  roomNode.classList.add('enter');
+  pcRows[1].click();
+  assert.equal(roomNode.classList.contains('enter'), false, '点击 PC 任务卡切换时 cancelOpen 必须清除残留 .enter 动画类');
+  assert.equal(pcRows[0].classList.contains('is-selected'), false, '切走后旧卡片必须移除 is-selected');
+  assert.equal(pcRows[0].getAttribute('aria-current'), 'false', '切走后旧卡片 aria-current 应同步为 false');
+  assert.ok(pcRows[1].classList.contains('is-selected') && pcRows[1].getAttribute('aria-current') === 'true', '点击第 2 条卡片后左栏高亮必须切换过去');
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '港口查账', '点击第 2 条卡片后右页卷宗必须切换为对应任务');
+
+  const chainNotesBadge = pcRows[0].querySelector('.qh-qbadge--notes');
+  assert.ok(chainNotesBadge && chainNotesBadge.classList.contains('is-clickable'), '有行动笔记的卡片应渲染可点击笔记角标');
+  roomNode.classList.add('enter');
+  chainNotesBadge.click();
+  assert.equal(roomNode.classList.contains('enter'), false, '点击笔记角标切换时同样须清除残留 .enter 动画类');
+  assert.ok(pcRows[0].classList.contains('is-selected'), '点击第 1 条笔记角标后选态应切回第 1 条');
+  assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择', '点击笔记角标后右页应切回「裂月的选择」');
+  assert.ok(pDoc.querySelector('.qh-page-right')?.classList.contains('is-notes-mode'), '点击笔记角标后右页应进入行动笔记模式');
+
+  // 点击同一已选任务卡片上的笔记角标（走 openPcQuestNotes 同项直开分支）并切回详情页衔接后续断言
+  roomNode.classList.add('enter');
+  chainNotesBadge.click();
+  assert.equal(roomNode.classList.contains('enter'), false, '同项点击笔记角标时 cancelOpen 同样须生效');
+  const detailBackBtn = pDoc.querySelector('.qh-notes-back-btn');
+  assert.ok(detailBackBtn, '行动笔记视图应渲染返回委托详情按钮');
+  detailBackBtn.click();
+
   assert.ok(pDoc.querySelector('.qh-btn--chain-hide'), '事件链详情底栏应渲染「隐藏」按钮');
   assert.equal(pDoc.querySelector('.qh-btn--quest-abandon'), null, '事件链绝不能渲染「放弃委托」按钮');
   assert.equal(pDoc.querySelector('.qh-hidden-chains'), null, '无隐藏项时不显示底部折叠条');
