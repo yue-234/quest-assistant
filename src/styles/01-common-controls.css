@@ -1,8 +1,6 @@
 /* 模块化样式分片：01-common-controls.css（由 src/panel.css 统一汇入） */
 
-/* ---------------------------------------------------------------------------
- * 通用页头、按钮、提示条与空态
- * ------------------------------------------------------------------------- */
+/* 通用页头、按钮、提示条与空态 */
 
 .qh-sheet-head {
   display: flex;
@@ -118,8 +116,6 @@
   font-size: 11.5px;
   border-radius: 6px;
 }
-
-/* 火漆重扫按钮 */
 .qh-btn--seal {
   padding: 5px 10px;
   font-size: 11.5px;
@@ -143,8 +139,6 @@
 .qh-btn--seal.is-pending:hover:not(:disabled) {
   background: linear-gradient(155deg, #87553a 0%, #633b27 100%);
 }
-
-/* 青金主按钮 */
 .qh-btn--teal {
   background: linear-gradient(165deg, #247c85 0%, var(--qh-teal) 60%, var(--qh-teal-deep) 100%);
   border-color: rgba(18, 74, 80, 0.65);
@@ -155,8 +149,6 @@
 .qh-btn--teal:hover:not(:disabled) {
   background: linear-gradient(165deg, #2b8e98 0%, #1f747d 100%);
 }
-
-/* 羊皮纸质感次按钮 */
 .qh-btn--paper {
   background: var(--qh-paper-card);
   border-color: rgba(139, 96, 36, 0.34);
@@ -309,9 +301,7 @@
   line-height: 1.6;
 }
 
-/* ---------------------------------------------------------------------------
- * Toast 浮条
- * ------------------------------------------------------------------------- */
+/* Toast 浮条 */
 
 .qh-toast {
   position: fixed;
@@ -352,9 +342,7 @@
   border-color: rgba(236, 180, 82, 0.72);
 }
 
-/* ---------------------------------------------------------------------------
- * 冒险手记居中模态提醒层（升级重置偏好等重要一次性说明弹窗）
- * ------------------------------------------------------------------------- */
+/* 冒险手记居中模态提醒层（升级重置偏好等重要一次性说明弹窗） */
 
 .qh-modal-layer {
   position: absolute;

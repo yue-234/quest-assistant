@@ -15,7 +15,7 @@ description: 编写、修改或审查任务助手的模型提示词时使用，�
 | --- | --- |
 | 世界书正文与注入规则 | 优先编辑 `worldbook/` 对应模块：`worldbook/20-skeletons-micros.js`（骨架/微词条）、`worldbook/50-prompt-rules.js`（规则与 Patch 文案）、`worldbook/60-tpl-plot.ejs`（剧情引导条）、`worldbook/70-tpl-update.ejs`（变量更新条）；纯状态/算法模块（`10-*`、`30-*`、`35-*`、`40-*`）按需查看即可；修改后运行 `node build.mjs` 自动拼装至根目录 `任务助手-世界书.ejs`（勿直接手改整编产物） |
 | 共享配置与前端注入逻辑 | `src/data.js` 及 `src/` 下相关模块（注意与 `worldbook/00-header-data.ejs` 的 `@data` 同步） |
-| 提示词回归与规则测试 | `test.mjs`（修改提示词结构或规则文案时同步核对测试断言与分片拼装一致性） |
+| 提示词回归与规则测试 | `test.mjs` 与 `tests/cases/`（修改提示词结构或规则文案时同步核对测试断言与分片拼装一致性） |
 | 文档与更新记录 | `README.md`、`使用说明.md`、`CHANGELOG.md` |
 
 ## 审校

@@ -96,7 +96,6 @@ export const ui = {
   confirmAbandonBond: false,
 };
 
-
 export const ps = {
   tagFetchPromise: null,
   worldbookFetchPromise: null,
@@ -114,7 +113,6 @@ export const ps = {
   receiptMarkGen: 0,
   lastAttemptChatCount: null,
   receiptRetryTimer: 0,
-  receiptRetryCount: 0,
   focusComposing: false,
   verComposing: false,
   bondSearchComposing: false,
@@ -139,7 +137,6 @@ export const refreshWorldbookStatus = () => ps._refreshWorldbookStatusFn?.();
 export const refreshLatestTag = (opts) => ps._refreshLatestTagFn?.(opts);
 
 export function clearReceiptRetry() {
-  ps.receiptRetryCount = 0;
   clearTimeout(ps.receiptRetryTimer);
   ps.receiptRetryTimer = 0;
 }
@@ -206,13 +203,7 @@ export function downloadJsonTextFile(filename, content) {
       a.click();
     } finally {
       a.remove();
-      setTimeout(() => {
-        try {
-          URL.revokeObjectURL(url);
-        } catch {
-          /* 忽略 */
-        }
-      }, 1000);
+      setTimeout(() => host.trySafe(() => URL.revokeObjectURL(url)), 1000);
     }
     return true;
   } catch {
@@ -246,38 +237,17 @@ export function exitCustDetailToLevel2({ restoreFocus = true } = {}) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // 宿主读取与已阅存储
-// ---------------------------------------------------------------------------
 
 export function chatArray() {
-  const ctx = host.stContext?.();
-  if (Array.isArray(ctx?.chat)) return ctx.chat;
-  try {
-    for (const win of [host.parentWindow, window]) {
-      const st = win?.SillyTavern;
-      if (!st) continue;
-      const fromContext = typeof st.getContext === 'function' ? st.getContext()?.chat : null;
-      if (Array.isArray(fromContext)) return fromContext;
-      if (Array.isArray(st.chat)) return st.chat;
-    }
-  } catch {
-    /* 忽略 */
-  }
-  return null;
+  return host.readChatArray?.() || null;
 }
 
 export function lastFloor() {
   const fromHost = host.readLastFloor?.();
   if (typeof fromHost === 'number' && fromHost >= 0) return fromHost;
-  try {
-    for (const win of [host.parentWindow, window]) {
-      const id = win?.TavernHelper?.getLastMessageId?.();
-      if (typeof id === 'number' && id >= 0) return id;
-    }
-  } catch {
-    /* 退回 chat.length */
-  }
+  const id = host.trySafe?.(() => host.helper?.('getLastMessageId')?.(), null);
+  if (typeof id === 'number' && id >= 0) return id;
   const chat = chatArray();
   return chat && chat.length > 0 ? chat.length - 1 : null;
 }
@@ -306,84 +276,15 @@ export function tailMesDigest(chat) {
 }
 
 export function currentStat() {
-  try {
-    return host.readStat() || {};
-  } catch {
-    return {};
-  }
+  return host.trySafe?.(() => host.readStat(), null) || {};
 }
 
 export function currentGeoData() {
-  const fromHost = host.readGeoData?.();
-  if (fromHost && typeof fromHost === 'object' && Array.isArray(fromHost.places) && fromHost.places.length > 0) return fromHost;
-  const parseRaw = (raw) => {
-    let v = raw;
-    if (typeof v === 'string') {
-      const s = v.trim();
-      if (!s || s[0] !== '{') return null;
-      try {
-        v = JSON.parse(s);
-      } catch {
-        return null;
-      }
-    }
-    return (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.places) && v.places.length > 0) ? v : null;
-  };
-  for (const win of [host.parentWindow, window]) {
-    try {
-      const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
-      if (typeof getVars === 'function') {
-        const vars = getVars({ type: 'chat' });
-        const parsed = parseRaw(vars?.runtime_geo_compact_data);
-        if (parsed) return parsed;
-      }
-    } catch {
-      /* 尝试下一窗口或退回 chatMetadata */
-    }
-  }
-  for (const win of [host.parentWindow, window]) {
-    try {
-      const st = win?.SillyTavern;
-      const ctx = typeof st?.getContext === 'function' ? st.getContext() : null;
-      const metaVars = ctx?.chatMetadata?.variables || st?.chatMetadata?.variables;
-      const parsed = parseRaw(metaVars?.runtime_geo_compact_data);
-      if (parsed) return parsed;
-    } catch {
-      /* 尝试下一窗口或退回路径兜底 */
-    }
-  }
-  return null;
+  return host.readGeoData?.() || null;
 }
 
 export function currentEventHooks() {
-  const fromHost = host.readEventHooks?.();
-  if (fromHost && typeof fromHost === 'object' && !Array.isArray(fromHost)) return fromHost;
-  const parseRaw = (raw) => {
-    if (!raw) return null;
-    if (typeof raw === 'string') {
-      try {
-        const parsed = JSON.parse(raw);
-        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
-      } catch { return null; }
-    }
-    return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
-  };
-  try {
-    for (const win of [host.parentWindow, window]) {
-      const getVars = win?.TavernHelper?.getVariables || win?.getVariables;
-      if (typeof getVars === 'function') {
-        const vars = getVars({ type: 'chat' });
-        const parsed = parseRaw(vars?.qa_event_hooks);
-        if (parsed) return parsed;
-      }
-      const metaVars = win?.SillyTavern?.getContext?.()?.chatMetadata?.variables;
-      const metaParsed = parseRaw(metaVars?.qa_event_hooks);
-      if (metaParsed) return metaParsed;
-    }
-  } catch {
-    /* 静默兜底 */
-  }
-  return null;
+  return host.readEventHooks?.() || null;
 }
 
 export function seenProgressKey() {
@@ -410,9 +311,7 @@ export function markSeenDiary(sig) {
   host.writeStorage(seenDiaryKey(), sig);
 }
 
-// ---------------------------------------------------------------------------
 // Toast 与写操作
-// ---------------------------------------------------------------------------
 
 export function toast(message, kind = '') {
   if (!ps.root) return;
@@ -459,9 +358,7 @@ export async function run(label, action, { redraw = true, after } = {}) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // 任务辅助逻辑
-// ---------------------------------------------------------------------------
 
 export function buildQuestDraft(item) {
   const title = item.displayTitle || item.title;

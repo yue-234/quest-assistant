@@ -26,50 +26,51 @@ export function createMaintenanceLoop(rt) {
   let graceRetry = 0;
   let pendingAllowBubble = false;
 
+  const MAX_GRACE_RETRY = 60;
+
   const cancelTimer = () => {
     clearTimeout(bgTimer);
     bgTimer = 0;
   };
 
   const resetOnPassive = () => {
-    clearTimeout(bgTimer);
+    cancelTimer();
     graceRetry = 0;
     pendingAllowBubble = false;
   };
 
-  const schedulePassAfter = (delayMs, allowBubble = false) => {
+  const scheduleRun = (delayMs, { allowBubble = false, countGrace = false } = {}) => {
     if (allowBubble) pendingAllowBubble = true;
-    clearTimeout(bgTimer);
+    let wait = delayMs;
+    if (countGrace) {
+      if (graceRetry >= MAX_GRACE_RETRY) return;
+      graceRetry += 1;
+      wait = graceRetry <= 20 ? 1500 : 5000;
+    }
+    cancelTimer();
     bgTimer = setTimeout(() => {
+      bgTimer = 0;
       void runQuestBoardMaintenance();
-    }, delayMs);
+    }, wait);
+  };
+
+  const schedulePassAfter = (delayMs, allowBubble = false) => {
+    scheduleRun(delayMs, { allowBubble });
   };
 
   const runQuestBoardMaintenance = async ({ allowBubble = false } = {}) => {
     if (allowBubble) pendingAllowBubble = true;
     if (generating()) {
-      if (graceRetry < 60) {
-        graceRetry += 1;
-        clearTimeout(bgTimer);
-        bgTimer = setTimeout(() => {
-          void runQuestBoardMaintenance();
-        }, graceRetry <= 20 ? 1500 : 5000);
-      }
+      scheduleRun(0, { countGrace: true });
       return;
     }
     if (bgSweeping) {
-      clearTimeout(bgTimer);
-      bgTimer = setTimeout(() => {
-        void runQuestBoardMaintenance();
-      }, 400);
+      scheduleRun(400);
       return;
     }
     const waitMs = bgCooldownUntil - Date.now();
     if (waitMs > 0) {
-      clearTimeout(bgTimer);
-      bgTimer = setTimeout(() => {
-        void runQuestBoardMaintenance();
-      }, waitMs + 50);
+      scheduleRun(waitMs + 50);
       return;
     }
     graceRetry = 0;
@@ -102,11 +103,7 @@ export function createMaintenanceLoop(rt) {
 
     const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
     if (settleWaitMs > 0) {
-      if (bubbleAllowed) pendingAllowBubble = true;
-      clearTimeout(bgTimer);
-      bgTimer = setTimeout(() => {
-        void runQuestBoardMaintenance();
-      }, settleWaitMs + 40);
+      scheduleRun(settleWaitMs + 40, { allowBubble: bubbleAllowed });
       return;
     }
 
@@ -158,14 +155,7 @@ export function createMaintenanceLoop(rt) {
             rt.pendingBondClamp = { chatId: clampBatch.chatId, chars: merged };
           }
           if (clampRes.error.includes('生成')) {
-            if (bubbleAllowed) pendingAllowBubble = true;
-            if (graceRetry < 60) {
-              graceRetry += 1;
-              clearTimeout(bgTimer);
-              bgTimer = setTimeout(() => {
-                void runQuestBoardMaintenance();
-              }, graceRetry <= 20 ? 1500 : 5000);
-            }
+            scheduleRun(0, { allowBubble: bubbleAllowed, countGrace: true });
           }
           return;
         }
@@ -209,14 +199,7 @@ export function createMaintenanceLoop(rt) {
       );
       if (rt.stopped || (curChatId && host.readChatId() !== curChatId)) return;
       if (result && result.error && result.error.includes('生成')) {
-        if (bubbleAllowed) pendingAllowBubble = true;
-        if (graceRetry < 60) {
-          graceRetry += 1;
-          clearTimeout(bgTimer);
-          bgTimer = setTimeout(() => {
-            void runQuestBoardMaintenance();
-          }, graceRetry <= 20 ? 1500 : 5000);
-        }
+        scheduleRun(0, { allowBubble: bubbleAllowed, countGrace: true });
         return;
       }
       const maintPersisted = Boolean(result && !result.error && !result.skipped);
@@ -231,8 +214,8 @@ export function createMaintenanceLoop(rt) {
         rt.refreshOpenPanel();
       }
       bgCooldownUntil = Date.now() + 1500;
-    } catch {
-      /* 静默失败，待下次机会重试 */
+    } catch (err) {
+      if (typeof console !== 'undefined') console.warn?.('[任务助手] 后台维护异常，待下次触发：', err);
     } finally {
       bgSweeping = false;
     }
@@ -249,10 +232,7 @@ export function createMaintenanceLoop(rt) {
       graceRetry = 0;
     }
     const delay = bgSweeping ? 500 : Math.max(fromMvuEnd ? 150 : 400, bgCooldownUntil - Date.now() + 50);
-    clearTimeout(bgTimer);
-    bgTimer = setTimeout(() => {
-      void runQuestBoardMaintenance({ allowBubble: true });
-    }, delay);
+    scheduleRun(delay, { allowBubble: true });
   };
 
   const hasAnyPendingMaintenance = () => {

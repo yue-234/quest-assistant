@@ -109,14 +109,25 @@ export function bindRuntimeEvents(rt) {
     maintenance.scheduleMaintenance(false);
   });
 
-  // 第一层 50 单向硬锁：在 MVU 执行命令前原地封顶或丢弃常规 51~64 溢出，防止修改日志闪跳；并缓存更新前快照供第二层兜底
+  const snapshotBondRelStats = (statObj) => {
+    const relMap = statObj?.['关系列表'];
+    if (!relMap || typeof relMap !== 'object' || Array.isArray(relMap)) return null;
+    const slimRel = {};
+    for (const [k, v] of Object.entries(relMap)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      slimRel[k] = { 好感度: v['好感度'], 命定契约: v['命定契约'] };
+    }
+    return { 关系列表: slimRel };
+  };
+
+  // 第一层 50 单向硬锁：在 MVU 执行命令前原地封顶或丢弃常规 51~64 溢出，防止修改日志闪跳；并仅采样关系字段供第二层兜底
   listen(win.Mvu?.events?.COMMAND_PARSED || 'mag_command_parsed', (variables, commands) => {
     try {
-      const preSd = variables?.stat_data ?? null;
-      if (preSd && typeof preSd === 'object') {
+      const preRel = snapshotBondRelStats(variables?.stat_data);
+      if (preRel) {
         lastMvuBeforeCache = {
           chatId: String(host.readChatId?.() || ''),
-          stat: JSON.parse(JSON.stringify(preSd)),
+          stat: preRel,
           at: Date.now(),
         };
       }
@@ -124,8 +135,8 @@ export function bindRuntimeEvents(rt) {
         bondLockEnabled: rt.bondLockEnabled,
         eventHooks: rt.readHostEventHooks(),
       });
-    } catch {
-      /* 静默降级，不阻断原版 MVU 链路 */
+    } catch (err) {
+      if (typeof console !== 'undefined') console.warn?.('[任务助手] MVU COMMAND_PARSED 羁绊守护降级：', err);
     }
   });
 
@@ -155,8 +166,8 @@ export function bindRuntimeEvents(rt) {
           rt.pendingBondClamp = { chatId: curCid, chars: merged };
         }
       }
-    } catch {
-      /* 忽略兜底异常 */
+    } catch (err) {
+      if (typeof console !== 'undefined') console.warn?.('[任务助手] MVU VARIABLE_UPDATE_ENDED 羁绊守护降级：', err);
     }
     maintenance.scheduleMaintenance(true);
   });

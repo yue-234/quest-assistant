@@ -421,13 +421,17 @@ export function render(options = {}) {
             if (nextSearch) host.safeFocus(nextSearch);
           }
         },
-        onSearchComposing: (composing, committedVal) => {
+        onSearchComposing: (composing, committedVal, opts = {}) => {
           ps.bondSearchComposing = Boolean(composing);
           if (ps.bondSearchComposing) return;
           const hasCommitted = typeof committedVal === 'string';
           const nextQ = hasCommitted ? committedVal : ui.bondSearchQuery;
           const changed = hasCommitted && nextQ !== ui.bondSearchQuery;
           if (changed) ui.bondSearchQuery = nextQ;
+          if (opts?.blurOnly) {
+            if (changed) ps.pendingDeferredRefresh = true;
+            return;
+          }
           if (changed || ps.pendingDeferredRefresh) {
             ps.pendingDeferredRefresh = false;
             render();
@@ -436,7 +440,10 @@ export function render(options = {}) {
         onSearchInput: (val) => {
           const nextQ = String(val ?? '');
           if (ps.bondSearchComposing) {
-            ui.bondSearchQuery = nextQ;
+            if (nextQ !== ui.bondSearchQuery) {
+              ui.bondSearchQuery = nextQ;
+              ps.pendingDeferredRefresh = true;
+            }
             return;
           }
           if (nextQ === ui.bondSearchQuery) return;
@@ -738,43 +745,24 @@ export function render(options = {}) {
     if (nextNotes) nextNotes.scrollTop = prevScroll.notes;
   }
 
-  // 输入焦点与选区还原
-  if (activeIsFocusInput && !options.skipInputRestore) {
-    const nextInp = ps.root.querySelector('.qh-focus-input');
-    if (nextInp && typeof nextInp.focus === 'function') {
-      host.safeFocus(nextInp);
-      if (typeof selStart === 'number' && typeof selEnd === 'number') {
-        try { nextInp.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
-      }
+  const restoreInputFocus = (selector) => {
+    const nextInp = ps.root.querySelector(selector);
+    if (!nextInp || typeof nextInp.focus !== 'function' || (selector === '.qh-cust-io-textarea' && nextInp.readOnly)) {
+      return;
     }
-  } else if (activeIsVerInput && !options.skipInputRestore) {
-    const nextVer = ps.root.querySelector('.qh-setting-ver-input');
-    if (nextVer && typeof nextVer.focus === 'function') {
-      host.safeFocus(nextVer);
-      if (typeof selStart === 'number' && typeof selEnd === 'number') {
-        try { nextVer.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
-      }
+    host.safeFocus(nextInp);
+    if (typeof selStart === 'number' && typeof selEnd === 'number') {
+      host.trySafe?.(() => nextInp.setSelectionRange(selStart, selEnd));
     }
-  } else if (
-    ((activeIsCustNameInput && ui.custPresetPanel === 'save') || (activeIsCustIoTextarea && ui.custPresetPanel === 'import'))
-    && !options.skipInputRestore
-  ) {
-    const targetCls = activeIsCustNameInput ? '.qh-cust-name-input' : '.qh-cust-io-textarea';
-    const nextCustInput = ps.root.querySelector(targetCls);
-    if (nextCustInput && typeof nextCustInput.focus === 'function' && !nextCustInput.readOnly) {
-      host.safeFocus(nextCustInput);
-      if (typeof selStart === 'number' && typeof selEnd === 'number') {
-        try { nextCustInput.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
-      }
-    }
-  } else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond' && !options.skipInputRestore) {
-    const targetCls = activeIsBondSearchInput ? '.qh-bond-search-input' : '.qh-bond-aff-input';
-    const nextBondInput = ps.root.querySelector(targetCls);
-    if (nextBondInput && typeof nextBondInput.focus === 'function') {
-      host.safeFocus(nextBondInput);
-      if (typeof selStart === 'number' && typeof selEnd === 'number') {
-        try { nextBondInput.setSelectionRange(selStart, selEnd); } catch { /* 忽略 */ }
-      }
+  };
+
+  if (!options.skipInputRestore) {
+    if (activeIsFocusInput) restoreInputFocus('.qh-focus-input');
+    else if (activeIsVerInput) restoreInputFocus('.qh-setting-ver-input');
+    else if (activeIsCustNameInput && ui.custPresetPanel === 'save') restoreInputFocus('.qh-cust-name-input');
+    else if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') restoreInputFocus('.qh-cust-io-textarea');
+    else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond') {
+      restoreInputFocus(activeIsBondSearchInput ? '.qh-bond-search-input' : '.qh-bond-aff-input');
     }
   }
 
@@ -790,7 +778,7 @@ export function render(options = {}) {
   syncTabBar(stateNow);
   syncVersionControls();
 
-  // 打开态下的未读标记（进展、结案回执静默标已阅、访问日记标记已阅）
+  // 打开态下的已阅状态同步（进度/日记同步写入存储，结案回执交由独立异步效果写回）
   if (ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing') && stateNow?.questBoard) {
     const qb = stateNow.questBoard;
     const sig = qb.progressSignature || '';
@@ -804,81 +792,67 @@ export function render(options = {}) {
 
     const unreadReceipts = typeof qb.unreadReceiptCount === 'number' ? qb.unreadReceiptCount : 0;
     if (ui.activeTab === 'board' && unreadReceipts > 0) {
-      const receiptSig = (qb.receipts || []).map((r) => `${r.id}:${r.read ? 1 : 0}`).join('|');
-      const swipeKey = lastSwipeId(chatSnapshot);
-      const tailDigest = tailMesDigest(chatSnapshot);
-      const attemptKey = `${curChatId}:${effectiveCountNow}:${swipeKey}:${ps.receiptMarkGen}:${tailDigest}:${receiptSig}`;
-      if (
-        !ps.markingReceipts &&
-        ps.receiptMarkAttemptKey !== attemptKey &&
-        !generating() &&
-        !replySettleRemainingMs({ chatCount: curCount, chatId: curChatId })
-      ) {
-        clearTimeout(ps.receiptRetryTimer);
-        ps.receiptRetryTimer = 0;
-        ps.markingReceipts = true;
-        ps.receiptMarkAttemptKey = attemptKey;
-        ps.lastAttemptChatCount = effectiveCountNow;
-        const commitEpoch = ps.chatEpoch;
-        const scheduleReceiptRetry = () => {
-          if (
-            commitEpoch !== ps.chatEpoch ||
-            ui.activeTab !== 'board' ||
-            !ps.root ||
-            !ps.root.classList.contains('qh-open') ||
-            ps.root.classList.contains('qh-closing') ||
-            ps.receiptRetryCount >= 5
-          ) {
-            return;
-          }
-          const delay = ps.receiptRetryCount === 0 ? 0 : 100;
-          ps.receiptRetryCount += 1;
-          clearTimeout(ps.receiptRetryTimer);
-          ps.receiptRetryTimer = setTimeout(() => {
-            ps.receiptRetryTimer = 0;
-            if (
-              commitEpoch === ps.chatEpoch &&
-              ui.activeTab === 'board' &&
-              ps.root &&
-              ps.root.classList.contains('qh-open') &&
-              !ps.root.classList.contains('qh-closing')
-            ) {
-              render();
-            }
-          }, delay);
-        };
-        commit(
-          (s) => {
-            const liveChat = chatArray();
-            return markReceiptsRead(s, { chat: liveChat, chatCount: effectiveChatCount(liveChat) ?? 0 });
-          },
-          { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
-        )
-          .then((result) => {
-            if (commitEpoch !== ps.chatEpoch) return;
-            ps.markingReceipts = false;
-            if (result && result.error) {
-              if (ps.receiptMarkAttemptKey === attemptKey) ps.receiptMarkAttemptKey = '';
-              scheduleReceiptRetry();
-              return;
-            }
-            ps.receiptRetryCount = 0;
-            if (result && !result.skipped) {
-              ps.app?.onUnreadSync?.();
-              if (ps.root && ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing')) {
-                render();
-              }
-            }
-          })
-          .catch(() => {
-            if (commitEpoch !== ps.chatEpoch) return;
-            ps.markingReceipts = false;
-            if (ps.receiptMarkAttemptKey === attemptKey) ps.receiptMarkAttemptKey = '';
-            scheduleReceiptRetry();
-          });
-      }
+      syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb });
     }
   }
+}
+
+/** 独立异步同步「委托板」结案回执已阅状态（不耦合 render 自旋重绘，仅在 settle 等待期内延后一次）。 */
+function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb }) {
+  if (!ps.root || !ps.root.classList.contains('qh-open') || ps.root.classList.contains('qh-closing')) return;
+  if (ui.activeTab !== 'board') return;
+  const receiptSig = (qb.receipts || []).map((r) => `${r.id}:${r.read ? 1 : 0}`).join('|');
+  const swipeKey = lastSwipeId(chatSnapshot);
+  const tailDigest = tailMesDigest(chatSnapshot);
+  const attemptKey = `${curChatId}:${effectiveCountNow}:${swipeKey}:${ps.receiptMarkGen}:${tailDigest}:${receiptSig}`;
+  if (ps.markingReceipts || ps.receiptMarkAttemptKey === attemptKey || generating()) return;
+
+  const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
+  if (settleWaitMs > 0) {
+    clearTimeout(ps.receiptRetryTimer);
+    const waitEpoch = ps.chatEpoch;
+    ps.receiptRetryTimer = setTimeout(() => {
+      ps.receiptRetryTimer = 0;
+      if (waitEpoch !== ps.chatEpoch || ui.activeTab !== 'board') return;
+      if (!ps.root || !ps.root.classList.contains('qh-open') || ps.root.classList.contains('qh-closing')) return;
+      syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb });
+    }, settleWaitMs + 40);
+    return;
+  }
+
+  clearTimeout(ps.receiptRetryTimer);
+  ps.receiptRetryTimer = 0;
+  ps.markingReceipts = true;
+  ps.receiptMarkAttemptKey = attemptKey;
+  ps.lastAttemptChatCount = effectiveCountNow;
+  const commitEpoch = ps.chatEpoch;
+  commit(
+    (s) => {
+      const liveChat = chatArray();
+      return markReceiptsRead(s, { chat: liveChat, chatCount: effectiveChatCount(liveChat) ?? 0 });
+    },
+    { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
+  )
+    .then((result) => {
+      if (commitEpoch !== ps.chatEpoch) return;
+      ps.markingReceipts = false;
+      if (result && result.error) {
+        if (ps.receiptMarkAttemptKey === attemptKey) ps.receiptMarkAttemptKey = '';
+        return;
+      }
+      if (result && !result.skipped) {
+        ps.app?.onUnreadSync?.();
+        if (ps.root && ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing')) {
+          render();
+        }
+      }
+    })
+    .catch((err) => {
+      if (commitEpoch !== ps.chatEpoch) return;
+      ps.markingReceipts = false;
+      if (ps.receiptMarkAttemptKey === attemptKey) ps.receiptMarkAttemptKey = '';
+      if (typeof console !== 'undefined') console.warn?.('[任务助手] 回执自动标已阅失败：', err);
+    });
 }
 ps._renderFn = render;
 ps._switchTabFn = switchTab;

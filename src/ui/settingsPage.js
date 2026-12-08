@@ -72,7 +72,6 @@ export function switchMotionPref(enabled) {
   }
 }
 
-
 export function switchThemePref(nextPref) {
   const normalized = writeThemePref(host.writeStorage, nextPref);
   const changed = normalized !== ui.themePref;

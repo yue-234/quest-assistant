@@ -659,9 +659,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
   };
 }
 
-// ---------------------------------------------------------------------------
 // 第一层 50 单向硬锁：Mvu.events.COMMAND_PARSED 同步命令过滤与原地封顶
-// ---------------------------------------------------------------------------
 
 function trimCommandLiteral(value) {
   return safeStr(value).replace(/^[\\"'` ]*(.*?)[\\"'` ]*$/, '$1');
@@ -1025,9 +1023,7 @@ export function clampPendingBond50Stat(stat, charNames = [], { bondLockEnabled =
   return { stat: next, done: `已将 ${targets.join('、')} 好感度封顶于 50 瓶颈` };
 }
 
-// ---------------------------------------------------------------------------
 // 后台幂等维护：跳级50 登记、Hook 完结解锁、100 收束 50、间章动态延展与收束
-// ---------------------------------------------------------------------------
 
 function normalizeBondContainerObj(rawBond) {
   const b = obj(rawBond);
@@ -1260,8 +1256,6 @@ export function computeBondMaintenance(
       }
     }
   }
-
-  // 组装最终干净的 羁绊 对象
   const nextBond = {};
   const finalUnlocked = Array.from(unlockedSet);
   const finalSkipped = Array.from(skippedSet).filter((n) => !unlockedSet.has(n));

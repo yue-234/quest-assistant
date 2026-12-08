@@ -1070,6 +1070,35 @@ test('羁绊页防堆叠：本地好感门槛持久化、三视图一致口径�
       searchQuery: '',
     });
     assert.equal(patchedStructuralChange, false, '搜索栏从展开变为收起（且总数<=10）时应返回 false 回退全量渲染');
+
+    // 搜索框异常失焦（跳过 compositionend）时 blur 须安全复位 composing，防后续英文输入死锁且不触发重绘吞 click
+    const composingEventsBlur = [];
+    const blurResetTree = renderBondView({ bond }, {
+      viewMode: 'all',
+      minAffection: 50,
+      searchOpen: true,
+      searchQuery: '',
+      onSearchComposing: (c, v, o) => composingEventsBlur.push([c, v, Boolean(o?.blurOnly)]),
+    });
+    const blurSearchInp = findAll(blurResetTree, (n) => n.classList?.contains('qh-bond-search-input'))[0];
+    blurSearchInp.dispatch('compositionstart');
+    blurSearchInp.value = 'abc';
+    blurSearchInp.dispatch('blur');
+    assert.deepEqual(composingEventsBlur, [[true, undefined, false], [false, 'abc', true]], '组字态异常失焦须复位 composing 并传 blurOnly=true 防吞点击');
+
+    // 好感框聚焦中点击步进/重置（minAffDraft === null）时，须立刻同步框内文本，防止失焦回写旧值
+    const affActiveTree = renderBondView({ bond }, { viewMode: 'all', minAffection: 50, searchOpen: true, minAffDraft: null });
+    const focusedAffInput = findAll(affActiveTree, (n) => n.classList?.contains('qh-bond-aff-input'))[0];
+    globalThis.document.activeElement = focusedAffInput;
+    try {
+      focusedAffInput.value = '999_unsynced';
+      assert.equal(patchBondViewInPlace(affActiveTree, { bond }, { viewMode: 'all', minAffection: 999, minAffDraft: '999', searchOpen: true }), true);
+      assert.equal(focusedAffInput.value, '999_unsynced', '草稿态且聚焦中应保持用户输入不覆盖');
+      assert.equal(patchBondViewInPlace(affActiveTree, { bond }, { viewMode: 'all', minAffection: 60, minAffDraft: null, searchOpen: true }), true);
+      assert.equal(focusedAffInput.value, '60', '草稿已清空(minAffDraft=null)时即使输入框仍聚焦也须同步更新为新门槛');
+    } finally {
+      delete globalThis.document.activeElement;
+    }
   } finally {
     globalThis.document = prevDoc;
   }

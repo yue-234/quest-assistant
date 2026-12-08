@@ -2414,13 +2414,13 @@ test('性能与隔离回归：Ultra 图谱/见闻 O(1) 解析与 actions COW 局
     背包: unrelatedBag,
     任务列表: { 城防巡查: { 状态: '进行中' }, 兄弟任务: { 状态: '进行中' } },
     事件: {
-      余波: aftermath,
       其他模组大节点: { payload: unrelatedBag },
       任务情报板: {
         区域键: 'reg_0',
         区域: '区域0城',
         列表: [{ id: 'q_patrol', 类别: '本地主线', 等级: 'D', 标题: '城防巡查', 方式: '委托', 引导: '公告板接单', 摘要: '巡查' }],
         曾接取: ['城防巡查'],
+        余波: aftermath,
         见闻: lore,
         区域访问日: visit,
       },
@@ -2435,6 +2435,7 @@ test('性能与隔离回归：Ultra 图谱/见闻 O(1) 解析与 actions COW 局
   const warmMs = performance.now() - t1;
   assert.equal(state1.questBoard.lore.regions.length, 40);
   assert.equal(state2.questBoard.lore.current.regionName, '区域0城');
+  assert.equal(state1.questBoard.aftermath.localEntries.length, 1, 'Ultra 测试应真实命中当前区域余波解析');
   assert.ok(coldMs < 300, `Ultra 冷启动 readState(${coldMs.toFixed(1)}ms) 须远低于 O(R^2*P) 量级`);
   assert.ok(warmMs < 80, `Ultra 热读取 readState(${warmMs.toFixed(1)}ms) 须保持毫秒级`);
 

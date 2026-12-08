@@ -1,5 +1,5 @@
 // 将 actions.js 的结果写回酒馆最新楼层的 MVU 变量并存档。
-import { parentWindow, readChatId } from './host.js';
+import { parentWindow, readChatId, trySafe } from './host.js';
 
 const QUEUE_KEY = '__questHelperCommitQueue';
 const REPLY_SETTLE_KEY = '__questHelperReplySettle';
@@ -8,39 +8,33 @@ const DEFAULT_REPLY_SETTLE_MS = 1200;
 
 /** 记录宿主页最近一次主回复落楼时刻（防止在 MVU 解析 <UpdateVariable> 完成前抢跑写回）。 */
 export function markReplyReceived(chatCount = null, chatId = '') {
-  try {
+  trySafe(() => {
     delete parentWindow[MVU_SETTLE_KEY];
     parentWindow[REPLY_SETTLE_KEY] = {
       chatCount: typeof chatCount === 'number' && Number.isFinite(chatCount) ? chatCount : null,
       chatId: chatId ? String(chatId) : '',
       at: Date.now(),
     };
-  } catch {
-    /* 忽略宿主环境写入异常 */
-  }
+  });
 }
 
 /** 记录宿主页最近一次 MVU 变量更新完成事件（匹配当前会话时提前结束防抢跑等待）。 */
 export function markMvuSettled(chatCount = null, chatId = '') {
-  try {
+  trySafe(() => {
     parentWindow[MVU_SETTLE_KEY] = {
       chatCount: typeof chatCount === 'number' && Number.isFinite(chatCount) ? chatCount : null,
       chatId: chatId ? String(chatId) : '',
       at: Date.now(),
     };
-  } catch {
-    /* 忽略宿主环境写入异常 */
-  }
+  });
 }
 
 /** 清除宿主页上的主回复解析缓冲信号。 */
 export function clearReplySettle() {
-  try {
+  trySafe(() => {
     delete parentWindow[REPLY_SETTLE_KEY];
     delete parentWindow[MVU_SETTLE_KEY];
-  } catch {
-    /* 忽略 */
-  }
+  });
 }
 
 function matchSignal(rec, chatCount, chatId) {
@@ -111,38 +105,31 @@ export function generating() {
 }
 
 function latestSwipeId() {
-  try {
-    const ctx = parentWindow.SillyTavern?.getContext?.();
-    const chat = ctx?.chat || parentWindow.SillyTavern?.chat;
-    if (Array.isArray(chat) && chat.length > 0) {
-      for (let i = chat.length - 1; i >= 0; i -= 1) {
-        const msg = chat[i];
-        if (!msg || msg.is_system) continue;
-        return msg.swipe_id ?? 0;
-      }
+  const ctx = trySafe(() => parentWindow.SillyTavern?.getContext?.(), null);
+  const chat = (Array.isArray(ctx?.chat) ? ctx.chat : null) || trySafe(() => parentWindow.SillyTavern?.chat, null);
+  if (Array.isArray(chat) && chat.length > 0) {
+    for (let i = chat.length - 1; i >= 0; i -= 1) {
+      const msg = chat[i];
+      if (!msg || msg.is_system) continue;
+      return msg.swipe_id ?? 0;
     }
-  } catch {
-    /* 忽略 */
   }
   return null;
 }
 
 function readLastMsgId() {
-  try {
-    const fn = parentWindow.TavernHelper?.getLastMessageId
-      || (typeof globalThis.getLastMessageId === 'function' ? globalThis.getLastMessageId : null)
-      || parentWindow.__qhSandboxHelper?.('getLastMessageId');
-    if (typeof fn === 'function') {
-      const id = fn();
-      if (typeof id === 'number' && Number.isFinite(id)) return id;
-    }
-    const ctx = parentWindow.SillyTavern?.getContext?.();
-    const chat = ctx?.chat || parentWindow.SillyTavern?.chat;
-    if (Array.isArray(chat)) return chat.length - 1;
-  } catch {
-    /* 忽略 */
+  const fn = trySafe(() => (
+    parentWindow.TavernHelper?.getLastMessageId
+    || (typeof globalThis.getLastMessageId === 'function' ? globalThis.getLastMessageId : null)
+    || parentWindow.__qhSandboxHelper?.('getLastMessageId')
+  ), null);
+  if (typeof fn === 'function') {
+    const id = trySafe(() => fn(), null);
+    if (typeof id === 'number' && Number.isFinite(id)) return id;
   }
-  return null;
+  const ctx = trySafe(() => parentWindow.SillyTavern?.getContext?.(), null);
+  const chat = (Array.isArray(ctx?.chat) ? ctx.chat : null) || trySafe(() => parentWindow.SillyTavern?.chat, null);
+  return Array.isArray(chat) ? chat.length - 1 : null;
 }
 
 /**

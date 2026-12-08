@@ -516,6 +516,12 @@ export function renderBondView(
                   slotState.composing = false;
                   cb().onSearchComposing?.(false, e.target.value);
                 },
+                blur: (e) => {
+                  if (slotState.composing) {
+                    slotState.composing = false;
+                    cb().onSearchComposing?.(false, e.target.value, { blurOnly: true });
+                  }
+                },
                 input: (e) => {
                   if (e.isComposing) return;
                   cb().onSearchInput?.(e.target.value);
@@ -1039,7 +1045,8 @@ export function renderBondView(
 
     const doc = globalThis.document;
     const nextAffVal = nextMinAffDraft !== null ? String(nextMinAffDraft) : String(nextFiltered.minAffection);
-    if (cols.affInputNode && (!doc || doc.activeElement !== cols.affInputNode) && cols.affInputNode.value !== nextAffVal) {
+    const keepFocusedAffDraft = nextMinAffDraft !== null && doc && doc.activeElement === cols.affInputNode;
+    if (cols.affInputNode && !keepFocusedAffDraft && cols.affInputNode.value !== nextAffVal) {
       cols.affInputNode.value = nextAffVal;
     }
 

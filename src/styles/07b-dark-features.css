@@ -233,9 +233,7 @@
   border-top-color: rgba(214, 178, 122, 0.24);
 }
 
-/* ---------------------------------------------------------------------------
- * 视觉升级层：暗色主题完整覆盖（.qh[data-theme="dark"]）
- * ------------------------------------------------------------------------- */
+/* 视觉升级层：暗色主题完整覆盖（.qh[data-theme="dark"]） */
 
 .qh[data-theme="dark"] .qh-tab.is-active::before {
   background: radial-gradient(circle at 0 0, transparent 6.5px, var(--qh-paper-hi) 7px);

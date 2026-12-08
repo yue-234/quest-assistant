@@ -6,48 +6,68 @@ import { resolveHostWindow } from './frameLayout.js';
 
 const parentWindow = typeof window === 'undefined' ? globalThis : resolveHostWindow(window);
 
+/** 执行纯探测或跨作用域访问，失败时返回 fallback（不吞掉业务逻辑异常）。 */
+export function trySafe(fn, fallback = null) {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+}
+
+function candidateWindows() {
+  const ownWindow = typeof window === 'undefined' ? null : window;
+  const list = [];
+  for (const win of [parentWindow, ownWindow, globalThis]) {
+    if (win && !list.includes(win)) list.push(win);
+  }
+  return list;
+}
+
 export function helper(name) {
   const own = globalThis[name];
   if (typeof own === 'function') return own;
-  const shared = parentWindow.TavernHelper?.[name];
-  if (typeof shared === 'function') return shared;
-  try {
-    const bridged = parentWindow.__qhSandboxHelper?.(name);
+  for (const win of candidateWindows()) {
+    const shared = trySafe(() => win.TavernHelper?.[name], null);
+    if (typeof shared === 'function') return shared;
+    const bridged = trySafe(() => win.__qhSandboxHelper?.(name), null);
     if (typeof bridged === 'function') return bridged;
-  } catch {
-    /* 忽略跨作用域桥接异常 */
   }
   return null;
 }
 
 export function stContext() {
-  try {
-    const ctx = parentWindow.SillyTavern?.getContext?.();
-    if (ctx) return ctx;
-    if (Array.isArray(parentWindow.SillyTavern?.chat)) {
-      return {
-        chat: parentWindow.SillyTavern.chat,
-        chatMetadata: parentWindow.SillyTavern.chatMetadata,
-      };
+  let partialCtx = null;
+  for (const win of candidateWindows()) {
+    const st = trySafe(() => win.SillyTavern, null);
+    if (!st) continue;
+    const fromFn = trySafe(() => (typeof st.getContext === 'function' ? st.getContext() : null), null);
+    if (fromFn && Array.isArray(fromFn.chat)) return fromFn;
+    const fallbackChat = trySafe(() => st.chat, null);
+    if (Array.isArray(fallbackChat)) {
+      if (fromFn && typeof fromFn === 'object') {
+        return { ...fromFn, chat: fallbackChat, chatMetadata: fromFn.chatMetadata ?? trySafe(() => st.chatMetadata, undefined) };
+      }
+      return { chat: fallbackChat, chatMetadata: trySafe(() => st.chatMetadata, undefined) };
     }
-    return null;
-  } catch {
-    return null;
+    if (!partialCtx && fromFn && typeof fromFn === 'object') partialCtx = fromFn;
   }
+  return partialCtx;
+}
+
+export function readChatArray() {
+  const chat = stContext()?.chat;
+  return Array.isArray(chat) ? chat : null;
 }
 
 function readLastMessageIdNum() {
   const getLastMessageId = helper('getLastMessageId');
   if (getLastMessageId) {
-    try {
-      const last = getLastMessageId();
-      if (typeof last === 'number' && Number.isFinite(last) && last >= 0) return last;
-    } catch {
-      /* 回退 chat 数组 */
-    }
+    const last = trySafe(() => getLastMessageId(), -1);
+    if (typeof last === 'number' && Number.isFinite(last) && last >= 0) return last;
   }
-  const chat = stContext()?.chat;
-  return Array.isArray(chat) && chat.length > 0 ? chat.length - 1 : -1;
+  const chat = readChatArray();
+  return chat && chat.length > 0 ? chat.length - 1 : -1;
 }
 
 /** 判断当前主操作设备是否为纯触屏粗指针（手机/平板等），避免关窗时意外拉起软键盘。 */
@@ -85,7 +105,7 @@ export function readMessages(limit = Infinity) {
     const out = [];
     for (let i = Math.max(0, chat.length - limit); i < chat.length; i += 1) {
       const message = chat[i];
-      if (!message || message.is_system || typeof message.mes !== 'string') continue;
+      if (!message || message.is_system || message.is_hidden || typeof message.mes !== 'string') continue;
       out.push({
         id: i,
         role: message.is_user ? 'user' : 'assistant',
@@ -358,61 +378,56 @@ export function toast(message, kind = 'info') {
   return false;
 }
 
+/** 从聊天变量或 chatMetadata.variables 中读取指定键并通过 parser 校验。 */
+function readChatScopedVar(varKey, parseFn) {
+  const getVars = helper('getVariables');
+  if (typeof getVars === 'function') {
+    const fromHelper = trySafe(() => {
+      const vars = getVars({ type: 'chat' });
+      return vars && Object.prototype.hasOwnProperty.call(vars, varKey) ? parseFn(vars[varKey]) : null;
+    }, null);
+    if (fromHelper !== null && fromHelper !== undefined) return fromHelper;
+  }
+  const fromMeta = trySafe(() => {
+    const metaVars = stContext()?.chatMetadata?.variables;
+    return metaVars && Object.prototype.hasOwnProperty.call(metaVars, varKey) ? parseFn(metaVars[varKey]) : null;
+  }, null);
+  return fromMeta !== null && fromMeta !== undefined ? fromMeta : null;
+}
+
 /** 只读检测当前聊天是否启用了 null核心。 */
 export function isNullCore() {
-  try {
-    const getVariables = helper('getVariables');
-    if (getVariables) {
-      const vars = getVariables({ type: 'chat' });
-      if (vars && Object.prototype.hasOwnProperty.call(vars, '系统核心')) {
-        return String(vars['系统核心'] ?? '').trim() === 'null核心';
-      }
-    }
-  } catch {
-    /* 退回 chatMetadata */
-  }
-  try {
-    const val = stContext()?.chatMetadata?.variables?.['系统核心'];
-    return String(val ?? '').trim() === 'null核心';
-  } catch {
-    return false;
-  }
+  const hit = readChatScopedVar('系统核心', (v) => String(v ?? '').trim() === 'null核心');
+  return hit === true;
 }
 
 /** 读取当前聊天唯一标识，用于按聊天隔离本地状态。 */
 export function readChatId() {
-  try {
+  return trySafe(() => {
     const ctx = stContext();
     const id = ctx?.chatId ?? ctx?.chatMetadata?.chat_id ?? '';
     return String(id ?? '').trim();
-  } catch {
-    return '';
-  }
+  }, '');
 }
 
 /** 优先通过父窗口 localStorage 读取，跨源或受限时回退当前窗口。 */
 export function readStorage(key) {
-  for (const win of [parentWindow, globalThis]) {
-    try {
-      if (win?.localStorage) return win.localStorage.getItem(key) || '';
-    } catch {
-      /* 尝试下一个窗口 */
-    }
+  for (const win of candidateWindows()) {
+    const val = trySafe(() => (win.localStorage ? win.localStorage.getItem(key) || '' : null), null);
+    if (val !== null) return val;
   }
   return '';
 }
 
 /** 优先通过父窗口 localStorage 写入，跨源或受限时回退当前窗口。 */
 export function writeStorage(key, value) {
-  for (const win of [parentWindow, globalThis]) {
-    try {
-      if (win?.localStorage) {
-        win.localStorage.setItem(key, value);
-        return;
-      }
-    } catch {
-      /* 尝试下一个窗口 */
-    }
+  for (const win of candidateWindows()) {
+    const wrote = trySafe(() => {
+      if (!win.localStorage) return false;
+      win.localStorage.setItem(key, value);
+      return true;
+    }, false);
+    if (wrote) return;
   }
 }
 
@@ -429,51 +444,28 @@ export async function readActiveWorldbookInfo() {
     if (s && !names.includes(s)) names.push(s);
   };
 
-  try {
+  trySafe(() => {
     const getCharBooks = helper('getCharWorldbookNames');
-    if (getCharBooks) {
-      const cb = getCharBooks('current');
-      pushName(cb?.primary);
-      if (Array.isArray(cb?.additional)) cb.additional.forEach(pushName);
-    } else {
-      const getCharLorebooks = helper('getCharLorebooks');
-      const cb = getCharLorebooks ? getCharLorebooks({ type: 'all' }) : null;
-      pushName(cb?.primary);
-      if (Array.isArray(cb?.additional)) cb.additional.forEach(pushName);
-    }
-  } catch {
-    /* 忽略角色世界书读取异常 */
-  }
+    const cb = getCharBooks ? getCharBooks('current') : helper('getCharLorebooks')?.({ type: 'all' });
+    pushName(cb?.primary);
+    if (Array.isArray(cb?.additional)) cb.additional.forEach(pushName);
+  });
 
-  try {
+  trySafe(() => {
     const getChatBook = helper('getChatWorldbookName') || helper('getChatLorebook');
     if (getChatBook) pushName(getChatBook('current'));
-  } catch {
-    /* 忽略聊天世界书读取异常 */
-  }
+  });
 
-  try {
+  trySafe(() => {
     const getGlobalBooks = helper('getGlobalWorldbookNames');
-    if (getGlobalBooks) {
-      const gb = getGlobalBooks();
-      if (Array.isArray(gb)) gb.forEach(pushName);
-    } else {
-      const getLoreSettings = helper('getLorebookSettings');
-      const gb = getLoreSettings ? getLoreSettings()?.selected_global_lorebooks : null;
-      if (Array.isArray(gb)) gb.forEach(pushName);
-    }
-  } catch {
-    /* 忽略全局世界书读取异常 */
-  }
+    const gb = getGlobalBooks ? getGlobalBooks() : helper('getLorebookSettings')?.()?.selected_global_lorebooks;
+    if (Array.isArray(gb)) gb.forEach(pushName);
+  });
 
-  try {
+  trySafe(() => {
     const getPersona = helper('getPersona');
-    if (getPersona) {
-      pushName(getPersona('current')?.lorebook);
-    }
-  } catch {
-    /* 忽略人设世界书读取异常 */
-  }
+    if (getPersona) pushName(getPersona('current')?.lorebook);
+  });
 
   if (names.length === 0) {
     return { supported: true, found: false, enabled: false, version: '', title: '', bookName: '' };
@@ -487,7 +479,7 @@ export async function readActiveWorldbookInfo() {
         bookEntriesList.push({ bookName, entries });
       }
     } catch {
-      /* 单本世界书读取失败跳过 */
+      // 单本世界书读取失败时跳过，继续检查其余绑定书目
     }
   }
   return inspectWorldbookEntries(bookEntriesList);
@@ -513,58 +505,20 @@ function parseGeoDataValue(raw) {
 }
 
 export function readGeoData() {
-  try {
-    const getVars = helper('getVariables');
-    if (typeof getVars === 'function') {
-      const vars = getVars({ type: 'chat' });
-      const parsed = parseGeoDataValue(vars?.runtime_geo_compact_data);
-      if (parsed) return parsed;
-    }
-  } catch {
-    /* 退回 chatMetadata */
-  }
-  try {
-    const metaVars = stContext()?.chatMetadata?.variables;
-    const parsed = parseGeoDataValue(metaVars?.runtime_geo_compact_data);
-    if (parsed) return parsed;
-  } catch {
-    /* 退回路径兜底 */
-  }
-  return null;
+  return readChatScopedVar('runtime_geo_compact_data', parseGeoDataValue);
 }
 
 function parseEventHooksValue(raw) {
   if (!raw) return null;
   if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
-    } catch {
-      return null;
-    }
+    const parsed = trySafe(() => JSON.parse(raw), null);
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
   }
   return (typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
 }
 
 export function readEventHooks() {
-  try {
-    const getVars = helper('getVariables');
-    if (typeof getVars === 'function') {
-      const vars = getVars({ type: 'chat' });
-      const parsed = parseEventHooksValue(vars?.qa_event_hooks);
-      if (parsed) return parsed;
-    }
-  } catch {
-    /* 退回 chatMetadata */
-  }
-  try {
-    const metaVars = stContext()?.chatMetadata?.variables;
-    const parsed = parseEventHooksValue(metaVars?.qa_event_hooks);
-    if (parsed) return parsed;
-  } catch {
-    /* 无事件链扩展变量时静默返回 null */
-  }
-  return null;
+  return readChatScopedVar('qa_event_hooks', parseEventHooksValue);
 }
 
 export { parentWindow };

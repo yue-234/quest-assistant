@@ -2,6 +2,7 @@
 
 import { PANEL_CSS, PANEL_JS } from 'quest-helper:panel';
 import { readSafeProp, resolveHostWindow } from '../frameLayout.js';
+import { trySafe } from '../host.js';
 
 export function hostWindow() {
   return resolveHostWindow(window);
@@ -24,29 +25,23 @@ export function createToast(win) {
 }
 
 export function readHostChat(win) {
-  try {
-    const st = readSafeProp(win, 'SillyTavern') || readSafeProp(readSafeProp(win, 'parent'), 'SillyTavern');
-    if (!st) return null;
-    const ctxChat = typeof st.getContext === 'function' ? st.getContext()?.chat : null;
-    if (Array.isArray(ctxChat)) return ctxChat;
-    if (Array.isArray(st.chat)) return st.chat;
-  } catch {
-    /* 忽略 */
-  }
-  return null;
+  const st = trySafe(() => readSafeProp(win, 'SillyTavern') || readSafeProp(readSafeProp(win, 'parent'), 'SillyTavern'), null);
+  if (!st) return null;
+  const ctxChat = trySafe(() => (typeof st.getContext === 'function' ? st.getContext()?.chat : null), null);
+  if (Array.isArray(ctxChat)) return ctxChat;
+  const directChat = trySafe(() => st.chat, null);
+  return Array.isArray(directChat) ? directChat : null;
 }
 
 export function installSandboxHelper(win) {
-  try {
+  trySafe(() => {
     Object.defineProperty(win, '__qhSandboxHelper', {
       value: (name) => (typeof globalThis[name] === 'function' ? globalThis[name] : null),
       configurable: true,
       enumerable: false,
       writable: true,
     });
-  } catch {
-    /* 忽略受限宿主 */
-  }
+  });
 }
 
 export function detectDuplicatePrev(win) {
@@ -55,11 +50,7 @@ export function detectDuplicatePrev(win) {
   if (win.QuestHelperApp) {
     duplicateScriptDetected = true;
     duplicatePrevVersion = String(win.QuestHelperApp.version || '').trim();
-    try {
-      win.QuestHelperApp.stop();
-    } catch {
-      /* 忽略 */
-    }
+    trySafe(() => win.QuestHelperApp.stop());
   }
   return { duplicateScriptDetected, duplicatePrevVersion };
 }
@@ -67,34 +58,28 @@ export function detectDuplicatePrev(win) {
 let uiHandoffSeq = 0;
 
 export function consumeUiHandoff(win) {
-  try {
+  return trySafe(() => {
     const handoff = win.__QuestHelperUiHandoff;
     if (!handoff || typeof handoff !== 'object') return null;
     delete win.__QuestHelperUiHandoff;
     if (handoff.at && Date.now() - handoff.at > 30000) return null;
     return handoff;
-  } catch {
-    return null;
-  }
+  }, null);
 }
 
 export function saveUiHandoff(win, payload) {
   const token = `${Date.now()}_${++uiHandoffSeq}`;
-  try {
+  trySafe(() => {
     win.__QuestHelperUiHandoff = { ...payload, token, at: Date.now() };
-  } catch {
-    /* 忽略 */
-  }
+  });
   return token;
 }
 
 export function clearUiHandoff(win, token = '') {
   if (!token) return;
-  try {
+  trySafe(() => {
     if (win.__QuestHelperUiHandoff?.token === token) {
       delete win.__QuestHelperUiHandoff;
     }
-  } catch {
-    /* 忽略 */
-  }
+  });
 }
