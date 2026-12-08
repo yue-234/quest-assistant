@@ -598,7 +598,7 @@ export function buildWorldbookSharedBundle() {
 export function assembleWorldbookSource({
   worldbookDir = path.join(__dirname, 'worldbook'),
   includeBanner = true,
-  eol = '\r\n',
+  eol = '\n',
 } = {}) {
   if (!fs.existsSync(worldbookDir)) {
     throw new Error(`未找到世界书分片目录：${worldbookDir}`);

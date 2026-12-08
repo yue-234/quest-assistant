@@ -188,15 +188,16 @@ test('worldbook/ 分片源码拼装结果与根目录 任务助手-世界书.ejs
     'worldbook/*.js 分片拼合后必须语法合法',
   );
 
-  // 根目录整编文件必须与 worldbook/* 自动拼装结果逐字符完全一致，防止手工改写造成漂移
-  const assembledWithBanner = assembleWorldbookSource();
-  assert.equal(ejsSource, assembledWithBanner, '任务助手-世界书.ejs 必须与 assembleWorldbookSource() 拼装结果完全一致（勿直接手改生成产物）');
-  assert.equal(ejsSource.startsWith(`${WORLDBOOK_AUTOGEN_BANNER}\r\n`), true, '任务助手-世界书.ejs 首行须标注由 worldbook/* 自动拼装生成');
-  assert.match(ejsSource.split(/\r?\n/)[0], /由\s*worldbook\/\*\s*自动拼装生成/);
+  // 根目录整编文件必须与 worldbook/* 自动拼装结果逐字符完全一致，防止手工改写造成漂移（按 .gitattributes eol=lf 归一化行尾）
+  const normalizedEjsSource = ejsSource.replace(/\r\n/g, '\n');
+  const assembledWithBanner = assembleWorldbookSource({ eol: '\n' });
+  assert.equal(normalizedEjsSource, assembledWithBanner, '任务助手-世界书.ejs 必须与 assembleWorldbookSource() 拼装结果完全一致（勿直接手改生成产物）');
+  assert.equal(normalizedEjsSource.startsWith(`${WORLDBOOK_AUTOGEN_BANNER}\n`), true, '任务助手-世界书.ejs 首行须标注由 worldbook/* 自动拼装生成');
+  assert.match(normalizedEjsSource.split('\n')[0], /由\s*worldbook\/\*\s*自动拼装生成/);
 
   // 剥除自动生成首行注释后与无头注释拼装完全相等，且双条目导出不受头注释影响
-  const assembledRaw = assembleWorldbookSource({ includeBanner: false });
-  assert.equal(stripWorldbookAutogenBanner(ejsSource), assembledRaw, '剥除自动生成头注释后须与无头注释分片拼装逐字节一致');
+  const assembledRaw = assembleWorldbookSource({ includeBanner: false, eol: '\n' });
+  assert.equal(stripWorldbookAutogenBanner(normalizedEjsSource), assembledRaw, '剥除自动生成头注释后须与无头注释分片拼装逐字节一致');
   assert.deepEqual(
     buildWorldbookJson(ejsSource, WORLDBOOK_VERSION),
     buildWorldbookJson(assembledRaw, WORLDBOOK_VERSION),
@@ -244,7 +245,7 @@ test('worldbook/ 分片源码拼装结果与根目录 任务助手-世界书.ejs
   ];
   for (const { stat, opts } of samples) {
     assert.equal(
-      renderEjs(stat, { ...opts, source: ejsSource }),
+      renderEjs(stat, { ...opts, source: normalizedEjsSource }),
       renderEjs(stat, { ...opts, source: assembledRaw }),
       '整编拼装版与无头注释分片版渲染输出必须逐字符相等',
     );
