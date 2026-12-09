@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-12-09
+
+### `v3.8.0`（`0f37c65` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书规则（冒险日记沉浸回忆录体系、`同行` 与同伴第一人称 `同伴批注` 页边留字、自定义续篇阶段标签、委托归属二选一自洽与可行收尾出口）与前端手记解析渲染及模块化架构，**须导入新版 `v3.8.0` 世界书（[命定任务助手世界书v3.8.0.json](命定任务助手世界书v3.8.0.json)）并升级前端脚本至 `v3.8.0`**。
+
+#### 重要更新
+- **【冒险日记沉浸手记升级与同伴页边留字】**（`698b16f`、`6ee7071`、`a831cd7`）【需更新世界书】【需更新脚本】：
+  - **体量分档、分段写法与防编造约束**（[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)）：正文篇幅按体量分档（重要支线 `140~220` 字分 1~2 段、本地主线/剧情任务/重大事件 `220~360` 字分 2~3 段、角色羁绊 `180~300` 字分 1~2 段、续篇 `120~200` 字），明示段间用 `\n` 转义并禁止 JSON 裸换行；优先记录实际发生过的同行同伴互动、关键人物交锋、过程波折与应对细节（不凭空补编经过），自然提及收获不逐条列清单，已出现的细微未解异样一笔带过；`心情` 标注 `2~6` 字、`角注` 改为必填，续篇标签放活为 `<2~4字阶段标签，如转折/余震/结案>`。
+  - **可选「同行」标注与「同伴页边留字」**（[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)、[src/state/diaryReceipts.js](src/state/diaryReceipts.js)、[src/ui/loreDiaryViews.js](src/ui/loreDiaryViews.js)、[src/styles/04-lore-diary.css](src/styles/04-lore-diary.css)、[src/styles/07-dark-base.css](src/styles/07-dark-base.css)）：常规日记新增零上下文回喂的可选 `同行` 与单篇至多 1 条 `同伴批注`（限熟络亲近且性格会翻看或调侃手记的同行同伴，且非 `<user>` 刻意隐瞒该同伴的私密内容，以该同伴第一人称口吻写页边调侃或补记）；前端手记在标题下方渲染轻量 `同行` 行、在页边角注下方以青绿虚线便签区分展示 `页边留字`，兼容浅/暗双皮肤、旧存档隐藏、字面量 `\\n` 拆段兜底、纯字符串署名解析及与羁绊日记互斥。
+
+#### 优化
+- **【任务生成委托归属二选一自洽、防微词条死锁与可行收尾出口】**（`0f37c65`）【需更新世界书】：
+  - 在 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 与 [worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js) 中要求每条新建任务在「有委托/收购方」与「无雇主主动机会」间自洽二选一，并要求 `真相` 写明至少一条不违背微词条前提的可行处置与交割获益路径，避免出现无结算出口或词条互相卡死的任务设计（不误伤地下反派立场与野外轻模式）。
+- **【前端日记视觉清晰度与架构模块化重构】**（`4885950`、`3cd67d2`、`6ee7071`）【需更新脚本】：
+  - 完成前端源码、样式表与测试套件的模块化拆分，抽离 `shared/` 前后端与世界书唯一真源（由 `build.mjs` 自动注入），升级羁绊页局部插槽更新机制，减少整页重绘。
+  - 移除冒险日记 `同行`、`页边留字` 与羁绊 `角色附记` 内心评价中的中文斜体样式（[src/styles/04-lore-diary.css](src/styles/04-lore-diary.css)、[src/styles/04b-bond.css](src/styles/04b-bond.css)），消除 Windows 下中文伪斜体发糊问题。
+
+#### 修复
+- **【PC 切任务卡死、回执重读、样式回归、IME 失焦与羁绊日记类别修复】**（`e85c846`、`698b16f`、`7db8d8b`）【需更新脚本】：
+  - 修复 PC 双页切换任务卡死、待阅结案回执 settle 重读、暗色与响应式样式回归及羁绊页搜索框中文输入法（IME）组字态异常失焦复位问题。
+  - 修复 [src/state/diaryReceipts.js](src/state/diaryReceipts.js) 将 `类别: 角色羁绊` 经 `normalizeQuestCategory` 误归一化为 `支线任务` 的既有问题，恢复日记顶部正确展示 `角色羁绊` 胶囊。
+  - 对齐世界书拼装默认 LF 行尾与跨平台换行归一化测试。
+
+#### 其他
+- **【CI 自动化门禁、静态检查工具与 `v3.8.0` 正式打包验证】**（`b1e3170`、`e85c846` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 新增 GitHub Actions CI 工作流（[.github/workflows/](.github/workflows/)）、`package.json` 最小开发依赖配置与仓库静态门禁工具 [tools/lint-repo.mjs](tools/lint-repo.mjs)。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.8.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；重新运行 `node build.mjs` 生成 [dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.8.0.json](命定任务助手脚本-本地版-v3.8.0.json) 与 [命定任务助手世界书v3.8.0.json](命定任务助手世界书v3.8.0.json)（自动清理旧版 `v3.7.0` 文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`104/104` 全部通过）。
+
+---
+
 ## 2026-12-08
 
 ### `v3.7.0`（`a9f8d29` ~ 本次发版）
