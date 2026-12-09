@@ -661,7 +661,6 @@
 
 .qh-diary-companions-names {
   color: var(--qh-ink-sub);
-  font-style: italic;
 }
 
 .qh-diary-body {
@@ -735,7 +734,6 @@
   margin: 0;
   font-family: var(--qh-font-serif);
   font-size: 13px;
-  font-style: italic;
   color: var(--qh-ink-sub);
   line-height: 1.68;
 }
