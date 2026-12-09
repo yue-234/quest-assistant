@@ -700,9 +700,20 @@ export function renderDiaryView(
     ]);
     page.append(metaRow);
 
+    const isBondDiary = Boolean(activeEntry.bondNote || activeEntry.category === '角色羁绊');
     page.append(el('h2', 'qh-diary-entry-title', activeEntry.displayTitle || activeEntry.title || '无题随笔'));
 
-    const bodyText = String(activeEntry.body || '').trim();
+    if (!isBondDiary && Array.isArray(activeEntry.companions) && activeEntry.companions.length > 0) {
+      page.append(
+        el('div', 'qh-diary-companions', [
+          el('span', 'qh-diary-companions-label', '同行'),
+          el('span', 'qh-diary-companions-sep', '·'),
+          el('span', 'qh-diary-companions-names', activeEntry.companions.join('、')),
+        ]),
+      );
+    }
+
+    const bodyText = String(activeEntry.body || '').replace(/\\r\\n|\\n/g, '\n').trim();
     const bodyWrap = el('div', 'qh-diary-body');
     if (bodyText) {
       bodyText.split(/\r?\n+/).forEach((para) => {
@@ -719,6 +730,18 @@ export function renderDiaryView(
         el('aside', 'qh-diary-margin-note', [
           el('span', 'qh-diary-margin-label', '页边角注'),
           el('p', 'qh-diary-margin-text', activeEntry.note),
+        ]),
+      );
+    }
+
+    if (!isBondDiary && activeEntry.companionNote && activeEntry.companionNote.content) {
+      const cn = activeEntry.companionNote;
+      page.append(
+        el('aside', 'qh-diary-companion-note', [
+          el('div', 'qh-diary-companion-head', [
+            el('span', 'qh-diary-companion-who', cn.character ? `${cn.character} · 页边留字` : '同伴 · 页边留字'),
+          ]),
+          el('p', 'qh-diary-companion-text', `“${cn.content}”`),
         ]),
       );
     }
@@ -758,6 +781,7 @@ export function renderDiaryView(
         ]);
         const sqBody = el('div', 'qh-diary-sequel-body');
         String(sq.body || '')
+          .replace(/\\r\\n|\\n/g, '\n')
           .trim()
           .split(/\r?\n+/)
           .forEach((p) => {

@@ -343,7 +343,7 @@ const _fmtAdvLoss = (it) => {
 const _diaryContinueHint = (it) => {
   if (!_emitUpdate || !it.diaryMeta) return '';
   const idx = it.diaryMeta.idx;
-  const sequelItem = { '日期': _day, '标签': '后续', '心情': '<心情>', '正文': '<续篇正文>' };
+  const sequelItem = { '日期': _day, '标签': '<2~4字阶段标签，如转折/余震/结案>', '心情': '<心情>', '正文': '<120~200字续篇正文>' };
   const patch = it.diaryMeta.hasSequelArr
     ? JSON.stringify({ op: 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇/-`, value: sequelItem })
     : JSON.stringify({ op: it.diaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });

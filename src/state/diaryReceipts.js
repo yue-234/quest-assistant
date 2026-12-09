@@ -140,6 +140,84 @@ export function normalizeRawDiaryItems(rawDiary) {
   return out;
 }
 
+const DIARY_COMPANION_NONE_RE = /^(?:无|暂无|没有|独行|独自|单人|独自一人|none|null|-|—)$/i;
+
+function parseDiaryCompanions(raw) {
+  const pushName = (list, seen, rawVal) => {
+    const cleaned = text(rawVal).replace(/^[·•\s]+|[·•\s]+$/g, '').trim();
+    if (!cleaned || DIARY_COMPANION_NONE_RE.test(cleaned) || seen.has(cleaned)) return;
+    seen.add(cleaned);
+    list.push(cleaned);
+  };
+  const out = [];
+  const seen = new Set();
+  if (Array.isArray(raw)) {
+    for (let i = 0; i < raw.length && out.length < 8; i += 1) {
+      const item = raw[i];
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        pushName(out, seen, item['名称'] ?? item['姓名'] ?? item['角色'] ?? item.name);
+      } else {
+        pushName(out, seen, item);
+      }
+    }
+    return out;
+  }
+  const s = text(raw).trim();
+  if (!s || DIARY_COMPANION_NONE_RE.test(s)) return [];
+  const parts = s.split(/[、，,;\n；/／|｜]+/);
+  for (let i = 0; i < parts.length && out.length < 8; i += 1) {
+    pushName(out, seen, parts[i]);
+  }
+  return out;
+}
+
+function parseDiaryCompanionNoteString(rawStr) {
+  const s = text(rawStr).trim();
+  if (!s || DIARY_COMPANION_NONE_RE.test(s)) return null;
+  let character = '';
+  let content = s;
+  const prefixMatch = /^([^：:，,。！？!?"“”'「」『』\s]{1,16})[：:]\s*([\s\S]+)$/.exec(s);
+  if (prefixMatch && !/^https?$/i.test(prefixMatch[1])) {
+    character = prefixMatch[1].trim();
+    content = prefixMatch[2].trim();
+  } else {
+    const suffixMatch = /^([\s\S]+?)\s*(?:——|--|—)\s*([^：:，,。！？!?"“”'「」『』\s—-]{1,16})$/.exec(s);
+    if (suffixMatch) {
+      content = suffixMatch[1].trim();
+      character = suffixMatch[2].trim();
+    }
+  }
+  content = content.replace(/^[“"「『]+|[”"」』]+$/g, '').trim();
+  if (!content || DIARY_COMPANION_NONE_RE.test(content)) return null;
+  return {
+    character: character && !DIARY_COMPANION_NONE_RE.test(character) ? character : '',
+    content,
+  };
+}
+
+function parseDiaryCompanionNote(raw) {
+  if (typeof raw === 'string') return parseDiaryCompanionNoteString(raw);
+  const candidate = Array.isArray(raw)
+    ? raw.find((x) => (typeof x === 'string' && x.trim()) || (x && typeof x === 'object' && !Array.isArray(x)))
+    : raw;
+  if (typeof candidate === 'string') return parseDiaryCompanionNoteString(candidate);
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
+  const character = text(
+    candidate['角色'] ?? candidate['同伴'] ?? candidate['姓名'] ?? candidate['署名'] ?? candidate.character ?? candidate.author,
+  ).trim();
+  const content = text(
+    candidate['内容'] ?? candidate['批注'] ?? candidate['吐槽'] ?? candidate['留字'] ?? candidate['正文'] ?? candidate.content ?? candidate.text,
+  )
+    .trim()
+    .replace(/^[“"「『]+|[”"」』]+$/g, '')
+    .trim();
+  if (!content || DIARY_COMPANION_NONE_RE.test(content)) return null;
+  return {
+    character: character && !DIARY_COMPANION_NONE_RE.test(character) ? character : '',
+    content,
+  };
+}
+
 function parseDiaryEntries(rawDiary) {
   const rawList = Array.isArray(rawDiary) ? rawDiary : normalizeRawDiaryItems(rawDiary);
   if (!rawList.length) return [];
@@ -155,13 +233,15 @@ function parseDiaryEntries(rawDiary) {
     const questId = text(r['任务id'] ?? r['任务ID'] ?? r['任务编号'] ?? r.questId ?? '').trim();
     const displayTitle = stripQuestBackendTags(title) || title;
     const rawCat = text(r['类别'] ?? r.category).trim();
-    const category = rawCat ? normalizeQuestCategory(rawCat) : '';
+    const category = rawCat ? (rawCat.includes('羁绊') ? '角色羁绊' : normalizeQuestCategory(rawCat)) : '';
     const region = text(r['区域'] ?? r['地点'] ?? r.region).trim();
     const rawDate = text(r['日期'] ?? r['结案日'] ?? r['记录日'] ?? r.date).trim();
     const date = normalizeDay(rawDate) || rawDate;
     const outcome = text(r['结局'] ?? r['终局'] ?? r.outcome).trim();
     const mood = text(r['心情'] ?? r['情绪'] ?? r.mood).trim();
     const note = text(r['角注'] ?? r['附注'] ?? r['备注'] ?? r.note).trim();
+    const companions = parseDiaryCompanions(r['同行'] ?? r['同行者'] ?? r['同行同伴'] ?? r.companions);
+    const companionNote = parseDiaryCompanionNote(r['同伴批注'] ?? r['同伴留字'] ?? r['同行批注'] ?? r.companionNote);
     const rawBondNote = r['角色附记'] ?? r.bondNote;
     let bondNote = null;
     if (rawBondNote && typeof rawBondNote === 'object' && !Array.isArray(rawBondNote)) {
@@ -216,6 +296,8 @@ function parseDiaryEntries(rawDiary) {
       mood,
       body,
       note,
+      companions,
+      companionNote,
       bondNote,
       sequels,
     });

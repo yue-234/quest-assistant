@@ -682,7 +682,7 @@ test('世界书 EJS 角色羁绊全链路：零闲置 +0 Token、间章轻引子
   assert.match(act100Plot, /恋人、挚友、战友、死党、同盟或共担秘密的同道都可以.*不强求表白式誓言/);
   assert.doesNotMatch(act100Plot, /异常细节/, '100 终章进行中必须屏蔽导演伏笔引爆');
   assert.doesNotMatch(act100Upd, /除「因果引爆」按到期引信写入外/, '100 终章进行中时剧情追加不应保留因果引爆豁免前缀');
-  assert.match(act100Upd, /战友、死党、同盟或恋人都可以/);
+  assert.match(act100Upd, /战友、挚友、同盟或恋人都可以/);
   assert.match(act100Upd, /行动笔记对象[\s\S]*bond_艾拉/, '100 终章应复用行动笔记设施');
   assert.match(act100Upd, /结案100/);
 
@@ -1099,6 +1099,275 @@ test('羁绊页防堆叠：本地好感门槛持久化、三视图一致口径�
     } finally {
       delete globalThis.document.activeElement;
     }
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('冒险日记沉浸手记升级：同行/同伴批注解析容错、DOM 渲染、暗色样式与世界书三分支规则校验', () => {
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const attrs = new Map();
+    const clsSet = new Set();
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      textContent: '',
+      classList: {
+        add: (...xs) => xs.forEach((x) => clsSet.add(x)),
+        remove: (...xs) => xs.forEach((x) => clsSet.delete(x)),
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'class') {
+          clsSet.clear();
+          String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c));
+        }
+      },
+      getAttribute: (k) => attrs.get(k) ?? null,
+      append(...xs) {
+        for (const x of xs) {
+          if (x === null || x === undefined || x === false) continue;
+          if (typeof x === 'string') node.children.push({ tagName: '#TEXT', textContent: x, children: [], classList: { contains: () => false } });
+          else node.children.push(x);
+        }
+      },
+      appendChild(c) { node.append(c); return c; },
+      addEventListener() {},
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+      enumerable: true,
+    });
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  const findAll = (n, pred) => { const out = []; walk(n, (x) => { if (pred(x)) out.push(x); }); return out; };
+  const collectText = (n) => `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`;
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createTextNode: (s) => ({ tagName: '#TEXT', textContent: String(s), children: [], classList: { contains: () => false } }),
+  };
+
+  try {
+    const stat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      事件: {
+        任务情报板: {
+          区域: '风车镇',
+          列表: [],
+          任务日记: [
+            {
+              任务id: 'loc_01',
+              标题: '西坡酒坊铜阀失窃',
+              类别: '本地主线',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-8日',
+              结局: '完成',
+              心情: '踏实',
+              同行: ['米莉安', '米莉安', '无', { 姓名: '霍尔特' }],
+              正文: '第一段写受阻与折返拿便条。\n第二段写米莉安引走巡查队、钻暗沟捞回铜阀。',
+              角注: '德莱恩那张红黑墨便条比铁徽章还好使。',
+              同伴批注: { 角色: '米莉安', 内容: '“左肋还缠着绷带就硬往泥缝里钻，回来斗篷一身黑泥还嘴硬说没扯疼。”' },
+              续篇: [
+                { 日期: '复兴纪元488年-4月-12日', 标签: '余震', 心情: '警惕', 正文: '旧蜡的来历果然牵出了老酒窖那批冒寒气的木箱。\n米莉安说那天在车行就觉得不对劲。' },
+              ],
+            },
+            {
+              标题: '旧存档无扩展字段',
+              类别: '支线任务',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-7日',
+              结局: '完成',
+              心情: '平静',
+              同行: '独行',
+              同伴批注: { 角色: '无', 内容: '无' },
+              正文: '普通旧存档日记正文。',
+              角注: '风大，早点收摊。',
+            },
+            {
+              标题: '别名与数组容错测试',
+              类别: '本地主线',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-9日',
+              结局: '完成',
+              心情: '轻松',
+              同行者: '琳娜、凯文，琳娜',
+              同伴留字: [{ 留字: '下次记得带绳子。' }],
+              正文: '单段测试正文。',
+              角注: '记一笔。',
+            },
+            {
+              标题: '羁绊互斥测试',
+              类别: '角色羁绊',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-10日',
+              结局: '完成',
+              心情: '坦然',
+              同行: ['艾拉'],
+              同伴批注: { 角色: '艾拉', 内容: '不该在羁绊日记里重复渲染。' },
+              正文: '第一段细节。\n第二段评价。',
+              角注: '写完这页就去睡了。',
+              角色附记: { 角色: '艾拉', 档位: 50, 想法: '比以前放心多了。', 态度: '可以并肩的同伴。' },
+            },
+            {
+              标题: '字面转义与纯字符串批注容错',
+              类别: '本地主线',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-11日',
+              结局: '完成',
+              心情: '轻松',
+              同行: ['米莉安'],
+              正文: '第一段写受阻。\\n第二段写钻暗沟。',
+              角注: '记得洗斗篷。',
+              同伴批注: '米莉安：“明明伤还没好就硬钻。”',
+              续篇: [{ 日期: '复兴纪元488年-4月-13日', 标签: '转折', 心情: '留意', 正文: '续篇一段。\\n续篇二段。' }],
+            },
+            {
+              标题: '后缀落款批注与无附记羁绊互斥',
+              类别: '角色羁绊',
+              区域: '风车镇',
+              日期: '复兴纪元488年-4月-12日',
+              结局: '完成',
+              心情: '平静',
+              同行: ['米莉安'],
+              同伴批注: '“下次先叫我搭把手。”——米莉安',
+              正文: '漏写角色附记的羁绊日记。',
+              角注: '记一笔。',
+            },
+          ],
+        },
+      },
+    };
+
+    const st = readState(stat);
+    const [e0, e1, e2, e3, e4, e5] = st.questBoard.diaryEntries;
+    assert.deepEqual(e0.companions, ['米莉安', '霍尔特']);
+    assert.deepEqual(e0.companionNote, {
+      character: '米莉安',
+      content: '左肋还缠着绷带就硬往泥缝里钻，回来斗篷一身黑泥还嘴硬说没扯疼。',
+    });
+    assert.deepEqual(e1.companions, [], '独行占位词须过滤为空数组');
+    assert.equal(e1.companionNote, null, '无/空同伴批注须过滤为 null');
+    assert.deepEqual(e2.companions, ['琳娜', '凯文']);
+    assert.deepEqual(e2.companionNote, { character: '', content: '下次记得带绳子。' });
+
+    // 1) 常规日记 DOM 渲染：同行行、多自然段、角注、同伴留字（无双引号叠加）与自定义续篇标签
+    const tree0 = renderDiaryView(st.questBoard, { selectedIndex: 0, compact: false });
+    const compRow0 = findAll(tree0, (n) => n.classList?.contains('qh-diary-companions'));
+    assert.equal(compRow0.length, 1);
+    assert.equal(collectText(compRow0[0]), '同行·米莉安、霍尔特');
+    const paras0 = findAll(tree0, (n) => n.classList?.contains('qh-diary-para'));
+    assert.equal(paras0.length, 4, '主篇 2 段 + 续篇 2 段应共拆出 4 个自然段');
+    const cnBox0 = findAll(tree0, (n) => n.classList?.contains('qh-diary-companion-note'));
+    assert.equal(cnBox0.length, 1);
+    const cnText0 = collectText(cnBox0[0]);
+    assert.match(cnText0, /米莉安 · 页边留字/);
+    assert.match(cnText0, /“左肋还缠着绷带就硬往泥缝里钻/);
+    assert.doesNotMatch(cnText0, /““|””/, '不得重复叠加中文引号');
+    assert.match(collectText(tree0), /余震/);
+
+    // 2) 旧存档与独行条目：不渲染同行行与同伴留字卡
+    const tree1 = renderDiaryView(st.questBoard, { selectedIndex: 1, compact: false });
+    assert.equal(findAll(tree1, (n) => n.classList?.contains('qh-diary-companions')).length, 0);
+    assert.equal(findAll(tree1, (n) => n.classList?.contains('qh-diary-companion-note')).length, 0);
+
+    // 3) 无署名同伴留字兜底展示
+    const tree2 = renderDiaryView(st.questBoard, { selectedIndex: 2, compact: false });
+    const cnBox2 = findAll(tree2, (n) => n.classList?.contains('qh-diary-companion-note'));
+    assert.equal(cnBox2.length, 1);
+    assert.match(collectText(cnBox2[0]), /同伴 · 页边留字/);
+
+    // 4) 角色羁绊日记（有角色附记 / 漏写角色附记但类别为角色羁绊）均不叠加渲染同行与同伴留字
+    const tree3 = renderDiaryView(st.questBoard, { selectedIndex: 3, compact: false });
+    assert.equal(findAll(tree3, (n) => n.classList?.contains('qh-diary-companions')).length, 0);
+    assert.equal(findAll(tree3, (n) => n.classList?.contains('qh-diary-companion-note')).length, 0);
+    assert.equal(findAll(tree3, (n) => n.classList?.contains('qh-diary-bond-note')).length, 1);
+
+    assert.deepEqual(e4.companionNote, { character: '米莉安', content: '明明伤还没好就硬钻。' });
+    assert.deepEqual(e5.companionNote, { character: '米莉安', content: '下次先叫我搭把手。' });
+
+    const tree4 = renderDiaryView(st.questBoard, { selectedIndex: 4, compact: false });
+    const paras4 = findAll(tree4, (n) => n.classList?.contains('qh-diary-para'));
+    assert.equal(paras4.length, 4, '字面量 \\n 在主篇与续篇中均应拆为独立自然段');
+    assert.doesNotMatch(collectText(tree4), /\\n/, '渲染正文不得残留字面量 \\n');
+    assert.match(collectText(tree4), /米莉安 · 页边留字/);
+
+    const tree5 = renderDiaryView(st.questBoard, { selectedIndex: 5, compact: false });
+    assert.equal(findAll(tree5, (n) => n.classList?.contains('qh-diary-companions')).length, 0);
+    assert.equal(findAll(tree5, (n) => n.classList?.contains('qh-diary-companion-note')).length, 0);
+
+    // 5) CSS 双皮肤样式校验
+    const css = readPanelCss();
+    assert.match(css, /\.qh-diary-companions\b/);
+    assert.match(css, /\.qh-diary-companion-note\b/);
+    assert.match(css, /\.qh\[data-theme="dark"\]\s+\.qh-diary-companion-note\b/);
+
+    // 6) 世界书三分支（full / side_only / bond_only）与续写模板校验
+    const wbSrc = assembleWorldbookSource();
+    const wbJson = buildWorldbookJson(wbSrc);
+    const updTpl = wbJson.entries['1'].content;
+    const chat = [{ is_user: true, mes: '继续推进。' }];
+
+    const fullStat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      任务列表: { 西坡酒坊铜阀失窃: { 状态: '进行中', 进展: '[复兴纪元488年-4月-8日] 查明暗沟。' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-8日',
+          列表: [{ id: 'loc_01', 类别: '本地主线', 等级: 'C', 标题: '西坡酒坊铜阀失窃', 方式: '调查', 引导: '酒商行会', 地点: '风车镇', 摘要: '追查铜阀去向', 预期收益: ['1200Z', '铜锭', '撬锁工具'] }],
+          任务日记: [{ 任务id: 'loc_01', 标题: '西坡酒坊铜阀失窃', 日期: '复兴纪元488年-4月-8日', 结局: '转折', 正文: '历史隐私正文' }],
+        },
+      },
+    };
+    const fullUpd = renderEjs(fullStat, { chat, lastUserMessageId: 0, source: updTpl });
+    assert.match(fullUpd, /重要支线 140~220 字分 1~2 段，主线\/剧情或重大事件 220~360 字分 2~3 段/);
+    assert.match(fullUpd, /段间用 `\\n` 转义，禁止在 JSON 字符串内直接换行/);
+    assert.match(fullUpd, /只写实际经历，不凭空补编经过/);
+    assert.match(fullUpd, /必填 1 句 <user> 口吻页边批注、调侃或余味短句/);
+    assert.match(fullUpd, /可选附 `同行`（实际同行同伴名数组，独行时省略）与 `同伴批注:/);
+    assert.match(fullUpd, /且不是 <user> 刻意隐瞒该同伴的私密内容时写入/);
+    assert.match(fullUpd, /"标签":"<2~4字阶段标签，如转折\/余震\/结案>"/);
+    assert.match(fullUpd, /"正文":"<120~200字续篇正文>"/);
+
+    const sideStat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      任务列表: { 河岸采药: { 状态: '进行中' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-8日',
+          列表: [{ id: 'side_01', 类别: '支线任务', 等级: 'D', 标题: '河岸采药', 方式: '委托', 引导: '药铺', 地点: '风车镇', 摘要: '采集水边草药', 预期收益: ['100Z', '药剂'] }],
+        },
+      },
+    };
+    const sideUpd = renderEjs(sideStat, { chat, lastUserMessageId: 0, source: updTpl });
+    assert.match(sideUpd, /140~220 字，分 1~2 段，段间用 `\\n` 转义，禁止在 JSON 字符串内直接换行/);
+    assert.match(sideUpd, /可选附 `同行`（实际同行同伴名数组，独行时省略）与 `同伴批注:/);
+
+    const bondOnlyStat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      关系列表: { 艾拉: { 好感度: 50, 在场: true, 生命层级: '二层' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-8日',
+          列表: [],
+          羁绊: { 进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '雨夜的药箱', 阶段: '推进', 摘要: '寻找旧手札', 引导: '药铺后院', 更新日: '复兴纪元488年-4月-8日' } },
+        },
+      },
+    };
+    const bondOnlyUpd = renderEjs(bondOnlyStat, { chat, lastUserMessageId: 0, source: updTpl });
+    assert.match(bondOnlyUpd, /180~300 字，分 1~2 段，段间用 `\\n` 转义，禁止在 JSON 字符串内直接换行/);
+    assert.match(bondOnlyUpd, /融入 1~2 处本次实际发生的共同细节，不凭空补编经过/);
+    assert.match(bondOnlyUpd, /`角注`（必填 1 句该角色口吻的页边短句）/);
+    assert.doesNotMatch(bondOnlyUpd, /`同伴批注`|`同行`/, '纯羁绊分支不得混入常规日记的同行与同伴批注字段');
   } finally {
     globalThis.document = prevDoc;
   }
