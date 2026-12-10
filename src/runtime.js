@@ -3,12 +3,13 @@
 // 项目地址：https://github.com/yue-234/quest-assistant
 
 import { SCRIPT_VERSION } from './data.js';
+import { generating } from './commit.js';
 import * as host from './host.js';
 import { readClueNotifyEnabled, readEntryMode, writeEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readThemePref, resolveTheme, writeThemePref } from './themePref.js';
-import { readBondLockEnabled } from './bond.js';
+import { readBondLockEnabled, readBondRewardPrefs } from './bond.js';
 import { createToast, detectDuplicatePrev, hostWindow, installSandboxHelper, readHostChat } from './runtime/hostBridge.js';
 import { createScriptUpdater } from './runtime/updater.js';
 import { createEntrySync } from './runtime/entrySync.js';
@@ -51,6 +52,7 @@ export function start() {
     motionEnabled: readMotionEnabled(host.readStorage),
     themePref: readThemePref(host.readStorage),
     bondLockEnabled: readBondLockEnabled(host.readStorage),
+    bondRewardPrefs: readBondRewardPrefs(host.readStorage),
     pendingBondClamp: null,
     entryControl: null,
     pendingSelfBoot: null,
@@ -134,6 +136,13 @@ export function start() {
   rt.syncEntryUnread();
   frameShell.bindViewportAndTheme();
   clearEvents = bindRuntimeEvents(rt);
+  try {
+    if (!generating() && maintenance.hasAnyPendingMaintenance()) {
+      maintenance.schedulePassAfter(800);
+    }
+  } catch {
+    /* 忽略 */
+  }
 
   const surface = {
     version: SCRIPT_VERSION,

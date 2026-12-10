@@ -77,6 +77,13 @@ export function bindRuntimeEvents(rt) {
     }
     rt.close();
     rt.syncEntryUnread();
+    try {
+      if (!generating() && maintenance.hasAnyPendingMaintenance()) {
+        maintenance.schedulePassAfter(800);
+      }
+    } catch {
+      /* 忽略 */
+    }
   });
 
   const onPassiveRefresh = (clearSettle = false) => {
@@ -186,6 +193,13 @@ export function bindRuntimeEvents(rt) {
       if (rt.stopped) return;
       if (rt.applyPendingSelfBoot()) return;
       rt.refreshOpenPanel();
+      try {
+        if (!generating() && maintenance.hasAnyPendingMaintenance()) {
+          maintenance.schedulePassAfter(200);
+        }
+      } catch {
+        /* 忽略 */
+      }
     }, 80);
   };
   listen(stEvents && stEvents.GENERATION_STOPPED ? stEvents.GENERATION_STOPPED : 'generation_stopped', onGenerationDone);

@@ -725,6 +725,63 @@
   background: rgba(226, 164, 76, 0.14);
 }
 
+.qh[data-theme="dark"] .qh-bond-reward-chip.is-partial {
+  color: #8ee0e6;
+  border-color: rgba(87, 184, 191, 0.44);
+  background: rgba(87, 184, 191, 0.14);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-chip.is-open {
+  border-color: rgba(226, 164, 76, 0.65);
+  box-shadow: 0 0 0 2px rgba(226, 164, 76, 0.2);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-popover {
+  border-color: rgba(201, 157, 86, 0.42);
+  background: linear-gradient(180deg, rgba(44, 38, 31, 0.98) 0%, rgba(32, 27, 22, 0.98) 100%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-pop-head {
+  border-bottom-color: rgba(201, 157, 86, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt {
+  border-color: rgba(201, 157, 86, 0.2);
+  background: rgba(52, 45, 37, 0.72);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt:hover {
+  border-color: rgba(226, 164, 76, 0.48);
+  background: rgba(62, 54, 44, 0.88);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt.is-checked {
+  border-color: rgba(226, 164, 76, 0.48);
+  background: rgba(226, 164, 76, 0.14);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt-check {
+  border-color: rgba(201, 157, 86, 0.42);
+  background: rgba(26, 22, 18, 0.8);
+  color: #f2c678;
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt.is-checked .qh-bond-reward-opt-check {
+  border-color: #d9a04e;
+  background: #c88d3a;
+  color: #1c1712;
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt-state {
+  background: rgba(201, 157, 86, 0.12);
+}
+
+.qh[data-theme="dark"] .qh-bond-reward-opt.is-checked .qh-bond-reward-opt-state {
+  color: #f2c678;
+  background: rgba(226, 164, 76, 0.2);
+}
+
 .qh[data-theme="dark"] .qh-bond-active-card,
 .qh[data-theme="dark"] .qh-bond-pending-card {
   border-color: rgba(201, 157, 86, 0.38);

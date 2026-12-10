@@ -43,6 +43,7 @@ import {
   TABS,
   ui,
   ps,
+  currentBondRewardPrefs,
   clearReceiptRetry,
   clearBondAffCommitTimer,
   isCompactViewport,
@@ -64,7 +65,7 @@ import {
 } from './panelStore.js';
 import { renderBoardView } from './boardPage.js';
 import { renderCustomizeSubPage } from './tabCustomize.js';
-import { renderSettingsView } from './settingsPage.js';
+import { renderSettingsView, switchBondLock, switchBondRewardPrefs } from './settingsPage.js';
 import { consumePersistNotice, refreshHostScriptScan, refreshWorldbookStatus, refreshLatestTag, syncVersionControls } from './settingsVersion.js';
 
 export function switchTab(nextTab, { diaryIndex } = {}) {
@@ -83,6 +84,7 @@ export function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmIgnoreQuest = '';
   ui.confirmDisableBond = '';
   ui.confirmAbandonBond = false;
+  ui.bondRewardMenuOpen = false;
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
   ui.bondMinAffDraft = null;
@@ -210,6 +212,7 @@ export function render(options = {}) {
       geoData: currentGeoData(),
       eventHooks: currentEventHooks(),
       bondLockEnabled: ui.bondLockEnabled,
+      bondRewardPrefs: currentBondRewardPrefs(),
     })
   ) {
     ps.sweeping = true;
@@ -225,6 +228,7 @@ export function render(options = {}) {
           geoData: currentGeoData(),
           eventHooks: currentEventHooks(),
           bondLockEnabled: ui.bondLockEnabled,
+          bondRewardPrefs: currentBondRewardPrefs(),
         });
       },
       { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
@@ -303,6 +307,7 @@ export function render(options = {}) {
       nullCore: host.isNullCore(),
       generating: generating(),
       bondLockEnabled: ui.bondLockEnabled,
+      bondRewardPrefs: currentBondRewardPrefs(),
     });
     const qb = stateNow.questBoard || {
       regionName: '',
@@ -350,6 +355,7 @@ export function render(options = {}) {
         disabledOpen: ui.bondDisabledOpen,
         confirmDisableChar: ui.confirmDisableBond,
         confirmAbandon: ui.confirmAbandonBond,
+        rewardMenuOpen: ui.bondRewardMenuOpen,
         editMode: ui.questEditRewards,
         onSelectChar: (name) => {
           ui.selectedBondChar = name || '';
@@ -469,7 +475,12 @@ export function render(options = {}) {
         onStartBond: (name, tier, type, opts = {}) => {
           void run(
             '已预约角色羁绊线',
-            (s) => startBondQuestRequest(s, name, tier, { type, chat: chatArray(), chatCount: chatCount() }),
+            (s) => startBondQuestRequest(s, name, tier, {
+              type,
+              chat: chatArray(),
+              chatCount: chatCount(),
+              bondRewardPrefs: currentBondRewardPrefs(),
+            }),
             {
               redraw: false,
               after: () => {
@@ -587,6 +598,19 @@ export function render(options = {}) {
         },
         onJumpSettings: () => {
           switchTab('settings');
+        },
+        onToggleBondLock: () => {
+          switchBondLock(!ui.bondLockEnabled);
+        },
+        onToggleRewardMenu: () => {
+          ui.bondRewardMenuOpen = !ui.bondRewardMenuOpen;
+          render();
+        },
+        onToggleRewardItem: () => {
+          switchBondRewardPrefs({ item: !ui.bondRewardItemEnabled });
+        },
+        onToggleRewardSkill: () => {
+          switchBondRewardPrefs({ skill: !ui.bondRewardSkillEnabled });
         },
       };
       const canPatchBond = prevRenderedTab === viewKey && !options.resetScroll && body.firstElementChild;
@@ -836,6 +860,7 @@ function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSna
         nullCore: host.isNullCore(),
         generating: generating(),
         bondLockEnabled: ui.bondLockEnabled,
+        bondRewardPrefs: currentBondRewardPrefs(),
       });
       const liveQb = liveState?.questBoard;
       if (!liveQb || !(liveQb.unreadReceiptCount > 0)) return;

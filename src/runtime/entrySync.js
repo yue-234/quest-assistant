@@ -78,6 +78,7 @@ export function createEntrySync(rt) {
         chat,
         nullCore: host.isNullCore(),
         bondLockEnabled: rt.bondLockEnabled,
+        bondRewardPrefs: rt.bondRewardPrefs,
       });
       const qb = st && st.questBoard ? st.questBoard : null;
       const sig = qb ? (qb.progressSignature || '') : '';

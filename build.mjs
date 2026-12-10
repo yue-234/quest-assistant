@@ -127,7 +127,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
   const ASSET_PATH = ${JSON.stringify(SCRIPT_ASSET_PATH)};
   const ORIGIN_STORAGE_KEY = ${JSON.stringify(CDN_ORIGIN_KEY)};
   const REF_STORAGE_KEY = ${refStorageLiteral};
-  const TIMEOUT_MS = 8000;
+  const TIMEOUT_MS = 8027;
   const CDN_ORIGINS = ${cdnLiteral};
 
   function parentWindow() {

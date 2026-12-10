@@ -8,6 +8,7 @@ import {
   setFrameVisible,
   syncFrameBox as syncFrameBoxElement,
 } from '../frameLayout.js';
+import { normalizeBondRewardPrefs } from '../bond.js';
 import { DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import { THEME_PREFS, normalizeThemePref } from '../themePref.js';
 import { clearUiHandoff, consumeUiHandoff, panelDocument, saveUiHandoff } from './hostBridge.js';
@@ -32,7 +33,7 @@ export function createFrameShell(rt) {
     el.setAttribute('title', '任务情报');
 
     const wait = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('任务情报面板加载超时，请刷新页面再试')), 15000);
+      const timer = setTimeout(() => reject(new Error('任务情报面板加载超时，请刷新页面再试')), 15027);
       el.addEventListener(
         'load',
         () => {
@@ -120,6 +121,18 @@ export function createFrameShell(rt) {
       };
       panel.onBondLockChange = (enabled) => {
         rt.bondLockEnabled = Boolean(enabled);
+      };
+      panel.onBondRewardPrefsChange = (prefs) => {
+        rt.bondRewardPrefs = normalizeBondRewardPrefs(prefs);
+      };
+      panel.onRequestBondMaintenance = () => {
+        try {
+          if (rt.maintenance?.hasAnyPendingMaintenance?.()) {
+            rt.maintenance.schedulePassAfter(200);
+          }
+        } catch {
+          /* 忽略 */
+        }
       };
       panel.hasPendingBondClamp = () => {
         const curCid = host.readChatId();

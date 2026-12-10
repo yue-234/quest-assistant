@@ -623,7 +623,7 @@ export function writeScriptRef(writeStorage, ref) {
 
 let ghRateLimitedUntil = 0;
 
-async function fetchJsonWithTimeout(fetchFn, url, timeoutMs = 5000, { isGithub = false } = {}) {
+async function fetchJsonWithTimeout(fetchFn, url, timeoutMs = 5041, { isGithub = false } = {}) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
@@ -664,7 +664,7 @@ async function fetchJsonWithTimeout(fetchFn, url, timeoutMs = 5000, { isGithub =
   }
 }
 
-async function fetchTextWithTimeout(fetchFn, url, timeoutMs = 3500) {
+async function fetchTextWithTimeout(fetchFn, url, timeoutMs = 3546) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
@@ -1165,7 +1165,7 @@ export async function fetchScriptByRef(
     fetchFn = globalThis.fetch,
     readStorage = null,
     writeStorage = null,
-    timeoutMs = 8000,
+    timeoutMs = 8043,
     currentVersion = '',
     allowDowngrade = false,
     includeRawFallback = true,

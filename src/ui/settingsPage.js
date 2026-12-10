@@ -1,8 +1,11 @@
 // 设置页开关控制、版本/兼容性面板与双页视图渲染。
 
 import { SCRIPT_VERSION, WORLDBOOK_VERSION } from '../data.js';
+import { CORE_NAME, SPEAKER } from '../state.js';
+import { syncBondRewardPrefsToBoard } from '../actions.js';
 import { el, renderNoteCallout } from '../panelViews.js';
-import { writeBondLockEnabled } from '../bond.js';
+import { writeBondLockEnabled, writeBondRewardPrefs } from '../bond.js';
+import { commit, generating, replySettleRemainingMs } from '../commit.js';
 import { ENTRY_MODES, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
 import { writeMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, writeThemePref } from '../themePref.js';
@@ -12,6 +15,8 @@ import * as host from '../host.js';
 import {
   ui,
   ps,
+  chatCount,
+  currentBondRewardPrefs,
   render,
   switchTab,
   toast,
@@ -134,6 +139,43 @@ export function switchBondLock(enabled) {
   ps.app?.onBondLockChange?.(next);
   toast(next ? '已开启角色 50 好感上限硬锁' : '已切换为无锁模式（羁绊任务页仍保留任务入口）', 'ok');
   render();
+}
+
+export function switchBondRewardPrefs(patch = {}) {
+  const cur = currentBondRewardPrefs();
+  const target = {
+    item: Object.prototype.hasOwnProperty.call(patch, 'item') ? Boolean(patch.item) : cur.item,
+    skill: Object.prototype.hasOwnProperty.call(patch, 'skill') ? Boolean(patch.skill) : cur.skill,
+  };
+  const next = writeBondRewardPrefs(host.writeStorage, target);
+  const changed = next.item !== cur.item || next.skill !== cur.skill;
+  ui.bondRewardItemEnabled = next.item;
+  ui.bondRewardSkillEnabled = next.skill;
+  ps.app?.onBondRewardPrefsChange?.(next);
+  render();
+  if (changed) {
+    const msg = next.item && next.skill
+      ? '羁绊奖励已设为：纪念品与技能全开'
+      : (next.item && !next.skill
+        ? '羁绊奖励已设为：仅发放纪念品（不发技能与技能书）'
+        : (!next.item && next.skill
+          ? '羁绊奖励已设为：仅发放专属技能（不发纪念品与物品）'
+          : '羁绊奖励已设为：纯剧情模式（不发物品与技能）'));
+    toast(msg, 'ok');
+    // 仅在空闲且未触发维护写锁/MVU 落盘缓冲/50锁待钳位时直写（有板存档通常已由 render() 经 maintainQuestBoard 接管）
+    const curChatId = host.readChatId?.() || '';
+    const settleMs = replySettleRemainingMs({ chatCount: chatCount(), chatId: curChatId });
+    if (!generating() && !ps.sweeping && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
+      void commit(
+        (statNow) => syncBondRewardPrefsToBoard(statNow, currentBondRewardPrefs()),
+        { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
+      ).catch(() => {
+        /* 忽略写锁繁忙，后续后台维护自动对齐 */
+      });
+    } else if (!ps.sweeping) {
+      ps.app?.onRequestBondMaintenance?.();
+    }
+  }
 }
 
 export function renderSettingsView({ compact }) {
@@ -608,6 +650,88 @@ export function renderSettingsView({ compact }) {
         { click: () => switchBondLock(false) },
       ),
     ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '羁绊纪念品 / 实用物品'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.bondRewardItemEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '发放纪念品'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '50 档可获专属纪念物/实用件，100 档可获终章信物'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.bondRewardItemEnabled ? 'true' : 'false',
+          'data-bond-reward-item': 'on',
+        },
+        { click: () => switchBondRewardPrefs({ item: true }) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.bondRewardItemEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '不发物品'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '羁绊线不往背包新增纪念品、信物或实用道具'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.bondRewardItemEnabled ? 'true' : 'false',
+          'data-bond-reward-item': 'off',
+        },
+        { click: () => switchBondRewardPrefs({ item: false }) },
+      ),
+    ]),
+    el('div', 'qh-setting-label', '羁绊专属技能'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.bondRewardSkillEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '发放专属技能'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '50 档可获轻量辅助技能，100 档可领悟专属联动技'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.bondRewardSkillEnabled ? 'true' : 'false',
+          'data-bond-reward-skill': 'on',
+        },
+        { click: () => switchBondRewardPrefs({ skill: true }) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.bondRewardSkillEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '不发技能'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '羁绊线不向技能栏新增技能或专长，也不发技能书'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.bondRewardSkillEnabled ? 'true' : 'false',
+          'data-bond-reward-skill': 'off',
+        },
+        { click: () => switchBondRewardPrefs({ skill: false }) },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '上述开关与「羁绊任务」页右上角胶囊实时互通；双关即切换为纯剧情模式（只推剧情、解 50 锁与角色日记）。需配合最新版世界书生效。',
+    ),
   ]);
 
   if (compact) {

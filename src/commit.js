@@ -4,7 +4,7 @@ import { parentWindow, readChatId, trySafe } from './host.js';
 const QUEUE_KEY = '__questHelperCommitQueue';
 const REPLY_SETTLE_KEY = '__questHelperReplySettle';
 const MVU_SETTLE_KEY = '__questHelperMvuSettle';
-const DEFAULT_REPLY_SETTLE_MS = 1200;
+const DEFAULT_REPLY_SETTLE_MS = 1207;
 
 /** 记录宿主页最近一次主回复落楼时刻（防止在 MVU 解析 <UpdateVariable> 完成前抢跑写回）。 */
 export function markReplyReceived(chatCount = null, chatId = '') {

@@ -20,7 +20,7 @@ const TOP_SAFE = 56;
 const BOTTOM_SAFE = 72;
 const DRAG_THRESHOLD = 6;
 const DEFAULT_Y_RATIO = 0.45;
-const DEFAULT_BUBBLE_MS = 4200;
+const DEFAULT_BUBBLE_MS = 4244;
 
 const FAB_CSS = `
 #${FAB_ID} {

@@ -6,9 +6,52 @@ import {
   BOND_MIN_AFFECTION_MIN,
   BOND_MIN_AFFECTION_STEP,
   BOND_SEARCH_AUTO_MIN_COUNT,
+  bondRewardStatusLabel,
   filterBondCharacters,
+  normalizeBondRewardPrefs,
 } from '../bond.js';
 import { el, clearSlotContainer, removeChildNode, insertNodeBefore } from './domPrimitives.js';
+
+function bondRewardToneClass(prefs) {
+  const norm = normalizeBondRewardPrefs(prefs);
+  if (norm.item && norm.skill) return 'is-on';
+  if (!norm.item && !norm.skill) return 'is-off';
+  return 'is-partial';
+}
+
+function bondRewardFootHint(prefs) {
+  const norm = normalizeBondRewardPrefs(prefs);
+  if (norm.item && norm.skill) return '当前 50 / 100 档按原设定发放纪念品与专属技能';
+  if (norm.item && !norm.skill) return '仅发纪念品与信物，不发技能与技能书';
+  if (!norm.item && norm.skill) return '仅发专属技能，不发纪念品与物品';
+  return '纯剧情模式：仅推剧情、解 50 锁与写角色日记';
+}
+
+function describeBondMilestone(tier, prefs) {
+  const norm = normalizeBondRewardPrefs(prefs);
+  if (tier === 50) {
+    if (norm.item && norm.skill) {
+      return '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并收获专属信物或轻量技能与角色附记。';
+    }
+    if (norm.item && !norm.skill) {
+      return '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并收获专属纪念品与角色附记（不发放技能）。';
+    }
+    if (!norm.item && norm.skill) {
+      return '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并留下角色附记，契合时领悟轻量技能（不发放纪念品）。';
+    }
+    return '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并留下角色附记（纯剧情模式，不发放物品与技能）。';
+  }
+  if (norm.item && norm.skill) {
+    return '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并领悟专属技能或终章信物（与命定契约解耦）。';
+  }
+  if (norm.item && !norm.skill) {
+    return '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并收获终章信物与角色附记（与命定契约解耦，不发放技能）。';
+  }
+  if (!norm.item && norm.skill) {
+    return '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并领悟专属技能与角色附记（与命定契约解耦，不发放纪念品）。';
+  }
+  return '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并留下角色附记（与命定契约解耦；纯剧情模式，不发放物品与技能）。';
+}
 
 const BOND_CALLBACK_KEYS = [
   'onSelectChar',
@@ -38,6 +81,10 @@ const BOND_CALLBACK_KEYS = [
   'onCancelAbandon',
   'onJumpDiary',
   'onJumpSettings',
+  'onToggleBondLock',
+  'onToggleRewardMenu',
+  'onToggleRewardItem',
+  'onToggleRewardSkill',
 ];
 
 function createCallbackProxies(slotState) {
@@ -65,6 +112,7 @@ export function renderBondView(
     disabledOpen = false,
     confirmDisableChar = '',
     confirmAbandon = false,
+    rewardMenuOpen = false,
     editMode = false,
     onSelectChar,
     onBackMobileList,
@@ -93,16 +141,22 @@ export function renderBondView(
     onCancelAbandon,
     onJumpDiary,
     onJumpSettings,
+    onToggleBondLock,
+    onToggleRewardMenu,
+    onToggleRewardItem,
+    onToggleRewardSkill,
   } = {},
 ) {
   const bond = qb?.bond || {
     lockEnabled: true,
+    rewardPrefs: { item: true, skill: true },
     active: null,
     pendingStart: null,
     characters: [],
     disabledCharacters: [],
     hasAnyTrackable: false,
   };
+  const rewardPrefs = normalizeBondRewardPrefs(bond.rewardPrefs);
   const chars = Array.isArray(bond.characters) ? bond.characters : [];
   const disabledChars = Array.isArray(bond.disabledCharacters) ? bond.disabledCharacters : [];
 
@@ -143,6 +197,10 @@ export function renderBondView(
       onCancelAbandon,
       onJumpDiary,
       onJumpSettings,
+      onToggleBondLock,
+      onToggleRewardMenu,
+      onToggleRewardItem,
+      onToggleRewardSkill,
     },
   };
   const cb = () => slotState.callbacks;
@@ -162,7 +220,7 @@ export function renderBondView(
       el('h2', 'qh-sheet-title', '两道节点，一段真心'),
       el('p', 'qh-diary-preface-p', '• 好感升至 50 时进入破冰节点（默认开启单向硬锁，仅锁上限、放行下降），完成破冰篇即可开放通往 100 的成长。'),
       el('p', 'qh-diary-preface-p', '• 好感达到 100 时开放终章篇，按角色自身人设与共同经历自然定格关系归宿，与原版命定契约互不绑死。'),
-      el('p', 'qh-diary-preface-p', '• 可随时点击单角色 × 永久关闭其专属线（同步解 50 锁），或在设置页关闭全局 50 硬锁切换无锁模式。'),
+      el('p', 'qh-diary-preface-p', '• 可随时点击单角色 × 永久关闭其专属线（同步解 50 锁），也可直接切换全局 50 硬锁与羁绊奖励开关（支持纯剧情模式）。'),
     ]);
     if (compact) {
       return el('div', 'qh-mobile-scroll qh-pocket-bond', [emptyLeft, emptyRight]);
@@ -306,15 +364,99 @@ export function renderBondView(
       'button',
       'qh-bond-lock-chip' + (bond.lockEnabled ? ' is-on' : ' is-off'),
       bond.lockEnabled ? '50硬锁：开' : '50硬锁：关',
-      { type: 'button', title: '前往设置页切换全局 50 好感硬锁开关' },
-      { click: () => cb().onJumpSettings?.() },
+      {
+        type: 'button',
+        'aria-pressed': bond.lockEnabled ? 'true' : 'false',
+        'data-bond-lock-chip': '1',
+        title: '点击原地切换全局 50 好感上限硬锁（与设置页互通）',
+      },
+      {
+        click: () => {
+          if (typeof cb().onToggleBondLock === 'function') cb().onToggleBondLock();
+          else cb().onJumpSettings?.();
+        },
+      },
     );
-    const head = el('div', 'qh-sheet-head', [
+
+    const buildRewardToggleRow = (key, titleText, descText, checked, onClickFn) => {
+      const checkNode = el('span', 'qh-bond-reward-opt-check', checked ? '✓' : '', { 'aria-hidden': 'true' });
+      const stateNode = el('span', 'qh-bond-reward-opt-state', checked ? '开' : '关');
+      const btnNode = el(
+        'button',
+        'qh-bond-reward-opt' + (checked ? ' is-checked' : ''),
+        [
+          checkNode,
+          el('span', 'qh-bond-reward-opt-main', [
+            el('span', 'qh-bond-reward-opt-title', titleText),
+            el('span', 'qh-bond-reward-opt-desc', descText),
+          ]),
+          stateNode,
+        ],
+        {
+          type: 'button',
+          role: 'checkbox',
+          'aria-checked': checked ? 'true' : 'false',
+          'data-bond-reward-opt': key,
+        },
+        { click: onClickFn },
+      );
+      return { btnNode, checkNode, stateNode };
+    };
+
+    const rewardItemRow = buildRewardToggleRow(
+      'item',
+      '纪念品 / 实用物品',
+      '50 档纪念物、100 档终章信物',
+      rewardPrefs.item,
+      () => cb().onToggleRewardItem?.(),
+    );
+    const rewardSkillRow = buildRewardToggleRow(
+      'skill',
+      '羁绊专属技能',
+      '50 档轻量技能、100 档专属联动技',
+      rewardPrefs.skill,
+      () => cb().onToggleRewardSkill?.(),
+    );
+    const rewardFootNode = el('div', 'qh-bond-reward-pop-foot', bondRewardFootHint(rewardPrefs));
+    const rewardPopoverNode = el(
+      'div',
+      'qh-bond-reward-popover',
+      [
+        el('div', 'qh-bond-reward-pop-head', [
+          el('span', 'qh-bond-reward-pop-title', '羁绊结案奖励'),
+          el('span', 'qh-bond-reward-pop-sub', '与设置页互通'),
+        ]),
+        rewardItemRow.btnNode,
+        rewardSkillRow.btnNode,
+        rewardFootNode,
+      ],
+      {
+        role: 'group',
+        'aria-label': '羁绊任务奖励开关',
+        hidden: !rewardMenuOpen,
+      },
+    );
+    const rewardChipNode = el(
+      'button',
+      `qh-bond-lock-chip qh-bond-reward-chip ${bondRewardToneClass(rewardPrefs)}${rewardMenuOpen ? ' is-open' : ''}`,
+      `${bondRewardStatusLabel(rewardPrefs)} ${rewardMenuOpen ? '▴' : '▾'}`,
+      {
+        type: 'button',
+        'aria-haspopup': 'true',
+        'aria-expanded': rewardMenuOpen ? 'true' : 'false',
+        'data-bond-reward-chip': '1',
+        title: '点击展开羁绊纪念品与技能独立开关（与设置页互通）',
+      },
+      { click: () => cb().onToggleRewardMenu?.() },
+    );
+    const rewardWrapNode = el('div', 'qh-bond-reward-wrap', [rewardChipNode, rewardPopoverNode]);
+
+    const head = el('div', 'qh-sheet-head qh-bond-head', [
       el('div', 'qh-sheet-head-main', [
         el('div', 'qh-sheet-kicker', 'COMPANION BONDS · 同伴羁绊'),
         el('h2', 'qh-sheet-title', '角色羁绊名录'),
       ]),
-      lockChipNode,
+      el('div', 'qh-bond-head-chips', [lockChipNode, rewardWrapNode]),
     ]);
 
     const renderCharRow = (c, { belowThreshold = false } = {}) => {
@@ -783,6 +925,11 @@ export function renderBondView(
     return {
       head,
       lockChipNode,
+      rewardChipNode,
+      rewardPopoverNode,
+      rewardItemRow,
+      rewardSkillRow,
+      rewardFootNode,
       bannerSlot,
       initialBanner,
       toolbar,
@@ -883,14 +1030,14 @@ export function renderBondView(
           el('span', 'qh-bond-ms-badge is-50', '50 破冰 / 溯心篇'),
           el('span', 'qh-bond-ms-state', tier50State),
         ]),
-        el('p', 'qh-bond-ms-desc', '约 2~4 回合轻体量个人章节：袒露真实顾虑或心防，完成即可解除 50 瓶颈并收获专属信物与角色附记。'),
+        el('p', 'qh-bond-ms-desc', describeBondMilestone(50, rewardPrefs)),
       ]),
       el('div', `qh-bond-milestone ${c.isDone100 ? 'is-done' : (c.affection >= 100 ? 'is-open' : 'is-wait')}`, [
         el('div', 'qh-bond-ms-head', [
           el('span', 'qh-bond-ms-badge is-100', '100 终章 / 归宿篇'),
           el('span', 'qh-bond-ms-state', tier100State),
         ]),
-        el('p', 'qh-bond-ms-desc', '约 5~10+ 回合完整三幕长线：托付重事、抉择与记忆回响，定格关系归宿并领悟专属技能或终章信物（与命定契约解耦）。'),
+        el('p', 'qh-bond-ms-desc', describeBondMilestone(100, rewardPrefs)),
       ]),
     ]);
 
@@ -1014,6 +1161,8 @@ export function renderBondView(
 
   slotState.rebuildSlots = ({
     lockEnabled: nextLockEnabled,
+    rewardPrefs: nextRewardPrefs,
+    rewardMenuOpen: nextRewardMenuOpen,
     filtered: nextFiltered,
     minAffDraft: nextMinAffDraft,
     searchQuery: nextSearchQuery,
@@ -1025,6 +1174,29 @@ export function renderBondView(
     if (cols.lockChipNode) {
       cols.lockChipNode.className = 'qh-bond-lock-chip' + (nextLockEnabled ? ' is-on' : ' is-off');
       cols.lockChipNode.textContent = nextLockEnabled ? '50硬锁：开' : '50硬锁：关';
+      cols.lockChipNode.setAttribute('aria-pressed', nextLockEnabled ? 'true' : 'false');
+    }
+    const normRw = normalizeBondRewardPrefs(nextRewardPrefs);
+    const rwOpen = Boolean(nextRewardMenuOpen);
+    if (cols.rewardChipNode) {
+      cols.rewardChipNode.className = `qh-bond-lock-chip qh-bond-reward-chip ${bondRewardToneClass(normRw)}${rwOpen ? ' is-open' : ''}`;
+      cols.rewardChipNode.textContent = `${bondRewardStatusLabel(normRw)} ${rwOpen ? '▴' : '▾'}`;
+      cols.rewardChipNode.setAttribute('aria-expanded', rwOpen ? 'true' : 'false');
+    }
+    if (cols.rewardPopoverNode) {
+      cols.rewardPopoverNode.hidden = !rwOpen;
+    }
+    const syncRow = (row, checked) => {
+      if (!row || !row.btnNode) return;
+      row.btnNode.className = 'qh-bond-reward-opt' + (checked ? ' is-checked' : '');
+      row.btnNode.setAttribute('aria-checked', checked ? 'true' : 'false');
+      if (row.checkNode) row.checkNode.textContent = checked ? '✓' : '';
+      if (row.stateNode) row.stateNode.textContent = checked ? '开' : '关';
+    };
+    syncRow(cols.rewardItemRow, normRw.item);
+    syncRow(cols.rewardSkillRow, normRw.skill);
+    if (cols.rewardFootNode) {
+      cols.rewardFootNode.textContent = bondRewardFootHint(normRw);
     }
     clearSlotContainer(cols.bannerSlot);
     if (bannerNode) cols.bannerSlot.append(bannerNode);
@@ -1175,6 +1347,8 @@ export function patchBondViewInPlace(existingEl, qb, opts = {}) {
 
   st.rebuildSlots({
     lockEnabled: Boolean(bond.lockEnabled),
+    rewardPrefs: normalizeBondRewardPrefs(bond.rewardPrefs),
+    rewardMenuOpen: Boolean(opts.rewardMenuOpen),
     filtered,
     minAffDraft: opts.minAffDraft ?? null,
     searchQuery,

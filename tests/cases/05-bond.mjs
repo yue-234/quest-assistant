@@ -11,6 +11,7 @@ import {
   readState,
   hasPendingMaintenance,
   maintainQuestBoard,
+  syncBondRewardPrefsToBoard,
   startBondQuestRequest,
   cancelBondQuestRequest,
   disableCharacterBond,
@@ -19,10 +20,16 @@ import {
   manualUnlockBond50,
   abandonActiveBondQuest,
   BOND_LOCK_KEY,
+  BOND_REWARD_ITEM_KEY,
+  BOND_REWARD_SKILL_KEY,
   BOND_MIN_AFFECTION_KEY,
   BOND_MIN_AFFECTION_DEFAULT,
   readBondLockEnabled,
   writeBondLockEnabled,
+  normalizeBondRewardPrefs,
+  readBondRewardPrefs,
+  writeBondRewardPrefs,
+  bondRewardStatusLabel,
   normalizeBondMinAffection,
   readBondMinAffection,
   writeBondMinAffection,
@@ -1371,4 +1378,457 @@ test('冒险日记沉浸手记升级：同行/同伴批注解析容错、DOM 渲
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐、羁绊页原地胶囊 Popover 与世界书四态提示词', () => {
+  // 1) localStorage 双独立开关与胶囊摘要文案
+  const store = new Map();
+  const readSt = (k) => store.get(k) || '';
+  const writeSt = (k, v) => store.set(k, String(v));
+  assert.deepEqual(readBondRewardPrefs(readSt), { item: true, skill: true }, '默认双开');
+  assert.equal(bondRewardStatusLabel({ item: true, skill: true }), '奖励：全开');
+
+  writeBondRewardPrefs(writeSt, { item: true, skill: false });
+  assert.equal(store.get(BOND_REWARD_ITEM_KEY), 'on');
+  assert.equal(store.get(BOND_REWARD_SKILL_KEY), 'off');
+  assert.deepEqual(readBondRewardPrefs(readSt), { item: true, skill: false });
+  assert.equal(bondRewardStatusLabel({ item: true, skill: false }), '奖励：仅物品');
+
+  writeBondRewardPrefs(writeSt, { item: false, skill: true });
+  assert.equal(bondRewardStatusLabel({ item: false, skill: true }), '奖励：仅技能');
+  assert.deepEqual(normalizeBondRewardPrefs({ 禁发物品: true }), { item: false, skill: true });
+
+  writeBondRewardPrefs(writeSt, { item: false, skill: false });
+  assert.equal(bondRewardStatusLabel({ item: false, skill: false }), '奖励：纯剧情');
+  assert.deepEqual(normalizeBondRewardPrefs({ 禁发物品: true, 禁发技能: true }), { item: false, skill: false });
+
+  // 2) syncBondRewardPrefsToBoard 存档同步：空档双开不建空壳、关闭写键、重复幂等、恢复自动清理空羁绊
+  const emptyStat = { 关系列表: { 艾拉: { 好感度: 50, 在场: true } } };
+  assert.deepEqual(syncBondRewardPrefsToBoard(emptyStat, { item: true, skill: true }), { skip: true }, '空档默认双开不得创建任务情报板空壳');
+
+  const syncedOff = syncBondRewardPrefsToBoard(emptyStat, { item: false, skill: false });
+  assert.ok(syncedOff.stat);
+  assert.deepEqual(syncedOff.stat['事件']['任务情报板']['羁绊'], { 禁发物品: true, 禁发技能: true });
+  assert.deepEqual(syncBondRewardPrefsToBoard(syncedOff.stat, { item: false, skill: false }), { skip: true }, '同态同步应幂等跳过');
+
+  const syncedItemOnly = syncBondRewardPrefsToBoard(syncedOff.stat, { item: true, skill: false });
+  assert.deepEqual(syncedItemOnly.stat['事件']['任务情报板']['羁绊'], { 禁发技能: true });
+
+  const syncedBackOn = syncBondRewardPrefsToBoard(syncedItemOnly.stat, { item: true, skill: true });
+  assert.equal(Object.prototype.hasOwnProperty.call(syncedBackOn.stat['事件'] || {}, '任务情报板'), false, '空档恢复双开后必须一并回收空壳 任务情报板');
+
+  // 含活动羁绊/解锁50/结案100 的已有存档切换奖励开关绝不丢失进度
+  const richStat = {
+    关系列表: { 艾拉: { 好感度: 50, 在场: true }, 莉亚: { 好感度: 100, 在场: true } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        列表: [],
+        羁绊: {
+          解锁50: ['莉亚'],
+          结案100: ['莉亚'],
+          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '雨夜同行', 阶段: '中段' },
+        },
+      },
+    },
+  };
+  const richSynced = syncBondRewardPrefsToBoard(richStat, { item: false, skill: true });
+  assert.deepEqual(
+    richSynced.stat['事件']['任务情报板']['羁绊'],
+    {
+      解锁50: ['莉亚'],
+      结案100: ['莉亚'],
+      进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '雨夜同行', 阶段: '中段' },
+      禁发物品: true,
+    },
+    '切换奖励开关必须完整保留进行中进度与既有解锁/结案名单',
+  );
+  const richRestored = syncBondRewardPrefsToBoard(richSynced.stat, { item: true, skill: true });
+  assert.deepEqual(
+    richRestored.stat['事件']['任务情报板']['羁绊'],
+    richStat['事件']['任务情报板']['羁绊'],
+    '恢复双开必须仅移除 禁发物品 且保留其余羁绊字段',
+  );
+
+  // 预约开启时同步对齐，且后台维护在未传 bondRewardPrefs 时保留已有禁发键、传入时跨存档双向对齐（含恢复双开删除）
+  const startRes = startBondQuestRequest(emptyStat, '艾拉', 50, {
+    chatCount: 5,
+    bondRewardPrefs: { item: false, skill: true },
+  });
+  assert.equal(startRes.stat['事件']['任务情报板']['羁绊']['禁发物品'], true);
+  assert.equal(startRes.stat['事件']['任务情报板']['羁绊']['禁发技能'], undefined);
+
+  assert.equal(
+    hasPendingMaintenance(startRes.stat, { chatCount: 5, bondLockEnabled: true }),
+    false,
+    '未传 bondRewardPrefs 时后台维护必须保留存档既有 禁发物品',
+  );
+  assert.equal(
+    hasPendingMaintenance(startRes.stat, { chatCount: 5, bondLockEnabled: true, bondRewardPrefs: { item: false, skill: false } }),
+    true,
+    '传入不同全局 bondRewardPrefs 时应触发后台对齐',
+  );
+  const maintAlign = maintainQuestBoard(startRes.stat, {
+    chatCount: 5,
+    bondLockEnabled: true,
+    bondRewardPrefs: { item: false, skill: false },
+  });
+  assert.equal(maintAlign.stat['事件']['任务情报板']['羁绊']['禁发物品'], true);
+  assert.equal(maintAlign.stat['事件']['任务情报板']['羁绊']['禁发技能'], true);
+  assert.equal(
+    hasPendingMaintenance(maintAlign.stat, { chatCount: 5, bondLockEnabled: true, bondRewardPrefs: { item: false, skill: false } }),
+    false,
+    '对齐后再次检查必须幂等无待办',
+  );
+  const maintRestoreAllOn = maintainQuestBoard(maintAlign.stat, {
+    chatCount: 5,
+    bondLockEnabled: true,
+    bondRewardPrefs: { item: true, skill: true },
+  });
+  assert.equal(maintRestoreAllOn.stat['事件']['任务情报板']['羁绊']['禁发物品'], undefined, '后台维护恢复双开必须彻底清除 禁发物品');
+  assert.equal(maintRestoreAllOn.stat['事件']['任务情报板']['羁绊']['禁发技能'], undefined, '后台维护恢复双开必须彻底清除 禁发技能');
+  assert.ok(maintRestoreAllOn.stat['事件']['任务情报板']['羁绊']['待开启'], '恢复双开不得误删 待开启');
+
+  // 空壳仅含 禁发物品 经后台维护恢复双开时同步回收空板
+  const maintCleanShell = maintainQuestBoard(syncedOff.stat, {
+    chatCount: 5,
+    bondLockEnabled: true,
+    bondRewardPrefs: { item: true, skill: true },
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(maintCleanShell.stat['事件'], '任务情报板'), false, '后台维护清空仅含禁发键的空壳时应回收空任务情报板');
+
+  // 3) 羁绊页双胶囊原地开关、Popover、动态里程碑文案与 patchBondViewInPlace
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const clsSet = new Set();
+    let ownText = '';
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      value: '',
+      disabled: false,
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => clsSet.add(x)),
+        remove: (...xs) => xs.forEach((x) => clsSet.delete(x)),
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute: (k, v) => {
+        attrs.set(k, String(v));
+        if (k === 'class') { clsSet.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); }
+      },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      addEventListener: (t, fn) => { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
+      appendChild: (it) => {
+        if (it !== null && it !== undefined && it !== false) {
+          node.children.push(typeof it === 'object' ? it : { textContent: String(it), children: [] });
+        }
+        return it;
+      },
+      append: (...items) => { for (const it of items) node.appendChild(it); },
+      dispatch: (type, ev = {}) => {
+        const evt = { target: node, currentTarget: node, preventDefault() {}, stopPropagation() {}, ...ev };
+        for (const fn of (listeners.get(type) || [])) fn(evt);
+        return evt;
+      },
+      click: () => node.dispatch('click'),
+    };
+    Object.defineProperty(node, 'textContent', {
+      get: () => ownText,
+      set: (v) => { ownText = String(v ?? ''); node.children.length = 0; },
+    });
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+    });
+    return node;
+  };
+  const findAll = (rootNode, pred, out = []) => {
+    if (!rootNode || typeof rootNode !== 'object') return out;
+    if (pred(rootNode)) out.push(rootNode);
+    for (const c of rootNode.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const collectText = (n) => (!n ? '' : `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`);
+  globalThis.document = { createElement: makeNode, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
+  try {
+    const uiStat = {
+      关系列表: { 艾拉: { 好感度: 50, 在场: true, 职业: '药师' } },
+      事件: { 任务情报板: {} },
+    };
+    let toggledLock = 0;
+    let toggledMenu = 0;
+    let toggledItem = 0;
+    let toggledSkill = 0;
+    const bondFull = readBondState(uiStat, { bondLockEnabled: true, bondRewardPrefs: { item: true, skill: true } });
+    const tree = renderBondView({ bond: bondFull }, {
+      compact: false,
+      rewardMenuOpen: false,
+      onToggleBondLock: () => { toggledLock += 1; },
+      onToggleRewardMenu: () => { toggledMenu += 1; },
+      onToggleRewardItem: () => { toggledItem += 1; },
+      onToggleRewardSkill: () => { toggledSkill += 1; },
+    });
+
+    const lockChip = findAll(tree, (n) => n.getAttribute?.('data-bond-lock-chip') === '1')[0];
+    const rewardChip = findAll(tree, (n) => n.getAttribute?.('data-bond-reward-chip') === '1')[0];
+    const popover = findAll(tree, (n) => n.classList?.contains('qh-bond-reward-popover'))[0];
+    assert.equal(collectText(lockChip), '50硬锁：开');
+    assert.match(collectText(rewardChip), /^奖励：全开/);
+    assert.equal(popover.hidden, true, '初始 Popover 应收起');
+
+    lockChip.click();
+    rewardChip.click();
+    assert.equal(toggledLock, 1, '点击 50硬锁胶囊须原地触发切换');
+    assert.equal(toggledMenu, 1, '点击奖励胶囊须原地展开 Popover');
+
+    // 原地 patch 展开 Popover 并切到纯剧情模式，同步更新胶囊与右侧里程碑文案
+    const bondPure = readBondState(uiStat, { bondLockEnabled: false, bondRewardPrefs: { item: false, skill: false } });
+    const patched = patchBondViewInPlace(tree, { bond: bondPure }, {
+      compact: false,
+      rewardMenuOpen: true,
+      onToggleBondLock: () => { toggledLock += 1; },
+      onToggleRewardMenu: () => { toggledMenu += 1; },
+      onToggleRewardItem: () => { toggledItem += 1; },
+      onToggleRewardSkill: () => { toggledSkill += 1; },
+    });
+    assert.equal(patched, true, '羁绊页切换奖励与 50 锁应命中原地 patch');
+    assert.equal(collectText(lockChip), '50硬锁：关');
+    assert.match(collectText(rewardChip), /^奖励：纯剧情/);
+    assert.equal(popover.hidden, false, 'rewardMenuOpen=true 时 Popover 应展开');
+
+    const itemOpt = findAll(tree, (n) => n.getAttribute?.('data-bond-reward-opt') === 'item')[0];
+    const skillOpt = findAll(tree, (n) => n.getAttribute?.('data-bond-reward-opt') === 'skill')[0];
+    assert.equal(itemOpt.getAttribute('aria-checked'), 'false');
+    assert.equal(skillOpt.getAttribute('aria-checked'), 'false');
+    itemOpt.click();
+    skillOpt.click();
+    assert.equal(toggledItem, 1);
+    assert.equal(toggledSkill, 1);
+
+    const msTextsPure = findAll(tree, (n) => n.classList?.contains('qh-bond-ms-desc')).map(collectText);
+    assert.equal(msTextsPure.length, 2);
+    assert.match(msTextsPure[0], /纯剧情模式，不发放物品与技能/);
+    assert.match(msTextsPure[1], /纯剧情模式，不发放物品与技能/);
+
+    // 再验证 仅物品 / 仅技能 两态里程碑文案
+    const bondItemOnly = readBondState(uiStat, { bondLockEnabled: true, bondRewardPrefs: { item: true, skill: false } });
+    patchBondViewInPlace(tree, { bond: bondItemOnly }, { compact: false, rewardMenuOpen: false });
+    const msItemOnly = findAll(tree, (n) => n.classList?.contains('qh-bond-ms-desc')).map(collectText);
+    assert.match(msItemOnly[0], /收获专属纪念品.*不发放技能/);
+    assert.match(msItemOnly[1], /收获终章信物.*不发放技能/);
+
+    const bondSkillOnly = readBondState(uiStat, { bondLockEnabled: true, bondRewardPrefs: { item: false, skill: true } });
+    patchBondViewInPlace(tree, { bond: bondSkillOnly }, { compact: false, rewardMenuOpen: false });
+    const msSkillOnly = findAll(tree, (n) => n.classList?.contains('qh-bond-ms-desc')).map(collectText);
+    assert.match(msSkillOnly[0], /领悟轻量技能.*不发放纪念品/);
+    assert.match(msSkillOnly[1], /领悟专属技能.*不发放纪念品/);
+
+    // 4) 世界书四态渲染验证（双条剧情引导 + 整编紧凑版 + 间章引子）
+    const wbSrc = assembleWorldbookSource();
+    const wbJson = buildWorldbookJson(wbSrc);
+    const plotTpl = wbJson.entries['0'].content;
+    const chat = [{ is_user: true, mes: '继续推进。' }];
+    const makeBondStat = (tier, extraBond = {}) => ({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      关系列表: { 艾拉: { 好感度: tier, 在场: true, 生命层级: '三层' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-8日',
+          列表: [],
+          羁绊: {
+            进行中: { 角色: '艾拉', 档位: tier, 类型: tier === 100 ? '终章' : '破冰', 标题: '雨夜同行', 阶段: '推进', 摘要: '约定调查', 引导: '北门旧塔', 更新日: '复兴纪元488年-4月-8日' },
+            ...extraBond,
+          },
+        },
+      },
+    });
+
+    // 双开（默认）保持原句承诺
+    const p50All = renderEjs(makeBondStat(50), { chat, lastUserMessageId: 0, source: plotTpl });
+    const p100All = renderEjs(makeBondStat(100), { chat, lastUserMessageId: 0, source: plotTpl });
+    assert.match(p50All, /回报优先 1 件贴合角色设定的专属纪念物、日常实用件或轻量辅助技能/);
+    assert.match(p100All, /技能栏已较满的角色改给专属信物或纪念件/);
+
+    // 仅物品（禁发技能）
+    const p50Item = renderEjs(makeBondStat(50, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    const p100Item = renderEjs(makeBondStat(100, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    assert.match(p50Item, /专属纪念物或日常实用件.*禁止发放新技能、专长或技能书/);
+    assert.match(p100Item, /回报优先 1 件专属信物或终章纪念件.*禁止发放新技能、专长或技能书/);
+    assert.doesNotMatch(p100Item, /专属技能或默契联动技/);
+
+    // 仅技能（禁发物品）
+    const p50Skill = renderEjs(makeBondStat(50, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    const p100Skill = renderEjs(makeBondStat(100, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    assert.match(p50Skill, /轻量辅助技能或生活专长（无合适项时纯剧情收尾）.*禁止发放纪念品、信物或物品/);
+    assert.match(p100Skill, /技能栏已较满或无合适项时纯剧情收尾.*禁止发放纪念品、信物或物品/);
+    assert.doesNotMatch(p100Skill, /改给专属信物或纪念件/);
+
+    // 双关（纯剧情）
+    const p50Pure = renderEjs(makeBondStat(50, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    const p100Pure = renderEjs(makeBondStat(100, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    assert.match(p50Pure, /纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能/);
+    assert.equal((p50Pure.match(/解锁 50 上限/g) || []).length, 1, '50 档解锁 50 上限声明应恰好出现 1 次，不得重复');
+    assert.doesNotMatch(p50Pure, /回报优先/);
+    assert.match(p100Pure, /纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能/);
+    assert.doesNotMatch(p100Pure, /回报优先/);
+
+    // 整编紧凑版（wbSrc）4 态 × 2 档全覆盖 + 互斥断言
+    const c50All = renderEjs(makeBondStat(50), { chat, lastUserMessageId: 0, source: wbSrc });
+    const c100All = renderEjs(makeBondStat(100), { chat, lastUserMessageId: 0, source: wbSrc });
+    assert.match(c50All, /优先 1 件专属纪念物、实用件或轻量技能/);
+    assert.match(c100All, /技能栏已较满的角色改给专属信物或纪念件/);
+
+    const c50Item = renderEjs(makeBondStat(50, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    const c100Item = renderEjs(makeBondStat(100, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    assert.match(c50Item, /优先 1 件专属纪念物或日常实用件.*禁止发放技能、专长或技能书/);
+    assert.doesNotMatch(c50Item, /轻量技能/);
+    assert.match(c100Item, /优先 1 件专属信物或终章纪念件.*禁止发放技能、专长或技能书/);
+    assert.doesNotMatch(c100Item, /专属技能或默契联动技/);
+
+    const c50Skill = renderEjs(makeBondStat(50, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    const c100Skill = renderEjs(makeBondStat(100, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    assert.match(c50Skill, /契合时给 1 个轻量辅助技能或生活专长（无合适项时纯剧情收尾.*禁止发放纪念品、信物或物品/);
+    assert.doesNotMatch(c50Skill, /日常实用件/);
+    assert.match(c100Skill, /技能栏已较满或无合适项时纯剧情收尾.*禁止发放纪念品、信物或物品/);
+    assert.doesNotMatch(c100Skill, /改给专属信物或纪念件/);
+
+    const c50Pure = renderEjs(makeBondStat(50, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    const c100Pure = renderEjs(makeBondStat(100, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    assert.match(c50Pure, /纯剧情收尾，仅推进剧情、关系定位与角色日记，禁止发放任何物品、纪念品、信物、技能书或新技能/);
+    assert.doesNotMatch(c50Pure, /优先 1 件/);
+    assert.match(c100Pure, /纯剧情收尾，仅推进剧情、关系定位与角色日记，禁止发放任何物品、纪念品、信物、技能书或新技能/);
+    assert.doesNotMatch(c100Pure, /优先 1 个/);
+
+    // 双条变量更新条（wbJson.entries['1'].content）空壳控制键初始化兼容：仅含 禁发物品 时须走 insert 且保留 羁绊，不发 replace
+    const updTpl = wbJson.entries['1'].content;
+    const shellInitStat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      关系列表: { 艾拉: { 好感度: 50, 在场: true, 生命层级: '二层' } },
+      事件: { 任务情报板: { 羁绊: { 禁发物品: true } } },
+    };
+    const shellUpd = renderEjs(shellInitStat, { chat, lastUserMessageId: 0, source: updTpl });
+    assert.match(shellUpd, /`\/事件\/任务情报板` 仅含控制字段，分别用 `insert` 写入/, '仅含 羁绊.禁发物品 空壳建板时必须走 insert');
+    assert.match(shellUpd, /已有控制键「羁绊」未涉及本轮定向更新时保持原样/, '空壳建板时必须明示保留 羁绊 控制键');
+
+    // 间章引子联动：开启物品保留「随手递来一件物品」，关闭物品移除并禁借引子向背包新增物品
+    const makeCueStat = (extraBond = {}) => ({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
+      关系列表: { 艾拉: { 好感度: 50, 在场: true, 生命层级: '二层' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-8日',
+          列表: [],
+          导演状态: { 间章至消息数: 10 },
+          ...(Object.keys(extraBond).length ? { 羁绊: extraBond } : {}),
+        },
+      },
+    });
+    const cueDefault = renderEjs(makeCueStat(), { chat, lastUserMessageId: 0, source: plotTpl });
+    const cueNoItem = renderEjs(makeCueStat({ 禁发物品: true }), { chat, lastUserMessageId: 0, source: plotTpl });
+    assert.match(cueDefault, /随手递来一件物品/);
+    assert.doesNotMatch(cueNoItem, /随手递来一件物品/);
+    assert.match(cueNoItem, /不借引子向背包新增物品/);
+
+    // 整编紧凑版（wbSrc）间章引子联动
+    const cueCompactDefault = renderEjs(makeCueStat(), { chat, lastUserMessageId: 0, source: wbSrc });
+    const cueCompactNoItem = renderEjs(makeCueStat({ 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
+    assert.doesNotMatch(cueCompactDefault, /不借引子向背包新增物品/);
+    assert.match(cueCompactNoItem, /不借引子向背包新增物品/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('羁绊奖励运行时事件对齐与防抢跑守卫：CHAT_CHANGED、GENERATION_STOPPED 与设置页/面板交互契约', async () => {
+  const { bindRuntimeEvents } = await import('../../src/runtime/mvuGuard.js');
+  const handlers = new Map();
+  const scheduledDelays = [];
+  let hasPending = true;
+  let resetChatCalled = 0;
+  const rtStub = {
+    win: {
+      SillyTavern: {
+        getContext: () => ({
+          eventTypes: {
+            CHAT_CHANGED: 'chat_id_changed',
+            GENERATION_STOPPED: 'generation_stopped',
+            GENERATION_ENDED: 'generation_ended',
+          },
+          eventSource: {
+            on: (name, fn) => {
+              if (!handlers.has(name)) handlers.set(name, []);
+              handlers.get(name).push(fn);
+            },
+            removeListener: (name, fn) => {
+              const arr = handlers.get(name);
+              if (!arr) return;
+              const idx = arr.indexOf(fn);
+              if (idx >= 0) arr.splice(idx, 1);
+            },
+          },
+        }),
+      },
+    },
+    host: { readChatId: () => 'chat_b' },
+    stops: [],
+    stopped: false,
+    pendingBondClamp: null,
+    bondLockEnabled: true,
+    readHostEventHooks: () => null,
+    applyPendingSelfBoot: () => false,
+    close: () => {},
+    syncEntryUnread: () => {},
+    refreshOpenPanel: () => {},
+    frame: { contentWindow: { questHelperPanel: { resetForChatChange: () => { resetChatCalled += 1; } } } },
+    entrySync: { resetForChat: () => {} },
+    maintenance: {
+      cancelTimer: () => {},
+      resetOnPassive: () => {},
+      hasAnyPendingMaintenance: () => hasPending,
+      schedulePassAfter: (ms) => { scheduledDelays.push(ms); },
+      scheduleMaintenance: () => {},
+    },
+  };
+
+  const cleanup = bindRuntimeEvents(rtStub);
+  try {
+    // 1) CHAT_CHANGED：目标存档有待对齐项时调度 800ms 维护；无待对齐项时不触发多余调度
+    for (const fn of (handlers.get('chat_id_changed') || [])) fn();
+    assert.equal(resetChatCalled, 1);
+    assert.deepEqual(scheduledDelays, [800], '切档后存在待对齐项时须自动调度 800ms 维护');
+
+    hasPending = false;
+    for (const fn of (handlers.get('chat_id_changed') || [])) fn();
+    assert.deepEqual(scheduledDelays, [800], '切档后无待办时不得多余调度');
+
+    // 2) GENERATION_STOPPED：手动停止生成后 80ms 补检存在待对齐项时调度 200ms 维护
+    hasPending = true;
+    for (const fn of (handlers.get('generation_stopped') || [])) fn();
+    await new Promise((r) => setTimeout(r, 120));
+    assert.deepEqual(scheduledDelays, [800, 200], '手动停止生成后存在待对齐项时须触发 200ms 补对齐');
+  } finally {
+    cleanup();
+    for (const off of rtStub.stops) off();
+  }
+
+  // 3) 源码契约：防抢跑守卫、去重与 Popover 外部点击/Esc 焦点恢复、resetForChatChange 复位
+  const settingsSrc = fs.readFileSync(path.join(__dirname, 'src/ui/settingsPage.js'), 'utf8');
+  assert.match(settingsSrc, /replySettleRemainingMs\(\{ chatCount: chatCount\(\), chatId: curChatId \}\)/, 'switchBondRewardPrefs 必须检查 MVU 落盘缓冲期');
+  assert.match(settingsSrc, /!generating\(\) && !ps\.sweeping && !ps\.app\?\.hasPendingBondClamp\?\.\(\) && !settleMs/, 'switchBondRewardPrefs 必须完整执行防抢跑与去重守卫');
+  assert.match(settingsSrc, /ps\.app\?\.onRequestBondMaintenance\?\.\(\)/, '避让时必须委托后台维护排队兜底');
+
+  const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
+  assert.match(panelSrc, /target\.closest\('\.qh-bond-reward-wrap'\)/, '点击外部区域须收起羁绊奖励 Popover');
+  assert.match(panelSrc, /activeInsidePop[\s\S]{0,240}querySelector\('\.qh-bond-reward-chip'\)/, 'Esc 收起 Popover 时焦点在浮层内须恢复至触发胶囊');
+  assert.match(panelSrc, /resetForChatChange[\s\S]{0,1600}ui\.bondRewardMenuOpen = false;/, 'resetForChatChange 必须重置 ui.bondRewardMenuOpen');
+
+  const runtimeSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
+  assert.match(runtimeSrc, /bindRuntimeEvents\(rt\);[\s\S]{0,180}maintenance\.hasAnyPendingMaintenance\(\)[\s\S]{0,80}maintenance\.schedulePassAfter\(800\)/, '启动重载时存在待对齐项须自动调度维护');
 });

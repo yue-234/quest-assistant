@@ -18,6 +18,7 @@ import {
   BOND_UNSAFE_KEYS,
   buildBondTalkDraft,
   computeBondMaintenance,
+  normalizeBondRewardPrefs,
   parseActiveBondTask,
   readBondNode,
 } from '../bond.js';
@@ -133,12 +134,51 @@ function writeCleanBond(board, bondObj) {
   if (bondObj['待完结Hook'] && typeof bondObj['待完结Hook'] === 'object' && !Array.isArray(bondObj['待完结Hook']) && Object.keys(bondObj['待完结Hook']).length > 0) {
     cleaned['待完结Hook'] = bondObj['待完结Hook'];
   }
+  if (bondObj['禁发物品'] === true) cleaned['禁发物品'] = true;
+  if (bondObj['禁发技能'] === true) cleaned['禁发技能'] = true;
   if (Object.keys(cleaned).length > 0) board['羁绊'] = cleaned;
   else delete board['羁绊'];
 }
 
+/** 将羁绊奖励双开关状态同步到当前存档 /事件/任务情报板/羁绊（默认双开时不建空壳、不占字段）。 */
+export function syncBondRewardPrefsToBoard(stat, rewardPrefs) {
+  const norm = normalizeBondRewardPrefs(rewardPrefs);
+  const noItem = !norm.item;
+  const noSkill = !norm.skill;
+  const rawBoard = stat && typeof stat === 'object' && stat['事件'] && typeof stat['事件'] === 'object'
+    ? stat['事件'][BOARD_KEY]
+    : null;
+  const hasBoard = Boolean(rawBoard && typeof rawBoard === 'object' && !Array.isArray(rawBoard));
+  if (!hasBoard && !noItem && !noSkill) {
+    return { skip: true };
+  }
+  const curBond = readBondNode(stat);
+  const curNoItem = curBond['禁发物品'] === true;
+  const curNoSkill = curBond['禁发技能'] === true;
+  if (hasBoard && curNoItem === noItem && curNoSkill === noSkill) {
+    return { skip: true };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  if (noItem) bondObj['禁发物品'] = true;
+  else delete bondObj['禁发物品'];
+  if (noSkill) bondObj['禁发技能'] = true;
+  else delete bondObj['禁发技能'];
+  writeCleanBond(board, bondObj);
+  if (Object.keys(board).length === 0) {
+    delete next['事件'][BOARD_KEY];
+  }
+  return { stat: next, done: '已同步羁绊奖励设置到当前存档' };
+}
+
 /** 在羁绊页预约开启指定角色的 50 破冰/溯心篇或 100 终章篇。 */
-export function startBondQuestRequest(stat, characterName, tier, { type = '', chatCount = null, chat = null } = {}) {
+export function startBondQuestRequest(
+  stat,
+  characterName,
+  tier,
+  { type = '', chatCount = null, chat = null, bondRewardPrefs = null } = {},
+) {
   const name = safeStr(characterName).trim();
   const numTier = Number(tier) === 100 ? 100 : (Number(tier) === 50 ? 50 : 0);
   if (!name || BOND_UNSAFE_KEYS.has(name) || !numTier) {
@@ -181,6 +221,13 @@ export function startBondQuestRequest(stat, characterName, tier, { type = '', ch
     pend['消息数'] = Math.floor(Number(effCount));
   }
   bondObj['待开启'] = pend;
+  if (bondRewardPrefs && typeof bondRewardPrefs === 'object') {
+    const norm = normalizeBondRewardPrefs(bondRewardPrefs);
+    if (!norm.item) bondObj['禁发物品'] = true;
+    else delete bondObj['禁发物品'];
+    if (!norm.skill) bondObj['禁发技能'] = true;
+    else delete bondObj['禁发技能'];
+  }
   writeCleanBond(board, bondObj);
   const label = numTier === 100 ? '100 终章篇' : (effType === '溯心' ? '50 溯心补完篇' : '50 破冰篇');
   return {
@@ -307,7 +354,7 @@ export function abandonActiveBondQuest(stat, { chatCount = null, chat = null } =
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -326,7 +373,7 @@ export function hasPendingMaintenance(
   if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
   const effCount = effectiveChatCount(chat, chatCount);
   const resolvedPrev = findImmediatePrevStat(stat, { chat, historyStats });
-  if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: effCount, eventHooks, bondLockEnabled }).changed) {
+  if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: effCount, eventHooks, bondLockEnabled, bondRewardPrefs }).changed) {
     return true;
   }
   return false;
@@ -335,7 +382,7 @@ export function hasPendingMaintenance(
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执 → 羁绊状态维护与间章动态延展，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true } = {},
+  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -431,6 +478,7 @@ export function maintainQuestBoard(
     chatCount: effCountForBond,
     eventHooks,
     bondLockEnabled,
+    bondRewardPrefs,
     skipBond50Wrap: storyInterludeOpenedThisTick,
   });
   if (bondPlan.changed) {
@@ -442,6 +490,9 @@ export function maintainQuestBoard(
     }
     if (bondPlan.interludeAction) {
       applyBondInterludeAction(nextBoard, bondPlan.interludeAction, effCountForBond);
+    }
+    if (Object.keys(nextBoard).length === 0) {
+      delete next['事件'][BOARD_KEY];
     }
     cur = next;
     changed = true;

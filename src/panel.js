@@ -13,7 +13,7 @@ import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref } from './themePref.js';
 import { readRewardDisplayMode } from './rewardDisplay.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
-import { readBondLockEnabled, readBondMinAffection } from './bond.js';
+import { readBondLockEnabled, readBondMinAffection, readBondRewardPrefs } from './bond.js';
 import {
   TABS,
   ui,
@@ -187,6 +187,7 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.pendingOpenTarget = null;
@@ -205,6 +206,9 @@ const app = {
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
+    const bondRewards = readBondRewardPrefs(host.readStorage);
+    ui.bondRewardItemEnabled = bondRewards.item;
+    ui.bondRewardSkillEnabled = bondRewards.skill;
     ui.bondMinAffection = readBondMinAffection(host.readStorage);
     ui.bondMinAffDraft = null;
     ps.bondSearchComposing = false;
@@ -255,7 +259,7 @@ const app = {
       };
       room.addEventListener('animationend', onOpenEnd);
       openCleanup = () => room.removeEventListener('animationend', onOpenEnd);
-      openTimer = setTimeout(cancelOpen, 340);
+      openTimer = setTimeout(cancelOpen, 356);
     }
 
     void refreshWorldbookStatus();
@@ -280,6 +284,7 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
@@ -337,7 +342,7 @@ const app = {
     };
     room.addEventListener('animationend', onEnd);
     closeCleanup = () => room.removeEventListener('animationend', onEnd);
-    closeTimer = setTimeout(finish, 320);
+    closeTimer = setTimeout(finish, 369);
   },
 
   refresh(options = {}) {
@@ -362,6 +367,7 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
@@ -423,6 +429,7 @@ const app = {
     ui.bondDisabledOpen = false;
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.bondRewardMenuOpen = false;
     ui.boardSubPage = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
@@ -480,13 +487,38 @@ export function mount(options = {}) {
   ui.motionEnabled = readMotionEnabled(host.readStorage);
   ui.themePref = readThemePref(host.readStorage);
   ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
+  ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
+  const initBondRewards = readBondRewardPrefs(host.readStorage);
+  ui.bondRewardItemEnabled = initBondRewards.item;
+  ui.bondRewardSkillEnabled = initBondRewards.skill;
   ps.root.classList.toggle('qh-no-motion', !ui.motionEnabled);
   applyTheme(ui.themePref);
+  ps.root.addEventListener('click', (e) => {
+    if (!ui.bondRewardMenuOpen) return;
+    const target = e.target;
+    if (target && typeof target.closest === 'function' && target.closest('.qh-bond-reward-wrap')) return;
+    ui.bondRewardMenuOpen = false;
+    render();
+  });
   container.append(ps.root);
   if (!ps.mounted) {
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && ps.root && ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing')) {
+        if (ui.bondRewardMenuOpen) {
+          const activeInsidePop = Boolean(
+            document.activeElement
+            && typeof document.activeElement.closest === 'function'
+            && document.activeElement.closest('.qh-bond-reward-popover'),
+          );
+          ui.bondRewardMenuOpen = false;
+          render();
+          if (activeInsidePop && !host.isCoarsePointer?.()) {
+            const chip = ps.root.querySelector('.qh-bond-reward-chip');
+            if (chip) host.safeFocus(chip);
+          }
+          return;
+        }
         if (ui.activeTab === 'board' && ui.boardSubPage === 'customize') {
           if (ui.custPresetPanel || ui.custConfirmDeleteId) {
             clearCustomPresetPanelUi();

@@ -94,7 +94,17 @@ export const ui = {
   bondDisabledOpen: false,
   confirmDisableBond: '',
   confirmAbandonBond: false,
+  bondRewardItemEnabled: true,
+  bondRewardSkillEnabled: true,
+  bondRewardMenuOpen: false,
 };
+
+export function currentBondRewardPrefs() {
+  return {
+    item: Boolean(ui.bondRewardItemEnabled),
+    skill: Boolean(ui.bondRewardSkillEnabled),
+  };
+}
 
 export const ps = {
   tagFetchPromise: null,

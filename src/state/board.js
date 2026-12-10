@@ -709,6 +709,7 @@ export function questBoardState(stat, current = {}) {
   const bond = readBondState(stat, {
     eventHooks: current?.eventHooks,
     bondLockEnabled: current?.bondLockEnabled !== false,
+    bondRewardPrefs: current?.bondRewardPrefs || null,
     diaryEntries,
   });
 

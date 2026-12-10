@@ -55,6 +55,7 @@ export {
 } from './actions/loreNotes.js';
 
 export {
+  syncBondRewardPrefsToBoard,
   startBondQuestRequest,
   cancelBondQuestRequest,
   disableCharacterBond,

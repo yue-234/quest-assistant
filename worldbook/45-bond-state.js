@@ -35,6 +35,8 @@ const _hasBondNode = !!(
   && !Array.isArray(_qb['羁绊'])
 );
 const _bondNode = _hasBondNode ? _qb['羁绊'] : {};
+const _bondNoItem = _bondNode['禁发物品'] === true;
+const _bondNoSkill = _bondNode['禁发技能'] === true;
 const _bondUnlocked50 = _bondCleanNames(_bondNode['解锁50']);
 const _bondSkipped50 = _bondCleanNames(_bondNode['跳级50']);
 const _bondDone100 = _bondCleanNames(_bondNode['结案100']);
@@ -239,6 +241,53 @@ const _bondQualityNote = (rel) => {
   const tierText = rel.lifeTier > 0 ? `${rel.lifeTier}层→上限${rel.qualityCap}` : `上限${rel.qualityCap}`;
   return `品质不超过该角色生命层级（${tierText}）`;
 };
+
+const _bondRewardPlotClause = (tier, rel) => {
+  if (_bondNoItem && _bondNoSkill) {
+    return '纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能';
+  }
+  const qNote = _bondQualityNote(rel);
+  if (!_bondNoItem && _bondNoSkill) {
+    if (tier === 50) {
+      return `回报优先 1 件贴合角色设定的专属纪念物或日常实用件，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具，禁止发放新技能、专长或技能书`;
+    }
+    return `回报优先 1 件专属信物或终章纪念件，${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成，禁止发放新技能、专长或技能书`;
+  }
+  if (_bondNoItem && !_bondNoSkill) {
+    if (tier === 50) {
+      return `契合时回报 1 个轻量辅助技能或生活专长（无合适项时纯剧情收尾），${qNote}，应可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成，禁止发放纪念品、信物或物品`;
+    }
+    return `回报优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满或无合适项时纯剧情收尾），${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成，禁止发放纪念品、信物或物品`;
+  }
+  if (tier === 50) {
+    return `回报优先 1 件贴合角色设定的专属纪念物、日常实用件或轻量辅助技能，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具`;
+  }
+  return `回报优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满的角色改给专属信物或纪念件，避免挤占技能栏），${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成`;
+};
+
+const _bondRewardCompactClause = (tier, rel) => {
+  if (_bondNoItem && _bondNoSkill) {
+    return '纯剧情收尾，仅推进剧情、关系定位与角色日记，禁止发放任何物品、纪念品、信物、技能书或新技能';
+  }
+  const qNote = _bondQualityNote(rel);
+  if (!_bondNoItem && _bondNoSkill) {
+    return tier === 50
+      ? `优先 1 件专属纪念物或日常实用件（${qNote}），禁止发放技能、专长或技能书`
+      : `优先 1 件专属信物或终章纪念件（${qNote}），禁止发放技能、专长或技能书`;
+  }
+  if (_bondNoItem && !_bondNoSkill) {
+    return tier === 50
+      ? `契合时给 1 个轻量辅助技能或生活专长（无合适项时纯剧情收尾，${qNote}），禁止发放纪念品、信物或物品`
+      : `优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满或无合适项时纯剧情收尾，${qNote}），禁止发放纪念品、信物或物品`;
+  }
+  return tier === 50
+    ? `优先 1 件专属纪念物、实用件或轻量技能（${qNote}）`
+    : `优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满的角色改给专属信物或纪念件，${qNote}）`;
+};
+
+const _bondInterludeCueExample = _bondNoItem
+  ? '如直爽邀约协助或切磋、顺带提起近况，或留半句话等反应；不借引子向背包新增物品，不统一写成夜色下低声约谈'
+  : '如直爽邀约协助或切磋、随手递来一件物品、顺带提起近况，或留半句话等反应；不统一写成夜色下低声约谈';
 
 const _bondUpdatePatchGuide = (() => {
   if (!_emitUpdate || !_bondHasAnyUpdateWork) return '';

@@ -4,6 +4,8 @@
 import { DATA } from './data.js';
 
 export const BOND_LOCK_KEY = 'quest_helper_bond_lock_50_v1';
+export const BOND_REWARD_ITEM_KEY = 'quest_helper_bond_reward_item_v1';
+export const BOND_REWARD_SKILL_KEY = 'quest_helper_bond_reward_skill_v1';
 export const BOND_MIN_AFFECTION_KEY = 'quest_helper_bond_min_aff_v1';
 export const BOND_MIN_AFFECTION_DEFAULT = -100;
 export const BOND_MIN_AFFECTION_MIN = -100;
@@ -82,6 +84,60 @@ export function writeBondLockEnabled(writeStorage, enabled) {
     }
   }
   return next;
+}
+
+/** 规范化单条羁绊奖励开关（默认开启，仅显式关闭值返回 false）。 */
+export function normalizeBondRewardPref(raw) {
+  if (raw === false || raw === 'off' || raw === 'false' || raw === '0' || raw === 0) return false;
+  return true;
+}
+
+/** 规范化羁绊奖励双开关配置（兼容 { item, skill } 与存档键 { 禁发物品, 禁发技能 }）。 */
+export function normalizeBondRewardPrefs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { item: true, skill: true };
+  }
+  const hasItem = Object.prototype.hasOwnProperty.call(raw, 'item');
+  const hasSkill = Object.prototype.hasOwnProperty.call(raw, 'skill');
+  const item = hasItem ? normalizeBondRewardPref(raw.item) : raw['禁发物品'] !== true;
+  const skill = hasSkill ? normalizeBondRewardPref(raw.skill) : raw['禁发技能'] !== true;
+  return { item, skill };
+}
+
+export function readBondRewardPrefs(readStorage) {
+  if (typeof readStorage !== 'function') return { item: true, skill: true };
+  try {
+    const rawItem = readStorage(BOND_REWARD_ITEM_KEY);
+    const rawSkill = readStorage(BOND_REWARD_SKILL_KEY);
+    return {
+      item: (rawItem === '' || rawItem === null || rawItem === undefined) ? true : normalizeBondRewardPref(rawItem),
+      skill: (rawSkill === '' || rawSkill === null || rawSkill === undefined) ? true : normalizeBondRewardPref(rawSkill),
+    };
+  } catch {
+    return { item: true, skill: true };
+  }
+}
+
+export function writeBondRewardPrefs(writeStorage, nextPrefs) {
+  const norm = normalizeBondRewardPrefs(nextPrefs);
+  if (typeof writeStorage === 'function') {
+    try {
+      writeStorage(BOND_REWARD_ITEM_KEY, norm.item ? 'on' : 'off');
+      writeStorage(BOND_REWARD_SKILL_KEY, norm.skill ? 'on' : 'off');
+    } catch {
+      /* 忽略受限存储 */
+    }
+  }
+  return norm;
+}
+
+/** 根据羁绊奖励双开关状态生成胶囊摘要文案。 */
+export function bondRewardStatusLabel(prefs) {
+  const norm = normalizeBondRewardPrefs(prefs);
+  if (norm.item && norm.skill) return '奖励：全开';
+  if (norm.item && !norm.skill) return '奖励：仅物品';
+  if (!norm.item && norm.skill) return '奖励：仅技能';
+  return '奖励：纯剧情';
 }
 
 /** 规范化羁绊页离场角色好感度门槛（范围 -100 ~ 100，默认 -100 全显示）。 */
@@ -445,7 +501,7 @@ export function buildBondTalkDraft(character, tier, type = '破冰') {
 }
 
 /** 汇总供前端「羁绊页」渲染的完整只读视图状态。 */
-export function readBondState(stat, { eventHooks = null, bondLockEnabled = true, diaryEntries = [] } = {}) {
+export function readBondState(stat, { eventHooks = null, bondLockEnabled = true, bondRewardPrefs = null, diaryEntries = [] } = {}) {
   const board = obj(obj(stat)['事件'])['任务情报板'];
   const rawBond = readBondNode(stat);
   const unlocked50 = uniqueCleanNames(rawBond['解锁50']);
@@ -643,8 +699,13 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
     (c) => c.stage === 'active' || c.stage === 'pending' || c.stage === 'ready_100' || c.stage === 'locked_50',
   ).length;
 
+  const rewardPrefs = bondRewardPrefs && typeof bondRewardPrefs === 'object'
+    ? normalizeBondRewardPrefs(bondRewardPrefs)
+    : { item: rawBond['禁发物品'] !== true, skill: rawBond['禁发技能'] !== true };
+
   return {
     lockEnabled: Boolean(bondLockEnabled),
+    rewardPrefs,
     unlocked50,
     skipped50,
     done100,
@@ -1108,6 +1169,9 @@ function normalizeBondContainerObj(rawBond) {
     }
   }
 
+  if (b['禁发物品'] === true) out['禁发物品'] = true;
+  if (b['禁发技能'] === true) out['禁发技能'] = true;
+
   return out;
 }
 
@@ -1126,7 +1190,7 @@ function stableJson(val) {
  */
 export function computeBondMaintenance(
   stat,
-  { prevStat = null, chatCount = null, eventHooks = null, bondLockEnabled = true, skipBond50Wrap = false } = {},
+  { prevStat = null, chatCount = null, eventHooks = null, bondLockEnabled = true, bondRewardPrefs = null, skipBond50Wrap = false } = {},
 ) {
   if (!stat || typeof stat !== 'object') return { changed: false };
   const board = obj(obj(stat)['事件'])['任务情报板'];
@@ -1270,6 +1334,16 @@ export function computeBondMaintenance(
   if (normalized['待开启']) nextBond['待开启'] = normalized['待开启'];
   if (nextSettledInterlude) nextBond['已结算间章'] = nextSettledInterlude;
   if (Object.keys(trackMap).length > 0) nextBond['待完结Hook'] = trackMap;
+
+  const hasExplicitRewardPrefs = Boolean(bondRewardPrefs && typeof bondRewardPrefs === 'object');
+  const finalNoItem = hasExplicitRewardPrefs
+    ? normalizeBondRewardPrefs(bondRewardPrefs).item === false
+    : normalized['禁发物品'] === true;
+  const finalNoSkill = hasExplicitRewardPrefs
+    ? normalizeBondRewardPrefs(bondRewardPrefs).skill === false
+    : normalized['禁发技能'] === true;
+  if (finalNoItem) nextBond['禁发物品'] = true;
+  if (finalNoSkill) nextBond['禁发技能'] = true;
 
   const nextVal = Object.keys(nextBond).length > 0 ? nextBond : null;
   const bondChanged = hadBondKey

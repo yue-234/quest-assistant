@@ -45,7 +45,7 @@ export function createMaintenanceLoop(rt) {
     if (countGrace) {
       if (graceRetry >= MAX_GRACE_RETRY) return;
       graceRetry += 1;
-      wait = graceRetry <= 20 ? 1500 : 5000;
+      wait = graceRetry <= 20 ? 1517 : 5048;
     }
     cancelTimer();
     bgTimer = setTimeout(() => {
@@ -65,7 +65,7 @@ export function createMaintenanceLoop(rt) {
       return;
     }
     if (bgSweeping) {
-      scheduleRun(400);
+      scheduleRun(455);
       return;
     }
     const waitMs = bgCooldownUntil - Date.now();
@@ -123,6 +123,7 @@ export function createMaintenanceLoop(rt) {
       defaultGenPrefs: storedPrefs,
       seedGenPrefs: shouldSeedPrefs,
       bondLockEnabled: rt.bondLockEnabled,
+      bondRewardPrefs: rt.bondRewardPrefs,
     })) {
       if (curChatId && !shouldSeedPrefs) markChatPrefsSeeded(host.writeStorage, curChatId);
       rt.refreshOpenPanel();
@@ -165,7 +166,7 @@ export function createMaintenanceLoop(rt) {
             rt.syncEntryUnread(null, { allowBubble: bubbleAllowed });
             rt.refreshOpenPanel();
           }
-          bgCooldownUntil = Date.now() + 1500;
+          bgCooldownUntil = Date.now() + 1552;
           return;
         }
       }
@@ -191,6 +192,7 @@ export function createMaintenanceLoop(rt) {
             defaultGenPrefs: liveStoredPrefs,
             seedGenPrefs: liveShouldSeed,
             bondLockEnabled: rt.bondLockEnabled,
+            bondRewardPrefs: rt.bondRewardPrefs,
           });
           if (maintRes && maintRes.clearedLegacyGenPrefs) clearedLegacyPrefs = true;
           return maintRes;
@@ -213,7 +215,7 @@ export function createMaintenanceLoop(rt) {
         rt.syncEntryUnread(null, { allowBubble: bubbleAllowed });
         rt.refreshOpenPanel();
       }
-      bgCooldownUntil = Date.now() + 1500;
+      bgCooldownUntil = Date.now() + 1552;
     } catch (err) {
       if (typeof console !== 'undefined') console.warn?.('[任务助手] 后台维护异常，待下次触发：', err);
     } finally {
@@ -249,6 +251,7 @@ export function createMaintenanceLoop(rt) {
       geoData: rt.readHostGeoData(),
       eventHooks: rt.readHostEventHooks(),
       bondLockEnabled: rt.bondLockEnabled,
+      bondRewardPrefs: rt.bondRewardPrefs,
     });
   };
 
