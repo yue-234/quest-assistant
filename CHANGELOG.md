@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-10
+
+### `v3.9.0`（`fb2016c` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书角色羁绊奖励四态规则（支持独立屏蔽纪念品/实用物品与专属技能，以及纯剧情收尾与间章引子联动）与前端羁绊页原地胶囊开关及跨存档自动同步，**须导入新版 `v3.9.0` 世界书（[命定任务助手世界书v3.9.0.json](命定任务助手世界书v3.9.0.json)）并升级前端脚本至 `v3.9.0`**。
+
+#### 重要更新
+- **【角色羁绊奖励双独立开关与纯剧情模式】**（`fb2016c`）【需更新世界书】【需更新脚本】：
+  - **独立控制纪念品与专属技能**（[src/bond.js](src/bond.js)、[src/actions/bondAndMaintain.js](src/actions/bondAndMaintain.js)、[worldbook/45-bond-state.js](worldbook/45-bond-state.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）：新增「纪念品 / 实用物品」与「羁绊专属技能」两项独立全局开关（默认双开，开启态保持既有奖励承诺不变）；关闭项以极简布尔键 `禁发物品: true` / `禁发技能: true` 自动同步至 `/事件/任务情报板/羁绊`（默认双开不占存档字段，恢复双开时自动回收空壳节点）。
+  - **四态世界书提示词与间章引子联动**：仅开物品时 50/100 档转为专属纪念物或终章信物并禁发技能与技能书；仅开技能时移除 100 档退回给信物的出口，50 档无合适项时纯剧情收尾并禁发纪念品、信物或物品；双关切换为纯剧情模式（仅推进剧情、关系定位、解 50 锁与写角色日记）；关闭物品时间章羁绊引子同步移除「随手递来一件物品」并禁止借引子新增背包物品。
+
+#### 优化
+- **【羁绊页原地双胶囊开关、弹窗交互与动态里程碑文案】**（`fb2016c`）【需更新脚本】：
+  - [src/ui/bondView.js](src/ui/bondView.js)、[src/ui/settingsPage.js](src/ui/settingsPage.js)、[src/styles/04b-bond.css](src/styles/04b-bond.css)、[src/styles/07b-dark-features.css](src/styles/07b-dark-features.css)：羁绊名录右上角 `50硬锁：开/关` 胶囊升级为点击直接原地切换，并排新增 `奖励：全开 / 仅物品 / 仅技能 / 纯剧情` 胶囊，点击原地展开适配亮/暗双皮肤及窄屏防越界的羊皮纸浮层勾选两项开关（支持点击外部与 `Esc` 收起并恢复焦点，同时与设置页实时互通）。
+  - 角色详情页 50 / 100 档里程碑描述随四态开关动态联动，确保界面承诺与模型执行口径完全一致。
+- **【跨存档切档与生成中止自动对齐】**（`fb2016c`）【需更新脚本】：
+  - [src/runtime/mvuGuard.js](src/runtime/mvuGuard.js)、[src/runtime.js](src/runtime.js)、[src/ui/settingsPage.js](src/ui/settingsPage.js)：切换对话（`CHAT_CHANGED`）、页面重载及手动停止生成（`GENERATION_STOPPED`）后存在待对齐项时自动静默调度维护，避免切档首轮开关失效；切换写回补齐 MVU 落盘缓冲与 50 锁待钳位防抢跑守卫。
+
+#### 其他
+- **【`v3.9.0` 正式打包、静态检查与回归验证】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.9.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；重新运行 `node build.mjs` 生成 `v3.9.0` 全套分发产物（自动清理旧版 `v3.8.0` 交付文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`106/106` 全部通过）。
+
+---
+
 ## 2026-12-09
 
 ### `v3.8.0`（`0f37c65` ~ 本次发版）
