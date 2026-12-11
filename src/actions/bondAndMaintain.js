@@ -2,7 +2,7 @@
 
 import { DATA } from '../data.js';
 import {
-  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
+  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, progressChatCount,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
@@ -177,7 +177,7 @@ export function startBondQuestRequest(
   stat,
   characterName,
   tier,
-  { type = '', chatCount = null, chat = null, bondRewardPrefs = null } = {},
+  { type = '', chatCount = null, progressCount = null, chat = null, bondRewardPrefs = null } = {},
 ) {
   const name = safeStr(characterName).trim();
   const numTier = Number(tier) === 100 ? 100 : (Number(tier) === 50 ? 50 : 0);
@@ -215,10 +215,10 @@ export function startBondQuestRequest(
     bondObj['解锁50'] = unlocked50;
     bondObj['跳级50'] = skipped50.filter((n) => n !== name);
   }
-  const effCount = effectiveChatCount(chat, chatCount);
+  const progCount = progressChatCount(chat, chatCount, progressCount);
   const pend = { 角色: name, 档位: numTier, 类型: effType };
-  if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
-    pend['消息数'] = Math.floor(Number(effCount));
+  if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
+    pend['消息数'] = Math.floor(Number(progCount));
   }
   bondObj['待开启'] = pend;
   if (bondRewardPrefs && typeof bondRewardPrefs === 'object') {
@@ -250,7 +250,7 @@ export function cancelBondQuestRequest(stat) {
 }
 
 /** 永久关闭单个角色的专属任务线，并同步解除其 50 好感上限硬锁（底部折叠区可随时恢复）。 */
-export function disableCharacterBond(stat, characterName, { chatCount = null, chat = null } = {}) {
+export function disableCharacterBond(stat, characterName, { chatCount = null, progressCount = null, chat = null } = {}) {
   const name = safeStr(characterName).trim();
   if (!name || BOND_UNSAFE_KEYS.has(name)) {
     return { error: '未指定要关闭的角色' };
@@ -266,10 +266,10 @@ export function disableCharacterBond(stat, characterName, { chatCount = null, ch
   if (active && active.character === name) {
     delete bondObj['进行中'];
     if (active.tier === 50) {
-      const effCount = effectiveChatCount(chat, chatCount);
-      if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
+      const progCount = progressChatCount(chat, chatCount, progressCount);
+      if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
         const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
-        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(effCount)) + wrap }, effCount);
+        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(progCount)) + wrap }, progCount);
       }
     }
   }
@@ -332,7 +332,7 @@ export function manualUnlockBond50(stat, characterName) {
 }
 
 /** 修改模式安全阀：中止当前进行中的角色羁绊任务（不关闭该角色后续线，50 线同步收束间章）。 */
-export function abandonActiveBondQuest(stat, { chatCount = null, chat = null } = {}) {
+export function abandonActiveBondQuest(stat, { chatCount = null, progressCount = null, chat = null } = {}) {
   const curBond = readBondNode(stat);
   const active = parseActiveBondTask(curBond['进行中']);
   if (!active) return { skip: true };
@@ -341,10 +341,10 @@ export function abandonActiveBondQuest(stat, { chatCount = null, chat = null } =
   const bondObj = obj(board['羁绊']);
   delete bondObj['进行中'];
   if (active.tier === 50) {
-    const effCount = effectiveChatCount(chat, chatCount);
-    if (effCount !== undefined && effCount !== null && Number.isFinite(Number(effCount))) {
+    const progCount = progressChatCount(chat, chatCount, progressCount);
+    if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
       const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
-      applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(effCount)) + wrap }, effCount);
+      applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(progCount)) + wrap }, progCount);
     }
   }
   writeCleanBond(board, bondObj);
@@ -354,9 +354,9 @@ export function abandonActiveBondQuest(stat, { chatCount = null, chat = null } =
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
 ) {
-  if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant })) return true;
+  if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant, progressCount })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
   if (hasClosedQuestLeftovers(stat, { chat, historyStats, eventHooks })) return true;
   const board = boardNode(stat);
@@ -366,14 +366,14 @@ export function hasPendingMaintenance(
   if (hasNotesMaintenance(stat, { eventHooks })) return true;
   if (hasLoreMaintenance(stat, { chat, historyStats })) return true;
   if (hasExpiredAftermath(stat)) return true;
-  if (hasExpiredOnceFocus(stat, { floor, chatCount, chat, lastIsAssistant })) return true;
-  if (hasExpiredDirectorLeads(stat, { chatCount, chat, eventHooks })) return true;
-  if (hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant })) return true;
+  if (hasExpiredOnceFocus(stat, { floor, chatCount, progressCount, chat, lastIsAssistant })) return true;
+  if (hasExpiredDirectorLeads(stat, { chatCount, progressCount, chat, eventHooks })) return true;
+  if (hasExpiredReceipts(stat, { chat, chatCount, progressCount, lastIsAssistant })) return true;
   if (hasMalformedGenPrefs(stat)) return true;
   if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
-  const effCount = effectiveChatCount(chat, chatCount);
+  const progCount = progressChatCount(chat, chatCount, progressCount);
   const resolvedPrev = findImmediatePrevStat(stat, { chat, historyStats });
-  if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: effCount, eventHooks, bondLockEnabled, bondRewardPrefs }).changed) {
+  if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: progCount, eventHooks, bondLockEnabled, bondRewardPrefs }).changed) {
     return true;
   }
   return false;
@@ -382,27 +382,27 @@ export function hasPendingMaintenance(
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执 → 羁绊状态维护与间章动态延展，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
   let changed = false;
   let rescanCleared = false;
-  if (questRescanDone(cur, floor, chatCount, { chat, lastIsAssistant })) {
+  if (questRescanDone(cur, floor, chatCount, { chat, lastIsAssistant, progressCount })) {
     cur = clearQuestRescan(cur).stat;
     changed = true;
     rescanCleared = true;
   }
   const prevInterludeBeforeSweep = parseDirectorInterludeUntil(boardNode(cur)['导演状态']).until;
   if (hasAiRemovedClosedEntries(cur, { chat, historyStats, prevStat: resolvedPrevStat })) {
-    const capRes = captureAiRemovedReceipts(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat });
+    const capRes = captureAiRemovedReceipts(cur, { chat, historyStats, chatCount, progressCount, prevStat: resolvedPrevStat });
     if (capRes && capRes.stat) {
       cur = capRes.stat;
       changed = true;
     }
   }
   if (hasClosedQuestLeftovers(cur, { chat, historyStats, eventHooks })) {
-    cur = sweepClosedQuests(cur, { chat, historyStats, chatCount, prevStat: resolvedPrevStat, eventHooks }).stat;
+    cur = sweepClosedQuests(cur, { chat, historyStats, chatCount, progressCount, prevStat: resolvedPrevStat, eventHooks }).stat;
     changed = true;
   }
   const interludeAfterSweep = parseDirectorInterludeUntil(boardNode(cur)['导演状态']).until;
@@ -443,17 +443,17 @@ export function maintainQuestBoard(
     cur = sweepExpiredAftermath(cur).stat;
     changed = true;
   }
-  const focusOpts = { floor, chatCount, chat, lastIsAssistant, rescanCleared };
+  const focusOpts = { floor, chatCount, progressCount, chat, lastIsAssistant, rescanCleared };
   if (hasExpiredOnceFocus(cur, focusOpts)) {
     cur = clearExpiredOnceFocus(cur, focusOpts).stat;
     changed = true;
   }
-  if (hasExpiredDirectorLeads(cur, { chatCount, chat, eventHooks })) {
-    cur = sweepExpiredDirectorLeads(cur, { chatCount, chat, eventHooks }).stat;
+  if (hasExpiredDirectorLeads(cur, { chatCount, progressCount, chat, eventHooks })) {
+    cur = sweepExpiredDirectorLeads(cur, { chatCount, progressCount, chat, eventHooks }).stat;
     changed = true;
   }
-  if (hasExpiredReceipts(cur, { chat, chatCount, lastIsAssistant })) {
-    cur = sweepExpiredReceipts(cur, { chat, chatCount, lastIsAssistant }).stat;
+  if (hasExpiredReceipts(cur, { chat, chatCount, progressCount, lastIsAssistant })) {
+    cur = sweepExpiredReceipts(cur, { chat, chatCount, progressCount, lastIsAssistant }).stat;
     changed = true;
   }
   let clearedLegacyGenPrefs = false;
@@ -472,10 +472,10 @@ export function maintainQuestBoard(
       changed = true;
     }
   }
-  const effCountForBond = effectiveChatCount(chat, chatCount);
+  const progCountForBond = progressChatCount(chat, chatCount, progressCount);
   const bondPlan = computeBondMaintenance(cur, {
     prevStat: resolvedPrevStat,
-    chatCount: effCountForBond,
+    chatCount: progCountForBond,
     eventHooks,
     bondLockEnabled,
     bondRewardPrefs,
@@ -489,7 +489,7 @@ export function maintainQuestBoard(
       else delete nextBoard['羁绊'];
     }
     if (bondPlan.interludeAction) {
-      applyBondInterludeAction(nextBoard, bondPlan.interludeAction, effCountForBond);
+      applyBondInterludeAction(nextBoard, bondPlan.interludeAction, progCountForBond);
     }
     if (Object.keys(nextBoard).length === 0) {
       delete next['事件'][BOARD_KEY];

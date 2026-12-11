@@ -1,7 +1,7 @@
 // 结案回执生成/自动捕获、已阅与收起、跨区及完结任务清扫。
 
 import {
-  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
+  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, progressChatCount, lastNonSystemIsAssistant,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
@@ -227,11 +227,39 @@ function receiptIdOf(item, idx) {
   return safeStr(r['id'] ?? r['编号'] ?? r.id ?? '').trim() || `rcpt${idx + 1}`;
 }
 
-function appendReceipts(board, records, { chat, chatCount } = {}) {
+function resolveOptionalProgress(chat, progressCount) {
+  const hasExplicit = typeof progressCount !== 'boolean'
+    && progressCount !== undefined
+    && progressCount !== null
+    && (typeof progressCount !== 'string' || progressCount.trim() !== '')
+    && Number.isFinite(Number(progressCount));
+  if (!Array.isArray(chat) && !hasExplicit) return null;
+  const p = progressChatCount(chat, null, progressCount);
+  return p !== null && Number.isFinite(Number(p)) && p >= 0 ? Math.floor(Number(p)) : null;
+}
+
+function resolveReceiptProgressStr(chat, progressCount) {
+  const p = resolveOptionalProgress(chat, progressCount);
+  return p !== null ? String(p) : '';
+}
+
+function applyReceiptReadStamp(target, countStr, existingCount, progStr, existingProg) {
+  const finalCount = countStr || existingCount;
+  const finalProg = progStr || existingProg;
+  if (finalCount || !finalProg) {
+    target['已阅消息数'] = finalCount || '0';
+  }
+  if (finalProg) {
+    target['已阅进度'] = finalProg;
+  }
+}
+
+function appendReceipts(board, records, { chat, chatCount, progressCount } = {}) {
   if (!Array.isArray(records) || !records.length) return false;
   const eff = effectiveChatCount(chat, chatCount);
   const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
   const countStr = curCount !== null ? String(curCount) : '0';
+  const progStr = resolveReceiptProgressStr(chat, progressCount);
 
   const existing = [];
   if (Array.isArray(board['待阅回执'])) {
@@ -291,13 +319,15 @@ function appendReceipts(board, records, { chat, chatCount } = {}) {
     if (item['已收起'] === true || item.dismissed === true) return item;
     if (keepVisible.has(idx)) return item;
     const existingCount = safeStr(item['已阅消息数'] ?? item.readMsgCount).trim();
-    return {
+    const existingProg = safeStr(item['已阅进度'] ?? item.readProgress).trim();
+    const tomb = {
       id: receiptIdOf(item, idx),
       标题: safeStr(item['标题'] ?? item.title).trim(),
       已收起: true,
       已阅: true,
-      已阅消息数: existingCount || countStr || '0',
     };
+    applyReceiptReadStamp(tomb, countStr, existingCount, progStr, existingProg);
+    return tomb;
   });
   return true;
 }
@@ -478,7 +508,7 @@ export function hasAiRemovedClosedEntries(stat, { chat, historyStats, prevStat }
 }
 
 /** 途径 B 捕获：对比紧邻上一楼层快照，为本轮被 AI 直接移出列表的结案任务补写待阅回执，并在剧情任务结案时开启间章冷却。 */
-export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, prevStat } = {}) {
+export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, progressCount, prevStat } = {}) {
   const candidates = findAiRemovedClosedEntries(stat, { chat, historyStats, chatCount, prevStat });
   if (!candidates.length) return { skip: true };
   const next = draft(stat);
@@ -497,16 +527,16 @@ export function captureAiRemovedReceipts(stat, { chat, historyStats, chatCount, 
       prevFormal: c.prevFormal,
     }))
     .filter(Boolean);
-  const eff = effectiveChatCount(chat, chatCount);
-  const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
-  const appended = appendReceipts(board, records, { chat, chatCount });
-  const interludeWritten = applyInterludeCooldown(board, candidates, curCount) > 0;
+  const prog = progressChatCount(chat, chatCount, progressCount);
+  const curProg = prog !== undefined && prog !== null && Number.isFinite(Number(prog)) ? Number(prog) : null;
+  const appended = appendReceipts(board, records, { chat, chatCount, progressCount });
+  const interludeWritten = applyInterludeCooldown(board, candidates, curProg) > 0;
   if (!appended && !interludeWritten) return { skip: true };
   return { stat: next, done: appended ? '已捕获结案任务回执' : '已启动剧情间章冷却' };
 }
 
 /** 将待阅回执中所有未阅项标记为已阅并记录当前有效消息数；无未阅项时返回 { skip: true }。 */
-export function markReceiptsRead(stat, { chat, chatCount } = {}) {
+export function markReceiptsRead(stat, { chat, chatCount, progressCount } = {}) {
   const curBoard = boardNode(stat);
   if (!Array.isArray(curBoard['待阅回执']) || !curBoard['待阅回执'].length) {
     return { skip: true };
@@ -520,18 +550,20 @@ export function markReceiptsRead(stat, { chat, chatCount } = {}) {
   const board = ensureBoard(next);
   const eff = effectiveChatCount(chat, chatCount);
   const countStr = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? String(eff) : '';
+  const progStr = resolveReceiptProgressStr(chat, progressCount);
   board['待阅回执'] = board['待阅回执'].map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
     if ((item['已收起'] ?? item.dismissed) || (item['已阅'] ?? item.read)) return item;
     const updated = { ...item, 已阅: true };
     if (countStr) updated['已阅消息数'] = countStr;
+    if (progStr) updated['已阅进度'] = progStr;
     return updated;
   });
   return { stat: next, done: '已将结案回执标记为已阅' };
 }
 
 /** 手动收起单条或全部待阅回执：同楼层置 已收起 墓碑防止途径 B 重复捕获，下一轮 AI 回复由 sweepExpiredReceipts 物理移除。 */
-export function dismissReceipt(stat, receiptId = '', { chat, chatCount } = {}) {
+export function dismissReceipt(stat, receiptId = '', { chat, chatCount, progressCount } = {}) {
   const targetId = text(receiptId).trim();
   const next = draft(stat);
   const board = ensureBoard(next);
@@ -542,6 +574,7 @@ export function dismissReceipt(stat, receiptId = '', { chat, chatCount } = {}) {
   const eff = effectiveChatCount(chat, chatCount);
   const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
   const countStr = curCount !== null ? String(curCount) : '';
+  const progStr = resolveReceiptProgressStr(chat, progressCount);
 
   board['待阅回执'] = board['待阅回执'].map((item, idx) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
@@ -549,44 +582,56 @@ export function dismissReceipt(stat, receiptId = '', { chat, chatCount } = {}) {
     const itemId = receiptIdOf(item, idx);
     if (targetId && itemId !== targetId) return item;
     const existingCount = safeStr(item['已阅消息数'] ?? item.readMsgCount).trim();
-    return {
+    const existingProg = safeStr(item['已阅进度'] ?? item.readProgress).trim();
+    const dismissedItem = {
       ...item,
       已收起: true,
       已阅: true,
-      已阅消息数: countStr || existingCount || '0',
     };
+    applyReceiptReadStamp(dismissedItem, countStr, existingCount, progStr, existingProg);
+    return dismissedItem;
   });
   return { stat: next, done: targetId ? '已收起该条结案回执' : '已清空全部结案回执' };
 }
 
-function isReceiptExpired(receipt, curCount, isAssistantTail) {
+const isFiniteStamp = (v) => (
+  v !== undefined
+  && v !== null
+  && typeof v !== 'boolean'
+  && (typeof v !== 'string' || v.trim() !== '')
+  && Number.isFinite(Number(v))
+);
+
+function isReceiptExpired(receipt, curCount, isAssistantTail, curProg = null) {
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) return true;
   const isDismissed = receipt['已收起'] === true || receipt.dismissed === true;
   const isRead = isDismissed || Boolean(receipt['已阅'] ?? receipt.read);
-  if (!isRead) return false;
-  if (curCount === null || !isAssistantTail) return false;
+  if (!isRead || !isAssistantTail) return false;
+  const rawReadProg = receipt['已阅进度'] ?? receipt.readProgress;
+  if (curProg !== null && isFiniteStamp(rawReadProg)) {
+    return curProg > Number(rawReadProg);
+  }
   const rawReadCount = receipt['已阅消息数'] ?? receipt.readMsgCount;
-  if (rawReadCount === undefined || rawReadCount === null || rawReadCount === '') return false;
-  const readCount = Number(rawReadCount);
-  return Number.isFinite(readCount) && curCount > readCount;
+  return Boolean(curCount !== null && isFiniteStamp(rawReadCount) && curCount > Number(rawReadCount));
 }
 
 /** 是否存在已阅或已收起且已推进至下一轮 AI 回复的待清理回执（或空壳/畸形待阅回执节点）。 */
-export function hasExpiredReceipts(stat, { chat, chatCount, lastIsAssistant } = {}) {
+export function hasExpiredReceipts(stat, { chat, chatCount, progressCount, lastIsAssistant } = {}) {
   const board = boardNode(stat);
   if (!Object.prototype.hasOwnProperty.call(board, '待阅回执')) return false;
   const list = board['待阅回执'];
   if (!Array.isArray(list) || list.length === 0) return true;
   const eff = effectiveChatCount(chat, chatCount);
   const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
+  const curProg = resolveOptionalProgress(chat, progressCount);
   const isAssistantTail = typeof lastIsAssistant === 'boolean'
     ? lastIsAssistant
     : lastNonSystemIsAssistant(chat) === true;
-  return list.some((r) => isReceiptExpired(r, curCount, isAssistantTail));
+  return list.some((r) => isReceiptExpired(r, curCount, isAssistantTail, curProg));
 }
 
 /** 静默清理已阅或已收起且已推进至下一轮 AI 回复的结案回执；清空时移除 待阅回执 键。 */
-export function sweepExpiredReceipts(stat, { chat, chatCount, lastIsAssistant } = {}) {
+export function sweepExpiredReceipts(stat, { chat, chatCount, progressCount, lastIsAssistant } = {}) {
   const next = draft(stat);
   const board = ensureBoard(next);
   if (!Object.prototype.hasOwnProperty.call(board, '待阅回执')) {
@@ -599,10 +644,11 @@ export function sweepExpiredReceipts(stat, { chat, chatCount, lastIsAssistant } 
   }
   const eff = effectiveChatCount(chat, chatCount);
   const curCount = eff !== undefined && eff !== null && Number.isFinite(Number(eff)) ? Number(eff) : null;
+  const curProg = resolveOptionalProgress(chat, progressCount);
   const isAssistantTail = typeof lastIsAssistant === 'boolean'
     ? lastIsAssistant
     : lastNonSystemIsAssistant(chat) === true;
-  const kept = list.filter((r) => !isReceiptExpired(r, curCount, isAssistantTail));
+  const kept = list.filter((r) => !isReceiptExpired(r, curCount, isAssistantTail, curProg));
   if (kept.length) board['待阅回执'] = kept;
   else delete board['待阅回执'];
   return { stat: next, done: '已清理已阅结案回执' };
@@ -617,8 +663,8 @@ export function sweepClosedQuests(stat, current = {}) {
   const historyStats = Array.isArray(current.historyStats)
     ? current.historyStats
     : extractHistoryStats(current.chat || current.messages);
-  const eff = effectiveChatCount(current.chat, current.chatCount);
-  const currentCount = eff !== undefined && eff !== null ? eff : null;
+  const prog = progressChatCount(current.chat || current.messages, current.chatCount, current.progressCount);
+  const currentCount = prog !== undefined && prog !== null ? prog : null;
   const removedIds = new Set();
   const removedTitles = new Set();
   const removedNorms = new Set();
@@ -784,7 +830,7 @@ export function sweepClosedQuests(stat, current = {}) {
         return rec;
       })
       .filter(Boolean);
-    appendReceipts(board, receiptRecords, { chat: current.chat || current.messages, chatCount: current.chatCount });
+    appendReceipts(board, receiptRecords, { chat: current.chat || current.messages, chatCount: current.chatCount, progressCount: current.progressCount });
   }
 
   updateDirectorAfterSweep(board, stat, removedEntries, currentCount, current);

@@ -1,7 +1,7 @@
 // 书签页签切换、徽标同步、全量渲染调度与羁绊插槽局部更新。
 
 import { DATA } from '../data.js';
-import { readState, effectiveChatCount, CORE_NAME, SPEAKER } from '../state.js';
+import { readState, effectiveChatCount, progressChatCount, CORE_NAME, SPEAKER } from '../state.js';
 import {
   deleteAftermathEntry,
   deleteLoreNote,
@@ -51,7 +51,6 @@ import {
   resetTransientFocusUi,
   chatArray,
   lastFloor,
-  chatCount,
   lastSwipeId,
   tailMesDigest,
   currentStat,
@@ -190,12 +189,14 @@ export function render(options = {}) {
   const curFloor = lastFloor();
   const chatSnapshot = chatArray();
   const curCount = effectiveChatCount(chatSnapshot);
+  const curProgCount = progressChatCount(chatSnapshot);
   const effectiveCountNow = curCount ?? 0;
+  const rollbackCheckCount = curProgCount ?? curCount;
 
-  if (ps.lastAttemptChatCount !== null && effectiveCountNow < ps.lastAttemptChatCount) {
+  if (ps.lastAttemptChatCount !== null && rollbackCheckCount !== null && rollbackCheckCount < ps.lastAttemptChatCount) {
     ps.receiptMarkGen += 1;
     ps.receiptMarkAttemptKey = '';
-    ps.lastAttemptChatCount = effectiveCountNow;
+    ps.lastAttemptChatCount = rollbackCheckCount;
     clearReceiptRetry();
   }
 
@@ -204,10 +205,11 @@ export function render(options = {}) {
     !ps.sweeping &&
     !generating() &&
     !ps.app?.hasPendingBondClamp?.() &&
-    !replySettleRemainingMs({ chatCount: curCount, chatId: curChatId }) &&
+    !replySettleRemainingMs({ chatCount: curProgCount ?? curCount, chatId: curChatId }) &&
     hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
+      progressCount: curProgCount,
       chat: chatSnapshot,
       geoData: currentGeoData(),
       eventHooks: currentEventHooks(),
@@ -220,10 +222,12 @@ export function render(options = {}) {
       (statNow) => {
         const liveChat = chatArray();
         const liveFloor = lastFloor();
-        const liveCount = chatCount();
+        const liveCount = effectiveChatCount(liveChat);
+        const liveProgCount = progressChatCount(liveChat);
         return maintainQuestBoard(statNow, {
           floor: liveFloor,
           chatCount: liveCount,
+          progressCount: liveProgCount,
           chat: liveChat,
           geoData: currentGeoData(),
           eventHooks: currentEventHooks(),
@@ -300,6 +304,7 @@ export function render(options = {}) {
     stateNow = readState(stat, {
       floor: curFloor,
       chatCount: curCount,
+      progressCount: curProgCount,
       geoData: currentGeoData(),
       eventHooks: currentEventHooks(),
       hiddenChains: readHiddenChains(host.readStorage, host.readChatId?.() || ''),
@@ -475,12 +480,16 @@ export function render(options = {}) {
         onStartBond: (name, tier, type, opts = {}) => {
           void run(
             '已预约角色羁绊线',
-            (s) => startBondQuestRequest(s, name, tier, {
-              type,
-              chat: chatArray(),
-              chatCount: chatCount(),
-              bondRewardPrefs: currentBondRewardPrefs(),
-            }),
+            (s) => {
+              const liveChat = chatArray();
+              return startBondQuestRequest(s, name, tier, {
+                type,
+                chat: liveChat,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+                bondRewardPrefs: currentBondRewardPrefs(),
+              });
+            },
             {
               redraw: false,
               after: () => {
@@ -535,7 +544,14 @@ export function render(options = {}) {
         onConfirmDisable: (name) => {
           void run(
             `已关闭「${name}」角色线`,
-            (s) => disableCharacterBond(s, name, { chat: chatArray(), chatCount: chatCount() }),
+            (s) => {
+              const liveChat = chatArray();
+              return disableCharacterBond(s, name, {
+                chat: liveChat,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+              });
+            },
             {
               redraw: false,
               after: () => {
@@ -584,7 +600,14 @@ export function render(options = {}) {
         onConfirmAbandon: () => {
           void run(
             '已中止当前羁绊任务',
-            (s) => abandonActiveBondQuest(s, { chat: chatArray(), chatCount: chatCount() }),
+            (s) => {
+              const liveChat = chatArray();
+              return abandonActiveBondQuest(s, {
+                chat: liveChat,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+              });
+            },
             {
               redraw: false,
               after: () => {
@@ -818,22 +841,23 @@ export function render(options = {}) {
 
     const unreadReceipts = typeof qb.unreadReceiptCount === 'number' ? qb.unreadReceiptCount : 0;
     if (ui.activeTab === 'board' && unreadReceipts > 0) {
-      syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb });
+      syncBoardReceiptsRead({ curChatId, curCount, curProgCount, effectiveCountNow, chatSnapshot, qb });
     }
   }
 }
 
 /** 独立异步同步「委托板」结案回执已阅状态（不耦合 render 自旋重绘，仅在 settle 等待期内延后一次）。 */
-function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSnapshot, qb }) {
+function syncBoardReceiptsRead({ curChatId, curCount, curProgCount, effectiveCountNow, chatSnapshot, qb }) {
   if (!ps.root || !ps.root.classList.contains('qh-open') || ps.root.classList.contains('qh-closing')) return;
   if (ui.activeTab !== 'board') return;
   const receiptSig = (qb.receipts || []).map((r) => `${r.id}:${r.read ? 1 : 0}`).join('|');
   const swipeKey = lastSwipeId(chatSnapshot);
   const tailDigest = tailMesDigest(chatSnapshot);
-  const attemptKey = `${curChatId}:${effectiveCountNow}:${swipeKey}:${ps.receiptMarkGen}:${tailDigest}:${receiptSig}`;
+  const keyCount = curProgCount ?? curCount ?? effectiveCountNow;
+  const attemptKey = `${curChatId}:${keyCount}:${swipeKey}:${ps.receiptMarkGen}:${tailDigest}:${receiptSig}`;
   if (ps.markingReceipts || ps.receiptMarkAttemptKey === attemptKey || generating()) return;
 
-  const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
+  const settleWaitMs = replySettleRemainingMs({ chatCount: curProgCount ?? curCount, chatId: curChatId });
   if (settleWaitMs > 0) {
     clearTimeout(ps.receiptRetryTimer);
     const waitEpoch = ps.chatEpoch;
@@ -844,15 +868,18 @@ function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSna
       const liveChatId = host.readChatId?.() || '';
       const liveChat = chatArray();
       const liveCount = effectiveChatCount(liveChat);
+      const liveProgCount = progressChatCount(liveChat);
       const liveEffCount = liveCount ?? 0;
-      if (ps.lastAttemptChatCount !== null && liveEffCount < ps.lastAttemptChatCount) {
+      const liveRollbackCount = liveProgCount ?? liveCount;
+      if (ps.lastAttemptChatCount !== null && liveRollbackCount !== null && liveRollbackCount < ps.lastAttemptChatCount) {
         ps.receiptMarkGen += 1;
         ps.receiptMarkAttemptKey = '';
-        ps.lastAttemptChatCount = liveEffCount;
+        ps.lastAttemptChatCount = liveRollbackCount;
       }
       const liveState = readState(currentStat(), {
         floor: lastFloor(),
         chatCount: liveCount,
+        progressCount: liveProgCount,
         geoData: currentGeoData(),
         eventHooks: currentEventHooks(),
         hiddenChains: readHiddenChains(host.readStorage, liveChatId),
@@ -867,6 +894,7 @@ function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSna
       syncBoardReceiptsRead({
         curChatId: liveChatId,
         curCount: liveCount,
+        curProgCount: liveProgCount,
         effectiveCountNow: liveEffCount,
         chatSnapshot: liveChat,
         qb: liveQb,
@@ -879,12 +907,17 @@ function syncBoardReceiptsRead({ curChatId, curCount, effectiveCountNow, chatSna
   ps.receiptRetryTimer = 0;
   ps.markingReceipts = true;
   ps.receiptMarkAttemptKey = attemptKey;
-  ps.lastAttemptChatCount = effectiveCountNow;
+  const recordedCount = curProgCount ?? curCount;
+  if (recordedCount !== null) ps.lastAttemptChatCount = recordedCount;
   const commitEpoch = ps.chatEpoch;
   commit(
     (s) => {
       const liveChat = chatArray();
-      return markReceiptsRead(s, { chat: liveChat, chatCount: effectiveChatCount(liveChat) ?? 0 });
+      return markReceiptsRead(s, {
+        chat: liveChat,
+        chatCount: effectiveChatCount(liveChat),
+        progressCount: progressChatCount(liveChat),
+      });
     },
     { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
   )

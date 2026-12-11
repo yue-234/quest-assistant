@@ -1187,6 +1187,7 @@ function stableJson(val) {
  * 3. 开启或结案 100 终章自动收束 50 档；
  * 4. 间章动态延展联动：开启 50 线延至 curCount + 8、50 线结案收束至 curCount + 2、100 线结案新开 +6 终章间章；
  * 5. 过期 待开启 清理与空壳去重。
+ * 注：chatCount 参数统一接收长周期对话进度值（progressChatCount），免疫记忆插件隐藏旧楼层。
  */
 export function computeBondMaintenance(
   stat,

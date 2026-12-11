@@ -37,6 +37,15 @@ import {
   matchFormalTaskWith,
 } from '../../shared/statusRules.js';
 import {
+  lastNonSystemIsAssistant,
+  effectiveChatCount,
+  progressChatCount,
+  evaluateRescanWindow,
+  rescanFresh,
+  isRescanWindowConsumed,
+  rescanInFlight,
+} from '../../shared/chatCount.js';
+import {
   SKELETON_CATALOG,
   MICRO_CATALOG,
   OLD_SKELETON_ALIASES,
@@ -72,6 +81,13 @@ export {
   normalizeQuestRank,
   extractFormalQuestRank,
   formatQuestRankLabel,
+  lastNonSystemIsAssistant,
+  effectiveChatCount,
+  progressChatCount,
+  evaluateRescanWindow,
+  rescanFresh,
+  isRescanWindowConsumed,
+  rescanInFlight,
 };
 
 export const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -82,7 +98,8 @@ export const int = (v) => {
   return m ? Number(m[0]) : 0;
 };
 export const toNum = (v) => {
-  if (v === undefined || v === null || v === '') return null;
+  if (v === undefined || v === null || typeof v === 'boolean') return null;
+  if (typeof v === 'string' && v.trim() === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
@@ -154,79 +171,7 @@ export function normalizeQuestWay(raw) {
 }
 
 
-export function lastNonSystemIsAssistant(chat) {
-  if (!Array.isArray(chat) || !chat.length) return null;
-  for (let i = chat.length - 1; i >= 0; i -= 1) {
-    const m = chat[i];
-    if (!m || m.is_system) continue;
-    return m.is_user === false;
-  }
-  return null;
-}
-
-/** 统计排除 system 隐藏消息后的有效对话条数（显式传入非 chat.length 的数字时尊重调用方指定值）。 */
-export function effectiveChatCount(chat, fallbackCount = null) {
-  const hasExplicit = fallbackCount !== undefined && fallbackCount !== null && fallbackCount !== ''
-    && Number.isFinite(Number(fallbackCount));
-  const explicitNum = hasExplicit ? Number(fallbackCount) : null;
-  if (Array.isArray(chat) && (explicitNum === null || chat.length === explicitNum)) {
-    let count = 0;
-    for (let i = 0; i < chat.length; i += 1) {
-      const m = chat[i];
-      if (m && !m.is_system) count += 1;
-    }
-    return count;
-  }
-  return explicitNum;
-}
-
-
-/** 一次重扫请求是否仍然新鲜（尚未经过下一轮主模型回复消费）。 */
-export function rescanFresh(pending, current = {}) {
-  if (!pending || !Object.keys(pending).length) return false;
-  const isAssistantTail = typeof current.lastIsAssistant === 'boolean'
-    ? current.lastIsAssistant
-    : lastNonSystemIsAssistant(current.chat);
-  const atCount = toNum(pending['消息数']);
-  const nowCount = toNum(effectiveChatCount(current.chat, current.chatCount));
-  if (atCount !== null && nowCount !== null) {
-    if (nowCount <= atCount) return true;
-    if (nowCount === atCount + 1) {
-      return isAssistantTail !== true;
-    }
-    return false;
-  }
-  const atFloor = toNum(pending['楼层']);
-  const nowFloor = toNum(current.floor);
-  if (atFloor !== null && nowFloor !== null) {
-    if (nowFloor <= atFloor) return true;
-    if (nowFloor === atFloor + 1) {
-      return isAssistantTail !== true;
-    }
-    return false;
-  }
-  return false;
-}
-
-/** 当前是否正处于已预约重扫的回复生成阶段（含流式回复推入占位楼后的短暂过渡期）。 */
-export function rescanInFlight(pending, current = {}) {
-  if (!current.generating || !pending || !Object.keys(pending).length) return false;
-  if (rescanFresh(pending, current)) return true;
-  const isAssistantTail = typeof current.lastIsAssistant === 'boolean'
-    ? current.lastIsAssistant
-    : lastNonSystemIsAssistant(current.chat);
-  const atCount = toNum(pending['消息数']);
-  const nowCount = toNum(effectiveChatCount(current.chat, current.chatCount));
-  if (atCount !== null && nowCount !== null) {
-    return (nowCount === atCount + 1 || nowCount === atCount + 2) && isAssistantTail === true;
-  }
-  const atFloor = toNum(pending['楼层']);
-  const nowFloor = toNum(current.floor);
-  if (atFloor !== null && nowFloor !== null) {
-    return (nowFloor === atFloor + 1 || nowFloor === atFloor + 2) && isAssistantTail === true;
-  }
-  return false;
-}
+// 对话计数与重扫窗口逻辑统一委托至 ../../shared/chatCount.js，保持前后端与世界书同源。
 
 const FOCUS_MAX_LEN = 40;
 
@@ -323,13 +268,21 @@ export function isOnceFocusExpired(board, current = {}) {
   const b = obj(board);
   const focus = normalizeQuestFocus(b['关注方向']);
   if (!focus.text || focus.mode !== 'once') return false;
-  const nowCount = effectiveChatCount(current.chat, current.chatCount);
-  if (focus.messageCount) {
-    const nowCountNum = toNum(nowCount);
-    if (nowCountNum === null) return false;
-    return !rescanFresh({ 消息数: focus.messageCount }, current);
-  }
   const rawFocus = obj(b['关注方向']);
+  const focusProgress = safeStr(rawFocus['进度'] ?? rawFocus.progress).trim();
+  const hasMsgBound = toNum(focus.messageCount) !== null;
+  const hasProgBound = toNum(focusProgress) !== null;
+  const nowCount = effectiveChatCount(current.chat, current.chatCount);
+  const nowProg = progressChatCount(current.chat, null, current.progressCount);
+  if (hasMsgBound || hasProgBound) {
+    const hasCountMeas = !!(hasMsgBound && toNum(nowCount) !== null);
+    const hasProgMeas = !!(hasProgBound && toNum(nowProg) !== null);
+    if (!hasCountMeas && !hasProgMeas) return false;
+    return !rescanFresh({
+      消息数: hasMsgBound ? focus.messageCount : '',
+      进度: hasProgBound ? focusProgress : '',
+    }, current);
+  }
   const focusFloor = toNum(rawFocus['楼层'] ?? rawFocus.floor);
   const nowFloor = toNum(current.floor);
   if (focusFloor !== null && nowFloor !== null) {
@@ -339,7 +292,9 @@ export function isOnceFocusExpired(board, current = {}) {
   const pending = obj(b['待重扫']);
   if (!Object.keys(pending).length) return false;
   const hasNowFloor = current.floor !== undefined && current.floor !== null && current.floor !== '';
+  const hasPendingProg = pending['进度'] !== undefined && pending['进度'] !== '' && nowProg !== null;
   const canCheckPending = (pending['消息数'] !== undefined && pending['消息数'] !== '' && nowCount !== null && nowCount !== undefined)
+    || hasPendingProg
     || (pending['楼层'] !== undefined && pending['楼层'] !== '' && hasNowFloor);
   if (!canCheckPending) return false;
   return !rescanFresh(pending, current);

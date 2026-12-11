@@ -15,6 +15,8 @@ import {
   questBoardState,
   stripQuestBackendTags,
   effectiveChatCount,
+  progressChatCount,
+  isRescanWindowConsumed,
   normalizeQuestFocus,
   isOnceFocusExpired,
   rescanFresh,
@@ -4922,4 +4924,233 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   const chainPlusFormalPlot = renderEjs(chainPlusFormalStat, { source: plotTpl });
   assert.match(chainPlusFormalPlot, /事件链豁免:/);
   assert.match(chainPlusFormalPlot, /外部任务推进:/);
+});
+
+test('记忆插件隐藏旧楼层（is_system: true）双轨免疫回归与末尾变量更新白名单兼容', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+
+  // 构造模拟柏宝书（VOID_memory）开启滚动隐藏的聊天记录：
+  // 开场白 + 前 10 轮真实对话全被置 is_system: true，穿插 3 条 is_user: false 的系统摘要卡片，仅保留最近 3 轮未隐藏对话（可见 6 条，真实进度 26）
+  const buildHiddenWindowChat = ({ hiddenTurns = 10, visibleTurns = 3, summaryCards = 3, trailingUser = false, trailingExtraAi = false } = {}) => {
+    const arr = [{ is_user: false, is_system: true, mes: '开场白（已隐藏）' }];
+    for (let t = 0; t < hiddenTurns; t += 1) {
+      arr.push({ is_user: true, is_system: true, mes: `隐藏用户#${t}` });
+      arr.push({ is_user: false, is_system: true, mes: `隐藏AI#${t}` });
+    }
+    for (let s = 0; s < summaryCards; s += 1) {
+      arr.push({ is_user: false, is_system: true, mes: `摘要卡片#${s}` });
+    }
+    for (let t = 0; t < visibleTurns; t += 1) {
+      arr.push({ is_user: true, is_system: false, mes: `近期用户#${t}` });
+      arr.push({ is_user: false, is_system: false, mes: `近期AI#${t}` });
+    }
+    if (trailingUser) arr.push({ is_user: true, is_system: false, mes: '新发玩家消息' });
+    if (trailingExtraAi) arr.push({ is_user: false, is_system: false, mes: '新AI回复' });
+    return arr;
+  };
+
+  // 1) 长周期计数（progressChatCount）vs 短周期计数（effectiveChatCount）严格分流：
+  // 隐藏 10 轮 + 保留 3 轮 + 3 条摘要卡 -> 可见数卡在 6，但进度 = 6 + 10 * 2 = 26（绝不被摘要卡片虚增，也不因滚动隐藏卡死）
+  const hidden10Chat = buildHiddenWindowChat({ hiddenTurns: 10, visibleTurns: 3, summaryCards: 3 });
+  assert.equal(effectiveChatCount(hidden10Chat), 6);
+  assert.equal(progressChatCount(hidden10Chat), 26);
+
+  // 2) 间章冷却与因果引爆免疫滚动隐藏（前端透传旧 shortCount=6 也不能覆盖真实 chat 进度）
+  const interludeStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-12日',
+        导演状态: {
+          间章至消息数: 27,
+          待引爆: [{ 标题: '暗渠旧案', 类型: '假象余震', 引信: '木栓渗出机油', 触发后消息数: '27', 过期消息数: '37' }],
+        },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '修补海堤', 方式: '委托', 摘要: '排查堤脚裂缝', 预期收益: ['金币 ×150'] },
+        ],
+        余波: { 雾晶港: ['[绿]【海港如常】通航平稳。', '[黄]【货栈偏紧】南货栈近几日人手吃紧。', '[绿]【鱼市兴旺】渔获充沛。'] },
+      },
+    },
+  };
+  // 进度 26 < 27：前后端均保持间章静默，不提前引爆引信
+  assert.equal(hasExpiredDirectorLeads(interludeStat, { chat: hidden10Chat, chatCount: 6 }), false);
+  const stillInterludePlot = renderEjs(interludeStat, { chat: hidden10Chat, lastUserMessageId: hidden10Chat.length - 1, source: plotTpl });
+  assert.match(stillInterludePlot, /间章静默:/);
+  assert.doesNotMatch(stillInterludePlot, /异常细节:/);
+
+  // 继续对话推进 1 轮并滚动隐藏最老 1 轮（隐藏 11 轮 + 保留 3 轮 + 再加 2 张摘要卡片）：可见消息数仍卡在 6，但进度升至 28 >= 27！
+  const hidden11Chat = buildHiddenWindowChat({ hiddenTurns: 11, visibleTurns: 3, summaryCards: 5 });
+  assert.equal(effectiveChatCount(hidden11Chat), 6);
+  assert.equal(progressChatCount(hidden11Chat), 28);
+  assert.equal(hasExpiredDirectorLeads(interludeStat, { chat: hidden11Chat, chatCount: 6 }), true, '即使前端透传旧 shortCount=6，有 chat 时长周期仍必须解封');
+  const unlockedPlot = renderEjs(interludeStat, { chat: hidden11Chat, lastUserMessageId: hidden11Chat.length - 1, source: plotTpl });
+  assert.doesNotMatch(unlockedPlot, /间章静默:/, '滚动隐藏下跨过 27 后必须正常解除间章静默');
+  assert.match(unlockedPlot, /异常细节:.*木栓渗出机油/, '解除间章后到期引信必须正常在世界书端触发');
+
+  // 继续滚动隐藏至进度 38 > 37（可见数依然停在 6）：待引爆应正常过期清理
+  const hidden16Chat = buildHiddenWindowChat({ hiddenTurns: 16, visibleTurns: 3, summaryCards: 8 });
+  assert.equal(effectiveChatCount(hidden16Chat), 6);
+  assert.equal(progressChatCount(hidden16Chat), 38);
+  assert.equal(hasExpiredDirectorLeads(interludeStat, { chat: hidden16Chat }), true);
+  assert.equal(sweepExpiredDirectorLeads(interludeStat, { chat: hidden16Chat }).stat['事件']['任务情报板']['导演状态'], undefined);
+
+  // 3) 短周期窗口（待重扫 / 仅本次关注方向）在滚动隐藏下：发消息等待期内新鲜，AI 回复落地同期即使隐藏旧楼也绝不连环重扫
+  const rescanBaseStat = {
+    命运点数: 300,
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日-12:00' },
+    事件: { 任务情报板: { 区域键: '雾晶港', 区域: '雾晶港', 更新日: '复兴纪元488年-6月-12日', 列表: [] } },
+  };
+  const reqRes = requestQuestRescan(rescanBaseStat, hidden10Chat.length - 1, effectiveChatCount(hidden10Chat), {
+    chat: hidden10Chat,
+    focusText: '港湾黑市',
+    focusMode: 'once',
+  });
+  assert.ok(!reqRes.error);
+  const pendingStat = reqRes.stat;
+  assert.equal(pendingStat['事件']['任务情报板']['待重扫']['消息数'], '6');
+  assert.equal(pendingStat['事件']['任务情报板']['待重扫']['进度'], '26');
+  assert.equal(pendingStat['事件']['任务情报板']['关注方向']['进度'], '26');
+
+  // 用户发送新消息、同时柏宝书立刻滚动隐藏 1 轮（可见数反而从 6 掉到 5，但进度 27 = 26+1 且末尾是 user）-> 必须保持新鲜！
+  const userWaitAfterHide = [
+    ...buildHiddenWindowChat({ hiddenTurns: 11, visibleTurns: 2, summaryCards: 3 }),
+    { is_user: true, is_system: false, mes: '我发了重扫指令' },
+  ];
+  assert.equal(effectiveChatCount(userWaitAfterHide), 5);
+  assert.equal(progressChatCount(userWaitAfterHide), 27);
+  assert.equal(rescanFresh(pendingStat['事件']['任务情报板']['待重扫'], { chat: userWaitAfterHide, floor: userWaitAfterHide.length - 1 }), true);
+  assert.equal(questRescanDone(pendingStat, userWaitAfterHide.length - 1, effectiveChatCount(userWaitAfterHide), { chat: userWaitAfterHide }), false);
+  assert.equal(isOnceFocusExpired(pendingStat['事件']['任务情报板'], { chat: userWaitAfterHide, floor: userWaitAfterHide.length - 1 }), false);
+  const waitRescanUpd = renderEjs(pendingStat, { chat: userWaitAfterHide, lastUserMessageId: userWaitAfterHide.length - 1, source: updTpl });
+  const waitRescanPlot = renderEjs(pendingStat, { chat: userWaitAfterHide, lastUserMessageId: userWaitAfterHide.length - 1, source: plotTpl });
+  assert.match(waitRescanUpd, /已支付 100 FP 启动地区情报重扫/, '等待 AI 回复的隐藏窗口期仍须正常注入重扫指令');
+  assert.match(waitRescanPlot, /已启动地区情报重扫/);
+  assert.match(waitRescanPlot, /港湾黑市/);
+
+  // 流式占位推入 AI 回复且同时保持可见 6 条（generating: true）：rescanFresh 变 false，但 rescanInFlight 必须保持 true
+  assert.equal(rescanFresh(pendingStat['事件']['任务情报板']['待重扫'], { chat: hidden11Chat, floor: hidden11Chat.length - 1 }), false);
+  assert.equal(rescanInFlight(pendingStat['事件']['任务情报板']['待重扫'], { chat: hidden11Chat, floor: hidden11Chat.length - 1, generating: true }), true);
+
+  // AI 回复落地（visible 仍为 6 <= 6，但进度 28 = 26+2）：前后端与世界书必须同步判定已消费，绝不连环重扫！
+  assert.equal(isRescanWindowConsumed(pendingStat['事件']['任务情报板']['待重扫'], { chat: hidden11Chat, floor: hidden11Chat.length - 1 }), true);
+  assert.equal(questRescanDone(pendingStat, hidden11Chat.length - 1, effectiveChatCount(hidden11Chat), { chat: hidden11Chat }), true);
+  assert.equal(isOnceFocusExpired(pendingStat['事件']['任务情报板'], { chat: hidden11Chat, floor: hidden11Chat.length - 1 }), true);
+  const afterRescanUpd = renderEjs(pendingStat, { chat: hidden11Chat, lastUserMessageId: hidden11Chat.length - 1, source: updTpl });
+  const afterRescanPlot = renderEjs(pendingStat, { chat: hidden11Chat, lastUserMessageId: hidden11Chat.length - 1, source: plotTpl });
+  assert.doesNotMatch(afterRescanUpd, /启动地区情报重扫/, 'AI 回复落地后即使可见消息数停留在 6，世界书也不得连环重扫');
+  assert.doesNotMatch(afterRescanPlot, /已启动地区情报重扫/);
+  const maintAfter = maintainQuestBoard(pendingStat, { chat: hidden11Chat, chatCount: 6, floor: hidden11Chat.length - 1 });
+  assert.ok(!maintAfter.skip);
+  assert.equal(maintAfter.stat['事件']['任务情报板']['待重扫'], undefined);
+  assert.equal(maintAfter.stat['事件']['任务情报板']['关注方向'], undefined);
+
+  // 4) 待阅回执在滚动隐藏下已阅/收起与清理、取消隐藏不误清及 liveChat=null 不覆写旧计数
+  const rcptStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        待阅回执: [{ id: 'q_r1', 标题: '旧案卷', 终局: '已完成', 原因: '顺利交差', 已阅: false }],
+      },
+    },
+  };
+  const markedHidden = markReceiptsRead(rcptStat, { chat: hidden10Chat, chatCount: 6 }).stat;
+  assert.equal(markedHidden['事件']['任务情报板']['待阅回执'][0]['已阅消息数'], '6');
+  assert.equal(markedHidden['事件']['任务情报板']['待阅回执'][0]['已阅进度'], '26');
+  assert.equal(hasExpiredReceipts(markedHidden, { chat: userWaitAfterHide, chatCount: 5 }), false, '用户未得 AI 回复前不得清除已阅回执');
+  // 取消隐藏 1 轮旧消息（可见条数变为 8 > 6，但进度仍为 26）时，不得误判推进并提前清掉回执
+  const unhidden10Chat = buildHiddenWindowChat({ hiddenTurns: 9, visibleTurns: 4, summaryCards: 3 });
+  assert.equal(effectiveChatCount(unhidden10Chat), 8);
+  assert.equal(progressChatCount(unhidden10Chat), 26);
+  assert.equal(hasExpiredReceipts(markedHidden, { chat: unhidden10Chat }), false, '取消隐藏旧楼层未推进新回合时绝不能误清已阅回执');
+  assert.equal(hasExpiredReceipts(markedHidden, { chat: hidden11Chat, chatCount: 6 }), true, 'AI 回复后即使可见数仍为 6，已阅回执也必须正常清理');
+  assert.equal(sweepExpiredReceipts(markedHidden, { chat: hidden11Chat, chatCount: 6 }).stat['事件']['任务情报板']['待阅回执'], undefined);
+
+  // dismissReceipt 在滚动隐藏下的已阅进度写入 + 宿主 chat=null 时不得写 '0' 覆盖既有已阅消息数/进度
+  const dismissedHidden = dismissReceipt(rcptStat, 'q_r1', { chat: hidden10Chat, chatCount: effectiveChatCount(hidden10Chat) }).stat;
+  assert.equal(dismissedHidden['事件']['任务情报板']['待阅回执'][0]['已阅消息数'], '6');
+  assert.equal(dismissedHidden['事件']['任务情报板']['待阅回执'][0]['已阅进度'], '26');
+  const dismissedNullChat = dismissReceipt(markedHidden, 'q_r1', { chat: null, chatCount: effectiveChatCount(null) }).stat;
+  assert.equal(dismissedNullChat['事件']['任务情报板']['待阅回执'][0]['已阅消息数'], '6', 'chat=null 时不得覆写原已阅消息数');
+  assert.equal(dismissedNullChat['事件']['任务情报板']['待阅回执'][0]['已阅进度'], '26', 'chat=null 时不得丢失原已阅进度');
+
+  // 5) 补充一审全边界：取消隐藏不误废重扫、老存档无进度插摘要卡、cancelQuestRescan/readState/once/sweepClosedQuests(messages) 与 MVU 防抢跑信号
+  // 5a) 取消隐藏旧消息后发新消息等待 AI 回复（visible 9 > 6+1，但 progress 27 = 26+1 && !assistant）：有 进度 锚点时不得被旧可见数提前判废
+  const unhiddenUserWait = [
+    ...buildHiddenWindowChat({ hiddenTurns: 9, visibleTurns: 4, summaryCards: 3 }),
+    { is_user: true, is_system: false, mes: '取消隐藏后新发消息' },
+  ];
+  assert.equal(effectiveChatCount(unhiddenUserWait), 9);
+  assert.equal(progressChatCount(unhiddenUserWait), 27);
+  assert.equal(rescanFresh(pendingStat['事件']['任务情报板']['待重扫'], { chat: unhiddenUserWait, floor: unhiddenUserWait.length - 1 }), true);
+
+  // 5b) 老存档无 进度 字段、仅有 楼层:'24' 与 消息数:'6'，玩家发新消息同时记忆插件插 1 张摘要卡（floor=26, count=7, !assistant）：不得被 floor 抢先误废
+  const legacyPending = { 楼层: '24', 消息数: '6' };
+  assert.equal(rescanFresh(legacyPending, { chatCount: 7, floor: 26, lastIsAssistant: false }), true);
+  // 若滚动隐藏导致可见数卡在 6 且 floor 跨到 26（AI 落地）：老存档仍能靠楼层防连环重扫
+  assert.equal(rescanFresh(legacyPending, { chatCount: 6, floor: 26, lastIsAssistant: true }), false);
+
+  // 5c) readState 输出、cancelQuestRescan、单独 setQuestFocus({ mode:'once' }) 与 rescanInFlight 边界
+  const stateWait = readState(pendingStat, { chat: userWaitAfterHide, floor: userWaitAfterHide.length - 1 });
+  assert.equal(stateWait.questBoard.rescanPending, true);
+  assert.equal(stateWait.questBoard.focus.active, true);
+  const stateInFlight = readState(pendingStat, { chat: hidden11Chat, floor: hidden11Chat.length - 1, generating: true });
+  assert.equal(stateInFlight.questBoard.rescanInFlight, true);
+  assert.equal(rescanInFlight({ 消息数: '6', 进度: '26' }, { chat: buildHiddenWindowChat({ hiddenTurns: 10, visibleTurns: 3 }), lastIsAssistant: true, progressCount: 27, generating: true }), true);
+  assert.equal(rescanInFlight({ 消息数: '6', 进度: '26' }, { chat: buildHiddenWindowChat({ hiddenTurns: 12, visibleTurns: 3 }), generating: true }), false);
+  const canceledRescan = cancelQuestRescan(pendingStat, userWaitAfterHide.length - 1, effectiveChatCount(userWaitAfterHide), { chat: userWaitAfterHide });
+  assert.ok(!canceledRescan.error);
+  assert.equal(canceledRescan.stat['事件']['任务情报板']['待重扫'], undefined);
+
+  const standaloneOnce = setQuestFocus(rescanBaseStat, '深海遗物', { mode: 'once', chat: hidden10Chat, floor: hidden10Chat.length - 1 }).stat;
+  assert.equal(standaloneOnce['事件']['任务情报板']['关注方向']['进度'], '26');
+  assert.equal(isOnceFocusExpired(standaloneOnce['事件']['任务情报板'], { chat: userWaitAfterHide }), false);
+  assert.equal(isOnceFocusExpired(standaloneOnce['事件']['任务情报板'], { chat: hidden11Chat }), true);
+
+  // 5d) sweepClosedQuests 仅传 { messages } 时仍必须用 progressChatCount 写入导演引信与间章冷却
+  const msgOnlyCloseStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
+    任务列表: { 港湾密谋: { 状态: '已完成' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        列表: [{ id: 'q_s_msg', 类别: '剧情任务', 等级: 'B', 标题: '港湾密谋', 真相: '【拼图寻踪】结案｜后续引信：码头残印', 预期收益: ['1', '2', '3', '4', '5', '6'] }],
+      },
+    },
+  };
+  const msgSweptDir = sweepClosedQuests(msgOnlyCloseStat, { messages: hidden10Chat }).stat['事件']['任务情报板']['导演状态'];
+  assert.equal(msgSweptDir['间章至消息数'], 32);
+  assert.equal(msgSweptDir['待引爆'][0]['触发后消息数'], '32');
+  assert.equal(msgSweptDir['待引爆'][0]['过期消息数'], '40');
+
+  // 5e) MVU 落盘防抢跑：按长周期 progressChatCount 登记信号，异步隐藏 1 轮后仍守住缓冲窗
+  try {
+    clearReplySettle();
+    const progBeforeAsyncHide = progressChatCount(hidden10Chat);
+    markReplyReceived(progBeforeAsyncHide, 'hide-chat-1');
+    const hiddenSameProgAfterAsync = buildHiddenWindowChat({ hiddenTurns: 11, visibleTurns: 2, summaryCards: 4 });
+    assert.equal(effectiveChatCount(hiddenSameProgAfterAsync), 4);
+    assert.equal(progressChatCount(hiddenSameProgAfterAsync), progBeforeAsyncHide);
+    assert.ok(replySettleRemainingMs({ chatCount: progressChatCount(hiddenSameProgAfterAsync), chatId: 'hide-chat-1', waitMs: 1200 }) > 0, '异步隐藏旧轮次后 MVU 防抢跑等待期不得被击穿');
+  } finally {
+    clearReplySettle();
+  }
+
+  // 5f) 空白字符串输入不得被 toFiniteNum 误当 0
+  assert.equal(rescanFresh({ 消息数: '   ' }, { chatCount: 5 }), false);
+
+  // 6) 末尾 99999 协议渲染输出放行已授权共存世界书节点（不出现排他绝对措辞，且 L8/L24 口径统一）
+  const updRendered = renderEjs(rescanBaseStat, { chat: hidden10Chat, source: updTpl });
+  assert.match(updRendered, /本条目仅授权维护 `\/事件\/任务情报板` 与联动的 `\/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入/);
+  assert.doesNotMatch(updRendered, /外不修改无关变量/);
+  const allRendered = renderEjs(rescanBaseStat, { chat: hidden10Chat, source: ejsSource });
+  assert.match(allRendered, /联动 `\/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入/);
+  assert.doesNotMatch(allRendered, /且不动其他无关变量/);
 });

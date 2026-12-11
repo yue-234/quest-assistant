@@ -19,8 +19,9 @@ const _chatList = (() => {
     return [];
   } catch (e) { return []; }
 })();
-const _nonSysMsgs = _chatList.filter((m) => m && !m.is_system);
-const _msgCount = _nonSysMsgs.length;
+const _shortMsgCount = _qa.effectiveChatCount(_chatList);
+const _msgCount = _qa.progressChatCount(_chatList);
+const _lastNonSysIsAssistant = _qa.lastNonSystemIsAssistant(_chatList);
 const _lastId = (typeof lastUserMessageId === 'number' && lastUserMessageId >= 0)
   ? lastUserMessageId
   : (_chatList.length > 0 ? _chatList.length - 1 : -1);

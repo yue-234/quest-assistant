@@ -41,3 +41,9 @@ export {
   stripTaskTitleWith,
   matchFormalTaskWith,
 } from './statusRules.js';
+export {
+  lastNonSystemIsAssistant,
+  effectiveChatCount,
+  progressChatCount,
+  rescanFresh,
+} from './chatCount.js';

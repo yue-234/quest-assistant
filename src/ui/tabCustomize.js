@@ -1,6 +1,7 @@
 // 「委托定制」二级页渲染与偏好方案/导入导出胶水控制。
 
-import { setQuestFocus, setQuestGenPrefs } from '../actions.js';
+import { setQuestFocus, setQuestGenPrefs, setQuestStance, requestQuestRescan, cancelQuestRescan } from '../actions.js';
+import { effectiveChatCount, progressChatCount } from '../state.js';
 import * as host from '../host.js';
 import {
   QUEST_CUSTOM_PRESETS_LIMIT,
@@ -36,8 +37,7 @@ import {
   toast,
   run,
 } from './panelStore.js';
-import { setQuestStance, requestQuestRescan, cancelQuestRescan } from '../actions.js';
-import { chatArray, lastFloor, chatCount, currentGeoData } from './panelStore.js';
+import { chatArray, lastFloor, currentGeoData } from './panelStore.js';
 
 export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
   let view = null;
@@ -183,9 +183,11 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
           void run(
             '已预约重扫',
             (s) => {
-              const res = requestQuestRescan(s, lastFloor(), chatCount(), {
+              const liveChat = chatArray();
+              const res = requestQuestRescan(s, lastFloor(), effectiveChatCount(liveChat), {
                 nullCore: qb.nullCore,
-                chat: chatArray(),
+                chat: liveChat,
+                progressCount: progressChatCount(liveChat),
                 geoData: currentGeoData(),
                 focusText: textVal,
                 focusMode: draftMode,
@@ -211,10 +213,14 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
           ui.confirmDeleteTrait = '';
           void run(
             '已取消预约重扫',
-            (s) => cancelQuestRescan(s, lastFloor(), chatCount(), {
-              nullCore: qb.nullCore,
-              chat: chatArray(),
-            }),
+            (s) => {
+              const liveChat = chatArray();
+              return cancelQuestRescan(s, lastFloor(), effectiveChatCount(liveChat), {
+                nullCore: qb.nullCore,
+                chat: liveChat,
+                progressCount: progressChatCount(liveChat),
+              });
+            },
             { redraw: true },
           );
         },
@@ -240,12 +246,16 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
           if (ps.focusComposing) return;
           void run(
             '已更新关注方向',
-            (s) => setQuestFocus(s, textVal, {
-              mode: modeVal,
-              chatCount: chatCount(),
-              chat: chatArray(),
-              floor: lastFloor(),
-            }),
+            (s) => {
+              const liveChat = chatArray();
+              return setQuestFocus(s, textVal, {
+                mode: modeVal,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+                chat: liveChat,
+                floor: lastFloor(),
+              });
+            },
             {
               redraw: true,
               after: () => {

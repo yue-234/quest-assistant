@@ -32,7 +32,7 @@ import {
 } from './boardActions.js';
 import { buildFocusAndRescanControls, renderQuestDossier } from './boardDossier.js';
 import { formatQuestDeadline, defaultNoteActionKind, renderNotesStickyBar } from '../panelViews.js';
-import { effectiveChatCount } from '../state.js';
+import { effectiveChatCount, progressChatCount } from '../state.js';
 import { REWARD_DISPLAY_MODES } from '../rewardDisplay.js';
 import { jumpToDiary, chatArray } from './panelStore.js';
 import { ensureNotesSeenSnapshot, handleNoteAppendAction, handleNoteCopyAction } from './boardActions.js';
@@ -164,7 +164,11 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
       '已收起结案回执',
       (s) => {
         const liveChat = chatArray();
-        return dismissReceipt(s, receiptId, { chat: liveChat, chatCount: effectiveChatCount(liveChat) ?? 0 });
+        return dismissReceipt(s, receiptId, {
+          chat: liveChat,
+          chatCount: effectiveChatCount(liveChat),
+          progressCount: progressChatCount(liveChat),
+        });
       },
       { redraw: false },
     ),

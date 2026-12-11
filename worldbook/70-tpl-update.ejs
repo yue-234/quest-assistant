@@ -5,7 +5,7 @@
 <% if (_qbNeedGen || _qbNeedAdv) { _%>
 - `init`、`relocate`、`refill`、`rescan`、`advance` 都属于后台推演指令，执行这些指令时即使最新正文未直接描写任务或地区现状，也结合世界书设定与当前局势自主生成并写入。
 <% } _%>
-- 除 `/事件/任务情报板` 及联动的 `/任务列表` 外不修改无关变量<% if (!_mainEventActive) { %>；存在 `<event>` 时，原事件的规则、专属奖励与变量写入优先<% } %>。
+- 本条目仅授权维护 `/事件/任务情报板` 与联动的 `/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入<% if (!_mainEventActive) { %>；存在 `<event>` 时，原事件的规则、专属奖励与变量写入优先<% } %>。
 </任务情报板变量更新协议>
 <任务情报板当前状态>
 <%
@@ -21,7 +21,7 @@ _%>
 任务情报板:
 <% } _%>
 <%- _ind %>  单源与写入:
-<%- _ind %>    同步: 通过 <UpdateVariable> JSON Patch 静默同步至 `/事件/任务情报板`<% if (_emitPlot) { %>（已获 `OTHER SPECIFIC REQUIREMENTS` 授权维护隐藏节点，不出现在 `<status_current_variables>` 时也照常创建与更新，联动 `/任务列表` 且不动其他无关变量；存在 `<event>` 时原事件的剧情、层级、奖励与变量写入优先<% if (_qbNeedGen || _qbNeedAdv) { %>；本轮为后台推演指令，即使最新正文未直接描写也结合设定写入<% } %>），正文不输出面板、未接取时不提前写入 `/任务列表`<%- _genHintRule %><% } else { %>，未接取时不提前写入 `/任务列表`<% } %><% if (_mainEventActive) { %>；当前正在进行世界书主线事件<% if (_mainEventTitle) { %>「<%- _mainEventTitle %>」<% } %>，以 `<event>` 指令为准，暂缓搁置演进与因果引爆，不重复新建任务条目<% } %>
+<%- _ind %>    同步: 通过 <UpdateVariable> JSON Patch 静默同步至 `/事件/任务情报板`<% if (_emitPlot) { %>（已获 `OTHER SPECIFIC REQUIREMENTS` 授权维护隐藏节点，不出现在 `<status_current_variables>` 时也照常创建与更新，联动 `/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入；存在 `<event>` 时原事件的剧情、层级、奖励与变量写入优先<% if (_qbNeedGen || _qbNeedAdv) { %>；本轮为后台推演指令，即使最新正文未直接描写也结合设定写入<% } %>），正文不输出面板、未接取时不提前写入 `/任务列表`<%- _genHintRule %><% } else { %>，未接取时不提前写入 `/任务列表`<% } %><% if (_mainEventActive) { %>；当前正在进行世界书主线事件<% if (_mainEventTitle) { %>「<%- _mainEventTitle %>」<% } %>，以 `<event>` 指令为准，暂缓搁置演进与因果引爆，不重复新建任务条目<% } %>
 <% if (_emitPlot && _showInterludeNotice) { _%>
 <%- _ind %>    间章静默: <%- _interludeRule %>
 <% } _%>

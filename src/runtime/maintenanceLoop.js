@@ -1,6 +1,6 @@
 // 后台合并维护调度循环：生成避让、去抖冷却、羁绊兜底写回与偏好播种。
 
-import { BOARD_KEY, CORE_NAME, SPEAKER, effectiveChatCount } from '../state.js';
+import { BOARD_KEY, CORE_NAME, SPEAKER, effectiveChatCount, progressChatCount } from '../state.js';
 import { hasPendingMaintenance, maintainQuestBoard } from '../actions.js';
 import {
   commit,
@@ -90,6 +90,7 @@ export function createMaintenanceLoop(rt) {
     const chatSnapshot = rt.readHostChat();
     const curFloor = rt.readHostFloor();
     const curCount = effectiveChatCount(chatSnapshot);
+    const curProgCount = progressChatCount(chatSnapshot);
     const curChatId = host.readChatId();
     const hasActivePendingClamp = Boolean(
       rt.pendingBondClamp
@@ -101,7 +102,7 @@ export function createMaintenanceLoop(rt) {
       return;
     }
 
-    const settleWaitMs = replySettleRemainingMs({ chatCount: curCount, chatId: curChatId });
+    const settleWaitMs = replySettleRemainingMs({ chatCount: curProgCount ?? curCount, chatId: curChatId });
     if (settleWaitMs > 0) {
       scheduleRun(settleWaitMs + 40, { allowBubble: bubbleAllowed });
       return;
@@ -117,6 +118,7 @@ export function createMaintenanceLoop(rt) {
     if (!hasActivePendingClamp && !hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
+      progressCount: curProgCount,
       chat: chatSnapshot,
       geoData: rt.readHostGeoData(),
       eventHooks: rt.readHostEventHooks(),
@@ -176,6 +178,7 @@ export function createMaintenanceLoop(rt) {
           const liveChat = rt.readHostChat();
           const liveFloor = rt.readHostFloor();
           const liveCount = effectiveChatCount(liveChat);
+          const liveProgCount = progressChatCount(liveChat);
           const liveStoredPrefs = readStoredQuestPrefs(host.readStorage);
           const liveShouldSeed = Boolean(
             curChatId
@@ -186,6 +189,7 @@ export function createMaintenanceLoop(rt) {
           const maintRes = maintainQuestBoard(statNow, {
             floor: liveFloor,
             chatCount: liveCount,
+            progressCount: liveProgCount,
             chat: liveChat,
             geoData: rt.readHostGeoData(),
             eventHooks: rt.readHostEventHooks(),
@@ -225,12 +229,12 @@ export function createMaintenanceLoop(rt) {
 
   const scheduleMaintenance = (fromMvuEnd = false) => {
     const snap = rt.readHostChat();
-    const curCount = effectiveChatCount(snap);
+    const signalCount = progressChatCount(snap) ?? effectiveChatCount(snap);
     const curChatId = host.readChatId();
     if (fromMvuEnd) {
-      markMvuSettled(curCount, curChatId);
+      markMvuSettled(signalCount, curChatId);
     } else {
-      markReplyReceived(curCount, curChatId);
+      markReplyReceived(signalCount, curChatId);
       graceRetry = 0;
     }
     const delay = bgSweeping ? 500 : Math.max(fromMvuEnd ? 150 : 400, bgCooldownUntil - Date.now() + 50);
@@ -244,9 +248,11 @@ export function createMaintenanceLoop(rt) {
     const chat = rt.readHostChat();
     const curFloor = rt.readHostFloor();
     const curCount = effectiveChatCount(chat);
+    const curProgCount = progressChatCount(chat);
     return hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
+      progressCount: curProgCount,
       chat,
       geoData: rt.readHostGeoData(),
       eventHooks: rt.readHostEventHooks(),

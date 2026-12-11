@@ -1,6 +1,6 @@
 // 外部入口挂载（牛皮书悬浮球 / 魔法棒菜单）、红点未读同步与新线索气泡差分调度。
 
-import { readState } from '../state.js';
+import { readState, effectiveChatCount, progressChatCount } from '../state.js';
 import { mountFab } from '../fab.js';
 import { mountWand } from '../wand.js';
 import { ENTRY_MODES, normalizeEntryMode } from '../entryMode.js';
@@ -71,7 +71,8 @@ export function createEntrySync(rt) {
       const hiddenChains = readHiddenChains(host.readStorage, curChatId);
       const st = readState(stat, {
         floor: rt.readHostFloor(),
-        chatCount: chat ? chat.length : null,
+        chatCount: effectiveChatCount(chat),
+        progressCount: progressChatCount(chat),
         geoData: rt.readHostGeoData(),
         eventHooks: rt.readHostEventHooks(),
         hiddenChains,

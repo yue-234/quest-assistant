@@ -364,40 +364,36 @@ const _qbItems = _qbRawList
   .filter(Boolean);
 
 const _qbRescan = _obj(_qb['待重扫']);
-const _lastNonSysMsg = _nonSysMsgs.length ? _nonSysMsgs[_nonSysMsgs.length - 1] : null;
 const _genType = typeof generateType === 'string' ? generateType : '';
 const _skipRescanGenTypes = ['swipe', 'continue', 'append', 'appendFinal'];
 const _isSkipRescanGen = _skipRescanGenTypes.includes(_genType);
-const _isRescanWindowDue = (curVal, baseVal) => {
-  if (curVal <= baseVal) return true;
-  if (curVal === baseVal + 1) {
-    return !(_lastNonSysMsg && _lastNonSysMsg.is_user === false);
-  }
-  return false;
+const _qbRescanWindowCtx = {
+  chat: _chatList,
+  chatCount: _shortMsgCount,
+  progressCount: _msgCount,
+  floor: _lastId >= 0 ? _lastId : null,
+  lastIsAssistant: _lastNonSysIsAssistant,
 };
-const _qbRescanDue = (() => {
-  if (!Object.keys(_qbRescan).length || _isSkipRescanGen) return false;
-  const rc = _txt(_qbRescan['消息数']).trim();
-  const nc = Number(rc);
-  if (rc && Number.isFinite(nc)) return _isRescanWindowDue(_msgCount, nc);
-  const rf = _txt(_qbRescan['楼层']).trim();
-  const nf = Number(rf);
-  if (rf && Number.isFinite(nf) && _lastId >= 0) return _isRescanWindowDue(_lastId, nf);
-  return false;
-})();
+const _qbRescanDue = !!(Object.keys(_qbRescan).length && !_isSkipRescanGen && _qa.rescanFresh(_qbRescan, _qbRescanWindowCtx));
 const _qbRescanHasBounds = !!(
   (_txt(_qbRescan['消息数']).trim() && Number.isFinite(Number(_txt(_qbRescan['消息数']).trim())))
+  || (_txt(_qbRescan['进度']).trim() && Number.isFinite(Number(_txt(_qbRescan['进度']).trim())))
   || (_txt(_qbRescan['楼层']).trim() && Number.isFinite(Number(_txt(_qbRescan['楼层']).trim())) && _lastId >= 0)
 );
 const _rawFocusFloorStr = _rawFocusObj ? _txt(_rawFocusObj['楼层'] ?? _rawFocusObj.floor).trim() : '';
 const _rawFocusFloor = _rawFocusFloorStr !== '' && Number.isFinite(Number(_rawFocusFloorStr))
   ? Math.floor(Number(_rawFocusFloorStr))
   : null;
+const _rawFocusProgStr = _rawFocusObj ? _txt(_rawFocusObj['进度'] ?? _rawFocusObj.progress).trim() : '';
+const _rawFocusProg = _rawFocusProgStr !== '' && Number.isFinite(Number(_rawFocusProgStr))
+  ? Math.floor(Number(_rawFocusProgStr))
+  : null;
+const _qbFocusHasCountOrProg = _rawFocusCount !== null || _rawFocusProg !== null;
 const _qbFocusExpired = _rawFocusMode === 'once' && (
-  _rawFocusCount !== null
-    ? !_isRescanWindowDue(_msgCount, _rawFocusCount)
+  _qbFocusHasCountOrProg
+    ? !_qa.rescanFresh({ 消息数: _rawFocusCountStr, 进度: _rawFocusProgStr }, _qbRescanWindowCtx)
     : (_rawFocusFloor !== null && _lastId >= 0
-      ? !_isRescanWindowDue(_lastId, _rawFocusFloor)
+      ? !_qa.rescanFresh({ 楼层: _rawFocusFloorStr }, _qbRescanWindowCtx)
       : (_qbRescanHasBounds && !_qbRescanDue))
 );
 const _qbFocus = _qbFocusExpired ? '' : _qbFocusRawText;
@@ -407,6 +403,7 @@ const _consumeEmptyOnceFocusInGen = !!(
   && _qbFocus
   && _rawFocusMode === 'once'
   && _rawFocusCount === null
+  && _rawFocusProg === null
   && _rawFocusFloor === null
   && !_qbRescanHasBounds
 );
@@ -880,7 +877,7 @@ if (_qbNeedGen) {
   }
 }
 const _rescanSalt = _qbMode === 'rescan'
-  ? (_txt(_qbRescan['消息数'] || _qbRescan['楼层']).trim() || String(_msgCount))
+  ? ([_qbRescan['进度'], _qbRescan['消息数'], _qbRescan['楼层']].map((v) => _txt(v).trim()).find((s) => s !== '') || String(_msgCount))
   : '';
 const _genSeedTail = _rescanSalt ? `|rescan:${_rescanSalt}` : '';
 const _genRng = _qbNeedGen ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}`) : null;

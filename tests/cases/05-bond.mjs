@@ -43,6 +43,8 @@ import {
   renderBondView,
   patchBondViewInPlace,
   commit,
+  effectiveChatCount,
+  progressChatCount,
   assembleWorldbookSource,
   buildWorldbookJson,
 } from '../helpers/env.mjs';
@@ -1820,7 +1822,7 @@ test('羁绊奖励运行时事件对齐与防抢跑守卫：CHAT_CHANGED、GENER
 
   // 3) 源码契约：防抢跑守卫、去重与 Popover 外部点击/Esc 焦点恢复、resetForChatChange 复位
   const settingsSrc = fs.readFileSync(path.join(__dirname, 'src/ui/settingsPage.js'), 'utf8');
-  assert.match(settingsSrc, /replySettleRemainingMs\(\{ chatCount: chatCount\(\), chatId: curChatId \}\)/, 'switchBondRewardPrefs 必须检查 MVU 落盘缓冲期');
+  assert.match(settingsSrc, /replySettleRemainingMs\(\{ chatCount: progressCount\(\), chatId: curChatId \}\)/, 'switchBondRewardPrefs 必须基于长周期 progressCount() 检查 MVU 落盘缓冲期');
   assert.match(settingsSrc, /!generating\(\) && !ps\.sweeping && !ps\.app\?\.hasPendingBondClamp\?\.\(\) && !settleMs/, 'switchBondRewardPrefs 必须完整执行防抢跑与去重守卫');
   assert.match(settingsSrc, /ps\.app\?\.onRequestBondMaintenance\?\.\(\)/, '避让时必须委托后台维护排队兜底');
 
@@ -1831,4 +1833,144 @@ test('羁绊奖励运行时事件对齐与防抢跑守卫：CHAT_CHANGED、GENER
 
   const runtimeSrc = fs.readFileSync(path.join(__dirname, 'src/runtime.js'), 'utf8');
   assert.match(runtimeSrc, /bindRuntimeEvents\(rt\);[\s\S]{0,180}maintenance\.hasAnyPendingMaintenance\(\)[\s\S]{0,80}maintenance\.schedulePassAfter\(800\)/, '启动重载时存在待对齐项须自动调度维护');
+});
+
+test('记忆插件隐藏旧楼层下羁绊 待开启 过期窗口与 50/100 间章延展不冻死回归', () => {
+  const hidden10Chat = [{ is_user: false, is_system: true, mes: '开场白' }];
+  for (let i = 0; i < 10; i += 1) {
+    hidden10Chat.push({ is_user: true, is_system: true, mes: `隐藏U${i}` });
+    hidden10Chat.push({ is_user: false, is_system: true, mes: `隐藏A${i}` });
+  }
+  for (let i = 0; i < 3; i += 1) {
+    hidden10Chat.push({ is_user: true, is_system: false, mes: `近U${i}` });
+    hidden10Chat.push({ is_user: false, is_system: false, mes: `近A${i}` });
+  }
+  const hidden12Chat = [
+    { is_user: false, is_system: true, mes: '开场白' },
+    ...hidden10Chat.slice(1, 21),
+    { is_user: true, is_system: true, mes: '隐藏U10' },
+    { is_user: false, is_system: true, mes: '隐藏A10' },
+    { is_user: true, is_system: true, mes: '隐藏U11' },
+    { is_user: false, is_system: true, mes: '隐藏A11' },
+    ...hidden10Chat.slice(-6),
+  ];
+  assert.equal(effectiveChatCount(hidden10Chat), 6);
+  assert.equal(effectiveChatCount(hidden12Chat), 6);
+  assert.equal(progressChatCount(hidden10Chat), 26);
+  assert.equal(progressChatCount(hidden12Chat), 30);
+
+  const baseBondStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    关系列表: { 艾拉: { 好感度: 50, 在场: true } },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [] } },
+  };
+  const started = startBondQuestRequest(baseBondStat, '艾拉', 50, { chat: hidden10Chat, chatCount: 6 });
+  assert.equal(started.stat['事件']['任务情报板']['羁绊']['待开启']['消息数'], 26);
+
+  // 未超 2 轮（进度 26 <= 26 + 2）：世界书端正常注入待开启羁绊线规则
+  const activePendPlot = renderEjs(started.stat, { chat: hidden10Chat });
+  assert.match(activePendPlot, /角色羁绊线（艾拉｜50 破冰篇｜<user> 主动邀约待启幕）/);
+
+  // 滚动隐藏推进 2 轮后可见数虽仍为 6，但进度 30 > 26 + 2：待开启自动失效让位
+  const expiredPendPlot = renderEjs(started.stat, { chat: hidden12Chat });
+  assert.doesNotMatch(expiredPendPlot, /主动邀约待启幕/, '隐藏楼层下待开启超过 2 轮后仍须正常过期让位');
+
+  // 50 档主动开启在隐藏楼层下同样走 progressChatCount（透传旧 chatCount=6 不覆盖）
+  const active50Stat = {
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        导演状态: { 间章至消息数: 28 },
+        羁绊: { 进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '镇口谈心', 阶段: '启幕' } },
+      },
+    },
+  };
+  const extMaint = maintainQuestBoard(active50Stat, { chat: hidden10Chat, chatCount: 6 });
+  assert.equal(extMaint.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 34, '隐藏楼层下间章动态延展应基于真实进度 26 + 8 = 34');
+
+  // 滚动隐藏 2 轮后，maintainQuestBoard 必须主动清理已过期的 待开启 节点
+  const cleanedPendMaint = maintainQuestBoard(started.stat, { chat: hidden12Chat, chatCount: 6 });
+  assert.ok(!cleanedPendMaint.skip);
+  assert.equal(cleanedPendMaint.stat['事件']['任务情报板']['羁绊'], undefined, '过期 待开启 清理后空壳羁绊节点应同步移除');
+
+  // 50 档结案收束（wrap）与 100 档结案新开（open）在隐藏楼层下均走 progressChatCount（26+2=28 / 26+6=32）
+  const wrap50Stat = {
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        导演状态: { 间章至消息数: 40 },
+        羁绊: { 解锁50: ['艾拉'] },
+      },
+    },
+  };
+  const wrapRes = computeBondMaintenance(wrap50Stat, {
+    prevStat: active50Stat,
+    chatCount: progressChatCount(hidden10Chat),
+  });
+  assert.equal(wrapRes.interludeAction?.mode, 'wrap');
+  assert.equal(wrapRes.interludeAction?.until, 28);
+
+  const active100Stat = {
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        羁绊: { 解锁50: ['艾拉'], 进行中: { 角色: '艾拉', 档位: 100, 类型: '终章', 标题: '终章誓约', 阶段: '二幕' } },
+      },
+    },
+  };
+  const done100Stat = {
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        羁绊: { 解锁50: ['艾拉'], 结案100: ['艾拉'] },
+      },
+    },
+  };
+  const open100Res = computeBondMaintenance(done100Stat, {
+    prevStat: active100Stat,
+    chatCount: progressChatCount(hidden10Chat),
+  });
+  assert.equal(open100Res.interludeAction?.mode, 'open');
+  assert.equal(open100Res.interludeAction?.until, 32);
+
+  // disableCharacterBond 与 abandonActiveBondQuest 在隐藏楼层（透传旧 chatCount=6）下同样按 progressChatCount 收束间章
+  const disRes = disableCharacterBond({
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        导演状态: { 间章至消息数: 40 },
+        羁绊: { 进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '镇口谈心', 阶段: '启幕' } },
+      },
+    },
+  }, '艾拉', { chat: hidden10Chat, chatCount: 6 });
+  assert.equal(disRes.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 28);
+
+  const abnRes = abandonActiveBondQuest({
+    ...baseBondStat,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        导演状态: { 间章至消息数: 40 },
+        羁绊: { 进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '镇口谈心', 阶段: '启幕' } },
+      },
+    },
+  }, { chat: hidden10Chat, chatCount: 6 });
+  assert.equal(abnRes.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 28);
 });

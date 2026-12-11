@@ -3,7 +3,7 @@
 import { DATA } from '../data.js';
 import { parseActiveBondTask, readBondNode } from '../bond.js';
 import {
-  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
+  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, progressChatCount,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
@@ -577,8 +577,8 @@ export function hasExpiredDirectorLeads(stat, current = {}) {
   if (queue.some((lead) => !isValidDirectorLead(lead))) return true;
   if (queue.length === 0 && cooldown <= 0 && !interlude.valid) return true;
   if (isMainEventYielding(stat, current)) return false;
-  const eff = effectiveChatCount(current.chat, current.chatCount);
-  const curCount = eff !== undefined && eff !== null ? eff : null;
+  const prog = progressChatCount(current.chat, current.chatCount, current.progressCount);
+  const curCount = prog !== undefined && prog !== null ? prog : null;
   if (curCount === null) return false;
   if (interlude.valid && curCount >= interlude.until) return true;
   return queue.some((lead) => isDirectorLeadExpired(lead, curCount));
@@ -599,8 +599,8 @@ export function sweepExpiredDirectorLeads(stat, current = {}) {
   for (const k of Object.keys(director)) {
     if (!DIRECTOR_VALID_KEYS.has(k)) delete director[k];
   }
-  const eff = effectiveChatCount(current.chat, current.chatCount);
-  const curCount = eff !== undefined && eff !== null ? eff : null;
+  const prog = progressChatCount(current.chat, current.chatCount, current.progressCount);
+  const curCount = prog !== undefined && prog !== null ? prog : null;
   const pauseExpiry = isMainEventYielding(stat, current);
   const queue = Array.isArray(director['待引爆']) ? director['待引爆'] : [];
   const kept = queue.filter((lead) => isValidDirectorLead(lead) && (pauseExpiry || curCount === null || !isDirectorLeadExpired(lead, curCount)));

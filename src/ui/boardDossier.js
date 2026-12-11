@@ -1,7 +1,7 @@
 // 委托板顶部关注方向控件与任务卷宗详情渲染。
 
 import { el, renderNoteCallout, renderQuestRewardsBox, formatQuestDeadline, renderQuestNotesPane, renderNotesStickyBar } from '../panelViews.js';
-import { QUEST_STANCE_META, formatQuestRankLabel } from '../state.js';
+import { QUEST_STANCE_META, formatQuestRankLabel, effectiveChatCount, progressChatCount } from '../state.js';
 import { deleteQuestNote, setQuestStance, setQuestFocus, requestQuestRescan, cancelQuestRescan } from '../actions.js';
 import { defaultQuestGenPrefs } from '../questPrefs.js';
 import { isNoteUnread, countUnreadNotes } from '../notesSeen.js';
@@ -34,7 +34,7 @@ import {
 import { createCompassWatermarkSvg, createPaperclipSvg, createWaxSealSvg, MAX_NOTE_SELECTION, defaultNoteActionKind } from '../panelViews.js';
 import { toggleQuestIntent, cycleQuestRewardState } from '../actions.js';
 import { hasChatPrefsSeeded, isDefaultQuestGenPrefs, markChatPrefsSeeded, normalizeQuestGenPrefs, readStoredQuestPrefs } from '../questPrefs.js';
-import { clearCustomPresetPanelUi, chatArray, lastFloor, chatCount, currentGeoData } from './panelStore.js';
+import { clearCustomPresetPanelUi, chatArray, lastFloor, currentGeoData } from './panelStore.js';
 import { rememberViewedClueQuest } from './boardActions.js';
 
 export function buildFocusAndRescanControls(state, qb, regionDisplay) {
@@ -71,12 +71,16 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     );
     return run(
       '已预约重扫',
-      (s) => requestQuestRescan(s, lastFloor(), chatCount(), {
-        nullCore: isNullCore,
-        chat: chatArray(),
-        geoData: currentGeoData(),
-        ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
-      }),
+      (s) => {
+        const liveChat = chatArray();
+        return requestQuestRescan(s, lastFloor(), effectiveChatCount(liveChat), {
+          nullCore: isNullCore,
+          chat: liveChat,
+          progressCount: progressChatCount(liveChat),
+          geoData: currentGeoData(),
+          ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
+        });
+      },
       {
         redraw: true,
         after: () => {
@@ -90,10 +94,14 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     ui.confirmDeleteTrait = '';
     return run(
       '已取消预约重扫',
-      (s) => cancelQuestRescan(s, lastFloor(), chatCount(), {
-        nullCore: isNullCore,
-        chat: chatArray(),
-      }),
+      (s) => {
+        const liveChat = chatArray();
+        return cancelQuestRescan(s, lastFloor(), effectiveChatCount(liveChat), {
+          nullCore: isNullCore,
+          chat: liveChat,
+          progressCount: progressChatCount(liveChat),
+        });
+      },
       { redraw: true },
     );
   };

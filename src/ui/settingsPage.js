@@ -15,7 +15,7 @@ import * as host from '../host.js';
 import {
   ui,
   ps,
-  chatCount,
+  progressCount,
   currentBondRewardPrefs,
   render,
   switchTab,
@@ -164,7 +164,7 @@ export function switchBondRewardPrefs(patch = {}) {
     toast(msg, 'ok');
     // 仅在空闲且未触发维护写锁/MVU 落盘缓冲/50锁待钳位时直写（有板存档通常已由 render() 经 maintainQuestBoard 接管）
     const curChatId = host.readChatId?.() || '';
-    const settleMs = replySettleRemainingMs({ chatCount: chatCount(), chatId: curChatId });
+    const settleMs = replySettleRemainingMs({ chatCount: progressCount(), chatId: curChatId });
     if (!generating() && !ps.sweeping && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
       void commit(
         (statNow) => syncBondRewardPrefsToBoard(statNow, currentBondRewardPrefs()),

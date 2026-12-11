@@ -2,7 +2,7 @@
 
 import { DATA } from '../data.js';
 import {
-  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
+  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, progressChatCount, rescanFresh, isRescanWindowConsumed,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
@@ -127,7 +127,18 @@ export function sweepExpiredAftermath(stat) {
   return { stat: next, done: '已清理过期词条' };
 }
 
-function writeFocusToBoard(board, rawText, mode, effCountStr, effFloorStr = '') {
+function resolveProgressStr(chat, progressCount) {
+  const hasExplicit = typeof progressCount !== 'boolean'
+    && progressCount !== undefined
+    && progressCount !== null
+    && (typeof progressCount !== 'string' || progressCount.trim() !== '')
+    && Number.isFinite(Number(progressCount));
+  if (!Array.isArray(chat) && !hasExplicit) return '';
+  const p = progressChatCount(chat, null, progressCount);
+  return p !== null && p >= 0 ? String(p) : '';
+}
+
+function writeFocusToBoard(board, rawText, mode, effCountStr, effFloorStr = '', progCountStr = '') {
   const reqMode = mode === 'once' ? 'once' : 'long';
   const norm = normalizeQuestFocus({ 文本: rawText, 模式: reqMode });
   if (!norm.text) {
@@ -140,6 +151,9 @@ function writeFocusToBoard(board, rawText, mode, effCountStr, effFloorStr = '') 
       模式: 'once',
       消息数: effCountStr,
     };
+    if (progCountStr) {
+      board['关注方向']['进度'] = progCountStr;
+    }
     if (!effCountStr && effFloorStr) {
       board['关注方向']['楼层'] = effFloorStr;
     }
@@ -167,13 +181,14 @@ export function setQuestStance(stat, rawStance) {
 }
 
 /** 设定或清空任务情报板「关注方向」（主导本轮生成题材与立场视角）。 */
-export function setQuestFocus(stat, rawText, { mode = 'long', chatCount, chat, floor } = {}) {
+export function setQuestFocus(stat, rawText, { mode = 'long', chatCount, progressCount, chat, floor } = {}) {
   const eff = effectiveChatCount(chat, chatCount);
   const effStr = eff !== undefined && eff !== null ? String(eff) : '';
   const effFloorStr = !effStr && floor !== undefined && floor !== null && floor !== '' ? String(floor) : '';
+  const progStr = resolveProgressStr(chat, progressCount);
   const next = draft(stat);
   const board = ensureBoard(next);
-  const written = writeFocusToBoard(board, rawText, mode, effStr, effFloorStr);
+  const written = writeFocusToBoard(board, rawText, mode, effStr, effFloorStr, progStr);
   if (!written) {
     return { stat: next, done: '已清空关注方向，恢复通用情报生成' };
   }
@@ -204,9 +219,9 @@ export function clearExpiredOnceFocus(stat, current) {
   return { stat: next, done: '已清理过期的仅本次关注方向' };
 }
 
-function applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode, current = {}) {
+function applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode, current = {}, progCountStr = '') {
   if (focusText !== undefined) {
-    writeFocusToBoard(board, focusText, focusMode || 'long', effCountStr, effFloorStr);
+    writeFocusToBoard(board, focusText, focusMode || 'long', effCountStr, effFloorStr, progCountStr);
     return;
   }
   const existing = normalizeQuestFocus(board['关注方向']);
@@ -219,6 +234,9 @@ function applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode,
         模式: 'once',
         消息数: effCountStr,
       };
+      if (progCountStr) {
+        nextFocus['进度'] = progCountStr;
+      }
       if (!effCountStr && effFloorStr) {
         nextFocus['楼层'] = effFloorStr;
       }
@@ -340,13 +358,14 @@ export function requestQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant, focusText, focusMode, stance, genPrefs, geoData = null } = {},
+  { nullCore = false, chat, lastIsAssistant, progressCount, focusText, focusMode, stance, genPrefs, geoData = null } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const effCountStr = effectiveCount !== undefined && effectiveCount !== null ? String(effectiveCount) : '';
   const effFloorStr = !effCountStr && floor !== undefined && floor !== null && floor !== '' ? String(floor) : '';
+  const progCountStr = resolveProgressStr(chat, progressCount);
   const boardNow = boardNode(stat);
-  if (rescanFresh(obj(boardNow['待重扫']), { floor, chatCount: effectiveCount, chat, lastIsAssistant })) {
+  if (rescanFresh(obj(boardNow['待重扫']), { floor, chatCount: effectiveCount, progressCount, chat, lastIsAssistant })) {
     return { error: '本回合已经预约过地区重扫了，等下一回合刷新' };
   }
   const region = resolveRegion(stat, geoData);
@@ -387,6 +406,7 @@ export function requestQuestRescan(
   board['待重扫'] = {
     楼层: floor === undefined || floor === null ? '' : String(floor),
     消息数: effCountStr,
+    ...(progCountStr ? { 进度: progCountStr } : {}),
     ...(isWildFree
       ? { 野外免费探索: true, 免费重扫: true }
       : (nullCore
@@ -396,9 +416,10 @@ export function requestQuestRescan(
   applyRescanFocus(board, effCountStr, effFloorStr, focusText, focusMode, {
     floor,
     chatCount: effectiveCount,
+    progressCount,
     chat,
     lastIsAssistant,
-  });
+  }, progCountStr);
   if (stance !== undefined) {
     const normStance = normalizeQuestStance(stance);
     if (normStance === 'auto') delete board['行动立场'];
@@ -425,14 +446,14 @@ export function cancelQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant } = {},
+  { nullCore = false, chat, lastIsAssistant, progressCount } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const boardNow = boardNode(stat);
   const pending = obj(boardNow['待重扫']);
   if (
     !Object.keys(pending).length
-    || !rescanFresh(pending, { floor, chatCount: effectiveCount, chat, lastIsAssistant })
+    || !rescanFresh(pending, { floor, chatCount: effectiveCount, progressCount, chat, lastIsAssistant })
   ) {
     return { error: '当前没有可取消的预约重扫' };
   }
@@ -473,33 +494,16 @@ export function questRescanDone(
   stat,
   currentFloor,
   currentCount,
-  { chat, lastIsAssistant } = {},
+  { chat, lastIsAssistant, progressCount } = {},
 ) {
   const pending = obj(boardNode(stat)['待重扫']);
-  if (!Object.keys(pending).length) return false;
-  const num = (v) => {
-    if (v === undefined || v === null || v === '') return null;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  };
-  const isAssistantTail = typeof lastIsAssistant === 'boolean'
-    ? lastIsAssistant
-    : lastNonSystemIsAssistant(chat);
-  const atCount = num(pending['消息数']);
-  const nowCount = num(effectiveChatCount(chat, currentCount));
-  if (atCount !== null && nowCount !== null) {
-    if (nowCount > atCount + 1) return true;
-    if (nowCount === atCount + 1 && isAssistantTail === true) return true;
-    return false;
-  }
-  const atFloor = num(pending['楼层']);
-  const nowFloor = num(currentFloor);
-  if (atFloor !== null && nowFloor !== null) {
-    if (nowFloor > atFloor + 1) return true;
-    if (nowFloor === atFloor + 1 && isAssistantTail === true) return true;
-    return false;
-  }
-  return atCount === null && atFloor === null;
+  return isRescanWindowConsumed(pending, {
+    floor: currentFloor,
+    chatCount: currentCount,
+    progressCount,
+    chat,
+    lastIsAssistant,
+  });
 }
 
 /** 清掉已消费的重扫请求标记。 */

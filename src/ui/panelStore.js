@@ -1,7 +1,7 @@
 // 面板共享状态存储、宿主数据读取及通用写回封装。
 
 import { DATA } from '../data.js';
-import { effectiveChatCount, CORE_NAME, SPEAKER } from '../state.js';
+import { effectiveChatCount, progressChatCount, CORE_NAME, SPEAKER } from '../state.js';
 import { BOND_MIN_AFFECTION_DEFAULT, normalizeBondViewMode, readBondLockEnabled, readBondMinAffection } from '../bond.js';
 import { commit, generating } from '../commit.js';
 import * as host from '../host.js';
@@ -266,6 +266,10 @@ export function lastFloor() {
 
 export function chatCount() {
   return effectiveChatCount(chatArray());
+}
+
+export function progressCount() {
+  return progressChatCount(chatArray());
 }
 
 export function lastNonSystemMessage(chat) {
