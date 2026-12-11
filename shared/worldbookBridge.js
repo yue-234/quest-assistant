@@ -47,3 +47,11 @@ export {
   progressChatCount,
   rescanFresh,
 } from './chatCount.js';
+export {
+  DIARY_CORE_STOP_RE,
+  GENERIC_QUEST_SLOT_ID_RE,
+  isGenericQuestSlotId,
+  diarySharedCoreScore,
+  diarySplitCoreBonus,
+  matchDiaryEntry,
+} from './diaryMatch.js';

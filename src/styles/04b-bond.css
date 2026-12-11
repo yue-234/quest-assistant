@@ -195,11 +195,6 @@
   color: var(--qh-ink);
 }
 
-.qh-bond-reward-pop-sub {
-  font-size: 10.5px;
-  color: var(--qh-ink-muted);
-}
-
 .qh-bond-reward-opt {
   display: flex;
   align-items: center;

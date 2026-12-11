@@ -604,7 +604,7 @@ export function questBoardState(stat, current = {}) {
         const rawCat = safeStr(cfg.category).trim();
         const hookCat = rawCat ? normalizeQuestCategory(rawCat) : '剧情任务';
         const hookRank = normalizeQuestRank(cfg.rank, { fallback: '事件链', allowSpecial: true });
-        const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle);
+        const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle, { trustCustomId: true });
         eventChainOnlyItems.push({
           id: `event-hook:${hookId}`,
           eventHookId: hookId,

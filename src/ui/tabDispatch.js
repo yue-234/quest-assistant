@@ -619,9 +619,6 @@ export function render(options = {}) {
         onJumpDiary: (diaryIdx) => {
           jumpToDiary(typeof diaryIdx === 'number' && diaryIdx >= 0 ? diaryIdx : -1);
         },
-        onJumpSettings: () => {
-          switchTab('settings');
-        },
         onToggleBondLock: () => {
           switchBondLock(!ui.bondLockEnabled);
         },

@@ -617,11 +617,11 @@ export function assembleWorldbookSource({
     })
     .join('');
   if (body.includes('// @shared-bundle')) {
-    body = body.replace('// @shared-bundle', buildWorldbookSharedBundle());
+    body = body.replace('// @shared-bundle', () => buildWorldbookSharedBundle());
   }
   const dataBlockRe = /\/\/\s*@data-begin\s*\nconst\s+_data\s*=[\s\S]*?\/\/\s*@data-end/;
   if (dataBlockRe.test(body)) {
-    body = body.replace(dataBlockRe, `// @data-begin\nconst _data = ${JSON.stringify(DATA)};\n// @data-end`);
+    body = body.replace(dataBlockRe, () => `// @data-begin\nconst _data = ${JSON.stringify(DATA)};\n// @data-end`);
   }
   const combined = includeBanner ? `${WORLDBOOK_AUTOGEN_BANNER}\n${body}` : body;
   return eol === '\r\n' ? combined.replace(/\n/g, '\r\n') : combined;

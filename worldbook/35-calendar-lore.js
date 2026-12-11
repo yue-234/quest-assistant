@@ -331,51 +331,10 @@ const _diaryIndexMeta = _rawDiaryArr
     return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), lastNode, hasSequelKey, hasSequelArr };
   })
   .filter((x) => x.questId || x.title);
-const _diaryCoreStopRe = /(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g;
-const _diarySharedCoreScore = (normA, normB) => {
-  if (!normA || !normB || normA.length < 3 || normB.length < 3) return 0;
-  let best = 0;
-  for (let i = 0; i < normA.length; i += 1) {
-    for (let len = normA.length - i; len >= 3; len -= 1) {
-      if (len <= best) break;
-      const sub = normA.slice(i, i + len);
-      if (/[的之与和在]/.test(sub) || !normB.includes(sub)) continue;
-      const stripped = sub.replace(_diaryCoreStopRe, '');
-      if (stripped.length >= 3 || (sub.length >= 4 && stripped.length >= 2)) {
-        best = len;
-        break;
-      }
-    }
-  }
-  return best;
-};
-const _findDiaryMeta = (id, title) => {
-  if (!_diaryIndexMeta.length) return null;
-  if (id) {
-    const byId = _diaryIndexMeta.find((d) => d.questId && d.questId === id);
-    if (byId) return byId;
-  }
-  const clean = _stripBackendTags(title) || title;
-  const norm = _stripTaskTitle(clean);
-  if (!clean && !norm) return null;
-  const exact = _diaryIndexMeta.find((d) => (clean && d.title === clean) || (norm && d.norm === norm));
-  if (exact) return exact;
-  if (norm.length >= 3) {
-    const sub = _diaryIndexMeta.find((d) => d.norm.length >= 3 && (norm.includes(d.norm) || d.norm.includes(norm)));
-    if (sub) return sub;
-    let bestEntry = null;
-    let bestScore = 0;
-    for (const d of _diaryIndexMeta) {
-      const score = _diarySharedCoreScore(norm, d.norm);
-      if (score > bestScore) {
-        bestScore = score;
-        bestEntry = d;
-      }
-    }
-    if (bestEntry) return bestEntry;
-  }
-  return null;
-};
+const _findDiaryMeta = (id, title) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {
+  stripBackendTags: _stripBackendTags,
+  stripTaskTitle: _stripTaskTitle,
+});
 const _findDiaryIdx = (id, title) => {
   const m = _findDiaryMeta(id, title);
   return m ? m.idx : -1;

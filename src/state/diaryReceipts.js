@@ -1,6 +1,9 @@
 // 收益标记、任务日记与结案回执解析。
 
 import {
+  matchDiaryEntry,
+} from '../../shared/diaryMatch.js';
+import {
   obj,
   text,
   safeStr,
@@ -305,61 +308,13 @@ function parseDiaryEntries(rawDiary) {
   return out;
 }
 
-const DIARY_CORE_STOP_RE = /(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g;
-
-function diarySharedCoreScore(normA, normB) {
-  if (!normA || !normB || normA.length < 3 || normB.length < 3) return 0;
-  let best = 0;
-  for (let i = 0; i < normA.length; i += 1) {
-    for (let len = normA.length - i; len >= 3; len -= 1) {
-      if (len <= best) break;
-      const sub = normA.slice(i, i + len);
-      if (/[的之与和在]/.test(sub) || !normB.includes(sub)) continue;
-      const stripped = sub.replace(DIARY_CORE_STOP_RE, '');
-      if (stripped.length >= 3 || (sub.length >= 4 && stripped.length >= 2)) {
-        best = len;
-        break;
-      }
-    }
-  }
-  return best;
-}
-
-function findDiaryIndex(diaryEntries, questId, title) {
-  if (!Array.isArray(diaryEntries) || !diaryEntries.length) return -1;
-  const qid = text(questId).trim();
-  if (qid) {
-    const byId = diaryEntries.find((d) => d.questId && d.questId === qid);
-    if (byId) return byId.index;
-  }
-  const clean = stripQuestBackendTags(title) || text(title).trim();
-  const norm = stripTaskTitle(clean);
-  if (!clean && !norm) return -1;
-  const exact = diaryEntries.find((d) => {
-    if (clean && (d.displayTitle === clean || d.title === clean)) return true;
-    const dNorm = stripTaskTitle(d.displayTitle || d.title);
-    return !!(norm && dNorm && dNorm === norm);
+function findDiaryIndex(diaryEntries, questId, title, opts) {
+  const hit = matchDiaryEntry(diaryEntries, questId, title, {
+    stripBackendTags: stripQuestBackendTags,
+    stripTaskTitle,
+    trustCustomId: !!(opts && opts.trustCustomId),
   });
-  if (exact) return exact.index;
-  if (norm.length >= 3) {
-    const sub = diaryEntries.find((d) => {
-      const dNorm = stripTaskTitle(d.displayTitle || d.title);
-      return dNorm.length >= 3 && (norm.includes(dNorm) || dNorm.includes(norm));
-    });
-    if (sub) return sub.index;
-    let bestEntry = null;
-    let bestScore = 0;
-    for (const d of diaryEntries) {
-      const dNorm = stripTaskTitle(d.displayTitle || d.title);
-      const score = diarySharedCoreScore(norm, dNorm);
-      if (score > bestScore) {
-        bestScore = score;
-        bestEntry = d;
-      }
-    }
-    if (bestEntry) return bestEntry.index;
-  }
-  return -1;
+  return hit ? hit.index : -1;
 }
 
 function normalizeReceiptOutcome(raw) {

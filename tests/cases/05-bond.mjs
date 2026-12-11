@@ -1580,6 +1580,9 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.equal(collectText(lockChip), '50硬锁：开');
     assert.match(collectText(rewardChip), /^奖励：全开/);
     assert.equal(popover.hidden, true, '初始 Popover 应收起');
+    assert.doesNotMatch(lockChip.getAttribute('title') || '', /设置页/);
+    assert.doesNotMatch(rewardChip.getAttribute('title') || '', /设置页/);
+    assert.doesNotMatch(collectText(popover), /设置页互通/);
 
     lockChip.click();
     rewardChip.click();
@@ -1820,11 +1823,113 @@ test('羁绊奖励运行时事件对齐与防抢跑守卫：CHAT_CHANGED、GENER
     for (const off of rtStub.stops) off();
   }
 
-  // 3) 源码契约：防抢跑守卫、去重与 Popover 外部点击/Esc 焦点恢复、resetForChatChange 复位
+  // 3) 源码契约与设置页去重验证：防抢跑守卫、Popover 焦点恢复、设置页移除重复羁绊开关但保留底层联动能力
   const settingsSrc = fs.readFileSync(path.join(__dirname, 'src/ui/settingsPage.js'), 'utf8');
   assert.match(settingsSrc, /replySettleRemainingMs\(\{ chatCount: progressCount\(\), chatId: curChatId \}\)/, 'switchBondRewardPrefs 必须基于长周期 progressCount() 检查 MVU 落盘缓冲期');
   assert.match(settingsSrc, /!generating\(\) && !ps\.sweeping && !ps\.app\?\.hasPendingBondClamp\?\.\(\) && !settleMs/, 'switchBondRewardPrefs 必须完整执行防抢跑与去重守卫');
   assert.match(settingsSrc, /ps\.app\?\.onRequestBondMaintenance\?\.\(\)/, '避让时必须委托后台维护排队兜底');
+
+  const { renderSettingsView, switchBondLock, switchBondRewardPrefs } = await import('../../src/ui/settingsPage.js');
+  const { ui: panelUi, ps: panelPs } = await import('../../src/ui/panelStore.js');
+  const { BOND_LOCK_KEY, BOND_REWARD_ITEM_KEY, BOND_REWARD_SKILL_KEY } = await import('../../src/bond.js');
+  assert.equal(typeof switchBondLock, 'function');
+  assert.equal(typeof switchBondRewardPrefs, 'function');
+  const prevStorage = globalThis.localStorage;
+  const memStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => { memStore.set(k, String(v)); },
+    removeItem: (k) => { memStore.delete(k); },
+  };
+  const prevUiVals = { lock: panelUi.bondLockEnabled, item: panelUi.bondRewardItemEnabled, skill: panelUi.bondRewardSkillEnabled };
+  const prevPsApp = panelPs.app;
+  let notifiedLock = null;
+  let notifiedPrefs = null;
+  panelPs.app = {
+    onBondLockChange: (next) => { notifiedLock = next; },
+    onBondRewardPrefsChange: (next) => { notifiedPrefs = next; },
+  };
+  try {
+    panelUi.bondLockEnabled = true;
+    panelUi.bondRewardItemEnabled = true;
+    panelUi.bondRewardSkillEnabled = true;
+    switchBondLock(false);
+    assert.equal(panelUi.bondLockEnabled, false);
+    assert.equal(notifiedLock, false);
+    assert.equal(memStore.get(BOND_LOCK_KEY), 'off');
+
+    switchBondRewardPrefs({ item: false });
+    assert.equal(panelUi.bondRewardItemEnabled, false);
+    assert.equal(panelUi.bondRewardSkillEnabled, true);
+    assert.deepEqual(notifiedPrefs, { item: false, skill: true });
+    assert.equal(memStore.get(BOND_REWARD_ITEM_KEY), 'off');
+    assert.equal(memStore.get(BOND_REWARD_SKILL_KEY), 'on');
+  } finally {
+    panelUi.bondLockEnabled = prevUiVals.lock;
+    panelUi.bondRewardItemEnabled = prevUiVals.item;
+    panelUi.bondRewardSkillEnabled = prevUiVals.skill;
+    panelPs.app = prevPsApp;
+    globalThis.localStorage = prevStorage;
+  }
+  const prevDocForSettings = globalThis.document;
+  const makeSettingNode = (tag) => {
+    const attrs = new Map();
+    const clsSet = new Set();
+    let ownText = '';
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      value: '',
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => clsSet.add(x)),
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute: (k, v) => {
+        attrs.set(k, String(v));
+        if (k === 'class') { clsSet.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); }
+      },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      addEventListener: () => {},
+      appendChild: (it) => {
+        if (it !== null && it !== undefined && it !== false) {
+          node.children.push(typeof it === 'object' ? it : { textContent: String(it), children: [] });
+        }
+        return it;
+      },
+      append: (...items) => { for (const it of items) node.appendChild(it); },
+    };
+    Object.defineProperty(node, 'textContent', {
+      get: () => ownText,
+      set: (v) => { ownText = String(v ?? ''); node.children.length = 0; },
+    });
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+    });
+    return node;
+  };
+  const collectSettingText = (n) => (!n ? '' : `${n.textContent || ''}${(n.children || []).map(collectSettingText).join('')}`);
+  const findSettingAttrs = (n, attr, out = []) => {
+    if (!n || typeof n !== 'object') return out;
+    if (n.getAttribute?.(attr) !== null && n.getAttribute?.(attr) !== undefined) out.push(n);
+    for (const c of n.children || []) findSettingAttrs(c, attr, out);
+    return out;
+  };
+  globalThis.document = { createElement: makeSettingNode, createTextNode: (t) => ({ textContent: String(t), children: [] }) };
+  try {
+    for (const compactFlag of [false, true]) {
+      const settingsTree = renderSettingsView({ compact: compactFlag });
+      const settingsText = collectSettingText(settingsTree);
+      assert.equal(findSettingAttrs(settingsTree, 'data-bond-lock').length, 0, '设置页不得再渲染 50 好感硬锁开关');
+      assert.equal(findSettingAttrs(settingsTree, 'data-bond-reward-item').length, 0, '设置页不得再渲染羁绊纪念品开关');
+      assert.equal(findSettingAttrs(settingsTree, 'data-bond-reward-skill').length, 0, '设置页不得再渲染羁绊专属技能开关');
+      assert.doesNotMatch(settingsText, /角色 50 好感上限硬锁|羁绊纪念品 \/ 实用物品|羁绊专属技能|与设置页互通|右上角胶囊实时互通/);
+      assert.ok(findSettingAttrs(settingsTree, 'data-edit-mode').length > 0, '设置页应保留修改模式开关');
+    }
+  } finally {
+    globalThis.document = prevDocForSettings;
+  }
 
   const panelSrc = fs.readFileSync(path.join(__dirname, 'src/panel.js'), 'utf8');
   assert.match(panelSrc, /target\.closest\('\.qh-bond-reward-wrap'\)/, '点击外部区域须收起羁绊奖励 Popover');

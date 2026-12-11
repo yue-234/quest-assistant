@@ -91,6 +91,8 @@ import {
   buildWorldbookJson,
   renderQuestRewardsBox,
 } from '../helpers/env.mjs';
+import { isGenericQuestSlotId, matchDiaryEntry } from '../../shared/diaryMatch.js';
+import { findDiaryIndex, parseDiaryEntries } from '../../src/state/diaryReceipts.js';
 
 test('actions 全流程：锁定、忽略、100 FP 重扫、修改模式打勾', () => {
   let stat = {
@@ -1369,7 +1371,8 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   const dueSwipeOut = renderEjs(dueStat, { chat: chat5, lastUserMessageId: 4, generateType: 'swipe', source: updateSrc });
   assert.equal((duePlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
   assert.match(duePlotOut, /异常细节: 原已结案的「守门人风波」在无关日常细节、战利品或环境变化中露出物理裂痕/);
-  assert.match(dueUpdateOut, /因果引爆: 原已结案的「守门人风波」露出物理裂痕.*【假象余震二段】.*remove.*"path": "\/事件\/任务情报板\/导演状态"/);
+  assert.match(dueUpdateOut, /因果引爆: 原已结案的「守门人风波」露出物理裂痕.*类别固定为 `剧情任务`（6 栏）.*【假象余震二段】.*remove.*"path": "\/事件\/任务情报板\/导演状态"/);
+  assert.doesNotMatch(dueUpdateOut, /类别按影响范围定为|本地主线`（3 栏）或 `剧情任务`/);
   assert.doesNotMatch(dueSwipeOut, /因果引爆:/);
 
   // 语体红线终检
@@ -1619,7 +1622,8 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信/);
   assert.doesNotMatch(multiLeadUpdateOut, /没有变动（含本轮刚跨城）时跳过写入任务情报板/);
   assert.match(multiLeadUpdateOut, /因果引爆: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
-  assert.match(multiLeadUpdateOut, /类别按影响范围定为 `本地主线`（3 栏）或 `剧情任务`（跨区用，6 栏）/);
+  assert.match(multiLeadUpdateOut, /类别固定为 `剧情任务`（6 栏）/);
+  assert.doesNotMatch(multiLeadUpdateOut, /类别按影响范围定为/);
   assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）/);
 
   // 同轮 relocate 不得引爆旧引信
@@ -2441,8 +2445,8 @@ test('多方竞速短计时、信息隔绝藏 [✕] 延迟揭晓与第一视角�
   assert.doesNotMatch(diaryUpd, /历史隐私正文AAA111|历史隐私正文BBB222|旧续篇CCC333/);
   assert.match(diaryUpd, /"op":"insert","path":"\/事件\/任务情报板\/任务日记\/0\/续篇","value":\[/);
   assert.match(diaryUpd, /"op":"insert","path":"\/事件\/任务情报板\/任务日记\/1\/续篇\/-"/);
-  assert.match(diaryUpd, /最近已记：复兴纪元488年-6月-10日·已记主篇；续写Patch：/);
-  assert.match(diaryUpd, /最近已记：6月-11日·后续；续写Patch：/);
+  assert.match(diaryUpd, /原篇《秘银争锋》；最近已记：复兴纪元488年-6月-10日·已记主篇；续写Patch：/);
+  assert.match(diaryUpd, /原篇《守门人风波》；最近已记：6月-11日·后续；续写Patch：/);
   assert.match(diaryUpd, /已建主篇，不重复新建：《守门人风波》\(6月-11日·后续\)、《秘银争锋》\(复兴纪元488年-6月-10日·已记主篇\)/);
   assert.match(diaryUpd, /按事件节点触发与防重，不按自然日设限/);
   assert.match(diaryUpd, /常规移动、普通战斗、一般询问及普通采集交付支线不写日记/);
@@ -5153,4 +5157,117 @@ test('记忆插件隐藏旧楼层（is_system: true）双轨免疫回归与末�
   const allRendered = renderEjs(rescanBaseStat, { chat: hidden10Chat, source: ejsSource });
   assert.match(allRendered, /联动 `\/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入/);
   assert.doesNotMatch(allRendered, /且不动其他无关变量/);
+});
+
+test('日记续写与回执关联防误撞：屏蔽通用槽位 ID（q1/q2/loc_01）并校验自定义 ID 标题关联度', () => {
+  // 1) 通用位置编号识别边界（含 q1/q2/loc_01/side_01/ev1/c1/rcpt1/任务1，不误伤语义 ID）
+  for (const genId of ['', 'q1', 'q2', 'Q10', 'q_2', 'ev1', 'r1', 'c1', 'loc_01', 'side_01', 'main_1', 'story_02', 'rcpt1', 'd1', '12', '任务_1']) {
+    assert.equal(isGenericQuestSlotId(genId), true, `${genId || '(空)'} 应识别为通用槽位 ID`);
+  }
+  for (const customId of ['q_silver_old', 'q_s2', 'q_race', 'arc_wind_old', 'crimson_manor']) {
+    assert.equal(isGenericQuestSlotId(customId), false, `${customId} 不得误判为通用槽位 ID`);
+  }
+
+  // 2) 真实复现：新接取或回执中的普通任务撞上 q2 / loc_01 / 无关自定义 ID，前后端与世界书均不得误挂原日记续篇
+  const wbSrc = assembleWorldbookSource();
+  const updTpl = buildWorldbookJson(wbSrc).entries['1'].content;
+  const chat = [{ is_user: true, mes: '今天接了北坡野猪和东郊采药单子并交差。' }];
+  const collideStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    任务列表: {
+      东郊采药委托: { 状态: '进行中', 进展: '[4月-12日] 前往东郊。' },
+      北坡野猪清剿: { 状态: '进行中', 进展: '[4月-12日] 端掉野猪窝。' },
+      港口运货防卫: { 状态: '进行中', 进展: '[4月-12日] 护卫码头。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        任务日记: [
+          { id: 'd0', 任务id: 'q2', 标题: '西坡酒坊铜阀失窃', 类别: '本地主线', 区域: '风车镇', 日期: '4月-8日', 结局: '完成', 正文: '历史隐私铜阀正文' },
+          { id: 'd1', 任务id: 'loc_01', 标题: '南门哨所补给线', 类别: '本地主线', 区域: '风车镇', 日期: '4月-9日', 结局: '完成', 正文: '历史隐私哨所正文' },
+          { id: 'd2', 任务id: 'arc_wind_old', 标题: '北塔钟楼迷案', 类别: '剧情任务', 区域: '风车镇', 日期: '4月-10日', 结局: '完成', 正文: '历史隐私钟楼正文' },
+        ],
+        待阅回执: [
+          { id: 'q2', 标题: '北坡野猪清剿', 类别: '本地主线', 等级: 'C', 终局: '完成', 结案日: '4月-12日' },
+        ],
+        列表: [
+          { id: 'loc_01', 类别: '本地主线', 等级: 'C', 标题: '东郊采药委托', 方式: '委托', 预期收益: ['100Z'] },
+          // 第 2 项不写显式 id，默认顺位退化为 q2
+          { 类别: '本地主线', 等级: 'C', 标题: '北坡野猪清剿', 方式: '悬赏', 预期收益: ['2400Z'] },
+          // 非通用自定义 ID 被意外复用，但标题与原日记毫无关联（港口运货防卫 vs 北塔钟楼迷案）
+          { id: 'arc_wind_old', 类别: '剧情任务', 等级: 'B', 标题: '港口运货防卫', 方式: '委托', 预期收益: ['500Z'] },
+        ],
+      },
+    },
+  };
+  const stCollide = readState(collideStat);
+  assert.deepEqual(stCollide.questBoard.items.map((x) => x.diaryIndex), [-1, -1, -1], 'q2 / loc_01 / 无标题关联自定义 ID 均不得误连旧日记');
+  assert.equal(stCollide.questBoard.receipts[0].diaryIndex, -1, '待阅回执 q2 不得误连 西坡酒坊铜阀失窃');
+  const updCollide = renderEjs(collideStat, { chat, lastUserMessageId: 0, source: updTpl });
+  assert.doesNotMatch(updCollide, /日记续写索引：|"path":"\/事件\/任务情报板\/任务日记\/\d+\/续篇/, '世界书不得向无关任务注入 日记续写索引： 或具体 续写Patch');
+
+  // 3) 精准边界校验：
+  //    a) trustCustomId=true 对语义 ID 放行跨标题续写，但仍屏蔽通用槽位 ID；
+  //    b) 同语义 ID 保留最小共享核心（如 酒坊）可正常续写；
+  //    c) 纯停用词标题（调查事件）不误作子串包含，精确同名时仍可命中并按 questId 消歧
+  const parsedDiaries = parseDiaryEntries([
+    { id: 'd0', 任务id: 'q2', 标题: '西坡酒坊铜阀失窃', 正文: '正文0' },
+    { id: 'd1', 任务id: 'arc_copper', 标题: '西坡酒坊铜阀失窃', 正文: '正文1' },
+    { id: 'd2', 任务id: 'q1', 标题: '调查事件', 正文: '正文2' },
+    { id: 'd3', 任务id: 'arc_wind_old', 标题: '北塔钟楼迷案', 正文: '正文3' },
+  ]);
+  assert.equal(findDiaryIndex(parsedDiaries, 'arc_wind_old', '古堡终幕'), -1, '默认模式不放行毫无共享字的自定义 ID');
+  assert.equal(findDiaryIndex(parsedDiaries, 'arc_wind_old', '古堡终幕', { trustCustomId: true }), 3, '事件链 hook 开启 trustCustomId 时允许语义 ID 改名续写');
+  assert.equal(findDiaryIndex(parsedDiaries, 'q2', '古堡终幕', { trustCustomId: true }), -1, '即使开启 trustCustomId 仍须拒绝通用槽位 ID q2');
+  assert.equal(findDiaryIndex(parsedDiaries, 'arc_copper', '酒坊暗渠排查'), 1, '同语义 ID 且共享核心字（酒坊）应命中索引 1');
+  assert.equal(findDiaryIndex(parsedDiaries, 'q1', '商队调查事件'), -1, '纯停用词 调查事件 不得误命中 商队调查事件');
+  assert.equal(findDiaryIndex(parsedDiaries, 'q1', '调查事件'), 2, '精确同名 调查事件 仍正常命中');
+  assert.equal(findDiaryIndex(parsedDiaries, 'arc_copper', '西坡酒坊铜阀失窃'), 1, '重名日记 优先按同 questId 消歧');
+  assert.equal(findDiaryIndex(parsedDiaries, 'q1', '西坡铜阀·幕后黑手'), 0, '二段升格剧情拆词标题（西坡 + 铜阀双组 2 字核心）应命中原日记');
+  assert.equal(findDiaryIndex(parsedDiaries, 'q1', '西坡黑市账目'), -1, '仅共享单组 2 字（西坡）不得跨任务误撞');
+  assert.equal(matchDiaryEntry(parsedDiaries, 'q_none', '完全无关新任务', { stripTaskTitle }), null);
+
+  // 4) 世界书 _diaryIndexMeta 端到端集成（拆词正例 + 重名消歧）与防御边界（子串择长、防跨停用词粘连、2 字短标题、数组/null/混合大小写）
+  const wbPositiveStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    任务列表: {
+      '西坡铜阀·幕后黑手': { 状态: '进行中', 进展: '[4月-12日] 顺藤摸瓜。' },
+      '重名委托': { 状态: '进行中', 进展: '[4月-12日] 跟进二号档案。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        任务日记: [
+          { id: 'd0', 任务id: 'q2', 标题: '西坡酒坊铜阀失窃', 日期: '4月-8日', 结局: '完成', 正文: '铜阀旧文' },
+          { id: 'd1', 任务id: 'arc_first', 标题: '重名委托', 日期: '4月-9日', 结局: '完成', 正文: '重名旧文1' },
+          { id: 'd2', 任务id: 'arc_second', 标题: '重名委托', 日期: '4月-10日', 结局: '转折', 正文: '重名旧文2' },
+        ],
+        列表: [
+          { id: 'q1', 类别: '剧情任务', 等级: 'B', 标题: '【假象余震二段】西坡铜阀·幕后黑手', 真相: '【假象余震二段】幕后源头', 预期收益: ['史诗杖 ×1'] },
+          { id: 'arc_second', 类别: '本地主线', 等级: 'C', 标题: '重名委托', 预期收益: ['金币 ×100'] },
+        ],
+      },
+    },
+  };
+  const updPositive = renderEjs(wbPositiveStat, { chat, lastUserMessageId: 0, source: updTpl });
+  assert.match(updPositive, /日记续写索引：0（原篇《西坡酒坊铜阀失窃》；[^\n]*"path":"\/事件\/任务情报板\/任务日记\/0\/续篇"/, '世界书端拆词二段应精准命中索引 0 并输出原篇标题');
+  assert.match(updPositive, /日记续写索引：2（原篇《重名委托》；最近已记：4月-10日·转折；[^\n]*"path":"\/事件\/任务情报板\/任务日记\/2\/续篇"/, '世界书端重名日记应按自定义 questId 消歧到索引 2');
+
+  const edgeEntries = [
+    null,
+    ['bad_array'],
+    { index: 0, questId: 'ev1', title: '东郊河流', displayTitle: '东郊河流' },
+    { index: 1, questId: 'q_long', title: '东郊河流污染', displayTitle: '东郊河流污染' },
+    { index: 2, questId: 'arc_short', title: '采药', displayTitle: '采药' },
+    { index: 3, questId: 'q_mix', title: 'Alpha_01 巡检', displayTitle: 'Alpha_01 巡检' },
+    { index: 4, questId: 'q_stop', title: '东门调查失窃', displayTitle: '东门调查失窃' },
+  ];
+  assert.equal(findDiaryIndex(edgeEntries, 'q9', '东郊河流污染追查'), 1, '多条子串命中时应优先匹配较长的 东郊河流污染');
+  assert.equal(findDiaryIndex(edgeEntries, 'arc_short', '锻造'), -1, '2 字短标题撞同自定义 ID 时须通过关联校验并拒绝无关项');
+  assert.equal(findDiaryIndex(edgeEntries, 'q_other', 'alpha01巡检'), 3, '英数混合标题大小写与下划线归一化后应命中');
+  assert.equal(findDiaryIndex(edgeEntries, 'q_stop2', '西门失窃传闻'), -1, '停用词 调查 前后字符不得粘连拼出 门失 伪双字');
 });

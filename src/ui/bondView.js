@@ -80,7 +80,6 @@ const BOND_CALLBACK_KEYS = [
   'onConfirmAbandon',
   'onCancelAbandon',
   'onJumpDiary',
-  'onJumpSettings',
   'onToggleBondLock',
   'onToggleRewardMenu',
   'onToggleRewardItem',
@@ -140,7 +139,6 @@ export function renderBondView(
     onConfirmAbandon,
     onCancelAbandon,
     onJumpDiary,
-    onJumpSettings,
     onToggleBondLock,
     onToggleRewardMenu,
     onToggleRewardItem,
@@ -196,7 +194,6 @@ export function renderBondView(
       onConfirmAbandon,
       onCancelAbandon,
       onJumpDiary,
-      onJumpSettings,
       onToggleBondLock,
       onToggleRewardMenu,
       onToggleRewardItem,
@@ -368,14 +365,9 @@ export function renderBondView(
         type: 'button',
         'aria-pressed': bond.lockEnabled ? 'true' : 'false',
         'data-bond-lock-chip': '1',
-        title: '点击原地切换全局 50 好感上限硬锁（与设置页互通）',
+        title: '点击原地切换全局 50 好感上限硬锁',
       },
-      {
-        click: () => {
-          if (typeof cb().onToggleBondLock === 'function') cb().onToggleBondLock();
-          else cb().onJumpSettings?.();
-        },
-      },
+      { click: () => cb().onToggleBondLock?.() },
     );
 
     const buildRewardToggleRow = (key, titleText, descText, checked, onClickFn) => {
@@ -424,7 +416,6 @@ export function renderBondView(
       [
         el('div', 'qh-bond-reward-pop-head', [
           el('span', 'qh-bond-reward-pop-title', '羁绊结案奖励'),
-          el('span', 'qh-bond-reward-pop-sub', '与设置页互通'),
         ]),
         rewardItemRow.btnNode,
         rewardSkillRow.btnNode,
@@ -445,7 +436,7 @@ export function renderBondView(
         'aria-haspopup': 'true',
         'aria-expanded': rewardMenuOpen ? 'true' : 'false',
         'data-bond-reward-chip': '1',
-        title: '点击展开羁绊纪念品与技能独立开关（与设置页互通）',
+        title: '点击展开羁绊纪念品与技能独立开关',
       },
       { click: () => cb().onToggleRewardMenu?.() },
     );

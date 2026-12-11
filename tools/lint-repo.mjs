@@ -74,8 +74,10 @@ if (ejsPlain.includes('// @shared-bundle') || !/var\s+_qa\s*=/.test(ejsPlain)) {
 }
 
 const stateSrc = fs.readFileSync(path.join(ROOT, 'src', 'state.js'), 'utf8');
+const stateDiarySrc = fs.readFileSync(path.join(ROOT, 'src', 'state', 'diaryReceipts.js'), 'utf8');
 const wb10 = fs.readFileSync(path.join(ROOT, 'worldbook', '10-utils-region.js'), 'utf8');
 const wb20 = fs.readFileSync(path.join(ROOT, 'worldbook', '20-skeletons-micros.js'), 'utf8');
+const wb35 = fs.readFileSync(path.join(ROOT, 'worldbook', '35-calendar-lore.js'), 'utf8');
 const wb50 = fs.readFileSync(path.join(ROOT, 'worldbook', '50-prompt-rules.js'), 'utf8');
 const buildSrc = fs.readFileSync(path.join(ROOT, 'build.mjs'), 'utf8');
 
@@ -84,6 +86,9 @@ if (/(?:const|let|var)\s+SUB_PLACE_SUFFIX\s*=/.test(stateSrc) || /(?:const|let|v
 }
 if (/(?:const|let|var)\s+PRIVATE_UNDERWORLD_CUE_RE\s*=/.test(stateSrc) || /(?:const|let|var)\s+_privateUnderworldCueRe\s*=\s*\//.test(wb50)) {
   errors.push('渠道分流规则必须由 shared/statusRules.js 单源提供，不得在 state.js 或 worldbook/50-prompt-rules.js 重复定义');
+}
+if (/(?:const|let|var)\s+DIARY_CORE_STOP_RE\s*=/.test(stateDiarySrc) || /(?:const|let|var)\s+_diaryCoreStopRe\s*=/.test(wb35)) {
+  errors.push('日记匹配规则必须由 shared/diaryMatch.js 单源提供，不得在 src/state/diaryReceipts.js 或 worldbook/35-calendar-lore.js 重复定义');
 }
 if (/(?:const|let|var)\s+_skeletonDefs\s*=\s*\[/.test(wb20)) {
   errors.push('世界书骨架/微词条目录必须通过 _qa 从 shared/ 注入，不得在 worldbook/20-skeletons-micros.js 保留重复数组');
