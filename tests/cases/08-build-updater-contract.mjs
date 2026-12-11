@@ -480,6 +480,35 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.equal(wbMainBookSafe.legacyDualMixed, undefined);
   assert.equal(wbMainBookSafe.bookName, '命定之诗v4.3.4 / 自建补充书');
 
+  // 第三方双 [mvu_plot] 世界书即使沿用通用 // @version / // @role / const _wbRole 标识，绝不得误判为任务助手或报同角色重复
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '[mvu_plot]群像助手-剧情引导v0.1.0',
+      enabled: true,
+      content: '// @version v0.1.0\n// @role plot\nconst _wbRole = \'plot\';\n<群像剧场引导>',
+    }),
+    false,
+  );
+  const wbWithThirdPartyDual = inspectWorldbookEntries([
+    {
+      bookName: '命定任务助手世界书v3.9.0',
+      entries: [
+        { name: '[mvu_plot]任务助手-剧情引导v3.9.0', enabled: true, content: '// @version v3.9.0\n// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-变量更新v3.9.0', enabled: true, content: '// @version v3.9.0\n// @role update\n<任务情报板变量更新协议>' },
+      ],
+    },
+    {
+      bookName: '命定群像助手世界书v0.1.0',
+      entries: [
+        { name: '[mvu_plot]群像助手-剧情引导v0.1.0', enabled: true, content: '// @version v0.1.0\n// @role plot\nconst _wbRole = \'plot\';\n<群像剧场引导>' },
+        { name: '[mvu_plot]群像助手-变量更新v0.1.0', enabled: true, content: '// @version v0.1.0\n// @role update\nconst _wbRole = \'update\';\n<群像状态更新协议>' },
+      ],
+    },
+  ]);
+  assert.equal(wbWithThirdPartyDual.version, 'v3.9.0');
+  assert.equal(wbWithThirdPartyDual.duplicateConflict, undefined);
+  assert.equal(checkWorldbookCompatibility(wbWithThirdPartyDual, { loadedRef: 'v3.9.0', scriptVersion: 'v3.9.0' }).status, 'matched');
+
   const wbMissingMvuTag = inspectWorldbookEntries([
     {
       bookName: '主世界书',

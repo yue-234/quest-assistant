@@ -241,17 +241,20 @@ export function resolveWorldbookVersionForScript(scriptVer) {
   return `v${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
-/** 判断一条世界书条目是否属于「任务助手」（避免主世界书中普通说明/备忘误判）。 */
+/** 判断一条世界书条目是否属于「任务助手」（避免主世界书备忘或其他采用双 [mvu_plot] 的第三方世界书误判）。 */
 export function isQuestAssistantEntry(entry) {
   if (!entry || typeof entry !== 'object') return false;
   const content = String(entry.content ?? '');
+  const hasMetaHeader = /\/\/\s*@role\s+(?:plot|update|all)\b/i.test(content)
+    || /const\s+_wbRole\s*=\s*['"](?:plot|update|all)['"]/.test(content)
+    || /\/\/\s*@version\b/i.test(content);
+  const hasOwnAnchor = content.includes('/事件/任务情报板')
+    || content.includes('独立任务助手世界书条目');
   if (
     content.includes('<任务情报板变量更新协议>')
     || content.includes('<任务情报板当前状态>')
     || content.includes('yue-234/quest-assistant')
-    || /\/\/\s*@role\s+(?:plot|update|all)\b/i.test(content)
-    || /const\s+_wbRole\s*=\s*['"](?:plot|update|all)['"]/.test(content)
-    || (/\/\/\s*@version\b/i.test(content) && content.includes('/事件/任务情报板'))
+    || (hasMetaHeader && hasOwnAnchor)
     || (content.includes('<任务情报板>') && content.includes('</任务情报板>'))
   ) {
     return true;
