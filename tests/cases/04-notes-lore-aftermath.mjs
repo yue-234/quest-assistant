@@ -2109,7 +2109,7 @@ test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁
   const afterIg = ignoreQuest(igHookStat, 'q_s1', '采集药草', { eventHooks: liveHooks }).stat;
   assert.ok(afterIg['事件']['任务情报板']['笔记']?.clock_arc?.c1, '忽略普通支线时不得误删活跃事件链的行动笔记');
 
-  // 2) 仅超 maxSources（本地主线 6 组来源 / 6 条，未超 10 条）：淘汰单条来源候选并永不删已核实
+  // 2) 仅超 maxSources（本地主线 9 组来源 / 9 条，未超 10 条）：淘汰单条来源备忘并永不删已核实与未用完已准备
   const overSrcStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-20日' },
     任务列表: { '港口密账': { 状态: '进行中' } },
@@ -2125,7 +2125,10 @@ test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁
             c3: { 来源: '源3', 标签: '铁证三', 状态: '已核实', 内容: '物证三' },
             c4: { 来源: '源4', 标签: '铁证四', 状态: '已核实', 内容: '物证四' },
             c5: { 来源: '源5', 标签: '铁证五', 状态: '已核实', 内容: '物证五' },
-            c6: { 来源: '源6', 标签: '可删疑点', 状态: '待核实', 内容: '第 6 组来源的单条待核实' },
+            c6: { 来源: '源6', 标签: '铁证六', 状态: '已核实', 内容: '物证六' },
+            c7: { 来源: '源7', 标签: '铁证七', 状态: '已核实', 内容: '物证七' },
+            c8: { 来源: '源8', 标签: '铁证八', 状态: '已核实', 内容: '物证八' },
+            c9: { 来源: '源9', 标签: '可删疑点', 状态: '待核实', 内容: '第 9 组来源的单条待核实' },
           },
         },
       },
@@ -2133,11 +2136,36 @@ test('行动笔记一审回归：eventHooks 豁免防误删、仅超来源数裁
   };
   const srcTrim = normalizeNotesContainer(overSrcStat).stat;
   const trimmedBucket = srcTrim['事件']['任务情报板']['笔记'].q_port;
-  assert.equal(Object.keys(trimmedBucket).length, 5, '仅超 maxSources 时应将来源组数裁回上限 5');
-  assert.equal(trimmedBucket.c6, undefined, '应淘汰第 6 来源的待核实条目');
-  for (const k of ['c1', 'c2', 'c3', 'c4', 'c5']) {
+  assert.equal(Object.keys(trimmedBucket).length, 8, '仅超 maxSources 时应将来源组数裁回上限 8');
+  assert.equal(trimmedBucket.c9, undefined, '应淘汰第 9 来源的待核实条目');
+  for (const k of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']) {
     assert.ok(trimmedBucket[k], `核心已核实物证 ${k} 不得被删`);
   }
+
+  // 2b) 已核实占满 maxSources=8 且总条数未满 maxItems=10 时，第 9 来源的未用完 [已准备]（如押金借车）绝不可被静默秒删
+  const prepProtectedStat = {
+    ...overSrcStat,
+    事件: {
+      任务情报板: {
+        ...overSrcStat.事件.任务情报板,
+        笔记: {
+          q_port: {
+            c1: { 来源: '源1', 标签: '铁证一', 状态: '已核实', 内容: '物证一' },
+            c2: { 来源: '源2', 标签: '铁证二', 状态: '已核实', 内容: '物证二' },
+            c3: { 来源: '源3', 标签: '铁证三', 状态: '已核实', 内容: '物证三' },
+            c4: { 来源: '源4', 标签: '铁证四', 状态: '已核实', 内容: '物证四' },
+            c5: { 来源: '源5', 标签: '铁证五', 状态: '已核实', 内容: '物证五' },
+            c6: { 来源: '源6', 标签: '铁证六', 状态: '已核实', 内容: '物证六' },
+            c7: { 来源: '源7', 标签: '铁证七', 状态: '已核实', 内容: '物证七' },
+            c8: { 来源: '源8', 标签: '铁证八', 状态: '已核实', 内容: '物证八' },
+            c9: { 来源: '老板娘', 标签: '押金借车', 状态: '已准备', 内容: '押200Z借来旧推车拉真酒' },
+          },
+        },
+      },
+    },
+  };
+  const prepProtectedRes = normalizeNotesContainer(prepProtectedStat);
+  assert.equal(prepProtectedRes.skip, true, '未超 maxItems 时，仅超 maxSources 不得误删未用完的 [已准备]');
 
   // 3) 带 [B 级] / 【待演进:二章】 的老存档无 id 标题：前后端 stableQuestNoteId 完全一致，且同名 Hook 不双出目标
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);

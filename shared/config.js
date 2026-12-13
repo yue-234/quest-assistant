@@ -48,8 +48,8 @@ export const DATA = {
     loreEraYears: 15,
     /** 行动笔记按任务类别的来源组数与总条数上限（由前端按固定安全顺序自动合并裁剪）。 */
     notesLimits: {
-      剧情任务: { maxSources: 8, maxItems: 16 },
-      本地主线: { maxSources: 5, maxItems: 10 },
+      剧情任务: { maxSources: 10, maxItems: 16 },
+      本地主线: { maxSources: 8, maxItems: 10 },
     },
   },
 };

@@ -2420,9 +2420,9 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
     事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: baseList } },
   };
   const activePlotOut = renderEjs(activeStat, { source: plotEntry.content });
-  assert.match(activePlotOut, /线索标注:.*`<u>\.\.\.<\/u>`.*0~2 处/);
-  assert.match(activePlotOut, /禁止整段包裹、跨行或将对话双引号纳入标签/);
-  assert.match(activePlotOut, /禁止用于 `<task_info>` 或变量更新指令区/);
+  assert.match(activePlotOut, /线索标注:.*`<u>\.\.\.<\/u>`.*1~2 处/);
+  assert.match(activePlotOut, /不标常规神态反应，不暗示真假/);
+  assert.match(activePlotOut, /禁止整段包裹、跨行、包入对话双引号（对话内只标引号内短语），或用于 `<task_info>` 与变量更新区/);
 
   // 变量更新条（独立角色）不重复输出剧情向线索标注；单条目合并模板（_emitPlot=true）应同步输出
   const activeUpdOut = renderEjs(activeStat, { source: updateEntry.content });

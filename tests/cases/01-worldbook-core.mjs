@@ -1282,7 +1282,7 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.match(activePlot, /跨城多方动态博弈/);
   assert.match(activePlot, /动态刷新/);
   assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
-  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`\/`本地主线` 进入明确截止节点补写\/刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新/);
+  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`\/`本地主线` 进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
   assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
   assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
   assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
@@ -1927,7 +1927,7 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   assert.equal(countBold(localUpd), 1);
   assert.match(localPlot, /节奏: 本地主线限本区/);
   assert.doesNotMatch(localPlot, /已接取的剧情任务跨城多线推进|放宽到 10 天|动态刷新该条 `时限` 与 `地点`|第 1 栏核心品质可\+1 档/);
-  assert.match(localUpd, /仅 `本地主线` 进入明确截止节点补写或刷新 `时限` 时/);
+  assert.match(localUpd, /仅 `本地主线` 进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
   assert.doesNotMatch(localUpd, /跨地进入新阶段更新 `地点`/);
   assert.match(localUpd, /折损与失效: 本地主线（1 核心 \/ 2 中坚 \/ 3 基础）/);
   assert.doesNotMatch(localUpd, /剧情 1 核心 \/ 2~3 中坚|剧情外另行设法追回/);
@@ -2858,6 +2858,11 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   assert.match(localPlot, /【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍/);
   assert.match(localPlot, /提前查证、站队或改变原有局势都会真实改写后续反应）/);
   assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(localPlot, /<user> 未明示前往时不代写跨地点转场/);
+  assert.match(localPlot, /但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场/);
+  assert.match(localPlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程/);
+  assert.match(localPlot, /仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>\.\.\.<\/u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点/);
+  assert.match(localUpd, /沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
   assert.doesNotMatch(localPlot, /多方动态博弈|跨地态势|直接介入暗线|不可逆代价取舍|各方隐秘动机与真实意图/);
 
   // 2) 跨城【悬疑反转】剧情任务：仍保留跨城多方动态博弈与跨地态势
