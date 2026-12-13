@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-12-13
+
+### `v3.10.0`（`14ac8c6` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书规则（正文线索 `<u>` 轻标按需注入、悬疑任务知情范围分流与终局交接收束、跨日时限粒度边界）与前端宿主样式控制、行动笔记防误删裁剪及共存扩展兼容性修复，**须导入新版 `v3.10.0` 世界书（[命定任务助手世界书v3.10.0.json](命定任务助手世界书v3.10.0.json)）并升级前端脚本至 `v3.10.0`**。
+
+#### 重要更新
+- **【正文线索高亮（`<u>` 轻标 + 宿主纯 CSS 控制）】**（`a57be89`、`f7fb8cf`）【需更新世界书】【需更新脚本】：
+  - **零侵入正文轻标与按需条件注入**（[worldbook/10-utils-region.js](worldbook/10-utils-region.js)、[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）：仅在开启高亮、无外部主线事件活跃且存在有效调查/主线/羁绊/笔记事件链或到期引信时，在剧情引导条注入线索标注指令；采用条件前置约束（仅出现新的未查实客观异常、物证特征或关键言行矛盾时标记 1~2 处短语或半句，不标常规人物神态，真相已查明进入收尾交接时停标，禁止给清白或已招认对象编造假疑点）。
+  - **宿主纯 CSS 开关与跨存档同步**（[src/runtime/clueHighlightStyle.js](src/runtime/clueHighlightStyle.js)、[src/entryMode.js](src/entryMode.js)、[src/actions/bondAndMaintain.js](src/actions/bondAndMaintain.js)、[src/ui/settingsPage.js](src/ui/settingsPage.js)）：默认开启且不写多余存档键，关闭时以宿主纯 CSS 同时隐藏下划线与主题高亮色并仅写 `正文线索高亮: false` 同步至 `/事件/任务情报板`（跨区重置自动保留，冷挂载与多存档切档自动对齐，零 `.mes_text` DOM 文本改写）。
+
+#### 优化
+- **【悬疑调查按知情范围分流、单城去权谋化与终局交接收束】**（`67106eb`、`f7fb8cf`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[shared/skeletonPrompts.js](shared/skeletonPrompts.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 中明确拆清不知情方与知情/隐瞒方的演绎边界（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证），单城悬疑移除跨城多方博弈与暗线站队诱导，`【悬疑反转】` 初段微矛盾锚定至物证/时间差/证词出入并放宽终局取舍以兼容和平结案，列表头就近锚定“按各角色知情范围演绎”。
+  - 补充“未明示前往时不代写跨地点转场”与“核心真相已当面查实、转入交接或返程时合并常规搬运返程直达结算、不再制造新障碍拖延”的终局收敛出口，并限定补写/刷新 `时限` 仅用于跨日绝对日期（`YYYY年-M月-D日`），禁止写入临时小时倒计时。
+- **【设置页精简去重】**（`f5e916e`）【需更新脚本】：
+  - 移除设置页冗余的羁绊开关项，统一收口至「羁绊任务」页顶部原地胶囊直接切换，界面更清爽。
+
+#### 修复
+- **【行动笔记来源上限裁剪误删未用完「已准备」项】**（`f7fb8cf`）【需更新脚本】【需更新世界书】：
+  - 修复 [src/actions/loreNotes.js](src/actions/loreNotes.js) 在 `已核实` 条目占满 `maxSources` 但总条数未满 `maxItems` 时，新写入的未用完 `已准备` 条目被当场裁剪并引发键号重复回滚的问题；同步将 [shared/config.js](shared/config.js) 与 `@data` 中的来源配额放宽为本地主线 `8` 组、剧情任务 `10` 组（总条数上限 `10 / 16` 保持不变）。
+- **【槽位编号误连日记续篇、余震升格与设置连点竞态修复】**（`f5e916e`、`a57be89`）【需更新脚本】：
+  - 修复任务槽位编号误连冒险日记续篇及余震升格为剧情任务时的处理异常；修复设置页连续快速切换开关时的 `ps.sweeping` 异步提交竞态问题。
+- **【隐藏旧楼层消息计数免疫与第三方双 `[mvu_plot]` 扩展共存兼容】**（`703a976`、`bdc1bce`）【需更新脚本】【需更新世界书】：
+  - 双轨消息计数免疫隐藏旧楼层导致的计数偏差，放行共存世界书授权节点，并收紧世界书条目识别特征，避免误判第三方双 `[mvu_plot]` 扩展条目。
+
+#### 其他
+- **【提示词确定性红线门禁、协作备忘与 `v3.10.0` 正式打包验证】**（`14ac8c6`、`67106eb` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 在 [tools/lint-repo.mjs](tools/lint-repo.mjs) 与 [tests/cases/01-worldbook-core.mjs](tests/cases/01-worldbook-core.mjs) 新增提示词确定性红线门禁（拦截禁用黑话/口语/情绪堆叠、`玩家` 越界指代、旧模板回流、冗余空行与 Token 预算膨胀），并补充《群像助手》跨视角协作边界备忘文档。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.10.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；重新运行 `node build.mjs` 生成 `v3.10.0` 全套分发产物（自动清理旧版 `v3.9.0` 交付文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`113/113` 全部通过）。
+
+---
+
 ## 2026-12-10
 
 ### `v3.9.0`（`fb2016c` ~ 本次发版）
