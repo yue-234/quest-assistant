@@ -290,7 +290,7 @@ _%>
     return _keep || it.mentioned || it.accepted;
   });
 _%>
-<%- _ind %>  板上任务<% if (_hasShownBoardTruth) { %>（`幕后真相` 仅作演绎，不提前查出或透露）<% } %>:
+<%- _ind %>  板上任务<% if (_hasShownBoardTruth) { %>（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）<% } %>:
 <% _qbShownItems.forEach((it) => {
   const _keep = _qbTouchBoard && ((_keepStoryOnReset && it.category === '剧情任务') || it.intent || it.accepted || _qbMode === 'refill' || _qbMode === 'advance');
   const _showDetail = _keep || it.mentioned;

@@ -119,7 +119,7 @@ _%>
 <% }) _%>
 <% } } _%>
 <% if (_qbPlotItems.length) { _%>
-  已跟踪任务<% if (_qbPlotItems.some((it) => !!_stripPlotTruth(it.truth))) { %>（`幕后真相` 仅作演绎，不提前查出或透露）<% } %>:
+  已跟踪任务<% if (_qbPlotItems.some((it) => !!_stripPlotTruth(it.truth))) { %>（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）<% } %>:
 <% _qbPlotItems.forEach((it) => {
   const _locBit = it.location && it.location !== _region.name ? it.location : '';
   const _metaParts = [];

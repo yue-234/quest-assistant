@@ -439,6 +439,50 @@ if (fs.existsSync(cssPath)) {
   }
 }
 
+// 6. 提示词确定性红线门禁（将 docs/archaic-wording-cleanup.md 确定性禁词与具象案例泄漏固化为可失败检查）
+{
+  const PROMPT_SOURCES = [
+    'worldbook/20-skeletons-micros.js',
+    'worldbook/50-prompt-rules.js',
+    'worldbook/60-tpl-plot.ejs',
+    'worldbook/70-tpl-update.ejs',
+    'shared/skeletonPrompts.js',
+  ];
+  const PROMPT_FORBIDDEN_TERMS = [
+    '血气', '斗气', '以太', '建单', '委托单', '官府', '暗牌', '口供', '酒馆耳目',
+    '白嫖', '刷好感', '找乐子', '吃掉点击', '务必', '再次强调', '绝对禁止', '千万不要',
+    '切勿', '实锤', '交底', '直给', '玩家',
+  ];
+  // 已清理或严禁回流至模型提示词的具象案例/模板复读词（后续清理新示例时持续追加）
+  const PROMPT_FORBIDDEN_EXAMPLES = [
+    '尘封旧志', '新名假史', '全盘托出', '无体验不写', '多方动态博弈自然演化（', '直接介入暗线',
+  ];
+  const stripPromptComments = (src) => src
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ''))
+    .replace(/<%#[\s\S]*?%>/g, (m) => m.replace(/[^\n]/g, ''))
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+  for (const relFile of PROMPT_SOURCES) {
+    const full = path.join(ROOT, relFile);
+    if (!fs.existsSync(full)) continue;
+    const cleaned = stripPromptComments(fs.readFileSync(full, 'utf8'));
+    const lines = cleaned.split(/\r?\n/);
+    for (const [kind, list] of [
+      ['禁用词/非规范指代', PROMPT_FORBIDDEN_TERMS],
+      ['禁回流旧例/旧文案', PROMPT_FORBIDDEN_EXAMPLES],
+    ]) {
+      for (const word of list) {
+        const hitLines = [];
+        for (let i = 0; i < lines.length; i += 1) {
+          if (lines[i].includes(word)) hitLines.push(i + 1);
+        }
+        if (hitLines.length) {
+          errors.push(`${relFile} 命中提示词${kind} "${word}"（第 ${hitLines.slice(0, 5).join(', ')} 行）`);
+        }
+      }
+    }
+  }
+}
+
 console.log('[lint-repo] 检查完成：');
 if (warnings.length) {
   for (const w of warnings) console.log(`  WARN: ${w}`);

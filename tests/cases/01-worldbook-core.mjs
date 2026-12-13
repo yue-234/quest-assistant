@@ -295,7 +295,7 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
     lastUserMessageId: 0,
   });
   assertCleanOutput(mentionedOut, 'mentioned');
-  assert.match(mentionedOut, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(mentionedOut, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
   assert.match(mentionedOut, /白石暗潮/);
   assert.match(mentionedOut, /教团跨城筹备仪式/);
   assert.match(mentionedOut, /史诗护符/);
@@ -426,12 +426,12 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assert.doesNotMatch(out, /生成规格/);
   assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
   assert.match(out, /单轮步幅:/);
-  assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
+  assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
   assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
   assert.match(out, /动态刷新该条 `时限` 与 `地点`/);
-  assert.match(out, /终局按达成度结算第 1 栏核心奖励并承担不可逆后果/);
+  assert.match(out, /终局按达成度结算第 1 栏核心奖励并按 `真相` 承接后果或取舍/);
   assert.match(out, /不临时引入缺乏铺垫的反派或万能解法/);
   assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
   assert.match(out, /限时项拖过关键节点关闭最优窗口转入补救/);
@@ -1510,7 +1510,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   const idleAll = renderEjs(baseStat, { source: ejsSource });
   const idleUpd = renderEjs(baseStat, { source: updTpl });
   for (const out of [idlePlot, idleAll, idleUpd]) {
-    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/);
   }
 
   // 2) 纯支线活跃（含叠加【事件链】与 qa_event_hooks）且无主线/剧情时严格 +0 Token
@@ -1534,7 +1534,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   const sidePlot = renderEjs(sideStat, { source: plotTpl, eventHooks: sideHooks });
   const sideAll = renderEjs(sideStat, { source: ejsSource, eventHooks: sideHooks });
   for (const out of [sidePlot, sideAll]) {
-    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅作演绎/);
+    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/);
   }
 
   // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入单轮步幅、轻锚点与防代演精明规则，update 不重复输出
@@ -1545,7 +1545,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
 
   for (const out of [mentionPlot, mentionAll]) {
     assert.match(out, /单轮步幅:/);
-    assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 只按 `幕后真相` 演绎立场与微弱破绽，不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
+    assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
     assert.match(out, /如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相` 与 `机制门槛`，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案/);
@@ -1555,9 +1555,9 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
   assert.doesNotMatch(mentionUpd, /选项与选项思考/, '变量更新条不得注入行动选项规则');
   assert.match(mentionUpd, /未查实的作案定性或未出现的特定证据形态/);
-  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
-  assert.match(mentionAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
-  assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅作演绎/, '变量更新条不得重复注入单轮步幅与锚点');
+  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(mentionAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/, '变量更新条不得重复注入单轮步幅与锚点');
 
   // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活单轮步幅、波折节拍与委托权责
   const relocateStoryMentionStat = {
@@ -1572,8 +1572,8 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     assert.match(out, /波折节拍:/, 'relocate 提及保留剧情任务时必须激活波折节拍');
     assert.match(out, /委托权责:/, 'relocate 提及保留剧情任务时必须激活委托权责');
   }
-  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
-  assert.match(relAll, /板上任务（`幕后真相` 仅作演绎，不提前查出或透露）:/);
+  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(relAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
 
   // 4) 验证其余修改的骨架与微词条（阵营调停、违约追讨、护送突围、协同守防、平衡势力、契约漏洞）
   const multiComboStat = {
@@ -2814,4 +2814,101 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   assert.doesNotMatch(idlePlot, /\*\*[^*]+\*\*/, 'plot 剧情引导条应维持 0 加粗');
   assert.doesNotMatch(idlePlot, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一/);
   assert.doesNotMatch(idleUpd, /基于委托诉求或 <user> 自身利益才维持各方共存|自洽二选一|避免只列限制却缺少收尾方案/);
+});
+
+test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转防串味、知情范围分流与渲染态卫生校验', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+
+  // 1) 本地单城【悬疑反转】（无跨城剧情）：不得注入多方动态博弈、跨地态势、直接介入暗线或不可逆代价取舍
+  const localMysteryStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日-10:50' },
+    任务列表: {
+      失踪的黑麦陈酿: { 状态: '进行中', 进展: '老板娘委托私下查明地窖两桶陈酿变为酸麦芽水的原因。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: [{
+          id: 'WT-MAIN-02',
+          类别: '本地主线',
+          等级: 'C',
+          标题: '失踪的黑麦陈酿',
+          方式: '调查',
+          引导: '橡木桶酒馆老板娘在后门卸货区低声托付的口信',
+          地点: '风车镇',
+          摘要: '酒馆昨晚清点地窖发现两桶陈年麦酒变成发酸麦芽水，老板娘私下出钱请人查明并追回真酒。',
+          真相: '【悬疑反转】酒桶并非外人偷运，而是老学徒误贴标签后把真酒藏进旧磨坊堆草间，顺着油渍和编号找回并当面说清即可和平结案。',
+          预期收益: ['优良酿酒秘方 ×1', '酒馆信用凭证 ×1', '金币 ×50'],
+        }],
+      },
+    },
+  };
+  const localPlot = renderEjs(localMysteryStat, { source: plotTpl });
+  const localUpd = renderEjs(localMysteryStat, { source: updTpl });
+  assert.match(localPlot, /^<任务情报板>[\s\S]*<\/任务情报板>\n?$/);
+  assertCleanOutput(localUpd, 'local-mystery-upd');
+
+  assert.match(localPlot, /委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽）/);
+  assert.match(localPlot, /当前主线围绕各方立场与线索自然演化/);
+  assert.match(localPlot, /存在隐情时不由单方 NPC 初次接触就直接说破/);
+  assert.match(localPlot, /【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍/);
+  assert.match(localPlot, /提前查证、站队或改变原有局势都会真实改写后续反应）/);
+  assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.doesNotMatch(localPlot, /多方动态博弈|跨地态势|直接介入暗线|不可逆代价取舍|各方隐秘动机与真实意图/);
+
+  // 2) 跨城【悬疑反转】剧情任务：仍保留跨城多方动态博弈与跨地态势
+  const crossStoryStat = {
+    ...localMysteryStat,
+    任务列表: { 失踪的商队密信: { 状态: '进行中', 进展: '已接手跨城追查。' } },
+    事件: {
+      任务情报板: {
+        ...localMysteryStat.事件.任务情报板,
+        列表: [{
+          id: 'ST-01',
+          类别: '剧情任务',
+          等级: 'B',
+          标题: '失踪的商队密信',
+          方式: '调查',
+          地点: '风车镇',
+          摘要: '发往暮林城的商队密信失踪，牵涉两城商会。',
+          真相: '【悬疑反转】两城商会各怀算盘。',
+          预期收益: ['1', '2', '3', '4', '5', '6'],
+        }],
+      },
+    },
+  };
+  const crossPlot = renderEjs(crossStoryStat, { source: plotTpl });
+  assert.match(crossPlot, /当前主线围绕跨城多方动态博弈自然演化/);
+  assert.match(crossPlot, /提前查证、站队或改变原有局势都会真实改写后续反应与跨地态势）/);
+
+  // 3) 渲染态提示词卫生与 Token 体积预算门禁（防禁词回潮、冗余空行与提示词静默膨胀）
+  const freshInitUpd = renderEjs({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日-08:00' },
+    事件: {},
+  }, { source: updTpl });
+  const forbiddenPromptTermsRe = /血气|斗气|以太|建单|委托单|官府|暗牌|口供|酒馆耳目|白嫖|刷好感|找乐子|吃掉点击|务必|再次强调|绝对禁止|千万不要|切勿|实锤|交底|直给|玩家/;
+  for (const [label, text] of [
+    ['localPlot', localPlot],
+    ['localUpd', localUpd],
+    ['crossPlot', crossPlot],
+    ['freshInitUpd', freshInitUpd],
+  ]) {
+    assert.doesNotMatch(text, forbiddenPromptTermsRe, `${label} 不得包含禁用黑话/口语/情绪堆叠词或「玩家」指代`);
+    assert.doesNotMatch(text, /\n[ \t]*\n/, `${label} 渲染产物不得包含浪费 Token 的冗余空行`);
+  }
+  const estGeminiTokens = (s) => {
+    let tok = 0;
+    for (const ch of String(s || '')) {
+      if (ch === '\n' || /[0-9]/.test(ch)) tok += 1;
+      else if (/[\u4e00-\u9fff]/.test(ch)) tok += 0.43;
+      else tok += 0.45;
+    }
+    return Math.ceil(tok);
+  };
+  assert.ok(estGeminiTokens(localPlot) <= 2200, `常规单本地悬疑剧情引导条估算 Token 过高: ${estGeminiTokens(localPlot)}`);
+  assert.ok(estGeminiTokens(crossPlot) <= 2400, `单跨城悬疑剧情引导条估算 Token 过高: ${estGeminiTokens(crossPlot)}`);
 });

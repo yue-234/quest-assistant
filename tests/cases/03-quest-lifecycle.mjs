@@ -1552,7 +1552,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
     },
   };
   const allBlindOut = renderEjs(allBlindStat, { chat: chat2, lastUserMessageId: 1 });
-  assert.doesNotMatch(allBlindOut, /direct|直接介入暗线|含 1 次偏差或取舍/);
+  assert.doesNotMatch(allBlindOut, /direct|提前查证、站队|含 1 次偏差或取舍/);
   assert.doesNotMatch(allBlindOut, /幕后真相：[^｜\n]*(?:假象余震|余震引信)/);
   assert.match(allBlindOut, /已接取:守门人风波/);
   assert.doesNotMatch(allBlindOut, /【假象余震】守门人风波/);
@@ -1584,7 +1584,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(allRescanActive, /生成规格/);
   assert.match(allRescanActive, /波折节拍:/);
   assert.match(allRescanActive, /折损与失效:/);
-  assert.doesNotMatch(allRescanActive, /直接介入暗线|含 1 次偏差或取舍/);
+  assert.doesNotMatch(allRescanActive, /提前查证、站队|含 1 次偏差或取舍/);
 
   // 3) 多条带引信任务同轮 + 非余震降冷却 + 跨区 因果引爆 + relocate 推迟 + 同轮留种防 remove 冲突
   const multiLeadUpdateOut = renderEjs({

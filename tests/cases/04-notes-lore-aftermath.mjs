@@ -1062,7 +1062,7 @@ test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代
       ],
     },
   }), { source: plotSrc });
-  assert.match(activeStoryPlot, /各方隐秘动机与真实意图不由单方 NPC 在初次接触时全部透露/);
+  assert.match(activeStoryPlot, /存在隐情时不由单方 NPC 初次接触就直接说破/);
   const antiArchaicRe = /旧游|尘封旧志|店肆|勿重|新名假史|现景|全盘托出|无体验不写/;
   assert.doesNotMatch(openUpd, antiArchaicRe);
   assert.doesNotMatch(twoUpd, antiArchaicRe);
