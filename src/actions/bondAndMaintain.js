@@ -172,6 +172,42 @@ export function syncBondRewardPrefsToBoard(stat, rewardPrefs) {
   return { stat: next, done: '已同步羁绊奖励设置到当前存档' };
 }
 
+const CLUE_HIGHLIGHT_BOARD_KEY = '正文线索高亮';
+
+function hasClueHighlightSyncNeeded(stat, clueHighlightEnabled = null) {
+  if (typeof clueHighlightEnabled !== 'boolean') return false;
+  const rawBoard = stat && typeof stat === 'object' && stat['事件'] && typeof stat['事件'] === 'object'
+    ? stat['事件'][BOARD_KEY]
+    : null;
+  const hasBoard = Boolean(rawBoard && typeof rawBoard === 'object' && !Array.isArray(rawBoard));
+  if (!hasBoard) return false;
+  const wantOff = clueHighlightEnabled === false;
+  const hasKey = Object.prototype.hasOwnProperty.call(rawBoard, CLUE_HIGHLIGHT_BOARD_KEY);
+  const curOff = rawBoard[CLUE_HIGHLIGHT_BOARD_KEY] === false;
+  return wantOff ? !curOff : hasKey;
+}
+
+/** 将正文线索高亮开关同步到当前存档 /事件/任务情报板（默认开启不留多余键，仅关闭时写入 false；无情报板时不建空壳）。 */
+export function syncClueHighlightPrefToBoard(stat, enabled) {
+  const wantOff = enabled === false;
+  const rawBoard = stat && typeof stat === 'object' && stat['事件'] && typeof stat['事件'] === 'object'
+    ? stat['事件'][BOARD_KEY]
+    : null;
+  const hasBoard = Boolean(rawBoard && typeof rawBoard === 'object' && !Array.isArray(rawBoard));
+  if (!hasBoard) return { skip: true };
+  const hasKey = Object.prototype.hasOwnProperty.call(rawBoard, CLUE_HIGHLIGHT_BOARD_KEY);
+  const curOff = rawBoard[CLUE_HIGHLIGHT_BOARD_KEY] === false;
+  if (wantOff ? curOff : !hasKey) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  if (wantOff) board[CLUE_HIGHLIGHT_BOARD_KEY] = false;
+  else delete board[CLUE_HIGHLIGHT_BOARD_KEY];
+  if (Object.keys(board).length === 0) {
+    delete next['事件'][BOARD_KEY];
+  }
+  return { stat: next, done: wantOff ? '已同步关闭当前存档正文线索高亮' : '已恢复当前存档正文线索高亮默认开启' };
+}
+
 /** 在羁绊页预约开启指定角色的 50 破冰/溯心篇或 100 终章篇。 */
 export function startBondQuestRequest(
   stat,
@@ -354,7 +390,7 @@ export function abandonActiveBondQuest(stat, { chatCount = null, progressCount =
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant, progressCount })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -371,6 +407,7 @@ export function hasPendingMaintenance(
   if (hasExpiredReceipts(stat, { chat, chatCount, progressCount, lastIsAssistant })) return true;
   if (hasMalformedGenPrefs(stat)) return true;
   if (shouldSeedBoardGenPrefs(stat, { defaultGenPrefs, seedGenPrefs })) return true;
+  if (hasClueHighlightSyncNeeded(stat, clueHighlightEnabled)) return true;
   const progCount = progressChatCount(chat, chatCount, progressCount);
   const resolvedPrev = findImmediatePrevStat(stat, { chat, historyStats });
   if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: progCount, eventHooks, bondLockEnabled, bondRewardPrefs }).changed) {
@@ -382,7 +419,7 @@ export function hasPendingMaintenance(
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执 → 羁绊状态维护与间章动态延展，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
@@ -469,6 +506,13 @@ export function maintainQuestBoard(
     const seedRes = setQuestGenPrefs(cur, defaultGenPrefs);
     if (seedRes && seedRes.stat) {
       cur = seedRes.stat;
+      changed = true;
+    }
+  }
+  if (hasClueHighlightSyncNeeded(cur, clueHighlightEnabled)) {
+    const hlRes = syncClueHighlightPrefToBoard(cur, clueHighlightEnabled);
+    if (hlRes && hlRes.stat) {
+      cur = hlRes.stat;
       changed = true;
     }
   }

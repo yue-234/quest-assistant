@@ -5,7 +5,14 @@
 import { SCRIPT_VERSION } from './data.js';
 import { generating } from './commit.js';
 import * as host from './host.js';
-import { readClueNotifyEnabled, readEntryMode, writeEntryMode } from './entryMode.js';
+import {
+  readClueHighlightEnabled,
+  readClueNotifyEnabled,
+  readEntryMode,
+  writeClueHighlightEnabled,
+  writeEntryMode,
+} from './entryMode.js';
+import { removeClueHighlightStyle, syncClueHighlightStyle } from './runtime/clueHighlightStyle.js';
 import { readMotionEnabled } from './motionPref.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readThemePref, resolveTheme, writeThemePref } from './themePref.js';
@@ -29,10 +36,12 @@ export function start() {
   migrateLegacyQuestPrefsStorage(host.readStorage, host.writeStorage);
 
   const hasOwnOffline = Boolean(globalThis.__QuestHelperOfflineBundle);
+  const clueStyleOwner = `qh_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const rt = {
     win,
     doc,
     host,
+    clueStyleOwner,
     toast: createToast(win),
     stops: [],
     duplicateScriptDetected,
@@ -49,6 +58,7 @@ export function start() {
     lastNotesChatId: '',
     entryMode: readEntryMode(host.readStorage),
     clueNotifyEnabled: readClueNotifyEnabled(host.readStorage),
+    clueHighlightEnabled: readClueHighlightEnabled(host.readStorage),
     motionEnabled: readMotionEnabled(host.readStorage),
     themePref: readThemePref(host.readStorage),
     bondLockEnabled: readBondLockEnabled(host.readStorage),
@@ -81,6 +91,7 @@ export function start() {
     rt.pendingBootTimer = 0;
     rt.entryControl?.destroy();
     rt.entryControl = null;
+    removeClueHighlightStyle(doc, clueStyleOwner);
     for (const off of rt.stops) {
       try {
         off();
@@ -132,6 +143,7 @@ export function start() {
   rt.maintenance = maintenance;
   rt.entrySync = entrySync;
 
+  syncClueHighlightStyle(doc, rt.clueHighlightEnabled, clueStyleOwner);
   rt.mountActiveEntry(rt.entryMode);
   rt.syncEntryUnread();
   frameShell.bindViewportAndTheme();
@@ -166,6 +178,24 @@ export function start() {
         /* 忽略 */
       }
       return rt.themePref;
+    },
+    getClueHighlightEnabled: () => rt.clueHighlightEnabled,
+    setClueHighlightEnabled: (enabled) => {
+      rt.clueHighlightEnabled = writeClueHighlightEnabled(host.writeStorage, enabled);
+      syncClueHighlightStyle(doc, rt.clueHighlightEnabled, clueStyleOwner);
+      try {
+        rt.frame?.contentWindow?.questHelperPanel?.syncClueHighlight?.(rt.clueHighlightEnabled);
+      } catch {
+        /* 忽略 */
+      }
+      try {
+        if (!generating() && maintenance.hasAnyPendingMaintenance()) {
+          maintenance.schedulePassAfter(200);
+        }
+      } catch {
+        /* 忽略 */
+      }
+      return rt.clueHighlightEnabled;
     },
     getScriptMeta: rt.getScriptMeta,
   };

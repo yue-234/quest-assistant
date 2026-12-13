@@ -2,11 +2,11 @@
 
 import { SCRIPT_VERSION, WORLDBOOK_VERSION } from '../data.js';
 import { CORE_NAME, SPEAKER } from '../state.js';
-import { syncBondRewardPrefsToBoard } from '../actions.js';
+import { syncBondRewardPrefsToBoard, syncClueHighlightPrefToBoard } from '../actions.js';
 import { el, renderNoteCallout } from '../panelViews.js';
 import { writeBondLockEnabled, writeBondRewardPrefs } from '../bond.js';
 import { commit, generating, replySettleRemainingMs } from '../commit.js';
-import { ENTRY_MODES, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
+import { ENTRY_MODES, writeClueHighlightEnabled, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
 import { writeMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, writeThemePref } from '../themePref.js';
 import { REWARD_DISPLAY_MODES, writeRewardDisplayMode } from '../rewardDisplay.js';
@@ -60,6 +60,38 @@ export function switchClueNotify(enabled) {
   render();
   if (changed) {
     toast(next ? '已开启外部线索动态提示' : '已关闭外部线索动态提示', 'ok');
+  }
+}
+
+export function switchClueHighlight(enabled) {
+  const next = writeClueHighlightEnabled(host.writeStorage, enabled);
+  const changed = next !== ui.clueHighlightEnabled;
+  ui.clueHighlightEnabled = next;
+  if (typeof ps.app?.onClueHighlightChange === 'function') {
+    ps.app.onClueHighlightChange(next);
+  }
+  const wasSweeping = ps.sweeping;
+  render();
+  if (changed) {
+    toast(
+      next
+        ? '已开启正文线索高亮（任务推进时用细下划线轻标异常细节）'
+        : '已关闭正文线索高亮（历史楼层下划线已同步隐藏）',
+      'ok',
+    );
+    const curChatId = host.readChatId?.() || '';
+    const settleMs = replySettleRemainingMs({ chatCount: progressCount(), chatId: curChatId });
+    const triggeredByRender = !wasSweeping && ps.sweeping;
+    if (!generating() && !triggeredByRender && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
+      void commit(
+        (statNow) => syncClueHighlightPrefToBoard(statNow, ui.clueHighlightEnabled),
+        { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
+      ).catch(() => {
+        /* 忽略写锁繁忙，后续后台维护自动对齐 */
+      });
+    } else if (!triggeredByRender) {
+      ps.app?.onRequestBondMaintenance?.();
+    }
   }
 }
 
@@ -152,6 +184,7 @@ export function switchBondRewardPrefs(patch = {}) {
   ui.bondRewardItemEnabled = next.item;
   ui.bondRewardSkillEnabled = next.skill;
   ps.app?.onBondRewardPrefsChange?.(next);
+  const wasSweeping = ps.sweeping;
   render();
   if (changed) {
     const msg = next.item && next.skill
@@ -162,17 +195,18 @@ export function switchBondRewardPrefs(patch = {}) {
           ? '羁绊奖励已设为：仅发放专属技能（不发纪念品与物品）'
           : '羁绊奖励已设为：纯剧情模式（不发物品与技能）'));
     toast(msg, 'ok');
-    // 仅在空闲且未触发维护写锁/MVU 落盘缓冲/50锁待钳位时直写（有板存档通常已由 render() 经 maintainQuestBoard 接管）
+    // 仅在本次 render() 未刚启动清扫且空闲/无缓冲/无50锁待钳位时串行直写，避免既有清扫在飞期间连点秒关导致存档倒挂
     const curChatId = host.readChatId?.() || '';
     const settleMs = replySettleRemainingMs({ chatCount: progressCount(), chatId: curChatId });
-    if (!generating() && !ps.sweeping && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
+    const triggeredByRender = !wasSweeping && ps.sweeping;
+    if (!generating() && !triggeredByRender && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
       void commit(
         (statNow) => syncBondRewardPrefsToBoard(statNow, currentBondRewardPrefs()),
         { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
       ).catch(() => {
         /* 忽略写锁繁忙，后续后台维护自动对齐 */
       });
-    } else if (!ps.sweeping) {
+    } else if (!triggeredByRender) {
       ps.app?.onRequestBondMaintenance?.();
     }
   }
@@ -427,6 +461,45 @@ export function renderSettingsView({ compact }) {
         { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
       ),
     ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '正文线索高亮'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.clueHighlightEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '开启轻标'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '任务推进时用细下划线轻标正文异常细节，随酒馆主题配色'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.clueHighlightEnabled ? 'true' : 'false',
+          'data-clue-highlight': 'on',
+        },
+        { click: () => switchClueHighlight(true) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (!ui.clueHighlightEnabled ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '关闭标注'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '不注入正文线索规则，并同步隐去历史楼层下划线'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': !ui.clueHighlightEnabled ? 'true' : 'false',
+          'data-clue-highlight': 'off',
+        },
+        { click: () => switchClueHighlight(false) },
+      ),
+    ], { role: 'radiogroup', 'aria-label': '正文线索高亮' }),
   ]);
 
   const verInput = el(

@@ -745,3 +745,12 @@ const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length
 const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile)
   ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
   : '';
+const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.enabled);
+const _showClueHighlightRule = Boolean(
+  _clueHighlightEnabled
+  && !_mainEventActive
+  && ((!_hookYieldActive && _qbHasStoryOrLocalActive) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+);
+const _clueHighlightRule = _showClueHighlightRule
+  ? '每轮仅在正文叙述中用 `<u>...</u>` 标记 0~2 处现场可观察到的异常细节、物证特征、隐秘动作或言语破绽（限短语或半句；无新异常时不标，不暗示真假）；禁止整段包裹、跨行或将对话双引号纳入标签（对话内仅标引号内关键短语），禁止用于 `<task_info>` 或变量更新指令区'
+  : '';

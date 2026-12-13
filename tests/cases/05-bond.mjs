@@ -689,7 +689,7 @@ test('世界书 EJS 角色羁绊全链路：零闲置 +0 Token、间章轻引子
   assert.match(act100Plot, /终章静默/);
   assert.match(act100Plot, /与原版「命定契约」解耦/);
   assert.match(act100Plot, /恋人、挚友、战友、死党、同盟或共担秘密的同道都可以.*不强求表白式誓言/);
-  assert.doesNotMatch(act100Plot, /异常细节/, '100 终章进行中必须屏蔽导演伏笔引爆');
+  assert.doesNotMatch(act100Plot, /^\s*异常细节:/m, '100 终章进行中必须屏蔽导演伏笔引爆');
   assert.doesNotMatch(act100Upd, /除「因果引爆」按到期引信写入外/, '100 终章进行中时剧情追加不应保留因果引爆豁免前缀');
   assert.match(act100Upd, /战友、挚友、同盟或恋人都可以/);
   assert.match(act100Upd, /行动笔记对象[\s\S]*bond_艾拉/, '100 终章应复用行动笔记设施');
@@ -1826,7 +1826,8 @@ test('羁绊奖励运行时事件对齐与防抢跑守卫：CHAT_CHANGED、GENER
   // 3) 源码契约与设置页去重验证：防抢跑守卫、Popover 焦点恢复、设置页移除重复羁绊开关但保留底层联动能力
   const settingsSrc = fs.readFileSync(path.join(__dirname, 'src/ui/settingsPage.js'), 'utf8');
   assert.match(settingsSrc, /replySettleRemainingMs\(\{ chatCount: progressCount\(\), chatId: curChatId \}\)/, 'switchBondRewardPrefs 必须基于长周期 progressCount() 检查 MVU 落盘缓冲期');
-  assert.match(settingsSrc, /!generating\(\) && !ps\.sweeping && !ps\.app\?\.hasPendingBondClamp\?\.\(\) && !settleMs/, 'switchBondRewardPrefs 必须完整执行防抢跑与去重守卫');
+  assert.match(settingsSrc, /const triggeredByRender = !wasSweeping && ps\.sweeping;/, 'switchBondRewardPrefs 应区分既有清扫在飞与本次 render 启动清扫');
+  assert.match(settingsSrc, /!generating\(\) && !triggeredByRender && !ps\.app\?\.hasPendingBondClamp\?\.\(\) && !settleMs/, 'switchBondRewardPrefs 必须完整执行防抢跑与去重守卫');
   assert.match(settingsSrc, /ps\.app\?\.onRequestBondMaintenance\?\.\(\)/, '避让时必须委托后台维护排队兜底');
 
   const { renderSettingsView, switchBondLock, switchBondRewardPrefs } = await import('../../src/ui/settingsPage.js');

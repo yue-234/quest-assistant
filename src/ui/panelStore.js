@@ -53,6 +53,7 @@ export const ui = {
   confirmDeleteLore: '',
   entryMode: ENTRY_MODES.FAB,
   clueNotifyEnabled: true,
+  clueHighlightEnabled: true,
   motionEnabled: true,
   themePref: THEME_PREFS.LIGHT,
   rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY,

@@ -8,7 +8,7 @@ import {
   createCompassWatermarkSvg,
 } from './panelViews.js';
 import * as host from './host.js';
-import { readEntryMode } from './entryMode.js';
+import { normalizeClueHighlight, readClueHighlightEnabled, readClueNotifyEnabled, readEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref } from './themePref.js';
 import { readRewardDisplayMode } from './rewardDisplay.js';
@@ -28,7 +28,6 @@ import {
 } from './ui/panelStore.js';
 import { switchTab, render } from './ui/tabDispatch.js';
 import { refreshWorldbookStatus, refreshLatestTag } from './ui/settingsVersion.js';
-import { readClueNotifyEnabled } from './entryMode.js';
 import { writeThemePref } from './themePref.js';
 import { readNotesSeen } from './notesSeen.js';
 import { toast } from './ui/panelStore.js';
@@ -202,6 +201,7 @@ const app = {
     ui.notesSeenSnapshot = readNotesSeen(host.readStorage, host.readChatId?.() || '');
     ui.entryMode = readEntryMode(host.readStorage);
     ui.clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
+    ui.clueHighlightEnabled = readClueHighlightEnabled(host.readStorage);
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
@@ -468,6 +468,16 @@ const app = {
     }
     return resolved;
   },
+
+  syncClueHighlight(enabled) {
+    ui.clueHighlightEnabled = enabled !== undefined
+      ? normalizeClueHighlight(enabled)
+      : readClueHighlightEnabled(host.readStorage);
+    if (ps.root && ps.root.classList.contains('qh-open') && ui.activeTab === 'settings') {
+      render();
+    }
+    return ui.clueHighlightEnabled;
+  },
 };
 
 ps.app = app;
@@ -484,6 +494,8 @@ export function mount(options = {}) {
   migrateLegacyQuestPrefsStorage(host.readStorage, host.writeStorage);
   ps.root = buildShell();
   ui.entryMode = readEntryMode(host.readStorage);
+  ui.clueNotifyEnabled = readClueNotifyEnabled(host.readStorage);
+  ui.clueHighlightEnabled = readClueHighlightEnabled(host.readStorage);
   ui.motionEnabled = readMotionEnabled(host.readStorage);
   ui.themePref = readThemePref(host.readStorage);
   ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);

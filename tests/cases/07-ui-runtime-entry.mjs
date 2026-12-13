@@ -24,12 +24,23 @@ import {
   ENTRY_MODES,
   ENTRY_MODE_KEY,
   CLUE_NOTIFY_KEY,
+  CLUE_HIGHLIGHT_KEY,
   normalizeEntryMode,
   readEntryMode,
   writeEntryMode,
   normalizeClueNotify,
   readClueNotifyEnabled,
   writeClueNotifyEnabled,
+  normalizeClueHighlight,
+  readClueHighlightEnabled,
+  writeClueHighlightEnabled,
+  CLUE_HIGHLIGHT_STYLE_ID,
+  buildClueHighlightCss,
+  syncClueHighlightStyle,
+  removeClueHighlightStyle,
+  syncClueHighlightPrefToBoard,
+  hasPendingMaintenance,
+  maintainQuestBoard,
   renderQuestNotesPane,
   renderNotesStickyBar,
   formatQuestDeadline,
@@ -2306,4 +2317,587 @@ test('事件链隐藏与普通委托放弃真实 DOM 交互：PC双页选态落�
   assert.match(pDoc.querySelector('.qh-hidden-chains-toggle')?.textContent || '', /已隐藏事件链 \(1\)/);
 
   hostWin.QuestHelperApp.stop();
+});
+
+test('正文线索高亮：存储开关、纯 CSS 注入（关闭重置字色防误伤）与存档零多余键同步', () => {
+  // 1) 存储读写默认开启与多态归一化
+  const mem = new Map();
+  const read = (k) => mem.get(k) ?? null;
+  const write = (k, v) => mem.set(k, String(v));
+  assert.equal(readClueHighlightEnabled(read), true, '未配置时默认开启');
+  assert.equal(normalizeClueHighlight(false), false);
+  assert.equal(normalizeClueHighlight(0), false);
+  assert.equal(normalizeClueHighlight('off'), false);
+  assert.equal(normalizeClueHighlight('关闭'), false);
+  assert.equal(normalizeClueHighlight('on'), true);
+  assert.equal(writeClueHighlightEnabled(write, false), false);
+  assert.equal(mem.get(CLUE_HIGHLIGHT_KEY), 'off');
+  assert.equal(readClueHighlightEnabled(read), false);
+  assert.equal(writeClueHighlightEnabled(write, 'off'), false, '字符串 off 应归一化为关闭而非被 !! 误判开启');
+  assert.equal(writeClueHighlightEnabled(write, '关闭'), false, '中文 关闭 应归一化为关闭');
+  assert.equal(writeClueHighlightEnabled(write, true), true);
+  assert.equal(readClueHighlightEnabled(read), true);
+
+  // 2) 宿主纯 CSS 注入：开启尊重原主题色、关闭同步重置 text-decoration 与 color: inherit、列表覆盖与热切 owner 防误删
+  const doc = createMiniDom();
+  const onStyle = syncClueHighlightStyle(doc, true, 'owner_a');
+  assert.ok(onStyle && onStyle.id === CLUE_HIGHLIGHT_STYLE_ID);
+  assert.match(onStyle.textContent, /text-underline-offset/);
+  assert.match(onStyle.textContent, /\.mes_text > ul > li u/, '应覆盖 Markdown 列表正文中的 <u>');
+  assert.doesNotMatch(onStyle.textContent, /color:\s*inherit/i, '开启态不得覆盖酒馆原主题色');
+
+  const offCss = buildClueHighlightCss(false);
+  assert.match(offCss, /text-decoration:\s*none\s*!important/i);
+  assert.match(offCss, /color:\s*inherit\s*!important/i, '关闭态必须同时重置 color: inherit 清除主题浅青字色');
+  assert.match(offCss, /\.mes_text > p u/, '选择器应收窄到正文段落，避免误伤状态栏组件');
+  assert.match(offCss, /\.mes_text > ul > li u/, '关闭态应同时隐藏列表正文中的 <u>');
+  assert.match(offCss, /\.mes_text > p a u/, '关闭态应保留超链接内下划线');
+  assert.match(offCss, /\.mes_text > ul > li a u/, '关闭态应保留列表超链接内下划线');
+
+  const offStyle = syncClueHighlightStyle(doc, false, 'owner_b');
+  assert.equal(offStyle, onStyle, '应原位复用同一 style 节点而非重复插入');
+  assert.match(offStyle.textContent, /color:\s*inherit\s*!important/i);
+  removeClueHighlightStyle(doc, 'owner_a');
+  assert.equal(doc.getElementById(CLUE_HIGHLIGHT_STYLE_ID), offStyle, '旧实例滞后 stop 不得误删新实例接管的 style 节点');
+  removeClueHighlightStyle(doc, 'owner_b');
+  assert.equal(doc.getElementById(CLUE_HIGHLIGHT_STYLE_ID), null, '当前归属实例 stop 清理后样式节点应移除');
+
+  // 3) 存档同步策略：默认开启不写多余键、无板不建空壳、全局关闭时新开局建板后自动写入 false
+  const emptyStat = { 事件: {} };
+  assert.equal(hasPendingMaintenance(emptyStat, { clueHighlightEnabled: false }), false, '无情报板时不提前建空壳');
+  assert.equal(syncClueHighlightPrefToBoard(emptyStat, false).skip, true);
+
+  const freshBoardStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日-10:00' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: [] } },
+  };
+  assert.equal(hasPendingMaintenance(freshBoardStat, { clueHighlightEnabled: true }), false, '默认开启且无该键时无需写入');
+  assert.equal(hasPendingMaintenance(freshBoardStat, {}), false, '未显式传参时保持兼容不触发');
+  assert.equal(hasPendingMaintenance(freshBoardStat, { clueHighlightEnabled: false }), true, '全局关闭且新板刚初始化后应触发自动同步');
+
+  const maintOff = maintainQuestBoard(freshBoardStat, { clueHighlightEnabled: false });
+  assert.ok(maintOff.stat, '维护应自动落盘关闭标记');
+  assert.equal(maintOff.stat.事件.任务情报板.正文线索高亮, false);
+  assert.equal(hasPendingMaintenance(maintOff.stat, { clueHighlightEnabled: false }), false, '已同步后不得反复触发');
+
+  // 切回开启时自动删除键，不留多余字段
+  assert.equal(hasPendingMaintenance(maintOff.stat, { clueHighlightEnabled: true }), true);
+  const maintOn = maintainQuestBoard(maintOff.stat, { clueHighlightEnabled: true });
+  assert.equal(Object.prototype.hasOwnProperty.call(maintOn.stat.事件.任务情报板, '正文线索高亮'), false, '恢复开启后应删除多余键');
+});
+
+test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0 注入与跨区保留', () => {
+  const wb = buildWorldbookJson(ejsSource);
+  const entries = Object.values(wb.entries);
+  const plotEntry = entries.find((e) => e.display_index === 0 || /剧情引导/.test(e.comment || '')) || entries[0];
+  const updateEntry = entries.find((e) => e !== plotEntry) || entries[1];
+
+  const baseLoc = { 地点: '风车镇-橡木桶酒馆', 时间: '复兴纪元488年-1月-1日-10:52' };
+  const baseList = [
+    { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '酒窖失窃案', 方式: '调查', 摘要: '酒桶编号对不上', 预期收益: ['银币 ×500Z', '药剂 ×2', '线索 ×1'] },
+    { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '搬运麦芽袋', 方式: '委托', 摘要: '帮忙搬货', 预期收益: ['银币 ×100Z', '麦酒 ×2'] },
+  ];
+
+  // 1) 纯日常 / 仅支线进行中：0 注入
+  const idleOut = renderEjs({
+    世界: baseLoc,
+    任务列表: {},
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: baseList } },
+  }, { source: plotEntry.content });
+  assert.doesNotMatch(idleOut, /线索标注:/, '无进行中任务时 0 注入');
+
+  const sideOnlyOut = renderEjs({
+    世界: baseLoc,
+    任务列表: { 搬运麦芽袋: { 状态: '进行中' } },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: baseList } },
+  }, { source: plotEntry.content });
+  assert.doesNotMatch(sideOnlyOut, /线索标注:/, '仅单点支线进行中时 0 注入');
+
+  // 2) 本地主线进行中 + 未写开关键（默认开启）：正常注入 <u> 规则且不含剧透/变量区误用
+  const activeStat = {
+    世界: baseLoc,
+    任务列表: { 酒窖失窃案: { 状态: '进行中' } },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: baseList } },
+  };
+  const activePlotOut = renderEjs(activeStat, { source: plotEntry.content });
+  assert.match(activePlotOut, /线索标注:.*`<u>\.\.\.<\/u>`.*0~2 处/);
+  assert.match(activePlotOut, /禁止整段包裹、跨行或将对话双引号纳入标签/);
+  assert.match(activePlotOut, /禁止用于 `<task_info>` 或变量更新指令区/);
+
+  // 变量更新条（独立角色）不重复输出剧情向线索标注；单条目合并模板（_emitPlot=true）应同步输出
+  const activeUpdOut = renderEjs(activeStat, { source: updateEntry.content });
+  assert.doesNotMatch(activeUpdOut, /线索标注:/);
+  const activeMergedOut = renderEjs(activeStat);
+  assert.match(activeMergedOut, /线索标注:.*`<u>\.\.\.<\/u>`/, '单条目合并模板（_emitPlot）应同步注入线索标注');
+
+  // 3) 外部主线事件进行中（_mainEventActive）：即使同时有本地主线也静默不注入
+  const mainEventOut = renderEjs({
+    ...activeStat,
+    事件: {
+      ...activeStat.事件,
+      开启: true,
+      结束: false,
+      标题: '血月降临',
+      阶段: '序幕',
+    },
+  }, { source: plotEntry.content });
+  assert.doesNotMatch(mainEventOut, /线索标注:/, '外部主线事件进行中必须同步静默不注入');
+
+  // 4) 显式关闭（正文线索高亮: false）：0 注入，且跨区重置时保留该控制键
+  const offStat = {
+    ...activeStat,
+    世界: { 地点: '雾晶港-北码头', 时间: '复兴纪元488年-1月-5日-10:00' },
+    事件: {
+      任务情报板: {
+        ...activeStat.事件.任务情报板,
+        正文线索高亮: false,
+      },
+    },
+  };
+  const offPlotOut = renderEjs(offStat, { source: plotEntry.content });
+  assert.doesNotMatch(offPlotOut, /线索标注:/, '开关关闭时 0 注入');
+  const offMergedOut = renderEjs(offStat);
+  assert.doesNotMatch(offMergedOut, /线索标注:/, '单条目合并模板在开关关闭时也应 0 注入');
+  const offUpdOut = renderEjs(offStat, { source: updateEntry.content });
+  assert.match(offUpdOut, /「正文线索高亮」/, '跨区重置时必须保留控制键「正文线索高亮」');
+
+  // 5) 角色羁绊线 / 启用笔记的事件链 / 异常细节余震均触发注入
+  const bondOut = renderEjs({
+    世界: baseLoc,
+    关系列表: { 米莉安: { 好感度: 50, 在场: true } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: [],
+        羁绊: { 进行中: { 角色: '米莉安', 档位: 50, 类型: '破冰', 标题: '账本秘密', 阶段: '推进中' } },
+      },
+    },
+  }, { source: plotEntry.content });
+  assert.match(bondOut, /线索标注:/, '进行中角色羁绊线应触发注入');
+
+  const hookNotesOut = renderEjs({
+    世界: baseLoc,
+    任务列表: {},
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: [] } },
+  }, {
+    source: plotEntry.content,
+    eventHooks: { lunar_case: { active: true, title: '残月迷局', notes: true } },
+  });
+  assert.match(hookNotesOut, /线索标注:/, '仅凭启用笔记的事件链（任务列表为空）即应触发注入');
+
+  const hookNoNotesOut = renderEjs({
+    世界: baseLoc,
+    任务列表: {},
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 更新日: '复兴纪元488年-1月-1日', 列表: [] } },
+  }, {
+    source: plotEntry.content,
+    eventHooks: { lunar_case: { active: true, title: '残月迷局', notes: false } },
+  });
+  assert.doesNotMatch(hookNoNotesOut, /线索标注:/, '未启用笔记的事件链不应触发注入');
+
+  // 礼让事件链 yieldMainBoard: true 时，notes: false 应同步礼让旧板上任务（0 注入），notes: true 正常注入
+  const yieldNoNotesOut = renderEjs(activeStat, {
+    source: plotEntry.content,
+    eventHooks: { ext_chain: { active: true, title: '主线事件链', yieldMainBoard: true, notes: false } },
+  });
+  assert.doesNotMatch(yieldNoNotesOut, /线索标注:/, '礼让事件链且未启用笔记时，不应因旧板上任务注入线索标注');
+
+  const yieldWithNotesOut = renderEjs(activeStat, {
+    source: plotEntry.content,
+    eventHooks: { ext_chain: { active: true, title: '主线事件链', yieldMainBoard: true, notes: true } },
+  });
+  assert.match(yieldWithNotesOut, /线索标注:/, '礼让事件链自身启用笔记时应正常注入');
+
+  // 角色羁绊待启幕（_bondPendingStart）触发注入；间章轻引子（_bondInterludeCue）0 注入
+  const bondPendingOut = renderEjs({
+    世界: baseLoc,
+    关系列表: { 米莉安: { 好感度: 50, 在场: true } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: baseList,
+        羁绊: { 待开启: { 角色: '米莉安', 档位: 50, 类型: '破冰', 消息数: 10 } },
+      },
+    },
+  }, { source: plotEntry.content, chat: Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 1, mes: `m${i}` })) });
+  assert.match(bondPendingOut, /线索标注:/, '角色羁绊待启幕轮应触发注入');
+
+  const bondInterludeOut = renderEjs({
+    世界: baseLoc,
+    关系列表: { 米莉安: { 好感度: 50, 在场: true } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: baseList,
+        导演状态: { 间章至消息数: 20 },
+      },
+    },
+  }, { source: plotEntry.content, chat: Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 1, mes: `m${i}` })) });
+  assert.match(bondInterludeOut, /间章羁绊引子/, '前置确认：应激活间章羁绊轻引子');
+  assert.doesNotMatch(bondInterludeOut, /线索标注:/, '仅间章轻引子未正式启幕时 0 注入');
+
+  const leadOut = renderEjs({
+    世界: baseLoc,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: baseList,
+        导演状态: {
+          余震冷却: 0,
+          待引爆: [{ 类型: '假象余震', 标题: '旧案', 区域: '风车镇', 引信: '徽章背面刻痕渗出异色', 触发后消息数: '1', 过期消息数: '20' }],
+        },
+      },
+    },
+  }, { source: plotEntry.content, chat: [{ is_user: false, mes: 'a' }, { is_user: true, mes: 'b' }] });
+  assert.match(leadOut, /异常细节:/, '前置确认：导演待引爆应正常激活异常细节');
+  assert.match(leadOut, /线索标注:/, '触发异常细节/假象余震时应触发注入');
+});
+
+test('正文线索高亮端到端运行态回归：冷挂载防误删、连点秒关防倒挂、API 反向同步与 stop 清理', async () => {
+  const builtDistCode = fs.readFileSync(path.join(__dirname, 'dist', 'quest-assistant.js'), 'utf8');
+  const clock = createFakeClock(20000);
+  const storage = new Map();
+  storage.set(CLUE_HIGHLIGHT_KEY, 'off');
+
+  let latestStat = {
+    主角: { 等级: 5 },
+    世界: { 地点: '风车镇-橡木桶酒馆', 时间: '复兴纪元488年-1月-1日-10:52' },
+    任务列表: { 酒窖失窃案: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        曾接取: ['酒窖失窃案'],
+        正文线索高亮: false,
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '酒窖失窃案', 方式: '调查', 预期收益: ['银币 ×500Z'] },
+        ],
+      },
+    },
+  };
+
+  const makePanelDom = () => {
+    const pById = new Map();
+    const pDocListeners = new Map();
+    const matchSel = (el, sel) => {
+      const s = String(sel || '').trim();
+      if (!s) return false;
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      const attrMatch = s.match(/^\[([a-zA-Z0-9_-]+)="([^"]*)"\]$/);
+      if (attrMatch) return el.getAttribute(attrMatch[1]) === attrMatch[2];
+      const clsMatch = s.match(/^\.([a-zA-Z0-9_-]+)$/);
+      if (clsMatch) return el._classes.has(clsMatch[1]);
+      return String(el.tagName || '').toLowerCase() === s.toLowerCase();
+    };
+    const walkFind = (root, sel, acc = []) => {
+      for (const ch of root.children || []) {
+        if (matchSel(ch, sel)) acc.push(ch);
+        walkFind(ch, sel, acc);
+      }
+      return acc;
+    };
+    const makeEl = (tag) => {
+      const el = {
+        tagName: String(tag).toUpperCase(),
+        _id: '',
+        _classes: new Set(),
+        _attrs: new Map(),
+        _listeners: new Map(),
+        children: [],
+        parentElement: null,
+        parentNode: null,
+        get ownerDocument() { return pDoc; },
+        style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
+        dataset: {},
+        textContent: '',
+        value: '',
+        scrollTop: 0,
+        get id() { return this._id; },
+        set id(v) {
+          if (this._id && pById.get(this._id) === this) pById.delete(this._id);
+          this._id = String(v || '');
+          if (this._id) pById.set(this._id, this);
+        },
+        get className() { return Array.from(this._classes).join(' '); },
+        set className(v) { this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+        get innerHTML() { return this.textContent; },
+        set innerHTML(v) {
+          if (String(v ?? '') === '') {
+            for (const c of this.children) { c.parentElement = null; c.parentNode = null; }
+            this.children = [];
+            this.textContent = '';
+          } else {
+            this.textContent = String(v);
+          }
+        },
+        get isConnected() {
+          let cur = this;
+          while (cur) {
+            if (cur === pDoc.documentElement) return true;
+            cur = cur.parentElement;
+          }
+          return false;
+        },
+        setAttribute(k, v) {
+          const val = String(v);
+          this._attrs.set(k, val);
+          if (k === 'id') this.id = val;
+          if (k === 'class') this.className = val;
+        },
+        getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; },
+        removeAttribute(k) { this._attrs.delete(k); },
+        addEventListener(t, fn) {
+          if (!this._listeners.has(t)) this._listeners.set(t, new Set());
+          this._listeners.get(t).add(fn);
+        },
+        removeEventListener(t, fn) { this._listeners.get(t)?.delete(fn); },
+        append(...xs) {
+          for (const x of xs) {
+            if (x == null) continue;
+            if (typeof x === 'string' || typeof x === 'number') {
+              this.textContent += String(x);
+            } else {
+              x.parentElement = this;
+              x.parentNode = this;
+              this.children.push(x);
+            }
+          }
+        },
+        appendChild(x) { this.append(x); return x; },
+        replaceChildren(...xs) { this.innerHTML = ''; this.append(...xs); },
+        remove() {
+          if (this.parentElement) {
+            this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+            this.parentElement = null;
+            this.parentNode = null;
+          }
+        },
+        querySelector(sel) { return walkFind(this, sel)[0] || null; },
+        querySelectorAll(sel) { return walkFind(this, sel); },
+        closest(sel) {
+          let cur = this;
+          while (cur) {
+            if (matchSel(cur, sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        focus() {},
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 32, right: 100, bottom: 32 }),
+        click() {
+          const ev = { type: 'click', target: this, currentTarget: this, preventDefault() {}, stopPropagation() {} };
+          for (const fn of this._listeners.get('click') || []) fn(ev);
+        },
+      };
+      el.classList = {
+        add: (...cs) => cs.forEach((c) => el._classes.add(c)),
+        remove: (...cs) => cs.forEach((c) => el._classes.delete(c)),
+        toggle: (c, f) => {
+          const on = f === undefined ? !el._classes.has(c) : !!f;
+          if (on) el._classes.add(c); else el._classes.delete(c);
+          return on;
+        },
+        contains: (c) => el._classes.has(c),
+      };
+      return el;
+    };
+    const pDoc = {
+      readyState: 'complete',
+      activeElement: null,
+      documentElement: makeEl('html'),
+      head: makeEl('head'),
+      body: makeEl('body'),
+      createElement: makeEl,
+      createElementNS: (_ns, tag) => makeEl(tag),
+      createTextNode: (t) => String(t ?? ''),
+      getElementById: (id) => pById.get(id) || null,
+      querySelector: (sel) => walkFind(pDoc.body, sel)[0] || null,
+      querySelectorAll: (sel) => walkFind(pDoc.body, sel),
+      addEventListener(t, fn) {
+        if (!pDocListeners.has(t)) pDocListeners.set(t, new Set());
+        pDocListeners.get(t).add(fn);
+      },
+      removeEventListener(t, fn) { pDocListeners.get(t)?.delete(fn); },
+    };
+    pDoc.documentElement.append(pDoc.head, pDoc.body);
+    return pDoc;
+  };
+
+  const hostDoc = createMiniDom();
+  hostDoc.readyState = 'complete';
+  hostDoc.documentElement.clientWidth = 1200;
+  hostDoc.documentElement.clientHeight = 800;
+  hostDoc.querySelector = () => null;
+  hostDoc.querySelectorAll = () => [];
+  const origCreateEl = hostDoc.createElement.bind(hostDoc);
+  let panelDocRef = null;
+  hostDoc.createElement = (tag) => {
+    const node = origCreateEl(tag);
+    node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 48, height: 58, right: 48, bottom: 58 });
+    node.querySelector = () => null;
+    node.querySelectorAll = () => [];
+    if (String(tag).toLowerCase() === 'iframe') {
+      Object.defineProperty(node, 'srcdoc', {
+        set(html) {
+          this._srcdoc = String(html || '');
+          const iDoc = makePanelDom();
+          panelDocRef = iDoc;
+          const iWin = {
+            document: iDoc,
+            parent: hostWin,
+            top: hostWin,
+            innerWidth: 1200,
+            innerHeight: 800,
+            localStorage: hostWin.localStorage,
+            addEventListener() {},
+            removeEventListener() {},
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            requestAnimationFrame: (cb) => clock.setTimeout(cb, 0),
+            cancelAnimationFrame: (id) => clock.clearTimeout(id),
+            setTimeout: clock.setTimeout,
+            clearTimeout: clock.clearTimeout,
+            Promise,
+            URL,
+            Blob,
+          };
+          iWin.window = iWin;
+          iWin.self = iWin;
+          node.contentWindow = iWin;
+          const m = this._srcdoc.match(/<script>([\s\S]*)<\/script>/i);
+          if (m) vm.runInContext(m[1], vm.createContext(iWin));
+          clock.setTimeout(() => {
+            for (const fn of node._listeners.get('load') || []) fn({ target: node });
+          }, 0);
+        },
+        get() { return this._srcdoc || ''; },
+      });
+    }
+    return node;
+  };
+
+  let replaceMvuDataCalls = 0;
+  let holdNextReplace = false;
+  let releaseReplace = null;
+  const chatMessages = [{ is_user: false, swipe_id: 0, variables: [{ stat_data: latestStat }] }];
+  const hostWin = {
+    document: hostDoc,
+    innerWidth: 1200,
+    innerHeight: 800,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    SillyTavern: {
+      getContext: () => ({
+        chatId: 'clue-e2e-chat',
+        chat: chatMessages,
+        eventSource: { on() {}, removeListener() {} },
+        eventTypes: { MESSAGE_RECEIVED: 'message_received' },
+      }),
+    },
+    Mvu: {
+      getMvuData: () => ({ stat_data: JSON.parse(JSON.stringify(latestStat)) }),
+      replaceMvuData: async (data) => {
+        replaceMvuDataCalls += 1;
+        if (holdNextReplace) {
+          holdNextReplace = false;
+          await new Promise((resolve) => { releaseReplace = resolve; });
+        }
+        if (data && data.stat_data) {
+          latestStat = JSON.parse(JSON.stringify(data.stat_data));
+          chatMessages[0].variables[0].stat_data = latestStat;
+        }
+      },
+    },
+    TavernHelper: {
+      getVariables: () => ({ stat_data: JSON.parse(JSON.stringify(latestStat)) }),
+      getLastMessageId: () => 0,
+      getChatMessages: () => chatMessages,
+    },
+    toastr: { success() {}, info() {}, warning() {}, error() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    requestAnimationFrame: (cb) => clock.setTimeout(cb, 0),
+    cancelAnimationFrame: (id) => clock.clearTimeout(id),
+    Promise,
+  };
+  hostWin.window = hostWin;
+  hostWin.top = hostWin;
+  hostWin.parent = hostWin;
+
+  const ctx = vm.createContext({
+    window: hostWin,
+    document: hostDoc,
+    localStorage: hostWin.localStorage,
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    requestAnimationFrame: hostWin.requestAnimationFrame,
+    cancelAnimationFrame: hostWin.cancelAnimationFrame,
+    Promise,
+    console: { log() {}, warn() {}, error() {} },
+  });
+  ctx.globalThis = ctx;
+  vm.runInContext(builtDistCode, ctx);
+
+  // 1) 关闭态冷启动并打开设置页：初始 CSS 即为关闭态，设置页按钮反映关闭，且 0 次误删写盘（锁死 #1）
+  const style0 = hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID);
+  assert.ok(style0, '启动后应挂载宿主正文线索高亮 style');
+  assert.match(style0.textContent, /color:\s*inherit\s*!important/i, '全局关闭态冷启动应直接应用关闭 CSS');
+  const openP = hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await clock.advanceAsync(50);
+  await openP;
+  await clock.advanceAsync(50);
+  assert.equal(replaceMvuDataCalls, 0, '关闭态冷挂载打开手记不得抢跑误删存档 正文线索高亮:false');
+  assert.equal(latestStat.事件.任务情报板.正文线索高亮, false);
+  assert.equal(panelDocRef.querySelector('[data-clue-highlight="off"]')?.getAttribute('aria-checked'), 'true');
+
+  // 2) 点击开启 -> 删键 + 恢复开启 CSS；再点击关闭 -> 写 false + 关闭 CSS
+  panelDocRef.querySelector('[data-clue-highlight="on"]').click();
+  await clock.advanceAsync(50);
+  assert.equal(Object.prototype.hasOwnProperty.call(latestStat.事件.任务情报板, '正文线索高亮'), false, '点击开启后应删除多余键');
+  assert.doesNotMatch(hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID).textContent, /color:\s*inherit/i);
+
+  // 3) 异步写盘在飞期间连点 off -> 立即点 on 并秒关面板：释放写盘后存档最终应不含关闭键（锁死 #2）
+  holdNextReplace = true;
+  panelDocRef.querySelector('[data-clue-highlight="off"]').click();
+  for (let i = 0; i < 6 && typeof releaseReplace !== 'function'; i += 1) {
+    await Promise.resolve();
+  }
+  panelDocRef.querySelector('[data-clue-highlight="on"]').click();
+  hostWin.QuestHelperApp.close();
+  assert.ok(typeof releaseReplace === 'function', '第一次 off 写盘应处于异步在飞态');
+  releaseReplace();
+  await clock.advanceAsync(100);
+  assert.equal(storage.get(CLUE_HIGHLIGHT_KEY), 'on');
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(latestStat.事件.任务情报板, '正文线索高亮'),
+    false,
+    '异步写盘在飞期间连点 off->on 并秒关面板后，最终存档不得倒挂停留在 false',
+  );
+
+  // 4) 打开设置页时经外部 API setClueHighlightEnabled(false) 切换：宿主 CSS 与设置页 radio 同步翻转；stop() 清理 style
+  const reopenP = hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await clock.advanceAsync(50);
+  await reopenP;
+  hostWin.QuestHelperApp.setClueHighlightEnabled(false);
+  await clock.advanceAsync(250);
+  assert.match(hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID).textContent, /color:\s*inherit\s*!important/i);
+  assert.equal(panelDocRef.querySelector('[data-clue-highlight="off"]')?.getAttribute('aria-checked'), 'true');
+  assert.equal(latestStat.事件.任务情报板.正文线索高亮, false);
+
+  hostWin.QuestHelperApp.stop();
+  assert.equal(hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID), null, 'stop() 后应彻底移除宿主 style 节点');
 });

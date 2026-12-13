@@ -12,6 +12,7 @@ import { normalizeBondRewardPrefs } from '../bond.js';
 import { DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import { THEME_PREFS, normalizeThemePref } from '../themePref.js';
 import { clearUiHandoff, consumeUiHandoff, panelDocument, saveUiHandoff } from './hostBridge.js';
+import { syncClueHighlightStyle } from './clueHighlightStyle.js';
 
 export function createFrameShell(rt) {
   const { win, doc, host, toast } = rt;
@@ -110,6 +111,10 @@ export function createFrameShell(rt) {
       panel.onClueNotifyChange = (enabled) => {
         rt.clueNotifyEnabled = !!enabled;
         rt.entryControl?.setClueNotifyEnabled?.(rt.clueNotifyEnabled);
+      };
+      panel.onClueHighlightChange = (enabled) => {
+        rt.clueHighlightEnabled = Boolean(enabled);
+        syncClueHighlightStyle(doc, rt.clueHighlightEnabled, rt.clueStyleOwner);
       };
       panel.onMotionChange = (enabled) => {
         rt.motionEnabled = !!enabled;

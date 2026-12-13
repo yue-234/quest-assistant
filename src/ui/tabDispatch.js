@@ -215,6 +215,7 @@ export function render(options = {}) {
       eventHooks: currentEventHooks(),
       bondLockEnabled: ui.bondLockEnabled,
       bondRewardPrefs: currentBondRewardPrefs(),
+      clueHighlightEnabled: ui.clueHighlightEnabled,
     })
   ) {
     ps.sweeping = true;
@@ -233,6 +234,7 @@ export function render(options = {}) {
           eventHooks: currentEventHooks(),
           bondLockEnabled: ui.bondLockEnabled,
           bondRewardPrefs: currentBondRewardPrefs(),
+          clueHighlightEnabled: ui.clueHighlightEnabled,
         });
       },
       { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },

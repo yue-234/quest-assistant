@@ -179,6 +179,18 @@ const _normStance = (raw) => {
   return 'auto';
 };
 const _qbStance = _normStance(_qb['行动立场']);
+const _rawClueHighlight = _hasQb && Object.prototype.hasOwnProperty.call(_qb, '正文线索高亮')
+  ? _qb['正文线索高亮']
+  : undefined;
+const _clueHighlightRawStr = _txt(_rawClueHighlight).trim().toLowerCase();
+const _clueHighlightEnabled = !(
+  _rawClueHighlight === false
+  || _rawClueHighlight === 0
+  || _clueHighlightRawStr === 'off'
+  || _clueHighlightRawStr === 'false'
+  || _clueHighlightRawStr === '0'
+  || _clueHighlightRawStr === '关闭'
+);
 const _hasDirector = !!(
   _hasQb &&
   Object.prototype.hasOwnProperty.call(_qb, '导演状态') &&

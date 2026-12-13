@@ -199,6 +199,18 @@ const _normStance = (raw) => {
   return 'auto';
 };
 const _qbStance = _normStance(_qb['行动立场']);
+const _rawClueHighlight = _hasQb && Object.prototype.hasOwnProperty.call(_qb, '正文线索高亮')
+  ? _qb['正文线索高亮']
+  : undefined;
+const _clueHighlightRawStr = _txt(_rawClueHighlight).trim().toLowerCase();
+const _clueHighlightEnabled = !(
+  _rawClueHighlight === false
+  || _rawClueHighlight === 0
+  || _clueHighlightRawStr === 'off'
+  || _clueHighlightRawStr === 'false'
+  || _clueHighlightRawStr === '0'
+  || _clueHighlightRawStr === '关闭'
+);
 const _hasDirector = !!(
   _hasQb &&
   Object.prototype.hasOwnProperty.call(_qb, '导演状态') &&
@@ -1633,7 +1645,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置'];
+const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置', '正文线索高亮'];
 const _preservedSkipSet = new Set([..._qbBaseKeys, '待重扫', ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : [])]);
 const _existingPreservedKeys = _hasQb
   ? [
@@ -3317,6 +3329,15 @@ const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length
 const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile)
   ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
   : '';
+const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.enabled);
+const _showClueHighlightRule = Boolean(
+  _clueHighlightEnabled
+  && !_mainEventActive
+  && ((!_hookYieldActive && _qbHasStoryOrLocalActive) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+);
+const _clueHighlightRule = _showClueHighlightRule
+  ? '每轮仅在正文叙述中用 `<u>...</u>` 标记 0~2 处现场可观察到的异常细节、物证特征、隐秘动作或言语破绽（限短语或半句；无新异常时不标，不暗示真假）；禁止整段包裹、跨行或将对话双引号纳入标签（对话内仅标引号内关键短语），禁止用于 `<task_info>` 或变量更新指令区'
+  : '';
 _%>
 <% if (!_emitUpdate) { _%>
 <任务情报板>
@@ -3387,6 +3408,9 @@ _%>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>
     行动笔记: <%- _notesPlotRule %>
+<% } _%>
+<% if (_showClueHighlightRule) { _%>
+    线索标注: <%- _clueHighlightRule %>
 <% } _%>
 <% if (_hasNonRaceDue) { _%>
     剧情演进: 下方标注 `待演进` 的已接取剧情任务已到搁置演进节点（如果近期仍在推进、正在跨城赶路前往新目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条演进与失败提示；确认搁置后再按对手或局势阶梯推进：第 1 步筹码转移或原路失效；第 2 步冲突公开化、关联地局势恶化；第 3 步造成不可逆后果并转入止损，继续搁置按失败结案，未过时限不判失败）<% if (!_qbNeedGen || !_genHintRule) { %>，需要时在正文中通过当地传闻或情报渠道自然带出一句<% } %>
@@ -3522,6 +3546,9 @@ _%>
 <%- _ind %>    角色羁绊线（<%- _bt.character %>｜<%- _btLabel %>｜<%- _btMode %>）: 不套用常规委托骨架、微词条与 6 栏收益表，禁止凭空编造未设定过的血仇或临时引入的反派，按角色既有性格与相处方式推进（不套用深夜交心、递旧物立誓的同一模板）；如果角色世界书或上下文已自带明确个人剧情线，优先礼让或承接原设定；<% if (_bondActive) { %>当前标题「<%- _bt.title %>」（阶段：<%- _bt.stage %>）；<% } %><% if (_bt.tier === 50) { %>50 档一章轻体量（2~4 回合），以当前剧情实际亲密程度为起点顺势推进，不得为了贴合「50 破冰」而回退态度或重新疏远；启幕按角色性格引出事务、挑明顾虑或邀约，不在同轮直接结案，留给 <user> 回应，无论亲近信任、并肩同行或磨合确立边界都解锁 50 上限；<%- _bondRewardCompactClause(50, _bt.rel) %><% } else { %>100 档三幕长线（5~10+ 回合，开端→代价与抉择→收束与关系定位），按性格自然确立恋人、挚友、战友、死党或平等同盟，不强求表白式誓言，与原版命定契约解耦；<%- _bondRewardCompactClause(100, _bt.rel) %><% } %>
 <% } else if (_emitPlot && _bondInterludeCue) { _%>
 <%- _ind %>    间章羁绊引子（<%- _bondInterludeCue.character %>｜<%- _bondInterludeCue.tier === 100 ? '100 终章前兆' : '50 破冰轻引子' %>）: 休整间隙由在场的「<%- _bondInterludeCue.character %>」贴合自身性格抛出 1 处开放轻引子（不套用固定夜谈模板<% if (_bondNoItem) { %>，不借引子向背包新增物品<% } %>）；未回应时自然收回、不降好感、不反复追问；仅在 <user> 明确接话时正式启幕
+<% } _%>
+<% if (_emitPlot && _showClueHighlightRule) { _%>
+<%- _ind %>    线索标注: <%- _clueHighlightRule %>
 <% } _%>
 <%- _ind %>    接取: <user> 明确应承、谈妥条件或已在正文对板上目标投入实际行动（出发、勘查、追查、介入现场）时，无需口头声明，直接按原 `标题` 写入 `/任务列表`（仅查看、闲聊，或 NPC 提及新委托与后续而 <user> 未追问应承时不写入）；写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制原话、未查实的作案定性或未出现的特定证据形态；`奖励` 只写明面货币或基础报酬及「另含对应品质额外收获」，不得把未兑现的具体物品逐条抄入
 <%- _ind %>    更新: 未接取任务状态冻结（不演进、不产生世界后果、不写入 `进展` 字段），仅在任务情报板维护；已接取后进展、状态与目标只更新 `/任务列表/<任务名>`（不双写任务情报板<% if (_qbHasStoryActive || _qbNeedGen) { %>；仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`/`本地主线` 进入明确截止节点补写/刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新<% } else if (_qbHasLocalActive) { %>；仅 `本地主线` 进入明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新<% } %>），原条目保留在板上追踪 `预期收益`
