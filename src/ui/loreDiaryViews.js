@@ -769,7 +769,8 @@ export function renderDiaryView(
       );
     }
 
-    if (!isBondDiary && activeEntry.epilogue && sequels.length === 0) {
+    const hasSequelEpilogue = sequels.some((sq) => Boolean(sq.epilogue));
+    if (!isBondDiary && activeEntry.epilogue && !hasSequelEpilogue) {
       page.append(
         el('aside', 'qh-diary-epilogue-note', [
           el('span', 'qh-diary-epilogue-label', '终局附注'),
@@ -798,7 +799,7 @@ export function renderDiaryView(
             if (c) sqBody.append(el('p', 'qh-diary-para', c));
           });
         sqCard.append(sqBody);
-        if (sq.epilogue) {
+        if (!isBondDiary && sq.epilogue) {
           sqCard.append(
             el('aside', 'qh-diary-epilogue-note', [
               el('span', 'qh-diary-epilogue-label', '终局附注'),

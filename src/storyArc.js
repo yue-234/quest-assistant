@@ -328,6 +328,13 @@ function deepCloneStoryNode(node) {
     : {};
 }
 
+function isSameStoryArc(a, b) {
+  if (!a || !b) return false;
+  if (a.id && b.id && a.id === b.id) return true;
+  if (a.title && b.title && stripTaskTitle(a.title) === stripTaskTitle(b.title)) return true;
+  return false;
+}
+
 function cleanEmptyStoryNode(node) {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
   const keys = Object.keys(node).filter((k) => !STORY_ARC_UNSAFE_KEYS.has(k));
@@ -367,9 +374,10 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     : null;
   const curDay = worldDay(stat);
 
-  // 1. 先判正常结案/自然收束结算（归档于 已完结，排除前端静默移除）
+  // 1. 先判正常结案/自然收束结算（归档于 已完结，排除前端静默移除；仅在存在 curCount 时原子落地间章与一次性水印，防无计数循环）
   let settledThisTick = false;
-  if (prevActive && !curActive && !(curSettled && curSettled.id === prevActive.id)) {
+  const prevArcEnded = Boolean(prevActive && (!curActive || !isSameStoryArc(prevActive, curActive)));
+  if (prevArcEnded && curCount !== null && !(curSettled && curSettled.id === prevActive.id)) {
     const prevNorm = stripTaskTitle(prevActive.title);
     const archivedInCompleted = curCompleted.some((c) => (
       (prevActive.id && c.id && c.id === prevActive.id)
@@ -378,17 +386,15 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     ));
     if (archivedInCompleted) {
       const duration = DATA.questBoard.interludeMessages || 6;
-      const untilMsg = curCount !== null ? curCount + duration : null;
+      const untilMsg = curCount + duration;
       interludeAction = {
         type: 'open',
         id: prevActive.id,
         duration,
         decCooldown: true,
       };
-      if (untilMsg !== null) {
-        nextStory['已结算间章'] = { id: prevActive.id, 至消息数: untilMsg };
-        storyChanged = true;
-      }
+      nextStory['已结算间章'] = { id: prevActive.id, 至消息数: untilMsg };
+      storyChanged = true;
       settledThisTick = true;
     }
   }
@@ -403,19 +409,15 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
   }
 
   // 3. 自动校准分道与阶段/现状变动时的 更新日
-  if (curActive && prevActive && curDay) {
-    const sameArc = (curActive.id && prevActive.id && curActive.id === prevActive.id)
-      || (curActive.title && prevActive.title && stripTaskTitle(curActive.title) === stripTaskTitle(prevActive.title));
-    if (sameArc) {
-      const enteredAway = !prevActive.away && curActive.away;
-      const progressed = prevActive.stage !== curActive.stage || prevActive.situation !== curActive.situation;
-      if ((enteredAway || progressed) && curActive.updatedDay !== curDay) {
-        if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
-          nextStory['进行中'] = {};
-        }
-        nextStory['进行中']['更新日'] = curDay;
-        storyChanged = true;
+  if (curActive && prevActive && curDay && isSameStoryArc(curActive, prevActive)) {
+    const enteredAway = !prevActive.away && curActive.away;
+    const progressed = prevActive.stage !== curActive.stage || prevActive.situation !== curActive.situation;
+    if ((enteredAway || progressed) && curActive.updatedDay !== curDay) {
+      if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
+        nextStory['进行中'] = {};
       }
+      nextStory['进行中']['更新日'] = curDay;
+      storyChanged = true;
     }
   }
 
@@ -436,10 +438,23 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
-  // 5. 清理已完结超额截断
-  if (Array.isArray(nextStory['已完结']) && nextStory['已完结'].length > storyArcConfig().maxCompleted) {
-    nextStory['已完结'] = nextStory['已完结'].slice(-storyArcConfig().maxCompleted);
+  // 5. 清理已完结超额截断与畸形/空壳子键
+  if (Object.prototype.hasOwnProperty.call(nextStory, '进行中') && !parseActiveStoryArc(nextStory['进行中'])) {
+    delete nextStory['进行中'];
     storyChanged = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(nextStory, '前兆') && !parseStoryArcOmen(nextStory['前兆'])) {
+    delete nextStory['前兆'];
+    storyChanged = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(nextStory, '已完结')) {
+    if (!Array.isArray(nextStory['已完结']) || nextStory['已完结'].length === 0) {
+      delete nextStory['已完结'];
+      storyChanged = true;
+    } else if (nextStory['已完结'].length > storyArcConfig().maxCompleted) {
+      nextStory['已完结'] = nextStory['已完结'].slice(-storyArcConfig().maxCompleted);
+      storyChanged = true;
+    }
   }
 
   // 6. 节点为空壳时直接移除

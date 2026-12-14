@@ -2856,8 +2856,10 @@ const _storyArcClearOmenPatch = _storyArcNeedClearOmen
   : '';
 const _storyArcAftershockPromotesToOmen = Boolean(
   _dueLead
+  && _dueLead.kind === '假象余震'
   && !_storyArcActive
   && !_storyArcPending
+  && !(_storyArcOmen && _storyArcOmen.locked)
   && !_qbHasAcceptedStory
   && !_storyArcYieldActive,
 );
@@ -2874,8 +2876,21 @@ const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _sto
 const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
   ? `当前优先进行中的主线事件链或角色终章，剧情篇章「${_storyArcActive.title}」暂缓推进，不展开当拍内容`
   : '';
-const _storyArcPendingEffective = !_storyArcYieldActive ? _storyArcPending : null;
-const _storyArcOmenEffective = Boolean(!_storyArcYieldActive && _storyArcOmenRelevant);
+const _storyArcPendingEffective = (
+  !_storyArcYieldActive
+  && _storyArcPending
+  && !(_storyArcPending.roleName && _storyArcHookBlockedChars.has(_storyArcPending.roleName))
+)
+  ? _storyArcPending
+  : null;
+const _storyArcOmenEffective = Boolean(
+  !_storyArcYieldActive
+  && _storyArcOmenRelevant
+  && !_storyArcNeedClearOmen
+  && !_storyArcRelocateOmenDue
+  && !_storyArcAftershockPromotesToOmen
+  && !(_storyArcOmen && _storyArcOmen.heroName && _storyArcHookBlockedChars.has(_storyArcOmen.heroName)),
+);
 const _storyArcHasAnyUpdateWork = Boolean(
   _storyArcEffectiveActive
   || _storyArcPendingEffective

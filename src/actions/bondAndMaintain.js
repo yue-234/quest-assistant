@@ -20,6 +20,7 @@ import {
   computeBondMaintenance,
   normalizeBondRewardPrefs,
   parseActiveBondTask,
+  parsePendingBondStart,
   readBondNode,
 } from '../bond.js';
 import {
@@ -29,6 +30,7 @@ import {
   computeStoryArcMaintenance,
   parseActiveStoryArc,
   parseStoryArcOmen,
+  parseStoryArcPending,
   readStoryArcNode,
 } from '../storyArc.js';
 import { REWARD_SCALES, normalizeRewardScale } from '../rewardDisplay.js';
@@ -274,9 +276,15 @@ export function startBondQuestRequest(
   if (existingActive) {
     return { error: `当前正在进行「${existingActive.character}」的专属任务线，结束后再开启下一条` };
   }
-  const activeStory = parseActiveStoryArc(readStoryArcNode(stat)['进行中']);
+  const storyNode = readStoryArcNode(stat);
+  const activeStory = parseActiveStoryArc(storyNode['进行中']);
   if (activeStory && activeStory.hero.name === name) {
     return { error: `「${name}」当前正在进行剧情篇章，请待其收束后再开启羁绊线` };
+  }
+  const progCountCheck = progressChatCount(chat, chatCount, progressCount);
+  const pendingStory = parseStoryArcPending(storyNode['待开启'], { chatCount: progCountCheck });
+  if (pendingStory && !pendingStory.expired && pendingStory.roleName === name) {
+    return { error: `「${name}」已在启幕台预约剧情篇章，请先取消预约后再开启羁绊线` };
   }
   const disabled = cleanBondList(curBond['已关闭']);
   if (disabled.includes(name)) {
@@ -377,9 +385,14 @@ export function startStoryArcRequest(
     return { error: '无效的角色名称' };
   }
   if (cleanRole) {
-    const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
+    const bondNode = readBondNode(stat);
+    const activeBond = parseActiveBondTask(bondNode['进行中']);
     if (activeBond && activeBond.character === cleanRole) {
       return { error: `「${cleanRole}」当前正在进行羁绊线，请待其结束后再开启剧情篇章` };
+    }
+    const pendingBond = parsePendingBondStart(bondNode['待开启']);
+    if (pendingBond && pendingBond.character === cleanRole) {
+      return { error: `「${cleanRole}」已预约羁绊线，请先取消羁绊预约后再开启剧情篇章` };
     }
     const board = boardNode(stat);
     const hookSources = [eventHooks, board['事件链配置']];

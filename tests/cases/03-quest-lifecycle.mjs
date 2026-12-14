@@ -2146,7 +2146,7 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4 });
-  assert.match(causalDueAll, /因果引爆（熟人升格剧情前兆）:.*显露后续异动（水手持有南境通行牌）/);
+  assert.match(causalDueAll, /因果引爆（高阶本地主线二段）:.*显露后续异动（水手持有南境通行牌）/);
   assert.doesNotMatch(causalDueAll, /露出物理裂痕/);
   assert.match(causalDueAll, /同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch/);
   assert.doesNotMatch(causalDueAll, /拿满核心奖励|属 `OTHER SPECIFIC REQUIREMENTS`|改写替换|另含多地脉络|全额发齐/);
@@ -3749,7 +3749,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.doesNotMatch(afterAll, /间章静默:/);
   assert.match(afterAll, /补足空缺/, '出间章后应恢复补足空缺');
   assert.doesNotMatch(afterAll, /需要铺垫新委托传闻时/, '同轮已有因果引爆时应静音 refill 的新委托传闻');
-  assert.match(afterAll, /因果引爆（熟人升格剧情前兆）:[\s\S]*不强迫当场介入[\s\S]*一阶段已兑现奖励保留不倒扣/);
+  assert.match(afterAll, /因果引爆（高阶本地主线二段）:[\s\S]*不强迫当场接取[\s\S]*一阶段已兑现奖励保留不倒扣/);
 
   // 4) 活跃剧情轮验证小队协作、防拖延收束、及时兑现与休整保护文案
   const activeStoryStat = {

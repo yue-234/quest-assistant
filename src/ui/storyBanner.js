@@ -104,6 +104,7 @@ function buildLauncherDrawer(sa, bond) {
         const roleName = String(ui.storyRoleDraft || '').trim();
         const theme = String(ui.storyThemeDraft || '').trim();
         let draftOut = '';
+        let failed = false;
         await run(
           roleName ? `已预约围绕「${roleName}」开启剧情篇章` : '已预约开启新剧情篇章',
           (s) => {
@@ -116,11 +117,13 @@ function buildLauncherDrawer(sa, bond) {
               progressCount: progressChatCount(liveChat),
               eventHooks: currentEventHooks(),
             });
+            if (res && res.error) failed = true;
             if (res && res.draftText) draftOut = res.draftText;
             return res;
           },
           { redraw: false },
         );
+        if (failed) return;
         ui.storyLauncherOpen = false;
         ui.storyRoleDraft = '';
         ui.storyThemeDraft = '';

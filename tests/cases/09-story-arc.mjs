@@ -3,6 +3,8 @@ import {
   assert,
   ejsSource,
   renderEjs,
+  createMiniDom,
+  renderDiaryView,
   assertCleanOutput,
   readState,
   abandonQuest,
@@ -677,4 +679,190 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
   assert.doesNotMatch(yieldPlot, /本拍节奏/);
   const wrapPlot = renderEjs(mkStageStat('变局', { pendingWrap: true }), { source: plotSrc });
   assert.doesNotMatch(wrapPlot, /本拍节奏/);
+});
+
+test('DS 核实修复回归：前兆互斥、余震非假象与锁定前兆保护、世界书屏蔽角色、同轮换篇结算、空壳清理、双向预约互斥与日记附注隔离', () => {
+  // 1) rescan 同区有未锁定前兆：仅输出清理旧前兆，不同轮冲突输出“介入即立项”
+  const rescanOmenStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-5日',
+        待重扫: { 楼层: '4', 消息数: '5' },
+        余波: { 风车镇: ['[绿]【粮仓充盈】如常'] },
+        列表: [{ id: 'l1', 类别: '本地主线', 等级: 'C', 标题: '磨坊修缮', 方式: '委托', 预期收益: ['a', 'b', 'c'] }],
+        剧情: {
+          前兆: { id: 'arc_old', 标题: '旧矿风声', 等级: 'B', 来源: '原创', 主角名: '罗兰', 地点: '风车镇', 引子: '矿区封锁。', 锁定: false },
+        },
+      },
+    },
+  };
+  const rescanPlot = renderEjs(rescanOmenStat, { source: plotSrc, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  const rescanUpd = renderEjs(rescanOmenStat, { source: updateSrc, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assert.doesNotMatch(rescanPlot, /剧情前兆（旧矿风声/, 'rescan 清理未锁定前兆当轮不得再展示旧前兆');
+  assert.match(rescanUpd, /清理未锁定旧前兆/);
+  assert.doesNotMatch(rescanUpd, /明确介入并触发启幕当轮正式立项/, 'rescan 清理前兆当轮不得同轮输出立项 Patch');
+
+  // 2) 因果引爆：非假象余震不升格前兆；已锁定前兆不被假象余震覆盖
+  const nonAftershockLeadStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-5日',
+        余波: { 风车镇: ['[绿]【粮仓充盈】如常'] },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '主A', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '支A', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '支B', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+        导演状态: {
+          待引爆: [{ 标题: '旧案', 类型: '因果后续', 引信: '商队换旗', 触发后消息数: 2, 过期消息数: 20, 区域: '风车镇' }],
+        },
+      },
+    },
+  };
+  const nonAsOut = renderEjs(nonAftershockLeadStat, {
+    source: updateSrc,
+    chat: new Array(6).fill({ is_user: false, mes: '闲逛' }),
+  });
+  assert.match(nonAsOut, /因果引爆（高阶本地主线二段）/, '非假象余震引信不应走熟人升格剧情前兆');
+
+  const lockedOmenWithAsStat = JSON.parse(JSON.stringify(nonAftershockLeadStat));
+  lockedOmenWithAsStat.事件.任务情报板.导演状态.待引爆[0].类型 = '假象余震';
+  lockedOmenWithAsStat.事件.任务情报板.剧情 = {
+    前兆: { id: 'arc_lock', 标题: '雪原钟声', 等级: 'A', 来源: '原创', 主角名: '林克', 地点: '雪原镇', 引子: '锁定前兆。', 锁定: true },
+  };
+  const lockedAsOut = renderEjs(lockedOmenWithAsStat, {
+    source: updateSrc,
+    chat: new Array(6).fill({ is_user: false, mes: '闲逛' }),
+  });
+  assert.match(lockedAsOut, /因果引爆（高阶本地主线二段）/, '存在锁定前兆时假象余震应降级本地主线二段，不覆盖锁定前兆');
+
+  // 3) 世界书侧 qa_event_hooks.story.blockCharacters 拦截已预约 待开启
+  const blockedPendStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-5日',
+        列表: [{ id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '主A', 方式: '委托', 预期收益: ['a', 'b', 'c'] }],
+        剧情: { 待开启: { 角色名: '艾琳', 题材倾向: '', 消息数: 10 } },
+      },
+    },
+  };
+  const blockedPlotOut = renderEjs(blockedPendStat, {
+    source: plotSrc,
+    chat: new Array(11).fill({ is_user: false, mes: '推进' }),
+    eventHooks: { mod1: { active: true, title: '艾琳线', story: { blockCharacters: ['艾琳'] } } },
+  });
+  assert.doesNotMatch(blockedPlotOut, /剧情篇章启幕/, '被活跃事件链屏蔽的角色在世界书侧也应拦截启幕');
+
+  // 4) computeStoryArcMaintenance：同轮旧篇归档+新篇立项仍结算旧篇；chatCount=null 防维护死循环；畸形空壳子键彻底清理
+  const prevArcA = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        剧情: {
+          进行中: { id: 'arc_a', 标题: '旧篇A', 等级: 'A', 阶段: '终局', 主角: { 姓名: '甲', 来源: '原创' } },
+        },
+      },
+    },
+  };
+  const curArcB = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        剧情: {
+          进行中: { id: 'arc_b', 标题: '新篇B', 等级: 'B', 阶段: '起势', 主角: { 姓名: '乙', 来源: '原创' } },
+          已完结: [{ id: 'arc_a', 标题: '旧篇A', 主角名: '甲', 结局: '完结', 结案日: '复兴纪元488年-6月-5日' }],
+        },
+      },
+    },
+  };
+  const nullCountPlan = computeStoryArcMaintenance(curArcB, { prevStat: prevArcA, chatCount: null });
+  assert.equal(nullCountPlan.changed, false, 'chatCount 为 null 时不得返回无水印 interludeAction 引发维护死循环');
+  const swapPlan = computeStoryArcMaintenance(curArcB, { prevStat: prevArcA, chatCount: 30 });
+  assert.equal(swapPlan.interludeAction?.type, 'open', '旧篇 A 同轮归档并切新篇 B 时仍须结算旧篇 A 的间章');
+  assert.deepEqual(swapPlan.nextStory['已结算间章'], { id: 'arc_a', 至消息数: 36 });
+
+  const malformedShellStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        剧情: { 进行中: {}, 前兆: {}, 已完结: [] },
+      },
+    },
+  };
+  const cleanShellPlan = computeStoryArcMaintenance(malformedShellStat, { chatCount: 10 });
+  assert.equal(cleanShellPlan.changed, true);
+  assert.equal(cleanShellPlan.nextStory, null, '畸形或空壳子键清理后应移除整个空 剧情 节点');
+
+  // 5) 羁绊与剧情篇章双向 待开启 预约互斥
+  const mutualStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    关系列表: { 艾琳: { 好感度: 50, 在场: true } },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [] } },
+  };
+  const storyPendRes = startStoryArcRequest(mutualStat, { roleName: '艾琳', chatCount: 10 });
+  assert.ok(!storyPendRes.error);
+  const bondConflict = startBondQuestRequest(storyPendRes.stat, '艾琳', 50, { chatCount: 11 });
+  assert.match(bondConflict.error || '', /启幕台预约剧情篇章/, '已有同角色剧情待开启时应拦截羁绊预约');
+
+  const bondPendRes = startBondQuestRequest(mutualStat, '艾琳', 50, { chatCount: 10 });
+  assert.ok(!bondPendRes.error);
+  const storyConflict = startStoryArcRequest(bondPendRes.stat, { roleName: '艾琳', chatCount: 11 });
+  assert.match(storyConflict.error || '', /已预约羁绊线/, '已有同角色羁绊待开启时应拦截剧情预约');
+
+  // 6) 日记视图 DOM 实测：主篇含附注且后续追加无附注续篇时仍展示主篇附注；羁绊日记续篇不误显终局附注
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const storyDiaryState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        任务情报板: {
+          任务日记: [
+            {
+              任务id: 'arc_1',
+              标题: '断徽骑士',
+              类别: '剧情任务',
+              区域: '风车镇',
+              日期: '复兴纪元488年-6月-1日',
+              结局: '完成',
+              心情: '释然',
+              正文: '主篇正文。',
+              角注: '主篇角注。',
+              附注: '主角留在主篇的告别。',
+              续篇: [{ 日期: '复兴纪元488年-6月-5日', 标签: '尾声', 心情: '平静', 正文: '无附注尾声续篇。' }],
+            },
+            {
+              任务id: 'bond_1',
+              标题: '林间微光',
+              类别: '角色羁绊',
+              区域: '风车镇',
+              日期: '复兴纪元488年-6月-5日',
+              结局: '完成',
+              心情: '温和',
+              正文: '羁绊正文。',
+              角注: '羁绊角注。',
+              续篇: [{ 日期: '复兴纪元488年-6月-6日', 标签: '后续', 心情: '平静', 正文: '续篇正文。', 附注: '不应在羁绊日记显示的附注' }],
+            },
+          ],
+        },
+      },
+    });
+    const storyDiaryEl = renderDiaryView(storyDiaryState.questBoard, { selectedIndex: 0 });
+    assert.match(storyDiaryEl.innerHTML || '', /主角留在主篇的告别/, '主篇附注在后续续篇未写附注时仍应保留显示');
+    const bondDiaryEl = renderDiaryView(storyDiaryState.questBoard, { selectedIndex: 1 });
+    assert.doesNotMatch(bondDiaryEl.innerHTML || '', /不应在羁绊日记显示的附注/, '羁绊日记续篇不得误显剧情篇章终局附注');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
