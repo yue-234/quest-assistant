@@ -118,7 +118,9 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   ]);
 
   const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
-  const storyPart = qb.counts.story > 0 ? `剧情 ${qb.counts.story} · ` : '';
+  const storyPart = qb.counts.story > 0
+    ? `${qb.counts.storyOnlyEventChains ? '事件链' : '剧情'} ${qb.counts.story} · `
+    : '';
   const footText = qb.counts.total > 0
     ? `共 ${qb.counts.total} 份（${storyPart}主线 ${qb.counts.local} · 支线 ${qb.counts.side}）· 锁定 ${qb.counts.intent}${acceptedBit}`
     : '随剧情与跨区移动静默同步；同城走动不会误刷任务';

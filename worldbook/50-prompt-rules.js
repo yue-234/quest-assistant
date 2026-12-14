@@ -82,10 +82,16 @@ const _storyArcOmenMentioned = Boolean(
 const _storyArcOmenRelevant = Boolean(
   _storyArcOmen && (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned),
 );
+const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _storyArcActive : null;
+const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
+  ? `当前优先进行中的主线事件链或角色终章，剧情篇章「${_storyArcActive.title}」暂缓推进，不展开当拍内容`
+  : '';
+const _storyArcPendingEffective = !_storyArcYieldActive ? _storyArcPending : null;
+const _storyArcOmenEffective = Boolean(!_storyArcYieldActive && _storyArcOmenRelevant);
 const _storyArcHasAnyUpdateWork = Boolean(
-  _storyArcActive
-  || _storyArcPending
-  || _storyArcOmenRelevant
+  _storyArcEffectiveActive
+  || _storyArcPendingEffective
+  || _storyArcOmenEffective
   || _storyArcRelocateOmenDue
   || _storyArcNeedClearOmen,
 );
@@ -96,7 +102,7 @@ const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
 const _storyArcDiaryContinueHint = (() => {
-  if (!_emitUpdate || !_storyArcActive || !_storyArcDiaryMeta) return '';
+  if (!_emitUpdate || !_storyArcEffectiveActive || !_storyArcDiaryMeta) return '';
   const idx = _storyArcDiaryMeta.idx;
   const sequelItem = { '日期': _day, '标签': '<2~4字阶段标签，如变局/终局>', '心情': '<2~6字心情>', '正文': '<120~200字续篇正文>' };
   const patch = _storyArcDiaryMeta.hasSequelArr
@@ -108,8 +114,8 @@ const _storyArcDiaryContinueHint = (() => {
 const _storyArcUpdatePatchGuide = (() => {
   if (!_emitUpdate || !_storyArcHasAnyUpdateWork) return '';
   const parts = [];
-  if (_storyArcActive) {
-    const sa = _storyArcActive;
+  if (_storyArcEffectiveActive) {
+    const sa = _storyArcEffectiveActive;
     if (sa.pendingWrap) {
       const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
@@ -128,7 +134,7 @@ const _storyArcUpdatePatchGuide = (() => {
       parts.push(`终局正式落幕时：执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并归档 ${donePatch}，同轮至少写入 1 条区域或世界词条记录主角归宿与格局变动，并按当前奖励尺度结算终局回报`);
       if (_storyArcDiaryContinueHint) parts.push(_storyArcDiaryContinueHint);
     }
-  } else if (_storyArcPending) {
+  } else if (_storyArcPendingEffective) {
     const targetObj = {
       id: _storyArcNewId,
       '标题': '<4~10字篇章名>',
@@ -136,19 +142,19 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPending.roleName || '<主角名>', '来源': _storyArcPending.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前局势、涉及势力与核心两难>',
       '纪要': [],
       '分道': false,
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: targetObj });
-    if (_storyArcPending.roleName) {
-      parts.push(`收到围绕角色「${_storyArcPending.roleName}」的启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
+    if (_storyArcPendingEffective.roleName) {
+      parts.push(`收到围绕角色「${_storyArcPendingEffective.roleName}」的启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
-      parts.push(`收到原创剧情篇章启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     }
-  } else if (_storyArcOmenRelevant) {
+  } else if (_storyArcOmenEffective) {
     const om = _storyArcOmen;
     const initObj = {
       id: om.id || _storyArcNewId,
@@ -583,7 +589,7 @@ const _hasAftermathActiveHook = _activeEventHooks.some((h) => h.aftermath !== 'o
 ));
 const _qbFullAftermathRule = _qbNeedGen
   || _qbHasStoryOrLocalActive
-  || Boolean(_storyArcActive)
+  || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _mainEventActive
   || _hasAftermathActiveHook
@@ -595,7 +601,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
 const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
-  || Boolean(_storyArcActive)
+  || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
   || (_mainEventActive && !_mainEventDiaryOff)
@@ -968,7 +974,7 @@ const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.ena
 const _showClueHighlightRule = Boolean(
   _clueHighlightEnabled
   && !_mainEventActive
-  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcEffectiveActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
 );
 const _clueHighlightRule = _showClueHighlightRule
   ? '仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>...</u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点；禁止整段包裹、跨行、包入对话双引号（对话内只标引号内短语），或用于 `<task_info>` 与变量更新区'

@@ -138,9 +138,12 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   }
 
   const filterBar = el('div', 'qh-quest-filter');
+  const storyCatLabel = qb.counts.storyOnlyEventChains
+    ? `事件链 ${qb.counts.story}`
+    : `剧情 ${qb.counts.story}`;
   const catOptions = [
     { value: '全部', text: `全部 ${qb.counts.total}` },
-    ...(qb.counts.story > 0 ? [{ value: '剧情任务', text: `剧情 ${qb.counts.story}` }] : []),
+    ...(qb.counts.story > 0 ? [{ value: '剧情任务', text: storyCatLabel }] : []),
     { value: '本地主线', text: `主线 ${qb.counts.local}` },
     { value: '支线任务', text: `支线 ${qb.counts.side}` },
   ];

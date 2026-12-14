@@ -688,9 +688,12 @@ export function questBoardState(stat, current = {}) {
     .join(';;');
   const progressSignature = [baseProgressSignature, storyArc.progressToken].filter(Boolean).join(';;');
 
+  const storyItems = items.filter((x) => x.category === '剧情任务');
+  const storyEventChainCount = storyItems.filter((x) => x.isEventChain).length;
   const counts = {
     total: items.length,
-    story: items.filter((x) => x.category === '剧情任务').length,
+    story: storyItems.length,
+    storyOnlyEventChains: storyItems.length > 0 && storyItems.length === storyEventChainCount,
     local: items.filter((x) => x.category === '本地主线').length,
     side: items.filter((x) => x.category === '支线任务').length,
     accepted: items.filter((x) => x.accepted).length,

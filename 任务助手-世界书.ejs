@@ -2870,10 +2870,16 @@ const _storyArcOmenMentioned = Boolean(
 const _storyArcOmenRelevant = Boolean(
   _storyArcOmen && (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned),
 );
+const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _storyArcActive : null;
+const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
+  ? `当前优先进行中的主线事件链或角色终章，剧情篇章「${_storyArcActive.title}」暂缓推进，不展开当拍内容`
+  : '';
+const _storyArcPendingEffective = !_storyArcYieldActive ? _storyArcPending : null;
+const _storyArcOmenEffective = Boolean(!_storyArcYieldActive && _storyArcOmenRelevant);
 const _storyArcHasAnyUpdateWork = Boolean(
-  _storyArcActive
-  || _storyArcPending
-  || _storyArcOmenRelevant
+  _storyArcEffectiveActive
+  || _storyArcPendingEffective
+  || _storyArcOmenEffective
   || _storyArcRelocateOmenDue
   || _storyArcNeedClearOmen,
 );
@@ -2884,7 +2890,7 @@ const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
 const _storyArcDiaryContinueHint = (() => {
-  if (!_emitUpdate || !_storyArcActive || !_storyArcDiaryMeta) return '';
+  if (!_emitUpdate || !_storyArcEffectiveActive || !_storyArcDiaryMeta) return '';
   const idx = _storyArcDiaryMeta.idx;
   const sequelItem = { '日期': _day, '标签': '<2~4字阶段标签，如变局/终局>', '心情': '<2~6字心情>', '正文': '<120~200字续篇正文>' };
   const patch = _storyArcDiaryMeta.hasSequelArr
@@ -2896,8 +2902,8 @@ const _storyArcDiaryContinueHint = (() => {
 const _storyArcUpdatePatchGuide = (() => {
   if (!_emitUpdate || !_storyArcHasAnyUpdateWork) return '';
   const parts = [];
-  if (_storyArcActive) {
-    const sa = _storyArcActive;
+  if (_storyArcEffectiveActive) {
+    const sa = _storyArcEffectiveActive;
     if (sa.pendingWrap) {
       const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
@@ -2916,7 +2922,7 @@ const _storyArcUpdatePatchGuide = (() => {
       parts.push(`终局正式落幕时：执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并归档 ${donePatch}，同轮至少写入 1 条区域或世界词条记录主角归宿与格局变动，并按当前奖励尺度结算终局回报`);
       if (_storyArcDiaryContinueHint) parts.push(_storyArcDiaryContinueHint);
     }
-  } else if (_storyArcPending) {
+  } else if (_storyArcPendingEffective) {
     const targetObj = {
       id: _storyArcNewId,
       '标题': '<4~10字篇章名>',
@@ -2924,19 +2930,19 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPending.roleName || '<主角名>', '来源': _storyArcPending.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前局势、涉及势力与核心两难>',
       '纪要': [],
       '分道': false,
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: targetObj });
-    if (_storyArcPending.roleName) {
-      parts.push(`收到围绕角色「${_storyArcPending.roleName}」的启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
+    if (_storyArcPendingEffective.roleName) {
+      parts.push(`收到围绕角色「${_storyArcPendingEffective.roleName}」的启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
-      parts.push(`收到原创剧情篇章启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     }
-  } else if (_storyArcOmenRelevant) {
+  } else if (_storyArcOmenEffective) {
     const om = _storyArcOmen;
     const initObj = {
       id: om.id || _storyArcNewId,
@@ -3371,7 +3377,7 @@ const _hasAftermathActiveHook = _activeEventHooks.some((h) => h.aftermath !== 'o
 ));
 const _qbFullAftermathRule = _qbNeedGen
   || _qbHasStoryOrLocalActive
-  || Boolean(_storyArcActive)
+  || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _mainEventActive
   || _hasAftermathActiveHook
@@ -3383,7 +3389,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
 const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
-  || Boolean(_storyArcActive)
+  || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
   || (_mainEventActive && !_mainEventDiaryOff)
@@ -3756,7 +3762,7 @@ const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.ena
 const _showClueHighlightRule = Boolean(
   _clueHighlightEnabled
   && !_mainEventActive
-  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcEffectiveActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
 );
 const _clueHighlightRule = _showClueHighlightRule
   ? '仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>...</u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点；禁止整段包裹、跨行、包入对话双引号（对话内只标引号内短语），或用于 `<task_info>` 与变量更新区'
@@ -3790,8 +3796,10 @@ _%>
 <% } else if (_bondInterludeCue) { _%>
     间章羁绊引子（<%- _bondInterludeCue.character %>｜<%- _bondInterludeCue.tier === 100 ? '100 终章前兆' : '50 破冰轻引子' %>）: 休整间隙由在场的「<%- _bondInterludeCue.character %>」贴合自身性格与当下场景，自然抛出 1 处开放引子（<%- _bondInterludeCueExample %>）；如果 <user> 未回应或婉拒，角色自然收回、不降好感、不反复追问；如果角色世界书或上下文已自带独立个人剧情线，优先礼让原设定；只有 <user> 明确接话回应时，才正式启幕
 <% } _%>
-<% if (_storyArcActive) {
-  const _sa = _storyArcActive;
+<% if (_storyArcYieldNotice) { _%>
+    剧情篇章礼让: <%- _storyArcYieldNotice %>
+<% } else if (_storyArcEffectiveActive) {
+  const _sa = _storyArcEffectiveActive;
 _%>
     剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
       主角: <%- _sa.hero.name %>（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜后台执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜对 <user> 印象：<%- _sa.hero.impression %><% } %>
@@ -3802,11 +3810,11 @@ _%>
       前情: <%- _sa.recaps.join('；') %>
 <% } _%>
       推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍核心两难都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与担代价，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
-<% } else if (_storyArcPending) {
-  const _sp = _storyArcPending;
+<% } else if (_storyArcPendingEffective) {
+  const _sp = _storyArcPendingEffective;
 _%>
     剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
-<% } else if (_storyArcOmenRelevant) {
+<% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
     剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
@@ -3995,15 +4003,17 @@ _%>
 <% } else if (_emitPlot && _bondInterludeCue) { _%>
 <%- _ind %>    间章羁绊引子（<%- _bondInterludeCue.character %>｜<%- _bondInterludeCue.tier === 100 ? '100 终章前兆' : '50 破冰轻引子' %>）: 休整间隙由在场的「<%- _bondInterludeCue.character %>」贴合自身性格抛出 1 处开放轻引子（不套用固定夜谈模板<% if (_bondNoItem) { %>，不借引子向背包新增物品<% } %>）；未回应时自然收回、不降好感、不反复追问；仅在 <user> 明确接话时正式启幕
 <% } _%>
-<% if (_emitPlot && _storyArcActive) {
-  const _sa = _storyArcActive;
+<% if (_emitPlot && _storyArcYieldNotice) { _%>
+<%- _ind %>    剧情篇章礼让: <%- _storyArcYieldNotice %>，跳过 `/事件/任务情报板/剧情` 更新
+<% } else if (_emitPlot && _storyArcEffectiveActive) {
+  const _sa = _storyArcEffectiveActive;
 _%>
 <%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`，不泄露后台 `执念`/`印象`/`现状`）；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
-<% } else if (_emitPlot && _storyArcPending) {
-  const _sp = _storyArcPending;
+<% } else if (_emitPlot && _storyArcPendingEffective) {
+  const _sp = _storyArcPendingEffective;
 _%>
 <%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
-<% } else if (_emitPlot && _storyArcOmenRelevant) { _%>
+<% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
@@ -4034,7 +4044,11 @@ _%>
 _%>
 <%- _ind %>    角色羁绊更新（<%- _bu.character %>｜<%- _bu.tier %>档）: 禁止向 `/关系列表/<%- _bu.character %>/` 写入非原版自定义字段（只允许维护原版既有字段，如 `背景故事`、`好感度`）；仅在正文明确启幕、推进或结案该角色专属线时更新 `/事件/任务情报板/羁绊`（未回应的间章轻引子不创建记录）。<%- _bondUpdatePatchGuide %><% if (_bondActive && _bondActive.tier === 100 && _bondActive.hasNotesBucket) { %>；结案当轮同步执行 `{ "op": "remove", "path": <%- JSON.stringify(`/事件/任务情报板/笔记/${_escPtr(_bondActive.notesKey)}`) %> }`<% } %>
 <% } _%>
-<% if (_storyArcHasAnyUpdateWork) { _%>
+<% if (_storyArcYieldNotice) { _%>
+<% if (!_emitPlot) { _%>
+<%- _ind %>    剧情篇章礼让: <%- _storyArcYieldNotice %>，跳过 `/事件/任务情报板/剧情` 更新
+<% } _%>
+<% } else if (_storyArcHasAnyUpdateWork) { _%>
 <%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（严禁写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
 <% } _%>
 <% if (_qbShowDiaryRule) {
@@ -4053,7 +4067,7 @@ _%>
 <% } else if (_qbDiaryMode === 'side_only') { _%>
 <%- _ind %>    任务日记: 普通采集交付、常规移动或一般战斗支线不写日记；仅当重要 `支线任务` 正式结案且揭露隐情、改写区域余波词条或导致关键同伴关系重大变化时，以 <user> 第一人称及自身性格口吻静默写入 `/事件/任务情报板/任务日记`（<%- _diaryPathHint %>；同一结案只建 1 次）。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（`完成`/`失败`）/`心情`（2~6字）/`正文`（140~220 字，分 1~2 段，段间用 `\n` 转义，禁止在 JSON 字符串内直接换行；优先写同行同伴与关键人物互动、过程波折与应对细节，只写实际经历，不凭空补编经过；自然提及收获，不逐条列清单；已出现的细微未解异样一笔带过；失败时写明失手原因）/`角注`（必填 1 句 <user> 口吻页边短评或调侃；失败时必填复盘短句）；可选附 `同行`（实际同行同伴名数组，独行时省略）与 `同伴批注: { "角色": "<同伴名>", "内容": "<20~55字>" }`（至多 1 条，仅当有熟络亲近且性格会翻看或调侃手记的同行同伴、且不是 <user> 刻意隐瞒该同伴的私密内容时写入，以该同伴第一人称口吻写页边调侃或补记，指代 <user> 用平时称呼、不得保留 `<user>` 字面量，否则省略）；不复述摘要、不写第三人称总结、不泄露未公开真相<%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
 <% } else { _%>
-<%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，<% if (!_bondActive) { %>以 <user> 第一人称及自身性格口吻<% } else { %>按对应人称<% } %>静默写入 `/事件/任务情报板/任务日记`<% if (_bondActive) { %>（常规任务以 <user> 第一人称及人设口吻书写；「<%- _bondActive.character %>」羁绊线结案见后文）<% } %>：(1) `剧情任务`、`本地主线` 或重大世界事件、主线事件链结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且揭露隐情、改写区域余波词条或导致关键同伴关系重大变化<% if (_hookForceDiary.length) { %>；(3) 事件链「<%- _hookForceDiary.map((h) => h.title).join('」「') %>」本阶段指定写入 1 篇任务日记<% } %><% if (_bondActive) { %>；(<%- _hookForceDiary.length ? 4 : 3 %>) 角色「<%- _bondActive.character %>」的 <%- _bondActive.tier %> 档羁绊专属线正式结案<% } %>。常规移动、普通战斗、一般询问及普通采集交付支线不写日记<% if (_hookOffDiary.length) { %>；事件链「<%- _hookOffDiary.map((h) => h.title).join('」「') %>」本阶段指定不写日记<% } %>。主篇只建 1 次，同一事件节点不重复追记<% if (_diaryIndexMeta.length > 0) { %>；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）<% } %>。<%- _diaryPathHint %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（圆满完结写 `完成`，未达微词条门槛或折损写 `普通完成` 或 `折损完成`，失败写 `失败`）/`心情`（2~6字）/`正文`（重要支线 140~220 字分 1~2 段，主线/剧情或重大事件 220~360 字分 2~3 段，段间用 `\n` 转义，禁止在 JSON 字符串内直接换行；以回忆手记口吻优先写同行同伴与关键人物互动、过程波折与应对细节，只写实际经历，不凭空补编经过；自然提及收获，不逐条列清单；已出现的细微未解异样一笔带过；普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手）/`角注`（必填 1 句 <user> 口吻页边批注、调侃或余味短句；普通完成、失败或折损时必填复盘短句，点明本次问题所在）；<%- _bondActive ? '常规日记' : '' %>可选附 `同行`（实际同行同伴名数组，独行时省略）与 `同伴批注: { "角色": "<同伴名>", "内容": "<20~55字>" }`（至多 1 条，仅当有熟络亲近且性格会翻看或调侃手记的同行同伴、且不是 <user> 刻意隐瞒该同伴的私密内容时写入，以该同伴第一人称口吻写页边调侃或补记，指代 <user> 用平时称呼、不得保留 `<user>` 字面量，否则省略）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信<% if (_diaryIndexMeta.length > 0) { %>；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇（120~200 字，段间用 `\n` 转义，写新转折或后续推进的具体变化、人物反应与心境承接，不重复前文）<% } %><% if (_storyArcActive) { %>。剧情篇章「<%- _storyArcActive.title %>」跨拍或终局结案时，以 <user> 第一人称写入主篇或续篇（`任务id` 填 `<%- _storyArcActive.id %>`，`类别` 填 `剧情任务`，不写 `角色附记` 与 `同伴批注`；终局主篇或终局续篇末尾可附 1 项可选 `"附注": "（20~45字，主角留下的告别或独白，不保留 <user> 字面量）"`）<% } %><% if (_bondActive) { %>。角色「<%- _bondActive.character %>」的 <%- _bondActive.tier %> 档羁绊专属线正式结案时，改以「<%- _bondActive.character %>」本人第一人称写 1 篇任务日记（`类别` 写 `角色羁绊`，`结局` 写 `完成`；「我」指「<%- _bondActive.character %>」自己，整篇 `正文`、`心情`、`角注` 与 `角色附记` 都按该角色性格与平时口吻书写，指代 <user> 一律用该角色平时的实际称呼，不得保留 `<user>` 字面量，禁止使用 <user> 第一人称；不附 `同行` 与 `同伴批注`）：`正文`（180~300 字，分 1~2 段，段间同上用 `\n` 转义；写事件结束后该角色对 <user> 的真实评价与关系定位，融入 1~2 处本次实际发生的共同细节，不凭空补编经过；语气可直率、嘴硬、务实、调侃或坦荡，不刻意堆砌感伤金句或表白套话，不罗列事件经过），`角注` 必填 1 句该角色口吻的页边短句；并附 `角色附记: { "角色": <%- JSON.stringify(_bondActive.character) %>, "档位": <%- _bondActive.tier %>, "想法": "<30~50字，该角色第一人称内心评价>", "态度": "<15~25字，该角色第一人称关系定义与分寸>" }`（`角色附记` 为 `正文` 的提炼摘要，不照抄正文句子，不单设 `日期` 字段；<% if (_bondActive.tier === 50) { %>50 档关系定义按结案时的实际关系与角色原性格如实书写：不得为了贴合 50 档数值而把已经亲近的角色写回疏离，也不在缺乏前期铺垫时直接写成无条件依附或亲密恋人<% } else { %>100 档关系定义按终章实际确立的关系如实书写，不违背既有互动，战友、挚友、同盟或恋人都可以<% } %>）<% } %><%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
+<%- _ind %>    任务日记: 按事件节点触发与防重，不按自然日设限。仅当满足以下任一条件时，<% if (!_bondActive) { %>以 <user> 第一人称及自身性格口吻<% } else { %>按对应人称<% } %>静默写入 `/事件/任务情报板/任务日记`<% if (_bondActive) { %>（常规任务以 <user> 第一人称及人设口吻书写；「<%- _bondActive.character %>」羁绊线结案见后文）<% } %>：(1) `剧情任务`、`本地主线` 或重大世界事件、主线事件链结案，或出现尚未记入主篇或续篇的重大转折（`真相` 当面揭开、关键人物背叛或生死反转、阶段恶化转入止损或触发二段余震追查）；(2) 重要 `支线任务` 结案且揭露隐情、改写区域余波词条或导致关键同伴关系重大变化<% if (_hookForceDiary.length) { %>；(3) 事件链「<%- _hookForceDiary.map((h) => h.title).join('」「') %>」本阶段指定写入 1 篇任务日记<% } %><% if (_bondActive) { %>；(<%- _hookForceDiary.length ? 4 : 3 %>) 角色「<%- _bondActive.character %>」的 <%- _bondActive.tier %> 档羁绊专属线正式结案<% } %>。常规移动、普通战斗、一般询问及普通采集交付支线不写日记<% if (_hookOffDiary.length) { %>；事件链「<%- _hookOffDiary.map((h) => h.title).join('」「') %>」本阶段指定不写日记<% } %>。主篇只建 1 次，同一事件节点不重复追记<% if (_diaryIndexMeta.length > 0) { %>；同一游戏日内推进到新转折或最终结案时，仍按对应 `续写Patch` 追加 `续篇`（不算重复）<% } %>。<%- _diaryPathHint %>；包括 <user> 以变形、宠物或伪装身份同行或见证的重要任务，照常以 <user> 内心第一人称记录。对象含 `任务id`/`标题`（无后台标签）/`类别`/`区域`/`日期`（`<%- _day %>`）/`结局`（圆满完结写 `完成`，未达微词条门槛或折损写 `普通完成` 或 `折损完成`，失败写 `失败`）/`心情`（2~6字）/`正文`（重要支线 140~220 字分 1~2 段，主线/剧情或重大事件 220~360 字分 2~3 段，段间用 `\n` 转义，禁止在 JSON 字符串内直接换行；以回忆手记口吻优先写同行同伴与关键人物互动、过程波折与应对细节，只写实际经历，不凭空补编经过；自然提及收获，不逐条列清单；已出现的细微未解异样一笔带过；普通完成、失败或折损时在第一人称视角内写明卡在哪个环节、未守住哪项门槛或为什么失手）/`角注`（必填 1 句 <user> 口吻页边批注、调侃或余味短句；普通完成、失败或折损时必填复盘短句，点明本次问题所在）；<%- _bondActive ? '常规日记' : '' %>可选附 `同行`（实际同行同伴名数组，独行时省略）与 `同伴批注: { "角色": "<同伴名>", "内容": "<20~55字>" }`（至多 1 条，仅当有熟络亲近且性格会翻看或调侃手记的同行同伴、且不是 <user> 刻意隐瞒该同伴的私密内容时写入，以该同伴第一人称口吻写页边调侃或补记，指代 <user> 用平时称呼、不得保留 `<user>` 字面量，否则省略）；不复述摘要、不写第三人称事件总结、不泄露未公开真相或引信<% if (_diaryIndexMeta.length > 0) { %>；带 `日记续写索引` 时改为按该条 `续写Patch` 追加续篇（120~200 字，段间用 `\n` 转义，写新转折或后续推进的具体变化、人物反应与心境承接，不重复前文）<% } %><% if (_storyArcEffectiveActive) { %>。剧情篇章「<%- _storyArcEffectiveActive.title %>」跨拍或终局结案时，以 <user> 第一人称写入主篇或续篇（`任务id` 填 `<%- _storyArcEffectiveActive.id %>`，`类别` 填 `剧情任务`，不写 `角色附记` 与 `同伴批注`；终局主篇或终局续篇末尾可附 1 项可选 `"附注": "（20~45字，主角留下的告别或独白，不保留 <user> 字面量）"`）<% } %><% if (_bondActive) { %>。角色「<%- _bondActive.character %>」的 <%- _bondActive.tier %> 档羁绊专属线正式结案时，改以「<%- _bondActive.character %>」本人第一人称写 1 篇任务日记（`类别` 写 `角色羁绊`，`结局` 写 `完成`；「我」指「<%- _bondActive.character %>」自己，整篇 `正文`、`心情`、`角注` 与 `角色附记` 都按该角色性格与平时口吻书写，指代 <user> 一律用该角色平时的实际称呼，不得保留 `<user>` 字面量，禁止使用 <user> 第一人称；不附 `同行` 与 `同伴批注`）：`正文`（180~300 字，分 1~2 段，段间同上用 `\n` 转义；写事件结束后该角色对 <user> 的真实评价与关系定位，融入 1~2 处本次实际发生的共同细节，不凭空补编经过；语气可直率、嘴硬、务实、调侃或坦荡，不刻意堆砌感伤金句或表白套话，不罗列事件经过），`角注` 必填 1 句该角色口吻的页边短句；并附 `角色附记: { "角色": <%- JSON.stringify(_bondActive.character) %>, "档位": <%- _bondActive.tier %>, "想法": "<30~50字，该角色第一人称内心评价>", "态度": "<15~25字，该角色第一人称关系定义与分寸>" }`（`角色附记` 为 `正文` 的提炼摘要，不照抄正文句子，不单设 `日期` 字段；<% if (_bondActive.tier === 50) { %>50 档关系定义按结案时的实际关系与角色原性格如实书写：不得为了贴合 50 档数值而把已经亲近的角色写回疏离，也不在缺乏前期铺垫时直接写成无条件依附或亲密恋人<% } else { %>100 档关系定义按终章实际确立的关系如实书写，不违背既有互动，战友、挚友、同盟或恋人都可以<% } %>）<% } %><%- _recentDiaryTags.length ? `（已建主篇，不重复新建：${_recentDiaryTags.join('、')}）` : '' %>
 <% } _%>
 <% } _%>
 <% if (_qbShowLoreRule) { _%>
@@ -4208,7 +4222,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务<% if (_storyArcRelocateOmenDue) { %>；另按上方「剧情篇章更新」为首次抵达的新城镇写入 1 条轻量剧情前兆<% } else if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_isWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进或结案时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore && !_storyArcAwayDue && !(_storyArcActive && _storyArcActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务<% if (_storyArcRelocateOmenDue) { %>；另按上方「剧情篇章更新」为首次抵达的新城镇写入 1 条轻量剧情前兆<% } else if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_isWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进或结案时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore && !_storyArcAwayDue && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`

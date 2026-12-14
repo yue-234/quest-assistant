@@ -455,3 +455,170 @@ test('新版剧情篇章前端动作、4 处防手滑守卫、防剧透视图与
   assert.equal(postExpirePlan.changed, true);
   assert.equal(postExpirePlan.nextStory['已结算间章'], undefined, '间章到期后应清理一次性水印');
 });
+
+test('剧情篇章事件链礼让收口：暂停待开启立项、折叠进行中推进规则并保活顺延待开启', () => {
+  const activeBase = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
+    关系列表: { 艾琳: { 好感度: 40, 关系: '同伴' } },
+    任务列表: {},
+    事件: {
+      开启: true,
+      标题: '血姬降临',
+      阶段: '第二幕',
+      结束: false,
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-6月-5日',
+        余波: { 星辉城: ['[绿]【市集兴旺】一切如常'] },
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '南门旧账', 方式: '调查', 引导: '酒馆', 地点: '星辉城', 摘要: '核查旧账。', 预期收益: ['100金币', '商会推荐信', '旧徽章'], 更新日: '复兴纪元488年-6月-5日' },
+        ],
+        剧情: {
+          进行中: {
+            id: 'arc_9f3a',
+            标题: '锈铁港的断徽骑士',
+            等级: 'A',
+            阶段: '变局',
+            地点: '星辉城',
+            更新日: '复兴纪元488年-6月-1日',
+            主角: { 姓名: '艾琳', 来源: '世界书', 身份: '前圣堂学徒', 执念: '守住小镇药房', 印象: '值得信赖的同伴' },
+            现状: '商会逼迁升级，镇民开始分裂。',
+            纪要: ['起势：药房遭恶意查封，艾琳决定留下交涉。'],
+            分道: false,
+            待收束: false,
+          },
+        },
+      },
+    },
+  };
+
+  const mkChat = (n) => new Array(n).fill({ is_user: false, mes: '推进' });
+
+  // 1) 原版主线事件开启时：plot / update / all 均折叠为 1 行礼让提示，不注入当拍推进规则或 Patch
+  const plotOut = renderEjs(activeBase, { source: plotSrc, chat: mkChat(20) });
+  assert.match(plotOut, /剧情篇章礼让:/);
+  assert.match(plotOut, /暂缓推进/);
+  assert.doesNotMatch(plotOut, /后台执念：|推进规则: 本篇以「艾琳」/);
+
+  const updOut = renderEjs(activeBase, { source: updateSrc, chat: mkChat(20) });
+  assert.match(updOut, /剧情篇章礼让:/);
+  assert.match(updOut, /跳过 `\/事件\/任务情报板\/剧情` 更新/);
+  assert.doesNotMatch(updOut, /剧情篇章更新:/);
+  assert.doesNotMatch(updOut, /剧情篇章「锈铁港的断徽骑士」跨拍或终局结案时/);
+
+  const allOut = renderEjs(activeBase, { source: ejsSource, chat: mkChat(20) });
+  const yieldMatches = allOut.match(/剧情篇章礼让:/g) || [];
+  assert.equal(yieldMatches.length, 1, 'all 模式下礼让提示应只出现 1 次不重复');
+  assert.doesNotMatch(allOut, /剧情篇章更新:/);
+
+  // 2) qa_event_hooks 声明 story.yield 时，待开启预约暂缓立项，不输出启幕引导与立项 Patch
+  const pendingStat = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-6月-5日',
+        余波: { 星辉城: ['[绿]【市集兴旺】一切如常'] },
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '南门旧账', 方式: '调查', 引导: '酒馆', 地点: '星辉城', 摘要: '核查旧账。', 预期收益: ['100金币', '商会推荐信', '旧徽章'], 更新日: '复兴纪元488年-6月-5日' },
+        ],
+        剧情: {
+          待开启: { 角色名: '', 题材倾向: '边城疑云', 消息数: 10 },
+        },
+      },
+    },
+  };
+  const storyYieldHooks = {
+    ext_arc: { active: true, title: '长夜钟声', stage: '钟楼对峙', story: { yield: true } },
+  };
+  const pendPlotYield = renderEjs(pendingStat, { source: plotSrc, chat: mkChat(12), eventHooks: storyYieldHooks });
+  const pendUpdYield = renderEjs(pendingStat, { source: updateSrc, chat: mkChat(12), eventHooks: storyYieldHooks });
+  assert.doesNotMatch(pendPlotYield, /剧情篇章启幕/);
+  assert.doesNotMatch(pendUpdYield, /收到原创剧情篇章启幕预约|剧情篇章更新:/);
+
+  // 3) 100 档羁绊终章进行中时，同样触发礼让收口
+  const bond100Stat = JSON.parse(JSON.stringify(pendingStat));
+  bond100Stat.关系列表 = { 艾琳: { 好感度: 100, 关系: '同伴' } };
+  bond100Stat.事件.任务情报板.羁绊 = {
+    进行中: { 角色: '艾琳', 档位: 100, 类型: '终章', 标题: '星辉之誓', 阶段: '二幕' },
+  };
+  const bond100Plot = renderEjs(bond100Stat, { source: plotSrc, chat: mkChat(12) });
+  assert.doesNotMatch(bond100Plot, /剧情篇章启幕/);
+
+  // 4) 后台维护：礼让期（超过 +6 消息）不仅暂停清理 待开启，还顺延消息数防解冻即刻蒸发，且同楼幂等
+  assert.equal(
+    hasPendingMaintenance(pendingStat, { chatCount: 20, eventHooks: storyYieldHooks }),
+    true,
+    '礼让期 chatCount 推进时应顺延 待开启.消息数',
+  );
+  const maintainedYield = maintainQuestBoard(pendingStat, { chatCount: 20, eventHooks: storyYieldHooks });
+  assert.ok(maintainedYield.stat.事件.任务情报板.剧情.待开启, '礼让期超过 +6 消息不得清理 待开启');
+  assert.equal(maintainedYield.stat.事件.任务情报板.剧情.待开启.消息数, 20, '待开启.消息数 应顺延至当前消息数');
+  assert.equal(
+    hasPendingMaintenance(maintainedYield.stat, { chatCount: 20, eventHooks: storyYieldHooks }),
+    false,
+    '同楼再次检查维护应严格幂等',
+  );
+
+  // 礼让结束后（active: false），待开启在下一轮立即被世界书识别并恢复启幕
+  const afterYieldOut = renderEjs(maintainedYield.stat, {
+    source: plotSrc,
+    chat: mkChat(21),
+    eventHooks: { ext_arc: { active: false, title: '长夜钟声' } },
+  });
+  assert.match(afterYieldOut, /剧情篇章启幕/);
+
+  // 非礼让期超过 +6 仍正常过期清理
+  const nonYieldPlan = computeStoryArcMaintenance(pendingStat, { chatCount: 20 });
+  assert.equal(nonYieldPlan.changed, true);
+  assert.equal(nonYieldPlan.nextStory, null, '非礼让期超 +6 仍应清理过期 待开启');
+});
+
+test('委托板胶囊命名防撞：纯事件链显示事件链 N，含老档剧情任务仍显示剧情 N', () => {
+  // 场景 A：仅存在原版主线事件链或 qa_event_hooks（默认 category: 剧情任务，无旧版 6 栏剧情任务）
+  const onlyChainsStat = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {},
+    事件: {
+      开启: true,
+      标题: '血姬降临',
+      阶段: '序章',
+      结束: false,
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-6月-5日',
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '南门旧账', 方式: '调查', 引导: '酒馆', 地点: '星辉城', 摘要: '核查旧账。', 预期收益: ['100金币', '商会推荐信', '旧徽章'] },
+        ],
+      },
+    },
+  };
+  const qbChainsOnly = readState(onlyChainsStat, {
+    eventHooks: { ext_1: { active: true, title: '斯芬克斯的谜题', stage: '第一问' } },
+  }).questBoard;
+  assert.equal(qbChainsOnly.counts.story, 2);
+  assert.equal(qbChainsOnly.counts.storyOnlyEventChains, true, '全为事件链时应标记 storyOnlyEventChains = true');
+
+  // 场景 B：混入老档遗留的 6 栏剧情任务（非事件链）
+  const mixedStat = JSON.parse(JSON.stringify(onlyChainsStat));
+  mixedStat.事件.任务情报板.列表.unshift({
+    id: 'legacy_s1',
+    类别: '剧情任务',
+    等级: 'A',
+    标题: '旧档残篇',
+    方式: '调查',
+    引导: '港口',
+    地点: '星辉城',
+    摘要: '老档残留。',
+    预期收益: ['奖励1', '奖励2', '奖励3', '奖励4', '奖励5', '奖励6'],
+  });
+  const qbMixed = readState(mixedStat, {
+    eventHooks: { ext_1: { active: true, title: '斯芬克斯的谜题', stage: '第一问' } },
+  }).questBoard;
+  assert.equal(qbMixed.counts.story, 3);
+  assert.equal(qbMixed.counts.storyOnlyEventChains, false, '存在老档非事件链剧情任务时应保持显示剧情 N');
+});

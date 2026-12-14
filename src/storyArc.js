@@ -1,6 +1,7 @@
 // 剧情篇章（他者成长弧光 · 极简三拍）只读解析、防剧透视图与后台幂等维护推算。
 
 import { DATA } from './data.js';
+import { parseActiveBondTask, readBondNode } from './bond.js';
 import {
   boardNode,
   normalizeDay,
@@ -201,37 +202,62 @@ export function buildStoryOmenEngageDraft(omen) {
     : `去打听一下「${omen.title}」的风声。`;
 }
 
-function collectStoryBlockedChars(stat, eventHooks) {
-  const blocked = new Set();
+function resolveStoryEventHooks(stat, eventHooks) {
   const board = boardNode(stat);
-  const sources = [eventHooks, board['事件链配置']];
-  for (const raw of sources) {
+  for (const raw of [eventHooks, board['事件链配置']]) {
     let parsed = raw;
     if (typeof parsed === 'string') {
       try { parsed = JSON.parse(parsed); } catch { parsed = null; }
     }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
-    for (const [rawId, cfg] of Object.entries(parsed)) {
-      const hid = text(rawId).trim();
-      if (!hid || STORY_ARC_UNSAFE_KEYS.has(hid)) continue;
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
-      const st = cfg.story;
-      if (st && typeof st === 'object' && !Array.isArray(st)) {
-        const bc = st.blockCharacters ?? st['屏蔽角色'];
-        if (Array.isArray(bc)) {
-          for (const ch of bc) {
-            const name = safeStr(ch).trim();
-            if (name && !STORY_ARC_UNSAFE_KEYS.has(name)) blocked.add(name);
-          }
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+/** 判断剧情篇章当前是否应向原版主线事件、活跃事件链礼让声明或 100 档羁绊终章礼让。 */
+export function isStoryArcYielding(stat, { eventHooks = null } = {}) {
+  const ev = obj(obj(stat)['事件']);
+  if (ev['开启'] === true && ev['结束'] !== true) return true;
+  const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
+  if (activeBond && activeBond.tier === 100) return true;
+  const hooks = resolveStoryEventHooks(stat, eventHooks);
+  if (!hooks) return false;
+  for (const [rawId, cfg] of Object.entries(hooks)) {
+    const hid = text(rawId).trim();
+    if (!hid || STORY_ARC_UNSAFE_KEYS.has(hid)) continue;
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+    if (cfg.yieldMainBoard === true) return true;
+    const st = cfg.story;
+    if (st && typeof st === 'object' && !Array.isArray(st) && st.yield === true) return true;
+  }
+  return false;
+}
+
+function collectStoryBlockedChars(stat, eventHooks) {
+  const blocked = new Set();
+  const parsed = resolveStoryEventHooks(stat, eventHooks);
+  if (!parsed) return blocked;
+  for (const [rawId, cfg] of Object.entries(parsed)) {
+    const hid = text(rawId).trim();
+    if (!hid || STORY_ARC_UNSAFE_KEYS.has(hid)) continue;
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+    const st = cfg.story;
+    if (st && typeof st === 'object' && !Array.isArray(st)) {
+      const bc = st.blockCharacters ?? st['屏蔽角色'];
+      if (Array.isArray(bc)) {
+        for (const ch of bc) {
+          const name = safeStr(ch).trim();
+          if (name && !STORY_ARC_UNSAFE_KEYS.has(name)) blocked.add(name);
         }
       }
-      const bd = cfg.bond;
-      if (bd && typeof bd === 'object' && !Array.isArray(bd)) {
-        const name = safeStr(bd.character ?? bd['角色']).trim();
-        if (name && !STORY_ARC_UNSAFE_KEYS.has(name)) blocked.add(name);
-      }
     }
-    break;
+    const bd = cfg.bond;
+    if (bd && typeof bd === 'object' && !Array.isArray(bd)) {
+      const name = safeStr(bd.character ?? bd['角色']).trim();
+      if (name && !STORY_ARC_UNSAFE_KEYS.has(name)) blocked.add(name);
+    }
   }
   return blocked;
 }
@@ -240,9 +266,10 @@ function collectStoryBlockedChars(stat, eventHooks) {
 export function readStoryArcState(stat, { chatCount = null, eventHooks = null, diaryEntries = [] } = {}) {
   const node = readStoryArcNode(stat);
   const rawActive = parseActiveStoryArc(node['进行中']);
+  const yielding = isStoryArcYielding(stat, { eventHooks });
   const omen = rawActive ? null : parseStoryArcOmen(node['前兆']);
   const parsedPending = rawActive ? null : parseStoryArcPending(node['待开启'], { chatCount });
-  const pending = parsedPending && !parsedPending.expired ? parsedPending : null;
+  const pending = parsedPending && (!parsedPending.expired || yielding) ? parsedPending : null;
   const completed = parseStoryArcCompleted(node['已完结']);
   const blockedChars = collectStoryBlockedChars(stat, eventHooks);
 
@@ -315,7 +342,7 @@ function cleanEmptyStoryNode(node) {
  * 4. 清理超过 +6 消息宽限或已被 `进行中` 消费的 `待开启`；
  * 5. `剧情` 节点为空时返回 `nextStory: null` 以便移除空壳。
  */
-export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = null } = {}) {
+export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = null, eventHooks = null } = {}) {
   const curBoard = boardNode(stat);
   const hasCurNode = Object.prototype.hasOwnProperty.call(curBoard, STORY_ARC_BOARD_KEY);
   const rawCurNode = curBoard[STORY_ARC_BOARD_KEY];
@@ -392,10 +419,18 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
-  // 4. 清理过期或已被 进行中 消费的 待开启
+  // 4. 清理过期或已被 进行中 消费的 待开启（主线事件/事件链礼让/100 档终章期间暂停清理并顺延消息数，防结束后预约立即蒸发）
   if (Object.prototype.hasOwnProperty.call(nextStory, '待开启')) {
     const pend = parseStoryArcPending(nextStory['待开启'], { chatCount: curCount });
-    if (curActive || !pend || pend.expired) {
+    if (curActive || !pend) {
+      delete nextStory['待开启'];
+      storyChanged = true;
+    } else if (isStoryArcYielding(stat, { eventHooks })) {
+      if (curCount !== null && (pend.msgCount === null || curCount > pend.msgCount)) {
+        nextStory['待开启'] = { ...obj(nextStory['待开启']), 消息数: curCount };
+        storyChanged = true;
+      }
+    } else if (pend.expired) {
       delete nextStory['待开启'];
       storyChanged = true;
     }
