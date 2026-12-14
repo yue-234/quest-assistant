@@ -23,6 +23,14 @@ export const DATA = {
     bond50InterludeExtend: 8,
     /** 角色 50 破冰/溯心线结案当轮，将剩余间章收束为该跨度（约 1 个问答回合告别余韵）。 */
     bond50InterludeWrap: 2,
+    /** 新版剧情篇章（他者成长弧光 · 极简三拍）配置。 */
+    storyArc: {
+      maxActive: 1,
+      awayAdvanceDays: 10,
+      pendingExpireMessages: 6,
+      maxCompleted: 12,
+      newTownOmenChance: 0.35,
+    },
     /**
      * 三大类别：建议上限、默认核心层品质偏移（原版写实默认全类别 0 偏移；丰厚越级档由世界书按需启用剧情第 1 栏 +1）、
      * 固定预期收益栏位数与跨区保留规则。

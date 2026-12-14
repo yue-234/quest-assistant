@@ -769,6 +769,15 @@ export function renderDiaryView(
       );
     }
 
+    if (!isBondDiary && activeEntry.epilogue && sequels.length === 0) {
+      page.append(
+        el('aside', 'qh-diary-epilogue-note', [
+          el('span', 'qh-diary-epilogue-label', '终局附注'),
+          el('p', 'qh-diary-epilogue-text', `“${activeEntry.epilogue}”`),
+        ]),
+      );
+    }
+
     if (sequels.length > 0) {
       const seqWrap = el('div', 'qh-diary-sequels');
       sequels.forEach((sq, sIdx) => {
@@ -789,6 +798,14 @@ export function renderDiaryView(
             if (c) sqBody.append(el('p', 'qh-diary-para', c));
           });
         sqCard.append(sqBody);
+        if (sq.epilogue) {
+          sqCard.append(
+            el('aside', 'qh-diary-epilogue-note', [
+              el('span', 'qh-diary-epilogue-label', '终局附注'),
+              el('p', 'qh-diary-epilogue-text', `“${sq.epilogue}”`),
+            ]),
+          );
+        }
         seqWrap.append(sqCard);
       });
       page.append(seqWrap);

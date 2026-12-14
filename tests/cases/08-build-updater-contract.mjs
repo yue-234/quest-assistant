@@ -165,6 +165,7 @@ test('worldbook/ 分片源码拼装结果与根目录 任务助手-世界书.ejs
     '20-skeletons-micros.js',
     '30-rewards.js',
     '35-calendar-lore.js',
+    '38-story-state.js',
     '40-notes-board-state.js',
     '45-bond-state.js',
     '50-prompt-rules.js',
@@ -700,11 +701,9 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.doesNotMatch(updateOut, /^variables_update_rules:/m);
   assert.doesNotMatch(updateOut, /波折节拍:|演化与完结:|层级与串联:|层级护栏:/);
   assert.match(updateOut, /潮汐后续/);
-  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
-  assert.match(updateOut, /没有保留剧情任务时全新生成 1 条剧情任务/);
+  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
   assert.match(updateOut, /为当前区域写入 3 条差异化色阶的初始常驻词条/);
   assert.match(updateOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
-  assert.match(updateOut, /禁止预设固定线性步骤或唯一解法/);
   assert.match(updateOut, /不把多条主线合并为一战收尾/);
 
   // maintain 模式下正文未直呼锁定任务标题时，update 轮仍保留 ★已锁定 项与兑现Patch，且不重复输出词条正文
@@ -743,7 +742,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const initUpdateOut = renderEjs({ 世界: { 地点: '雾晶港', 时间: '复兴纪元488年-5月-26日' }, 事件: {} }, { source: updateSrc });
   assert.match(initUpdateOut, /"余波": \{ "雾晶港": /);
   assert.match(initUpdateOut, /不再单独 `insert \/事件\/任务情报板\/余波`/);
-  assert.match(initUpdateOut, /禁止预设固定线性步骤或唯一解法/);
+  assert.match(initUpdateOut, /常规 `列表` 不新建 `剧情任务`/);
 
   // 续写（continue/append/appendFinal）与重Roll（swipe）在 nc+1 与 nc+2 下均不得触发重扫
   const extraChat11Ai = extraChat12.slice(0, 11);

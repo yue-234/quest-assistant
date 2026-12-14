@@ -955,3 +955,65 @@
   background: rgba(45, 38, 30, 0.78);
   border-color: rgba(214, 178, 122, 0.16);
 }
+
+
+/* 暗色主题：剧情篇章横幅与终局日记附注 */
+.qh[data-theme="dark"] .qh-story-banner {
+  border-color: rgba(201, 157, 86, 0.3);
+  background: linear-gradient(135deg, rgba(40, 35, 29, 0.96), rgba(31, 27, 23, 0.94));
+}
+
+.qh[data-theme="dark"] .qh-story-kicker {
+  color: #f0c987;
+  background: rgba(226, 164, 76, 0.16);
+}
+
+.qh[data-theme="dark"] .qh-story-stage-pill,
+.qh[data-theme="dark"] .qh-story-step.is-cur {
+  color: #8ce0e6;
+  border-color: rgba(87, 184, 191, 0.42);
+  background: rgba(30, 58, 60, 0.72);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-sync,
+.qh[data-theme="dark"] .qh-story-step.is-done {
+  color: #89dfb2;
+  border-color: rgba(74, 168, 120, 0.36);
+  background: rgba(74, 168, 120, 0.16);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-away {
+  color: #f2c678;
+  background: rgba(226, 164, 76, 0.18);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-climax,
+.qh[data-theme="dark"] .qh-story-status-pill.is-wrap {
+  color: #f4a498;
+  background: rgba(212, 86, 74, 0.2);
+}
+
+.qh[data-theme="dark"] .qh-story-step,
+.qh[data-theme="dark"] .qh-story-hero-card,
+.qh[data-theme="dark"] .qh-story-history-row,
+.qh[data-theme="dark"] .qh-story-rel-chip,
+.qh[data-theme="dark"] .qh-story-input {
+  border-color: rgba(201, 157, 86, 0.24);
+  background: var(--qh-paper-card);
+  color: var(--qh-ink);
+}
+
+.qh[data-theme="dark"] .qh-story-rel-chip.is-selected {
+  color: #8ce0e6;
+  border-color: rgba(87, 184, 191, 0.5);
+  background: rgba(30, 58, 60, 0.85);
+}
+
+.qh[data-theme="dark"] .qh-diary-epilogue-note {
+  border-left-color: rgba(226, 164, 76, 0.6);
+  background: rgba(226, 164, 76, 0.1);
+}
+
+.qh[data-theme="dark"] .qh-diary-epilogue-label {
+  color: #f0c987;
+}

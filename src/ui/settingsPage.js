@@ -155,7 +155,7 @@ export function switchRewardScale(nextScale) {
   if (changed) {
     toast(
       normalized === REWARD_SCALES.GENEROUS
-        ? '已切换为「丰厚越级」奖励尺度（剧情任务圆满第 1 栏可 +1 档，后续新建、重扫及结算生效）'
+        ? '已切换为「丰厚越级」奖励尺度（剧情篇章终局及既有剧情任务的核心回报可 +1 档，后续新建、重扫及结算生效）'
         : '已切换为「原版写实」奖励尺度（遵循原版价格与低阶装备限制，后续新建、重扫及结算生效）',
       'ok',
     );
@@ -521,7 +521,7 @@ export function renderSettingsView({ compact }) {
           el('div', 'qh-setting-choice-top', [
             el('span', 'qh-setting-choice-name', '丰厚越级'),
           ]),
-          el('div', 'qh-setting-choice-desc', '剧情任务圆满时第 1 栏品质可 +1 档，仍遵循委托人财力与合理来源限制'),
+          el('div', 'qh-setting-choice-desc', '剧情篇章终局（及既有剧情任务）核心回报品质可 +1 档，仍遵循委托人财力与合理来源限制'),
         ],
         {
           type: 'button',

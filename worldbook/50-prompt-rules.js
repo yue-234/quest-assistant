@@ -1,3 +1,192 @@
+// 新版剧情篇章（他者成长弧光 · 极简三拍）跨模块汇总与提示词构造（位于 40- 与 45- 均就绪之后）
+const _storyArcHookInfo = (() => {
+  let yieldStory = false;
+  const blockedChars = new Set();
+  for (const [rawId, rawCfg] of Object.entries(_rawEventHooks)) {
+    const hid = _txt(rawId).trim();
+    if (!hid || _unsafeHookKeys.has(hid)) continue;
+    if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+    if (rawCfg.active !== true) continue;
+    if (rawCfg.yieldMainBoard === true) yieldStory = true;
+    const st = rawCfg.story;
+    if (st && typeof st === 'object' && !Array.isArray(st)) {
+      if (st.yield === true) yieldStory = true;
+      const bc = st.blockCharacters ?? st['屏蔽角色'];
+      if (Array.isArray(bc)) {
+        for (const ch of bc) {
+          const s = _txt(ch).trim();
+          if (s && !_unsafeHookKeys.has(s)) blockedChars.add(s);
+        }
+      }
+    }
+    const bd = rawCfg.bond;
+    if (bd && typeof bd === 'object' && !Array.isArray(bd)) {
+      const ch = _txt(bd.character ?? bd['角色']).trim();
+      if (ch && !_unsafeHookKeys.has(ch)) blockedChars.add(ch);
+    }
+  }
+  return { yieldStory, blockedChars };
+})();
+const _storyArcHookYield = _storyArcHookInfo.yieldStory;
+const _storyArcHookBlockedChars = _storyArcHookInfo.blockedChars;
+const _storyArcYieldActive = _eventYieldActive || _bondIs100Active || _storyArcHookYield;
+const _storyArcClimaxQuiet = _storyArcClimax && !_storyArcYieldActive;
+const _storyArcAwayDue = Boolean(
+  _storyArcActive
+  && _storyArcActive.away
+  && !_storyArcActive.pendingWrap
+  && !_storyArcYieldActive
+  && _curDayOrd !== null
+  && _storyArcActive.updatedOrd !== null
+  && (_curDayOrd - _storyArcActive.updatedOrd) >= _storyAwayAdvanceDays,
+);
+const _storyArcRelocateOmenDue = Boolean(
+  _qbMode === 'relocate'
+  && !_qbWildRescan
+  && !_isIsolatedLoc
+  && !_interludeActive
+  && !_storyArcYieldActive
+  && !_storyArcActive
+  && !_storyArcPending
+  && !(_storyArcOmen && _storyArcOmen.locked)
+  && !_qbHasAcceptedStory
+  && !_bondActive
+  && _lastVisitOrd === null
+  && _localAftermathShown.length === 0
+  && _makeRng(`story_omen|${_region.key || _region.name || 'world'}|${_day}`)() < _storyNewTownOmenChance,
+);
+const _storyArcHasUnlockedOmen = Boolean(_storyArcOmen && !_storyArcOmen.locked);
+const _storyArcNeedClearOmen = Boolean(
+  _storyArcHasUnlockedOmen
+  && (_qbMode === 'rescan' || _qbMode === 'relocate')
+  && !_storyArcRelocateOmenDue,
+);
+const _storyArcClearOmenPatch = _storyArcNeedClearOmen
+  ? (_storyArcExistKeys.length <= 1 && _storyArcHasOmenKey
+    ? '{ "op": "remove", "path": "/事件/任务情报板/剧情" }'
+    : '{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }')
+  : '';
+const _storyArcAftershockPromotesToOmen = Boolean(
+  _dueLead
+  && !_storyArcActive
+  && !_storyArcPending
+  && !_qbHasAcceptedStory
+  && !_storyArcYieldActive,
+);
+const _storyArcOmenMentioned = Boolean(
+  _storyArcOmen
+  && _lastMsgRaw
+  && ((_storyArcOmen.heroName && _lastMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmen.title && _lastMsgRaw.includes(_storyArcOmen.title))),
+);
+const _storyArcOmenRelevant = Boolean(
+  _storyArcOmen && (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned),
+);
+const _storyArcHasAnyUpdateWork = Boolean(
+  _storyArcActive
+  || _storyArcPending
+  || _storyArcOmenRelevant
+  || _storyArcRelocateOmenDue
+  || _storyArcNeedClearOmen,
+);
+const _storyArcRewardClause = _qbRewardScale === 'generous'
+  ? '阶段收获按实际战利品、秘藏、渠道或人情自然结算（遵循同级委托基准与委托人或势力财力）；仅完整走完终局并达成高完成度结局时，终局核心单件品质可+1 档、最高神话，禁止生成「唯一」品质及声望、经验、积分等虚构数值'
+  : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值';
+const _storyArcSourceRule = (src) => (src === '世界书'
+  ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
+  : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
+const _storyArcDiaryContinueHint = (() => {
+  if (!_emitUpdate || !_storyArcActive || !_storyArcDiaryMeta) return '';
+  const idx = _storyArcDiaryMeta.idx;
+  const sequelItem = { '日期': _day, '标签': '<2~4字阶段标签，如变局/终局>', '心情': '<2~6字心情>', '正文': '<120~200字续篇正文>' };
+  const patch = _storyArcDiaryMeta.hasSequelArr
+    ? JSON.stringify({ op: 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇/-`, value: sequelItem })
+    : JSON.stringify({ op: _storyArcDiaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });
+  const nodeHint = _storyArcDiaryMeta.lastNode ? `最近已记：${_storyArcDiaryMeta.lastNode}；` : '';
+  return `日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
+})();
+const _storyArcUpdatePatchGuide = (() => {
+  if (!_emitUpdate || !_storyArcHasAnyUpdateWork) return '';
+  const parts = [];
+  if (_storyArcActive) {
+    const sa = _storyArcActive;
+    if (sa.pendingWrap) {
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局>', '结案日': _day };
+      const donePatch = _storyArcHasCompletedArr
+        ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
+        : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
+      parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}`);
+    } else {
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格>', '结案日': _day };
+      const donePatch = _storyArcHasCompletedArr
+        ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
+        : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
+      parts.push(`常规推进仅按需用 \`replace\` 更新 \`/事件/任务情报板/剧情/进行中\` 下有变动的子键（\`主角/印象\` ≤50 字、\`现状\` ≤90 字、\`地点\`、\`分道\`、\`更新日\`）；达成跨拍条件（\`起势\`→\`变局\`→\`终局\`）时同步 \`replace /事件/任务情报板/剧情/进行中/阶段\` 并将刚结束一拍浓缩为 1 句（40~65 字）\`insert\` 追加至 \`/事件/任务情报板/剧情/进行中/纪要/-\`（或首次建数组）`);
+      if (_storyArcAwayDue) {
+        parts.push(`本轮触发分道演进（已分道满 ${_storyAwayAdvanceDays} 日）：即使正文未直接见面，结合设定推进主角独自行动后的局势与心态，更新 \`现状\`、\`主角/印象\` 与 \`更新日\`（${_day || '当前日期'}），${sa.stage === '终局' ? '处于终局且彻底失控时可独自落幕并按下方终局结案归档' : '起势与变局不判失败、不移除进行中'}；荒野或隔绝环境不强行安排信使`);
+      }
+      parts.push(`终局正式落幕时：执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并归档 ${donePatch}，同轮至少写入 1 条区域或世界词条记录主角归宿与格局变动，并按当前奖励尺度结算终局回报`);
+      if (_storyArcDiaryContinueHint) parts.push(_storyArcDiaryContinueHint);
+    }
+  } else if (_storyArcPending) {
+    const targetObj = {
+      id: _storyArcNewId,
+      '标题': '<4~10字篇章名>',
+      '等级': '<C~S>',
+      '阶段': '起势',
+      '地点': _region.name || '<当前区域>',
+      '更新日': _day || '<当前日期>',
+      '主角': { '姓名': _storyArcPending.roleName || '<主角名>', '来源': _storyArcPending.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '纪要': [],
+      '分道': false,
+      '待收束': false,
+    };
+    const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: targetObj });
+    if (_storyArcPending.roleName) {
+      parts.push(`收到围绕角色「${_storyArcPending.roleName}」的启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
+    } else {
+      parts.push(`收到原创剧情篇章启幕预约${_storyArcPending.theme ? `（倾向：${_storyArcPending.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${_storyArcHasOmenKey ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+    }
+  } else if (_storyArcOmenRelevant) {
+    const om = _storyArcOmen;
+    const initObj = {
+      id: om.id || _storyArcNewId,
+      '标题': om.title,
+      '等级': om.rank || 'B',
+      '阶段': '起势',
+      '地点': om.location || _region.name || '<当前区域>',
+      '更新日': _day || '<当前日期>',
+      '主角': { '姓名': om.heroName || '<主角名>', '来源': om.source, '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '纪要': [],
+      '分道': false,
+      '待收束': false,
+    };
+    const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: initObj });
+    parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+  }
+  if (_storyArcRelocateOmenDue) {
+    const omenObj = {
+      id: _storyArcNewId,
+      '标题': '<4~10字前兆名>',
+      '等级': '<C~S>',
+      '来源': '原创',
+      '主角名': '<原创主角名>',
+      '地点': _region.name || '<当前区域>',
+      '引子': '<40~75字，融合事态起因、主角初印象与当地打听切入点>',
+      '锁定': false,
+    };
+    const omenPatch = _hasStoryArcNode
+      ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
+      : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
+    parts.push(`首次抵达新城镇偶遇（推荐原型「${_storyArcPickArchetype.tag}」：${_storyArcPickArchetype.desc}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+  } else if (_storyArcNeedClearOmen) {
+    parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
+  }
+  return parts.join('；');
+})();
+
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前呈现对应约定、迹象、破绽或现场状况后再判定结案；多人协作时，常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担';
 const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往现场时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证或揭开 `幕后真相`；没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证。<user> 未明示前往时不代写跨地点转场；只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现；但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工。如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相`、`机制门槛` 与未兑现 `[□]` 或已错失 `[✕]` 非货币项，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案';
 const _twistBeatDefault = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按 \`预期收益\` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：${_qbHasStoryActive ? '剧情任务围绕跨城多方动态博弈' : '围绕各方立场与线索'}自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问、求助旁人或由同行伙伴分担处理），存在隐情时不由单方 NPC 初次接触就直接说破；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并按 \`真相\` 承接后果或取舍；不临时引入缺乏铺垫的反派或万能解法`;
@@ -21,10 +210,10 @@ const _genPrefRuleText = (() => {
   if (_preferGroupNames.length) {
     parts.push(_qbWildRescan
       ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）`
-      : `偏好「${_preferGroupNames.join('、')}」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+      : `偏好「${_preferGroupNames.join('、')}」（本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
   }
   const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
-  const hasMysteryMicroInRecs = [..._storyRecCombos, ..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
+  const hasMysteryMicroInRecs = [..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
     .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
   if (_prefNoMystery) {
     parts.push(
@@ -394,6 +583,7 @@ const _hasAftermathActiveHook = _activeEventHooks.some((h) => h.aftermath !== 'o
 ));
 const _qbFullAftermathRule = _qbNeedGen
   || _qbHasStoryOrLocalActive
+  || Boolean(_storyArcActive)
   || _qbHasFormalOnlyActive
   || _mainEventActive
   || _hasAftermathActiveHook
@@ -405,6 +595,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
 const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
+  || Boolean(_storyArcActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
   || (_mainEventActive && !_mainEventDiaryOff)
@@ -444,12 +635,13 @@ const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.h
 const _userCheckBoardRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|任务板|情报板|公会委托|什么任务|什么委托|有什么任务|有什么委托|接点委托|接个委托|看看委托|看下委托|打听委托|打听任务)/;
 const _userAskingBoard = !_isIsolatedLoc && !!_lastMsgRaw && _userCheckBoardRe.test(_lastMsgRaw);
 const _qbQuietBoardCatalog = (_isIsolatedLoc && !_qbWildBoardUnmuted)
-  || ((_bondIs100Active || _mainEventActive || _hookYieldActive) && !_userAskingBoard);
+  || ((_bondIs100Active || _mainEventActive || _hookYieldActive || _storyArcClimaxQuiet) && !_userAskingBoard);
 const _qbShowLoreRule = _emitUpdate
   && _hasQb
   && !_qbNeedGen
   && !_isIsolatedLoc
   && !_bondIs100Active
+  && !_storyArcClimaxQuiet
   && !_eventYieldActive
   && !!_loreRegionKey
   && !!_curEraYmd
@@ -644,7 +836,7 @@ const _renderBoardCatalog = (indent) => {
     const isMutedByIsolated = _isIsolatedLoc && !_qbWildBoardUnmuted;
     const compactReason = isMutedByIsolated
       ? '当前处于隔绝环境'
-      : (_bondIs100Active ? '当前优先角色终章' : '当前优先进行中主线事件');
+      : (_bondIs100Active ? '当前优先角色终章' : (_storyArcClimaxQuiet ? '当前优先剧情篇章终局' : '当前优先进行中主线事件'));
     const replyCond = isMutedByIsolated ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
     const items = _qbBoardCatalogItems.map((it) => {
       const t = _stripBackendTags(it.title) || it.title;
@@ -776,7 +968,7 @@ const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.ena
 const _showClueHighlightRule = Boolean(
   _clueHighlightEnabled
   && !_mainEventActive
-  && ((!_hookYieldActive && _qbHasStoryOrLocalActive) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
 );
 const _clueHighlightRule = _showClueHighlightRule
   ? '仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>...</u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点；禁止整段包裹、跨行、包入对话双引号（对话内只标引号内短语），或用于 `<task_info>` 与变量更新区'

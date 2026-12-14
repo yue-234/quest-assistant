@@ -27,6 +27,27 @@ _%>
 <% } else if (_bondInterludeCue) { _%>
     间章羁绊引子（<%- _bondInterludeCue.character %>｜<%- _bondInterludeCue.tier === 100 ? '100 终章前兆' : '50 破冰轻引子' %>）: 休整间隙由在场的「<%- _bondInterludeCue.character %>」贴合自身性格与当下场景，自然抛出 1 处开放引子（<%- _bondInterludeCueExample %>）；如果 <user> 未回应或婉拒，角色自然收回、不降好感、不反复追问；如果角色世界书或上下文已自带独立个人剧情线，优先礼让原设定；只有 <user> 明确接话回应时，才正式启幕
 <% } _%>
+<% if (_storyArcActive) {
+  const _sa = _storyArcActive;
+_%>
+    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
+      主角: <%- _sa.hero.name %>（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜后台执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜对 <user> 印象：<%- _sa.hero.impression %><% } %>
+<% if (_sa.situation) { _%>
+      现状: <%- _sa.situation %>
+<% } _%>
+<% if (_sa.recaps.length) { _%>
+      前情: <%- _sa.recaps.join('；') %>
+<% } _%>
+      推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍核心两难都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与担代价，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
+<% } else if (_storyArcPending) {
+  const _sp = _storyArcPending;
+_%>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
+<% } else if (_storyArcOmenRelevant) {
+  const _so = _storyArcOmen;
+_%>
+    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
+<% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>
 <% } _%>

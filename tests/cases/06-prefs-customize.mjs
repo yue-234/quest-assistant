@@ -332,16 +332,16 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
 
   const onlyMysteryAndCraft = {
     groups: { combat: 'off', craft: 'normal', explore: 'off', mystery: 'normal' },
-    disabledSkeletons: ['打造试制', '工程修筑', '重振产业', '悬疑反转', '阵营调停'], // story 仅剩 拼图寻踪+旧案重查 (2)，local 仅剩 珍稀采集+活体驯养+骗局反制+违约追讨 (4) -> ok
+    disabledSkeletons: ['打造试制', '工程修筑', '重振产业', '活体驯养', '悬疑反转', '阵营调停', '骗局反制', '违约追讨', '拼图寻踪'], // 仅剩 珍稀采集(craft) + 旧案重查(mystery) -> 2 大类 2 骨架 ok
   };
   assert.equal(validateQuestGenPrefs(onlyMysteryAndCraft).ok, true);
-  const lowStory = {
+  const lowLocal = {
     ...onlyMysteryAndCraft,
-    disabledSkeletons: [...onlyMysteryAndCraft.disabledSkeletons, '拼图寻踪'],
+    disabledSkeletons: [...onlyMysteryAndCraft.disabledSkeletons, '旧案重查'],
   };
-  const resLowStory = validateQuestGenPrefs(lowStory);
-  assert.equal(resLowStory.ok, false);
-  assert.match(resLowStory.error, /主轴骨架校验未通过：跨城剧情可用骨架不足/);
+  const resLowLocal = validateQuestGenPrefs(lowLocal);
+  assert.equal(resLowLocal.ok, false);
+  assert.match(resLowLocal.error, /主轴骨架校验未通过/);
 
   // 微词条仅剩 2 个或 5 个时应被单独拦截（底线升级为总数 ≥ 10 且演/博各 ≥ 5）
   const onlyTwoMicros = {
@@ -512,7 +512,7 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
   for (const mystTag of ['悬疑反转', '骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停']) {
     assert.equal(recLine.includes(`【${mystTag}】`), false, `关闭悬疑交涉后不应推荐【${mystTag}】`);
   }
-  assert.match(outCustom, /委托风格偏好: 偏好「战斗对抗、生产建造」（剧情与本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）；当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案/);
+  assert.match(outCustom, /委托风格偏好: 偏好「战斗对抗、生产建造」（本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）；当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案/);
   assert.doesNotMatch(outCustom, /玩家|加戏|暴走|秒杀|攻关|试运行|前摇|重打|严禁|活口/);
 
   // 2.2) 旧名在板任务走 EJS 运行时兼容（_activeSkeletonSet/_extractMicroTags/_usedSkeletonTags），与 prefer+全禁同组骨架不自相矛盾、宿主白名单过滤校验
@@ -581,8 +581,9 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
   };
   let seenTacticMicroWhenMysteryOff = false;
   let seenAnchorClause = false;
-  for (let d = 1; d <= 10; d += 1) {
-    decoupledMicroStat.世界.时间 = `复兴纪元488年-6月-${d}日-12:00`;
+  for (let d = 1; d <= 30; d += 1) {
+    decoupledMicroStat.世界.时间 = `复兴纪元488年-6月-${((d - 1) % 28) + 1}日-12:00`;
+    decoupledMicroStat.世界.地点 = `铁炉堡-${d}`;
     const outDecoupled = renderEjs(decoupledMicroStat, { source: updateSrc });
     const dRec = outDecoupled.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
     if (/\[(隐秘行动|活捉审问)\]/.test(dRec)) {
@@ -698,16 +699,16 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
         生成偏好: {
           版本: QUEST_PREF_VERSION,
           大类: { combat: 'normal', craft: 'off', explore: 'off', mystery: 'normal' },
-          禁用骨架: ['围点打援', '断后掩护', '阵营调停', '拼图寻踪', '旧案重查'],
+          禁用骨架: ['围点打援', '断后掩护', '悬赏狩猎', '斩首行动', '阵营调停', '拼图寻踪', '旧案重查', '骗局反制', '违约追讨'],
           禁用微词条: MICRO_CATALOG.filter((m) => m.tag !== '资源调度' && m.tag !== '主次取舍').map((m) => m.tag),
         },
       },
     },
   };
   const tier2Out = renderEjs(tier1SinglePlusTier2, { source: updateSrc });
-  const tier2RecLine = tier2Out.split(/\r?\n/).find((l) => l.includes('本轮剧情推荐：')) || '';
+  const tier2RecLine = tier2Out.split(/\r?\n/).find((l) => l.includes('本轮本地主线推荐')) || '';
   assert.match(tier2RecLine, /【正面强攻】/);
-  assert.match(tier2RecLine, /【悬疑反转】/, 'tier1 仅有 1 个带合法微词条骨架时应从 tier2 补足 2 个合法跨城骨架');
+  assert.match(tier2RecLine, /【悬疑反转】/, 'tier1 仅有 1 个带合法微词条骨架时应从 tier2 补足 2 个合法本地骨架');
 
   // 7) 预设配方深度迎合推荐组合：爽刷双 prefer 轮转（1战+1产）、off 组微词条自动降权、硬核推理支线查访与高亲和配对
   const acPreset = PREF_PRESETS.find((p) => p.key === 'action_craft').prefs;
@@ -782,7 +783,7 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
     hmTotalMicroCount += mcMatches.length;
     hmMysteryMicroCount += mcMatches.filter((t) => /\[(核实真伪|隐秘行动|平衡势力|活捉审问|舆论掌控|契约漏洞)\]/.test(t)).length;
   }
-  assert.ok(hmMysterySkCount >= 20, `硬核推理交涉 12 轮共 48 槽内推理骨架应占明显优势（当前 ${hmMysterySkCount}）`);
+  assert.ok(hmMysterySkCount >= 12, `硬核推理交涉 12 轮共 24 槽内推理骨架应占明显优势（当前 ${hmMysterySkCount}/24）`);
   // 剧情任务实行 1 演出 + 1 博弈后，6 个 mystery 博弈词条每条剧情最多占 1 槽，总占比应保持领先（≥ 38%）
   assert.ok(hmMysteryMicroCount >= Math.floor(hmTotalMicroCount * 0.38), `硬核推理交涉抽出的侦察交涉词条应占比领先（当前 ${hmMysteryMicroCount}/${hmTotalMicroCount}）`);
 });

@@ -74,12 +74,9 @@ test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与�
   assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
   assert.match(out, /生成规格/);
-  assert.match(out, /普通城镇 C 级起步.*可出 S 级/);
-  assert.match(out, /收益 6 栏/);
-  assert.match(out, /高危、大范围的跨城或跨大区事件/);
-  assert.match(out, /第一阶段切入线索与首个行动目标落在当前驻地或相邻周边/);
+  assert.match(out, /本地主线（1~2 条，常规城镇 D~C 级为主.*收益 3 栏）/);
+  assert.match(out, /常规 `列表` 不新建 `剧情任务`/);
   assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 或「A至B」串联多站跨镇路线.*远程任务/);
-  assert.match(out, /长期放任会导致局势失控并波及多个区域与世界/);
 });
 
 test('EJS maintain 模式：常规停留 + 已接取透传打勾Patch与结案移出', () => {
@@ -211,7 +208,7 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定�
   assertCleanOutput(out, 'rescan');
   assert.match(out, /已支付 100 FP 启动地区情报重扫/);
   assert.doesNotMatch(out, /群山远征/, '未接取且未锁定的旧剧情任务在主动重扫时应被隐藏刷新');
-  assert.match(out, /没有保留剧情任务时全新生成 1 条剧情任务/);
+  assert.match(out, /按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
   assert.match(out, /已锁定支线/);
   assert.match(out, /进行中主线/);
   assert.doesNotMatch(out, /旧委托/);
@@ -377,7 +374,7 @@ test('剧情追加规则与参考配额非硬上限断言', () => {
   assert.match(out, /不受参考配额限制/);
   assert.match(out, /\/事件\/任务情报板\/列表\/-/);
   assert.match(out, /按下方对应体量的等级、栏位与字段规格补全/);
-  assert.match(out, /剧情任务与本地主线附加 `真相`/);
+  assert.match(out, /本地主线附加 `真相`/);
   assert.match(out, /下列条数为参考配额，剧情追加不受上限限制/);
 });
 
@@ -388,11 +385,9 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐紧跟微词条标签（剧情任务附 2 个 `\[4字词条\]`，本地主线附 0~1 个 `\[4字词条\]`/);
-  assert.match(out, /本轮剧情推荐：/);
+  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐附 0~1 个 `\[4字词条\]`/);
+  assert.doesNotMatch(out, /本轮剧情推荐：/);
   assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
-  assert.match(out, /禁止预设固定线性步骤或唯一解法/);
-  assert.match(out, /按上方推荐的跨城骨架轮换/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
@@ -491,7 +486,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
   assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
-  assert.match(initOut, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
+  assert.match(initOut, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
@@ -1092,19 +1087,15 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
 
-  // 3) 预计算轮盘作用域隔离：剧情推荐绝不含本地专属骨架、本地推荐绝不含剧情专属骨架，且 30 组采样绝不抽空、无互斥组合
-  const storyOnlyRe = /【(?:重振产业|拼图寻踪|旧案重查)】/;
-  const localOnlyRe = /【(?:断后掩护|悬赏狩猎|斩首行动|珍稀采集|活体驯养|多方竞速|骗局反制|违约追讨|协同守防)】/;
+  // 3) 预计算轮盘（21 骨架全量专职服务本地主线）：15 组采样绝不抽空、恰为 1 纯骨架 + 1 单微词条且无互斥组合
   for (let d = 1; d <= 15; d += 1) {
     const out = renderEjs({
       世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
       事件: {},
     }, { source: updateSrc });
     const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
-    const [storyPart = '', localPart = ''] = line.split('｜本轮本地主线推荐（一半单微词条、一半纯骨架）：');
-    assert.ok(storyPart.includes('本轮剧情推荐：') && localPart.length > 0);
-    assert.doesNotMatch(storyPart, localOnlyRe, '剧情推荐池不得出现本地主线专属骨架');
-    assert.doesNotMatch(localPart, storyOnlyRe, '本地主线推荐池不得出现剧情专属骨架');
+    const [, localPart = ''] = line.split('本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    assert.ok(localPart.length > 0 && !line.includes('本轮剧情推荐：'));
     const localClean = localPart.split('（如果推荐组合')[0];
     const localCombos = localClean.split(/；(?=【)/);
     assert.equal(localCombos.length, 2, '本地主线应提供 2 组推荐');
@@ -1677,10 +1668,10 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.match(freshInitOut, /剧情与本地主线优先占用，满 2 条后其余任务省略该键/);
   assert.match(freshInitOut, /活动范围限当前驻地及近郊，不跨往其他城镇/);
 
-  // 4) 骨架/微词条同步与按 combo 切分强断言：断后掩护入 local、灾变探索与击倒头目互斥（含采样命中计数与 qa_event_hooks 确定性过滤）
+  // 4) 骨架/微词条同步与按 combo 切分强断言：21 骨架全量归入本地主线（无 scope）、灾变探索与击倒头目互斥
   const rearSk = SKELETON_CATALOG.find((s) => s.tag === '断后掩护');
   const disasterSk = SKELETON_CATALOG.find((s) => s.tag === '灾变探索');
-  assert.equal(rearSk?.scope, 'local');
+  assert.equal(rearSk?.scope, undefined);
   assert.equal(disasterSk?.incompatMicros.includes('击倒头目'), true);
   let sawDisaster = false;
   let sawRearLocal = false;
@@ -1691,14 +1682,10 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     }, { source: updSrc });
     const recLine = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
     assert.ok(recLine, '建板输出必须包含骨架与词条推荐行');
-    const [storyPart = '', localRaw = ''] = recLine.split('｜本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    const [, localRaw = ''] = recLine.split('本轮本地主线推荐（一半单微词条、一半纯骨架）：');
     const localPart = localRaw.split('（如果推荐组合')[0] || '';
-    assert.doesNotMatch(storyPart, /【断后掩护】/, '断后掩护改为本地主线后不得进入剧情推荐池');
     if (localPart.includes('【断后掩护】')) sawRearLocal = true;
-    const combos = [
-      ...(storyPart.split('本轮剧情推荐：')[1] || '').split(/；(?=【)/),
-      ...localPart.split(/；(?=【)/),
-    ].filter(Boolean);
+    const combos = localPart.split(/；(?=【)/).filter(Boolean);
     for (const c of combos) {
       if (c.includes('【灾变探索】')) {
         sawDisaster = true;
@@ -1707,7 +1694,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     }
   }
   assert.ok(sawDisaster, '30 轮采样应至少命中 1 次灾变探索以验证互斥生效');
-  assert.ok(sawRearLocal, '断后掩护改为 local 后应能进入本地主线推荐池');
+  assert.ok(sawRearLocal, '断后掩护应能进入本地主线推荐池');
 
   // 确定性互斥过滤：通过 qa_event_hooks 传入 灾变探索 + [击倒头目, 遵守禁忌]，必须剔除 击倒头目、保留 遵守禁忌
   const hookMutexOut = renderEjs({
@@ -1737,8 +1724,8 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   });
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
-  // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线），活跃轮保留三档栏数口径
-  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（剧情任务 6 栏 \/ 本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线）
+  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
   const activeHookOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     任务列表: { 杂务一: { 状态: '进行中' } },
@@ -2315,14 +2302,14 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   const updSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
   const microRoleByTag = new Map(MICRO_CATALOG.map((m) => [m.tag, m.role]));
 
-  // 1) 剧情任务 1 演出 + 1 博弈抽选分布与防饿死验证（取消 late 硬截断后 span 词条不被饿死）
-  let storyComboCount = 0;
-  let storyRoleSplitHits = 0;
+  // 1) 本地主线全 21 骨架轮盘抽选与防饿死验证（原剧情双词条抽选已随新版剧情篇章彻底解耦）
+  let localComboCount = 0;
+  let localMicroCount = 0;
   let combatControlLossHits = 0;
   let mysteryTabooHits = 0;
-  const extractStoryCombos = (out) => {
+  const extractLocalCombos = (out) => {
     const line = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
-    const m = line.match(/本轮剧情推荐：([\s\S]*?)｜本轮本地主线推荐/);
+    const m = line.match(/本轮本地主线推荐（一半单微词条、一半纯骨架）：([\s\S]*?)（推荐骨架为中立结构/);
     if (!m) return [];
     return m[1].split(/；(?=【)/).filter(Boolean).map((seg) => {
       const skMatch = seg.match(/【([^】]+)】/);
@@ -2336,22 +2323,15 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
       世界: { 地点: d % 2 ? '霜语城' : '风语港', 时间: `复兴纪元488年-8月-${d}日-10:00` },
       事件: {},
     }, { source: updSrc });
-    for (const c of extractStoryCombos(out)) {
-      if (c.micros.length === 2) {
-        storyComboCount += 1;
-        const r1 = microRoleByTag.get(c.micros[0]);
-        const r2 = microRoleByTag.get(c.micros[1]);
-        if (r1 && r2 && r1 !== r2) storyRoleSplitHits += 1;
-      }
+    for (const c of extractLocalCombos(out)) {
+      localComboCount += 1;
+      if (c.micros.length === 1) localMicroCount += 1;
     }
   }
-  assert.ok(storyComboCount >= 40, `24 轮剧情任务应产出足够双词条组合（当前 ${storyComboCount}）`);
-  assert.ok(
-    storyRoleSplitHits >= Math.floor(storyComboCount * 0.8),
-    `剧情任务 1 演出 + 1 博弈配对率应占绝对主流（当前 ${storyRoleSplitHits}/${storyComboCount}）`,
-  );
+  assert.ok(localComboCount >= 40, `24 轮本地主线应产出足够推荐组合（当前 ${localComboCount}）`);
+  assert.equal(localMicroCount, 24, `24 轮本地主线应每轮恰好 1 组带微词条（当前 ${localMicroCount}）`);
 
-  // 战斗偏好下验证 [控制损失] (span) 不会被 [拦截报信] (late) 饿死
+  // 战斗偏好下验证 [控制损失] (span) 可被抽中
   const combatPref = serializeQuestGenPrefs({
     groups: { combat: 'prefer', craft: 'normal', explore: 'off', mystery: 'off' },
     disabledSkeletons: ['打造试制', '工程修筑', '重振产业'],
@@ -2362,13 +2342,13 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
       世界: { 地点: `铁壁堡${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
       事件: { 任务情报板: { 生成偏好: combatPref } },
     }, { source: updSrc });
-    for (const c of extractStoryCombos(out)) {
+    for (const c of extractLocalCombos(out)) {
       if (c.micros.includes('控制损失')) combatControlLossHits += 1;
     }
   }
-  assert.ok(combatControlLossHits >= 1, `取消 late 硬截断后，战斗骨架下 [控制损失](span) 不应被饿死（当前命中 ${combatControlLossHits} 次）`);
+  assert.ok(combatControlLossHits >= 1, `战斗偏好下本地主线应可抽中 [控制损失]（当前命中 ${combatControlLossHits} 次）`);
 
-  // 悬疑偏好下验证 [遵守禁忌] (span) 不会被 [收尾清理] (late) 锁死饿死
+  // 悬疑偏好下验证 [遵守禁忌] (span) 可被抽中
   const mysteryPref = serializeQuestGenPrefs({
     groups: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'prefer' },
     disabledSkeletons: ['灾变探索', '护送突围', '异常处置'],
@@ -2379,13 +2359,13 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
       世界: { 地点: `白塔城${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
       事件: { 任务情报板: { 生成偏好: mysteryPref } },
     }, { source: updSrc });
-    for (const c of extractStoryCombos(out)) {
+    for (const c of extractLocalCombos(out)) {
       if (c.micros.includes('遵守禁忌')) mysteryTabooHits += 1;
     }
   }
-  assert.ok(mysteryTabooHits >= 1, `取消 late 硬截断后，悬疑骨架下 [遵守禁忌](span) 不应被 [收尾清理] 锁死饿死（当前命中 ${mysteryTabooHits} 次）`);
+  assert.ok(mysteryTabooHits >= 1, `悬疑偏好下本地主线应可抽中 [遵守禁忌]（当前命中 ${mysteryTabooHits} 次）`);
 
-  // 1.5) 极端 5 演 + 5 博（含「隐秘行动」与其余 9 条全互斥）下，剧情抽选预筛搭档后绝不退化为单微词条
+  // 1.5) 合法单轨本地主线偏好（含孤立「隐秘行动」）通过校验并正常抽出推荐
   const stealthIsolated5v5 = {
     groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'normal' },
     disabledSkeletons: ['悬疑反转', '旧案重查', '阵营调停'],
@@ -2396,20 +2376,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
       ].includes(m.tag))
       .map((m) => m.tag),
   };
-  assert.equal(validateQuestGenPrefs(stealthIsolated5v5).ok, true, '合法的 5 演 + 5 博跨城可配对组合必须通过校验（防 hasStoryPair 误杀 5+5）');
-  const stealthIsoSerialized = serializeQuestGenPrefs(stealthIsolated5v5);
-  let stealthComboCount = 0;
-  for (let d = 1; d <= 16; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: `暗雾港${d % 4}`, 时间: `复兴纪元488年-10月-${d}日-10:00` },
-      事件: { 任务情报板: { 生成偏好: stealthIsoSerialized } },
-    }, { source: updSrc });
-    for (const c of extractStoryCombos(out)) {
-      stealthComboCount += 1;
-      assert.equal(c.micros.length, 2, `5+5 含孤立「隐秘行动」时剧情骨架【${c.sk}】不应退化为单词条（实际 ${JSON.stringify(c.micros)}）`);
-    }
-  }
-  assert.ok(stealthComboCount >= 24, `16 轮 5+5 孤立「隐秘行动」测试须实际提取到足够剧情组合（当前 ${stealthComboCount}）`);
+  assert.equal(validateQuestGenPrefs(stealthIsolated5v5).ok, true, '合法的 10 微词条本地主线配置必须通过校验');
 
   // 1.6) 世界书强认 版本: 2：传入不带 版本: 2 的旧 v1 生成偏好时必须按全默认处理，绝不按旧偏好生效
   const legacyV1EjsOut = renderEjs({
@@ -2424,54 +2391,43 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     },
   }, { source: updSrc });
   assert.doesNotMatch(legacyV1EjsOut, /委托风格偏好:/, '世界书遇到不带版本 2 的旧生成偏好时不应输出自定义偏好规则');
-  assert.ok(extractStoryCombos(legacyV1EjsOut).every((c) => c.micros.length === 2), '世界书忽略旧版全禁偏好后应正常按默认抽出双微词条');
+  assert.equal(extractLocalCombos(legacyV1EjsOut).filter((c) => c.micros.length === 1).length, 1, '世界书忽略旧版全禁偏好后应正常按默认抽出 1 组微词条推荐');
 
-  // 2) 每边 ≥ 5 校验 + 4 套内置预设校验 + 跨城剧情 1+1 无互斥死局拦截
+  // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 阶段 ≥ 2 + 兼容 ≥ 4
   for (const preset of PREF_PRESETS) {
     const rc = countEnabledMicroRoles(preset.prefs);
-    assert.ok(rc.total >= 10 && rc.performance >= 5 && rc.tactical >= 5, `内置预设 [${preset.key}] 须满足总数 ≥ 10 且演/博各 ≥ 5（当前 ${rc.performance}/${rc.tactical}）`);
+    assert.ok(rc.total >= 10, `内置预设 [${preset.key}] 须满足微词条总数 ≥ 10`);
     assert.equal(validateQuestGenPrefs(preset.prefs).ok, true, `内置预设 [${preset.key}] 须通过完整校验`);
   }
 
-  // 演 4 博 10（总数 14 ≥ 10 但演出不足 5）必须被拦截
+  // 演 4 博 10（总数 14 ≥ 10）在解耦后应正常放行
   const perfTags = MICRO_CATALOG.filter((m) => m.role === MICRO_ROLES.PERFORMANCE).map((m) => m.tag);
   const tactTags = MICRO_CATALOG.filter((m) => m.role === MICRO_ROLES.TACTICAL).map((m) => m.tag);
   const lowPerfRes = validateQuestGenPrefs({
     groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
     disabledMicros: perfTags.slice(4),
   });
-  assert.equal(lowPerfRes.ok, false);
-  assert.match(lowPerfRes.error, /演出型微词条至少保留 5 个/);
+  assert.equal(lowPerfRes.ok, true, '解耦后演 4 博 10（总数 14）应通过单轨校验');
 
-  // 演 10 博 4（总数 14 ≥ 10 但博弈不足 5）必须被拦截
+  // 演 10 博 4（总数 14 ≥ 10）在解耦后应正常放行
   const lowTactRes = validateQuestGenPrefs({
     groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
     disabledMicros: tactTags.slice(4),
   });
-  assert.equal(lowTactRes.ok, false);
-  assert.match(lowTactRes.error, /博弈型微词条至少保留 5 个/);
+  assert.equal(lowTactRes.ok, true, '解耦后演 10 博 4（总数 14）应通过单轨校验');
 
-  // 纸面 5+5 但对仅剩的跨城骨架（如 阵营调停 + 旧案重查）跨类全不兼容/全互斥时，必须被 hasStoryPair 拦截
-  // 阵营调停(incompat 含 隐秘/收尾/资源/击倒/速战/坚守/拦截/现场加工/严守/成品/调试)
-  // 旧案重查(incompat 含 严防/平衡/控制/收尾/资源/坚守/现场加工/严守/成品/调试)
-  // 留 5 个演出：成品验收、现场调试、收尾清理、坚守阵地、严防破损（旧案重查全禁用；阵营调停仅兼容 严防破损）
-  // 留 5 个博弈：控制损失、核实真伪、隐秘行动、活捉审问、资源调度（全与 严防破损 mutex 或被阵营调停禁用！）
-  const deadlock5v5 = {
+  // 即使仅保留 2 个启用大类下的少数骨架，只要满足总数 ≥ 10、覆盖 ≥ 2 阶段且至少 4 个微词条可搭配启用骨架，单轨校验即可放行
+  const minimalTwoGroup = {
     groups: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'normal' },
-    disabledSkeletons: ['灾变探索', '护送突围', '异常处置', '悬疑反转', '拼图寻踪'], // 跨城仅剩 阵营调停 + 旧案重查 (2)，本地保留 多方竞速+协同守防+骗局反制+违约追讨
+    disabledSkeletons: ['灾变探索', '异常处置', '多方竞速', '协同守防', '悬疑反转', '骗局反制', '违约追讨', '拼图寻踪', '阵营调停'],
     disabledMicros: MICRO_CATALOG
       .filter((m) => ![
-        '成品验收', '现场调试', '收尾清理', '坚守阵地', '严防破损',
-        '控制损失', '核实真伪', '隐秘行动', '活捉审问', '资源调度',
+        '成品验收', '现场调试', '严守工序', '现场加工', '核实真伪',
+        '契约漏洞', '收尾清理', '坚守阵地', '严防破损', '控制损失',
       ].includes(m.tag))
       .map((m) => m.tag),
   };
-  const deadlockCounts = countEnabledMicroRoles(deadlock5v5);
-  assert.equal(deadlockCounts.performance, 5);
-  assert.equal(deadlockCounts.tactical, 5);
-  const deadlockRes = validateQuestGenPrefs(deadlock5v5);
-  assert.equal(deadlockRes.ok, false, '纸面 5+5 但跨城剧情无法配出 1 演出 + 1 博弈的死局必须被拦截');
-  assert.match(deadlockRes.error, /无法为跨城剧情骨架凑出 1 对互不冲突的「演出 \+ 博弈」组合/);
+  assert.equal(validateQuestGenPrefs(minimalTwoGroup).ok, true, '2 大类 2 骨架且有 ≥ 4 兼容微词条时单轨校验应放行');
 
   // 3) 旧预设全清一次性迁移 + 全默认不打扰 + 清理旧 seed 前缀键
   const cleanMap = new Map();
@@ -2585,15 +2541,15 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   const savedImported = setQuestGenPrefs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' }, 事件: {} }, importedNoVersion.prefs);
   assert.equal(savedImported.stat['事件']['任务情报板']['生成偏好']['版本'], QUEST_PREF_VERSION, '导入后保存入存档应自动补上 版本: 2');
 
-  const importedLowTact = parseImportedQuestPrefs(JSON.stringify({
+  const importedLowTotal = parseImportedQuestPrefs(JSON.stringify({
     name: '不达标旧方案',
     prefs: {
       groups: { combat: 'prefer', craft: 'prefer', explore: 'off', mystery: 'off' },
-      disabledMicros: ['严守工序', '控制损失', '资源调度', '主次取舍', '核实真伪', '平衡势力', '舆论掌控', '契约漏洞'],
+      disabledMicros: MICRO_CATALOG.slice(6).map((m) => m.tag),
     },
   }));
-  assert.equal(importedLowTact.ok, false, '不满足新每边 ≥ 5 底线的外部导入方案应被拦截');
-  assert.match(importedLowTact.error, /博弈型微词条至少保留 5 个/);
+  assert.equal(importedLowTotal.ok, false, '微词条总数不足 10 的外部导入方案应被拦截');
+  assert.match(importedLowTotal.error, /正交微词条至少保留 10 个/);
 
   // 5) 委托定制 DOM：演出/博弈标识与实时计数 + 首次点开重置提示条展示与关闭
   const prevDoc = globalThis.document;
@@ -2654,7 +2610,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     assert.equal(modalNode.getAttribute('role'), 'alertdialog');
     assert.equal(modalNode.getAttribute('aria-modal'), 'true');
     assert.match(collectText(modalNode), /委托定制规则已升级，原有偏好已重置/);
-    assert.match(collectText(modalNode), /演出.*博弈.*1 演出 \+ 1 博弈/);
+    assert.match(collectText(modalNode), /仅用于本地主线.*演出.*博弈.*≥ 10/);
     const confirmBtn = findAll(modalNode, (n) => n.classList?.contains('qh-prefs-reset-confirm'))[0];
     assert.ok(confirmBtn, '大弹窗应包含确认主按钮');
     assert.equal(confirmBtn.classList.contains('qh-btn--teal'), true, '确认按钮应带彩色主按钮样式');
@@ -2678,7 +2634,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     assert.equal(findAll(rightCol, (n) => n.classList?.contains('qh-cust-tag-role') && n.classList?.contains('is-performance')).length, 11);
     assert.equal(findAll(rightCol, (n) => n.classList?.contains('qh-cust-tag-role') && n.classList?.contains('is-tactical')).length, 12);
 
-    // 负例 1：总数 14 ≥ 10 但演出仅 4 < 5 时，主徽章与演出角标均高亮 is-warn，博弈角标不高亮，保存禁用
+    // 解耦后单轨校验：总数 14 ≥ 10 且演出 4 < 5 时不标红、允许保存
     const lowPerfTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: {
@@ -2689,23 +2645,26 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     });
     const lowPerfRight = findAll(lowPerfTree, (n) => n.classList?.contains('qh-page-right'))[0];
     const lowPerfBadges = findAll(lowPerfRight, (n) => n.classList?.contains('qh-cust-count-badge'));
-    assert.equal(lowPerfBadges[0].classList.contains('is-warn'), true, '演出不足 5 时主徽章应高亮 is-warn');
-    assert.equal(lowPerfBadges[1].classList.contains('is-warn'), true, '演出角标不足 5 时应高亮 is-warn');
-    assert.equal(lowPerfBadges[2].classList.contains('is-warn'), false, '博弈达标时博弈角标不应高亮 is-warn');
-    assert.equal(findAll(lowPerfTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
+    assert.equal(lowPerfBadges[0].classList.contains('is-warn'), false, '解耦后演 4 博 10 主徽章不应高亮 is-warn');
+    assert.equal(lowPerfBadges[1].classList.contains('is-warn'), false, '演出角标不再因 < 5 高亮 is-warn');
+    assert.equal(lowPerfBadges[2].classList.contains('is-warn'), false);
+    assert.equal(findAll(lowPerfTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, false);
 
-    // 负例 2：纸面 5+5 但跨城死局时，主徽章应高亮 is-warn 且保存按钮禁用
-    const deadlockTree = renderQuestCustomizeView({
+    // 负例：微词条总数不足 10 时主徽章高亮 is-warn 且保存按钮禁用
+    const lowTotalTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
-      draftPrefs: deadlock5v5,
+      draftPrefs: {
+        groups: { combat: 'normal', craft: 'normal', explore: 'normal', mystery: 'normal' },
+        disabledMicros: MICRO_CATALOG.slice(8).map((m) => m.tag),
+      },
       prefsDetailOpen: true,
     });
-    const deadlockRight = findAll(deadlockTree, (n) => n.classList?.contains('qh-page-right'))[0];
-    const deadlockBadges = findAll(deadlockRight, (n) => n.classList?.contains('qh-cust-count-badge'));
-    assert.equal(deadlockBadges[0].classList.contains('is-warn'), true, '5+5 跨城死局时主徽章应高亮 is-warn');
-    assert.equal(deadlockBadges[1].classList.contains('is-warn'), false);
-    assert.equal(deadlockBadges[2].classList.contains('is-warn'), false);
-    assert.equal(findAll(deadlockTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
+    const lowTotalRight = findAll(lowTotalTree, (n) => n.classList?.contains('qh-page-right'))[0];
+    const lowTotalBadges = findAll(lowTotalRight, (n) => n.classList?.contains('qh-cust-count-badge'));
+    assert.equal(lowTotalBadges[0].classList.contains('is-warn'), true, '微词条总数不足 10 时主徽章应高亮 is-warn');
+    assert.equal(lowTotalBadges[1].classList.contains('is-warn'), false);
+    assert.equal(lowTotalBadges[2].classList.contains('is-warn'), false);
+    assert.equal(findAll(lowTotalTree, (n) => n.classList?.contains('qh-cust-save-btn'))[0].disabled, true);
   } finally {
     globalThis.document = prevDoc;
   }
@@ -2726,7 +2685,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
           版本: 2,
           大类: { combat: 'off', craft: 'off', explore: 'off', mystery: 'prefer' },
           禁用骨架: ['骗局反制', '违约追讨', '拼图寻踪', '旧案重查', '阵营调停'],
-          禁用微词条: ['隐秘行动', '核实真伪', '活捉审问', '契约漏洞', '舆论掌控'],
+          禁用微词条: MICRO_CATALOG.filter((m) => m.tag !== '平衡势力').map((m) => m.tag),
         },
       },
     },
@@ -2736,7 +2695,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   assert.match(mysteryInitUpd, /【悬疑反转】[^）\n]*写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案/);
   assert.match(mysteryInitUpd, /\[平衡势力\][^｜\n]*基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道）/);
   assert.match(mysteryInitUpd, /包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一/);
-  assert.match(mysteryInitUpd, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
+  assert.match(mysteryInitUpd, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
   assert.doesNotMatch(mysteryInitUpd, closedAntiArchaicRe);
 
   // 2) 地下反派立场：黑市悬赏与无雇主主动机会照常保留，仅屏蔽替无关陌生方守禁忌/保渠道

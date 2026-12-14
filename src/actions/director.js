@@ -2,6 +2,7 @@
 
 import { DATA } from '../data.js';
 import { parseActiveBondTask, readBondNode } from '../bond.js';
+import { isStoryArcClimax } from '../storyArc.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, progressChatCount,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
@@ -538,11 +539,12 @@ function isValidDirectorLead(lead) {
   return !!text(lead['引信'] || lead['内容'] || lead['矛盾'] || lead['异常']).trim();
 }
 
-/** 原版主线事件进行中、活跃 qa_event_hooks 声明 yieldMainBoard 或角色羁绊线进行中时暂缓导演引信过期销毁。 */
+/** 原版主线事件进行中、活跃 qa_event_hooks 声明 yieldMainBoard、角色羁绊线进行中或剧情篇章终局高潮态时暂缓导演引信过期销毁。 */
 function isMainEventYielding(stat, current = {}) {
   const ev = obj(obj(stat)['事件']);
   if (ev['开启'] === true && ev['结束'] !== true) return true;
   if (parseActiveBondTask(readBondNode(stat)['进行中'])) return true;
+  if (isStoryArcClimax(stat)) return true;
   const hooks = parseHookMap(current?.eventHooks) || parseHookMap(boardNode(stat)['事件链配置']);
   if (!hooks) return false;
   const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
