@@ -3358,6 +3358,27 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
       事件: {},
     }, { source: updTpl });
     assert.match(freshInitWithLs, /丰厚越级/, '全新未建板首轮 init 应安全回退读取全局 localStorage');
+    assert.match(freshInitWithLs, /"奖励尺度": "generous"/, '丰厚越级首轮建板 insert 模板应同步写入 奖励尺度 键，避免次轮回落 standard');
+    assert.doesNotMatch(initStd, /"奖励尺度"/, '默认原版写实首轮建板模板不得写入多余的 奖励尺度 键');
+
+    const round2AfterInit = renderEjs({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-13日-12:00' },
+      任务列表: { 古渠暗流: { 状态: '进行中' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          奖励尺度: 'generous',
+          列表: [
+            { id: 'q_s', 类别: '剧情任务', 等级: 'C', 标题: '古渠暗流', 方式: '调查', 预期收益: ['神秘核心 ×1'] },
+            { id: 'q_p1', 类别: '支线任务', 等级: 'D', 标题: '南坡采草', 方式: '委托', 预期收益: ['60Z 帝冕币'] },
+            { id: 'q_p2', 类别: '支线任务', 等级: 'D', 标题: '磨坊清灰', 方式: '委托', 预期收益: ['60Z 帝冕币'] },
+            { id: 'q_p3', 类别: '支线任务', 等级: 'D', 标题: '巡查旧篱', 方式: '委托', 预期收益: ['60Z 帝冕币'] },
+          ],
+        },
+      },
+    }, { source: plotTpl });
+    assert.match(round2AfterInit, /仅剧情任务圆满结案时第 1 栏核心品质可\+1 档/, '首轮落盘 奖励尺度 后次轮推进须持续命中丰厚越级');
 
     const existingBoardNoKey = renderEjs({
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },

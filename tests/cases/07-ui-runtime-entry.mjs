@@ -647,6 +647,27 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.deepEqual(degChips, ['✕优良品质（已错失）', '✓2000Z 帝冕币'], '折损结案失落栏在盲盒模式下须显示（已错失），有效栏明文 ✓');
     const failChips = walk(mysteryCards[2], (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
     assert.deepEqual(failChips, ['✕优良品质（未获得）', '✓普通补给箱×1', '✕货币赏金（未获得）'], '已失败回执盲盒模式须保留中途明文 ✓，未领栏显示（未获得）且不含 ?');
+
+    // 待阅回执透传 rewardScale：无显式品级的 C 级剧情第 1 栏在 standard 显示「优良品质」，generous 显示「稀有品质」
+    const scaleReceipt = [{
+      id: 'rcpt_scale_story',
+      title: '古渠密匣',
+      displayTitle: '古渠密匣',
+      category: '剧情任务',
+      rank: 'C',
+      outcome: 'degraded',
+      outcomeLabel: '普通完成',
+      rewards: [
+        { slot: 1, text: '神秘核心 ×1', claimed: false, lost: true, state: 'lost' },
+        { slot: 2, text: '2000Z 帝冕币', claimed: true, lost: false, state: 'claimed' },
+      ],
+    }];
+    const stdRcptEl = renderReceiptsStrip(scaleReceipt, { mysteryRewards: true, rewardScale: REWARD_SCALES.STANDARD });
+    const genRcptEl = renderReceiptsStrip(scaleReceipt, { mysteryRewards: true, rewardScale: REWARD_SCALES.GENEROUS });
+    const stdRcptChips = walk(stdRcptEl, (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    const genRcptChips = walk(genRcptEl, (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    assert.equal(stdRcptChips[0], '✕优良品质（已错失）', '原版写实回执盲盒 C 级剧情第 1 栏应按原等级示优良品质');
+    assert.equal(genRcptChips[0], '✕稀有品质（已错失）', '丰厚越级回执盲盒 C 级剧情第 1 栏应按 +1 档示稀有品质');
   } finally {
     globalThis.document = prevDoc;
   }
@@ -2993,6 +3014,29 @@ test('正文线索高亮端到端运行态回归：冷挂载防误删、连点�
   await clock.advanceAsync(250);
   assert.equal(storage.get(REWARD_SCALE_KEY), REWARD_SCALES.STANDARD);
   assert.equal(Object.prototype.hasOwnProperty.call(latestStat.事件.任务情报板, '奖励尺度'), false, '外部 API 切回默认后应删去多余键');
+  assert.equal(panelDocRef.querySelector('[data-reward-scale="standard"]')?.getAttribute('aria-checked'), 'true');
+
+  // 6) 异步写盘在飞期间连点 generous -> standard 并秒关面板：释放首笔写盘后不得倒挂回 generous
+  releaseReplace = null;
+  holdNextReplace = true;
+  panelDocRef.querySelector('[data-reward-scale="generous"]').click();
+  for (let i = 0; i < 6 && typeof releaseReplace !== 'function'; i += 1) {
+    await Promise.resolve();
+  }
+  panelDocRef.querySelector('[data-reward-scale="standard"]').click();
+  hostWin.QuestHelperApp.close();
+  assert.ok(typeof releaseReplace === 'function', '第一次 generous 写盘应处于异步在飞态');
+  releaseReplace();
+  await clock.advanceAsync(300);
+  assert.equal(storage.get(REWARD_SCALE_KEY), REWARD_SCALES.STANDARD);
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(latestStat.事件.任务情报板, '奖励尺度'),
+    false,
+    '异步写盘在飞期间连点 generous->standard 并秒关面板后，最终存档不得倒挂残留 generous',
+  );
+  const reopenForScale = hostWin.QuestHelperApp.open({ tab: 'settings' });
+  await clock.advanceAsync(50);
+  await reopenForScale;
   assert.equal(panelDocRef.querySelector('[data-reward-scale="standard"]')?.getAttribute('aria-checked'), 'true');
 
   hostWin.QuestHelperApp.stop();
