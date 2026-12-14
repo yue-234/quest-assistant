@@ -48,9 +48,10 @@ async function pushStoryDraftToInput(sentence, okMsg) {
 function buildLauncherDrawer(sa, bond) {
   const blockedSet = new Set(sa.blockedCharacters || []);
   const activeBondChar = bond && bond.active ? bond.active.character : '';
+  const pendingBondChar = bond && bond.pendingStart ? bond.pendingStart.character : '';
   const relList = (sa.relationNames || []).slice(0, 14);
 
-  const roleInput = el('input', 'qh-story-input', null, {
+  const roleInput = el('input', 'qh-story-input qh-story-role-input', null, {
     type: 'text',
     maxlength: '24',
     value: ui.storyRoleDraft || '',
@@ -59,7 +60,7 @@ function buildLauncherDrawer(sa, bond) {
     input: (ev) => { ui.storyRoleDraft = ev.target.value; },
   });
 
-  const themeInput = el('input', 'qh-story-input', null, {
+  const themeInput = el('input', 'qh-story-input qh-story-theme-input', null, {
     type: 'text',
     maxlength: '40',
     value: ui.storyThemeDraft || '',
@@ -72,7 +73,7 @@ function buildLauncherDrawer(sa, bond) {
     ? el('div', 'qh-story-rel-picks', [
         el('span', 'qh-story-rel-label', '快捷点选已有角色：'),
         ...relList.map((name) => {
-          const disabled = blockedSet.has(name) || activeBondChar === name;
+          const disabled = blockedSet.has(name) || activeBondChar === name || pendingBondChar === name;
           const selected = (ui.storyRoleDraft || '').trim() === name;
           return el(
             'button',
@@ -104,7 +105,7 @@ function buildLauncherDrawer(sa, bond) {
         const roleName = String(ui.storyRoleDraft || '').trim();
         const theme = String(ui.storyThemeDraft || '').trim();
         let draftOut = '';
-        let failed = false;
+        let succeeded = false;
         await run(
           roleName ? `已预约围绕「${roleName}」开启剧情篇章` : '已预约开启新剧情篇章',
           (s) => {
@@ -117,18 +118,20 @@ function buildLauncherDrawer(sa, bond) {
               progressCount: progressChatCount(liveChat),
               eventHooks: currentEventHooks(),
             });
-            if (res && res.error) failed = true;
             if (res && res.draftText) draftOut = res.draftText;
             return res;
           },
-          { redraw: false },
+          {
+            redraw: false,
+            after: () => {
+              succeeded = true;
+              ui.storyLauncherOpen = false;
+              ui.storyRoleDraft = '';
+              ui.storyThemeDraft = '';
+            },
+          },
         );
-        if (failed) return;
-        ui.storyLauncherOpen = false;
-        ui.storyRoleDraft = '';
-        ui.storyThemeDraft = '';
-        render();
-        if (draftOut) {
+        if (succeeded && draftOut) {
           await pushStoryDraftToInput(draftOut, '已预约并填入打听引子，发送后可触发角色世界书设定');
         }
       },
@@ -302,7 +305,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         actions.push(
           el(
             'button',
-            'qh-btn qh-btn--sm qh-btn--ghost',
+            'qh-btn qh-btn--sm qh-btn--ghost-ink',
             '静默移除',
             { type: 'button', title: '直接移除当前篇章（不占回合、不记入往期）' },
             {
@@ -318,7 +321,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         actions.push(
           el(
             'button',
-            'qh-btn qh-btn--sm qh-btn--ghost',
+            'qh-btn qh-btn--sm qh-btn--ghost-ink',
             ui.storyHistoryOpen ? '收起往期' : `往期 ${completed.length} 篇`,
             { type: 'button' },
             {
@@ -418,7 +421,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       ),
       el(
         'button',
-        'qh-btn qh-btn--sm qh-btn--ghost',
+        'qh-btn qh-btn--sm qh-btn--ghost-ink',
         '略过前兆',
         { type: 'button', title: '清除当前剧情前兆，不再提示' },
         { click: () => run('已略过当前剧情前兆', (s) => dismissStoryOmen(s), { redraw: false }) },
@@ -458,7 +461,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     idleActions.push(
       el(
         'button',
-        'qh-btn qh-btn--sm qh-btn--ghost',
+        'qh-btn qh-btn--sm qh-btn--ghost-ink',
         ui.storyHistoryOpen ? '收起往期' : `往期 ${completed.length} 篇`,
         { type: 'button' },
         {

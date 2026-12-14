@@ -83,6 +83,7 @@ export function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmIgnoreQuest = '';
   ui.confirmDisableBond = '';
   ui.confirmAbandonBond = false;
+  ui.confirmRemoveStoryArc = false;
   ui.bondRewardMenuOpen = false;
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
@@ -171,6 +172,8 @@ export function render(options = {}) {
   const activeIsCustIoTextarea = !!(activeEl && activeEl.classList?.contains('qh-cust-io-textarea') && !activeEl.readOnly);
   const activeIsBondSearchInput = !!(activeEl && activeEl.classList?.contains('qh-bond-search-input'));
   const activeIsBondAffInput = !!(activeEl && activeEl.classList?.contains('qh-bond-aff-input'));
+  const activeIsStoryRoleInput = !!(activeEl && activeEl.classList?.contains('qh-story-role-input'));
+  const activeIsStoryThemeInput = !!(activeEl && activeEl.classList?.contains('qh-story-theme-input'));
 
   if (
     !options.force &&
@@ -265,6 +268,8 @@ export function render(options = {}) {
       || activeIsCustIoTextarea
       || activeIsBondSearchInput
       || activeIsBondAffInput
+      || activeIsStoryRoleInput
+      || activeIsStoryThemeInput
     )
     && !options.skipInputRestore
   ) {
@@ -277,6 +282,8 @@ export function render(options = {}) {
       if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
       if (activeIsBondSearchInput && ui.activeTab === 'bond') ui.bondSearchQuery = activeEl.value;
       if (activeIsBondAffInput && ui.activeTab === 'bond') ui.bondMinAffDraft = activeEl.value;
+      if (activeIsStoryRoleInput && ui.activeTab === 'board' && ui.storyLauncherOpen) ui.storyRoleDraft = activeEl.value;
+      if (activeIsStoryThemeInput && ui.activeTab === 'board' && ui.storyLauncherOpen) ui.storyThemeDraft = activeEl.value;
     } catch {
       /* 忽略 */
     }
@@ -813,6 +820,8 @@ export function render(options = {}) {
     else if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') restoreInputFocus('.qh-cust-io-textarea');
     else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond') {
       restoreInputFocus(activeIsBondSearchInput ? '.qh-bond-search-input' : '.qh-bond-aff-input');
+    } else if ((activeIsStoryRoleInput || activeIsStoryThemeInput) && ui.activeTab === 'board' && ui.storyLauncherOpen) {
+      restoreInputFocus(activeIsStoryRoleInput ? '.qh-story-role-input' : '.qh-story-theme-input');
     }
   }
 

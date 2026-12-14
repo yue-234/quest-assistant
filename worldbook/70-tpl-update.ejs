@@ -83,7 +83,7 @@ _%>
 <%- _ind %>    剧情篇章礼让: <%- _storyArcYieldNotice %>，跳过 `/事件/任务情报板/剧情` 更新
 <% } _%>
 <% } else if (_storyArcHasAnyUpdateWork) { _%>
-<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（严禁写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
+<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（禁止写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
 <% } _%>
 <% if (_qbShowDiaryRule) {
   const _recentDiaryTags = _diaryIndexMeta

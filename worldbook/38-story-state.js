@@ -56,7 +56,6 @@ const _storyArcCompleted = (() => {
       id: _txt(r['id'] || r['编号']).trim(),
       title,
       hero,
-      archetype: _txt(r['原型']).trim(),
       ending: _txt(r['结局']).trim(),
       date: _normalizeDay(r['结案日'] || r['日期']) || _txt(r['结案日'] || r['日期']).trim(),
     });
@@ -183,11 +182,8 @@ const _storyArcNewId = (() => {
   return `arc_${((_msgCount * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
 const _storyArcPickArchetype = (() => {
-  const recentSet = new Set(_storyArcCompleted.slice(-4).map((c) => c.archetype).filter(Boolean));
-  const pool = _storyArcArchetypes.filter((a) => !recentSet.has(a.tag));
-  const list = pool.length ? pool : _storyArcArchetypes;
   const rng = _makeRng(`story_arch|${_day}|${_msgCount}|${_region.key || _region.name || 'world'}`);
-  return list[Math.floor(rng() * list.length)] || _storyArcArchetypes[0];
+  return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
 })();
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);

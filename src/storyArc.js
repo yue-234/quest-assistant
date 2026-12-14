@@ -399,8 +399,14 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
-  // 2. 后清理已过期的幂等水印（避免与刚结算同轮冲突）
-  if (!settledThisTick && curSettled && curCount !== null && curCount >= curSettled.untilMsg) {
+  // 2. 后清理已过期的幂等水印（避免与刚结算同轮冲突；若无中间 MVU 楼层且 prevStat 仍指向该刚结案篇章，则保留水印防二次重开间章）
+  if (
+    !settledThisTick
+    && curSettled
+    && curCount !== null
+    && curCount >= curSettled.untilMsg
+    && !(prevArcEnded && prevActive.id === curSettled.id)
+  ) {
     delete nextStory['已结算间章'];
     storyChanged = true;
   } else if (!settledThisTick && Object.prototype.hasOwnProperty.call(nextStory, '已结算间章') && !curSettled) {

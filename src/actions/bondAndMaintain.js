@@ -384,6 +384,10 @@ export function startStoryArcRequest(
   if (cleanRole && STORY_ARC_UNSAFE_KEYS.has(cleanRole)) {
     return { error: '无效的角色名称' };
   }
+  const progCount = progressChatCount(chat, chatCount, progressCount);
+  const curCountNum = progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))
+    ? Math.floor(Number(progCount))
+    : null;
   if (cleanRole) {
     const bondNode = readBondNode(stat);
     const activeBond = parseActiveBondTask(bondNode['进行中']);
@@ -391,7 +395,13 @@ export function startStoryArcRequest(
       return { error: `「${cleanRole}」当前正在进行羁绊线，请待其结束后再开启剧情篇章` };
     }
     const pendingBond = parsePendingBondStart(bondNode['待开启']);
-    if (pendingBond && pendingBond.character === cleanRole) {
+    const pendingBondExpired = Boolean(
+      pendingBond
+      && curCountNum !== null
+      && pendingBond.msgCount !== null
+      && curCountNum > pendingBond.msgCount + 2,
+    );
+    if (pendingBond && !pendingBondExpired && pendingBond.character === cleanRole) {
       return { error: `「${cleanRole}」已预约羁绊线，请先取消羁绊预约后再开启剧情篇章` };
     }
     const board = boardNode(stat);
@@ -419,12 +429,11 @@ export function startStoryArcRequest(
   const next = draft(stat);
   const board = ensureBoard(next);
   const storyObj = obj(board[STORY_ARC_BOARD_KEY]);
-  const progCount = progressChatCount(chat, chatCount, progressCount);
   const pend = {};
   if (cleanRole) pend['角色名'] = cleanRole;
   if (cleanTheme) pend['题材倾向'] = cleanTheme;
-  if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
-    pend['消息数'] = Math.floor(Number(progCount));
+  if (curCountNum !== null) {
+    pend['消息数'] = curCountNum;
   } else {
     pend['消息数'] = 0;
   }

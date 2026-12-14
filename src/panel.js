@@ -186,6 +186,7 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.confirmRemoveStoryArc = false;
     ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
@@ -285,6 +286,7 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.confirmRemoveStoryArc = false;
     ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
@@ -298,8 +300,13 @@ const app = {
       ui.confirmIgnoreQuest = '';
       ui.confirmDisableBond = '';
       ui.confirmAbandonBond = false;
+      ui.confirmRemoveStoryArc = false;
       ui.mobileBondDetailOpen = false;
       ui.boardSubPage = '';
+      ui.storyLauncherOpen = false;
+      ui.storyHistoryOpen = false;
+      ui.storyRoleDraft = '';
+      ui.storyThemeDraft = '';
       ui.prefsDraft = null;
       ui.prefsDetailOpen = false;
       clearCustomPresetPanelUi();
@@ -368,11 +375,16 @@ const app = {
     ui.confirmIgnoreQuest = '';
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.confirmRemoveStoryArc = false;
     ui.bondRewardMenuOpen = false;
     ui.mobileBondDetailOpen = false;
     ui.mobileExpandedQuestKey = '';
     ui.mobileLoreView = 'overview';
     ui.boardSubPage = '';
+    ui.storyLauncherOpen = false;
+    ui.storyHistoryOpen = false;
+    ui.storyRoleDraft = '';
+    ui.storyThemeDraft = '';
     ui.prefsDraft = null;
     ui.prefsDetailOpen = false;
     clearCustomPresetPanelUi();
@@ -430,6 +442,12 @@ const app = {
     ui.bondDisabledOpen = false;
     ui.confirmDisableBond = '';
     ui.confirmAbandonBond = false;
+    ui.confirmRemoveStoryArc = false;
+    ui.storyExpanded = true;
+    ui.storyLauncherOpen = false;
+    ui.storyHistoryOpen = false;
+    ui.storyRoleDraft = '';
+    ui.storyThemeDraft = '';
     ui.bondRewardMenuOpen = false;
     ui.boardSubPage = '';
     ui.prefsDraft = null;
@@ -565,12 +583,18 @@ export function mount(options = {}) {
           }
           return;
         }
-        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote || ui.confirmIgnoreQuest) {
+        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote || ui.confirmIgnoreQuest || ui.confirmRemoveStoryArc) {
           ui.confirmDeleteTrait = '';
           ui.confirmDeleteLore = '';
           ui.confirmDeleteNote = '';
           ui.confirmIgnoreQuest = '';
+          ui.confirmRemoveStoryArc = false;
           render();
+          return;
+        }
+        if (ui.activeTab === 'board' && ui.storyLauncherOpen) {
+          ui.storyLauncherOpen = false;
+          render({ skipInputRestore: true });
           return;
         }
         app.close();

@@ -452,7 +452,11 @@ test('新版剧情篇章前端动作、4 处防手滑守卫、防剧透视图与
     '已结算间章水印应阻断重复结算',
   );
 
-  // 间章到期（chatCount = 26）自动清理过期水印
+  // 间章到期（chatCount = 26）：若无中间 MVU 楼层且 prevStat 仍指向刚结案的 prevWithBond50，则保留水印防止二次重开间章与重复扣冷却
+  const noMidFloorExpire = computeStoryArcMaintenance(settled.stat, { prevStat: prevWithBond50, chatCount: 26 });
+  assert.equal(noMidFloorExpire.changed, false, '无中间楼层时不得清掉水印导致二次触发间章与扣冷却');
+
+  // 有中间楼层（prevStat 已不含旧进行中篇章）后，到期自动清理过期水印
   const postExpirePlan = computeStoryArcMaintenance(settled.stat, { prevStat: settled.stat, chatCount: 26 });
   assert.equal(postExpirePlan.changed, true);
   assert.equal(postExpirePlan.nextStory['已结算间章'], undefined, '间章到期后应清理一次性水印');
@@ -672,6 +676,9 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
     assert.match(pOut, plotRe, `plot 模式 ${stage} 应注入对应节奏提示`);
     assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
     assert.doesNotMatch(uOut, /本拍节奏/, `独立 update 模式 ${stage} 不应注入本拍节奏提示`);
+    assert.doesNotMatch(pOut, /严禁|务必|切勿|底牌|玩家/, `plot 模式 ${stage} 不得含语体禁词`);
+    assert.doesNotMatch(uOut, /严禁|务必|切勿|底牌|玩家/, `update 模式 ${stage} 不得含语体禁词`);
+    assert.doesNotMatch(aOut, /严禁|务必|切勿|底牌|玩家/, `all 模式 ${stage} 不得含语体禁词`);
   }
 
   // 礼让期与待收束态静默不注入
@@ -863,6 +870,106 @@ test('DS 核实修复回归：前兆互斥、余震非假象与锁定前兆保�
     const bondDiaryEl = renderDiaryView(storyDiaryState.questBoard, { selectedIndex: 1 });
     assert.doesNotMatch(bondDiaryEl.innerHTML || '', /不应在羁绊日记显示的附注/, '羁绊日记续篇不得误显剧情篇章终局附注');
   } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // 7) 网页端一审补测：待开启 + 未锁定前兆并存遇 rescan 时，remove /前兆 仅输出 1 次不重复
+  const pendAndOmenRescan = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-5日',
+        待重扫: { 楼层: '4', 消息数: '5' },
+        余波: { 风车镇: ['[绿]【粮仓充盈】如常'] },
+        列表: [{ id: 'l1', 类别: '本地主线', 等级: 'C', 标题: '磨坊修缮', 方式: '委托', 预期收益: ['a', 'b', 'c'] }],
+        剧情: {
+          待开启: { 角色名: '', 题材倾向: '边城旧事', 消息数: 5 },
+          前兆: { id: 'arc_old', 标题: '旧矿风声', 等级: 'B', 来源: '原创', 主角名: '罗兰', 地点: '风车镇', 引子: '矿区封锁。', 锁定: false },
+        },
+      },
+    },
+  };
+  const pendRescanUpd = renderEjs(pendAndOmenRescan, { source: updateSrc, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  const rmOmenMatches = pendRescanUpd.match(/"path":"\/事件\/任务情报板\/剧情\/前兆"|"path": "\/事件\/任务情报板\/剧情\/前兆"/g) || [];
+  assert.equal(rmOmenMatches.length, 1, '待开启与未锁定前兆并存遇 rescan 时，remove 前兆 Patch 只能出现 1 次');
+
+  // 8) 网页端一审补测：已过期（超 +2 消息）的羁绊待开启不应误拦剧情篇章预约
+  const expiredBondPendStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    关系列表: { 艾琳: { 好感度: 50, 在场: true } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        羁绊: { 待开启: { 角色: '艾琳', 档位: 50, 类型: '破冰', 消息数: 5 } },
+      },
+    },
+  };
+  const allowAfterBondPendExpired = startStoryArcRequest(expiredBondPendStat, { roleName: '艾琳', chatCount: 10 });
+  assert.ok(!allowAfterBondPendExpired.error, '已过期（超 +2）的羁绊待开启不应误拦剧情篇章预约');
+});
+
+test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏与羁绊预约芯片禁用', async () => {
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+  const { ui } = await import('../../src/ui/panelStore.js');
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  const prevLauncher = ui.storyLauncherOpen;
+  const prevExpanded = ui.storyExpanded;
+  globalThis.document = doc;
+  try {
+    // 1) 进行中态：验证防剧透零泄漏且无裸 qh-btn--ghost 退化按钮
+    ui.storyExpanded = true;
+    const activeState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        任务情报板: {
+          剧情: {
+            进行中: {
+              id: 'arc_dom1',
+              标题: '锈铁港的断徽骑士',
+              等级: 'A',
+              阶段: '变局',
+              地点: '风车镇',
+              更新日: '复兴纪元488年-6月-5日',
+              主角: { 姓名: '罗兰', 来源: '原创', 身份: '旧矿场测绘师', 执念: '绝密执念防泄露', 印象: '绝密印象防泄露' },
+              现状: '绝密现状防泄露',
+              纪要: ['起势：公开回顾。'],
+            },
+            已完结: [{ id: 'arc_done0', 标题: '旧章', 主角名: '甲', 结局: '完结', 结案日: '复兴纪元488年-5月-1日' }],
+          },
+        },
+      },
+    }).questBoard;
+    const activeEl = renderStoryBanner(activeState.storyArc, { bond: activeState.bond, compact: false });
+    const activeHtml = activeEl.innerHTML || '';
+    assert.doesNotMatch(activeHtml, /绝密执念防泄露|绝密印象防泄露|绝密现状防泄露/, 'DOM 不得泄露后台防剧透字段');
+    assert.match(activeHtml, /qh-btn--ghost-ink/, '次要按钮须使用已定义的 qh-btn--ghost-ink');
+    assert.doesNotMatch(activeHtml, /qh-btn--ghost(?![-a-z])/, '不得残留未定义的裸 qh-btn--ghost 类名');
+
+    // 2) 空闲态展开启幕台：验证输入框保焦类名及 pendingStart 羁绊角色芯片禁用
+    ui.storyLauncherOpen = true;
+    const idleState = readState({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+      关系列表: { 艾琳: { 好感度: 50, 在场: true }, 菲娜: { 好感度: 30, 在场: true } },
+      事件: {
+        任务情报板: {
+          羁绊: { 待开启: { 角色: '艾琳', 档位: 50, 类型: '破冰', 消息数: 10 } },
+        },
+      },
+    }).questBoard;
+    const launcherEl = renderStoryBanner(idleState.storyArc, { bond: idleState.bond, compact: false });
+    const launcherHtml = launcherEl.innerHTML || '';
+    assert.match(launcherHtml, /qh-story-role-input/, '角色输入框须带独立保焦类名');
+    assert.match(launcherHtml, /qh-story-theme-input/, '题材输入框须带独立保焦类名');
+    assert.match(launcherHtml, /qh-story-rel-chip is-disabled/, '已预约羁绊线的角色芯片须显示禁用态');
+  } finally {
+    ui.storyLauncherOpen = prevLauncher;
+    ui.storyExpanded = prevExpanded;
     globalThis.document = prevDoc;
   }
 });
