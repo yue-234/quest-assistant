@@ -3155,3 +3155,157 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   assert.match(allClaimedUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
   assert.match(idleAllOut, /`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`/, '空闲轮剧情追加分支 2 须封口摘要');
 });
+
+test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额格式、结算松绑与原地条件注入', () => {
+  const wb = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = wb.entries['0'].content;
+  const updTpl = wb.entries['1'].content;
+  const teamShareLine = '；团队委托按<任务与委托规则>分账，货币按 <user> 份额结算，非货币栏位默认归 <user>';
+  const settleClaimLine = '仅付定金或未结清约定份额的金钱栏不标记';
+
+  // 1) 建板轮分流：常规城镇放开（团队）后缀与份额写法；野外轻模式保持原样不动
+  const townInitUpd = renderEjs(
+    { 世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日' }, 事件: {} },
+    { source: updTpl },
+  );
+  assertCleanOutput(townInitUpd, 'team-town-init-upd');
+  assert.match(townInitUpd, /不带 `（个人）` 后缀，团队任务可附 `（团队）`/);
+  assert.match(townInitUpd, /团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人/);
+
+  const wildRescanUpd = renderEjs({
+    世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-1月-1日' },
+    事件: { 任务情报板: { 区域键: '永寂雷林', 区域: '永寂雷林', 待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 }, 列表: [] } },
+  }, { source: updTpl });
+  assertCleanOutput(wildRescanUpd, 'team-wild-rescan-upd');
+  assert.match(wildRescanUpd, /不带 `（个人\/团队）` 后缀/, '野外轻模式标题规则保持原样');
+  assert.match(wildRescanUpd, /团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人/);
+
+  // 2) 0 接取空闲、单人活跃、DLC 队长独行单人支线均零注入 _teamShareBit，无双分号；单人活跃 update 命中松绑文案
+  const baseSingleStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { 城西草药补采: { 状态: '进行中' } },
+    事件: {
+      冒险者扩展: { 冒险者等级: 'C', 团队系统: { 模式: '队长', 团队名: '微风小队' } },
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-10日',
+        列表: [
+          {
+            id: 'SD-01',
+            类别: '支线任务',
+            等级: 'C',
+            标题: '城西草药补采',
+            方式: '委托',
+            地点: '风车镇',
+            摘要: '药房急缺止血草。',
+            预期收益: ['普通急救草药包×2', '2500Z帝冕币'],
+          },
+          { id: 'PAD-1', 类别: '支线任务', 等级: 'D', 标题: '南坡拾柴', 预期收益: ['普通松枝×2', '300Z'] },
+          { id: 'PAD-2', 类别: '支线任务', 等级: 'D', 标题: '西桥巡查', 预期收益: ['普通提灯×1', '300Z'] },
+          { id: 'PAD-3', 类别: '支线任务', 等级: 'D', 标题: '谷仓防潮', 预期收益: ['普通石灰袋×2', '300Z'] },
+        ],
+      },
+    },
+  };
+  const singlePlot = renderEjs(baseSingleStat, { source: plotTpl });
+  const singleUpd = renderEjs(baseSingleStat, { source: updTpl });
+  const singleAll = renderEjs(baseSingleStat, { source: ejsSource });
+  assert.doesNotMatch(singlePlot, /undefined|NaN|<%|%>/, 'team-single-plot 不得出现未定义或 EJS 残留');
+  assertCleanOutput(singleUpd, 'team-single-upd');
+  assertCleanOutput(singleAll, 'team-single-all');
+  assert.ok(!singlePlot.includes(teamShareLine), '装有 DLC 团队档案但独行做单人支线时，plot 不得误注团队分账句');
+  assert.ok(!singleAll.includes(teamShareLine), '单条目单人支线不得误注团队分账句');
+  assert.ok(!singlePlot.includes('；；') && !singleAll.includes('；；'), '单人模式拼接不得出现双分号');
+  assert.ok(singleUpd.includes(settleClaimLine), '单人活跃 update 须命中松绑后的打钩门槛');
+  assert.ok(!singleUpd.includes('未发足额的金钱栏不标记'));
+
+  // 3) 团队触发 3 路径（标题含（团队）、预期收益含团队总赏金/按人数分账、/任务列表 键名含（团队））在 plot 与 all 均精准激活，且无括号嵌套与双分号
+  const teamCases = [
+    {
+      name: 'title-team',
+      formalKey: '矿坑魔狼清剿（团队）',
+      item: { id: 'T1', 类别: '本地主线', 等级: 'C', 标题: '矿坑魔狼清剿（团队）', 方式: '悬赏', 摘要: '清剿狼群。', 预期收益: ['优良猎刃×1', '普通兽牙×2', '12000Z 帝冕币'] },
+    },
+    {
+      name: 'reward-share',
+      formalKey: '废矿道护航',
+      item: { id: 'T2', 类别: '本地主线', 等级: 'C', 标题: '废矿道护航', 方式: '委托', 摘要: '护送车队。', 预期收益: ['优良护符×1', '普通油灯×1', '团队总赏金 12000Z 帝冕币（个人份额 3000Z）'] },
+    },
+    {
+      name: 'reward-headcount',
+      formalKey: '沼泽清淤',
+      item: { id: 'T3', 类别: '支线任务', 等级: 'C', 标题: '沼泽清淤', 方式: '悬赏', 摘要: '清剿水妖。', 预期收益: ['普通净水草×2', '团队总赏金 10000Z 帝冕币（按人数分账）'] },
+    },
+    {
+      name: 'formal-key-team',
+      formalKey: '港口货栈夜守（团队）',
+      item: { id: 'T4', 类别: '支线任务', 等级: 'C', 标题: '港口货栈夜守', 方式: '委托', 摘要: '协同守夜。', 预期收益: ['普通火油瓶×2', '2500Z 帝冕币'] },
+    },
+  ];
+  for (const tc of teamCases) {
+    const stat = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+      任务列表: { [tc.formalKey]: { 状态: '进行中' } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-1月-10日',
+          列表: [
+            tc.item,
+            { id: 'P1', 类别: '支线任务', 等级: 'D', 标题: '杂务一', 预期收益: ['普通绳索×1', '100Z'] },
+            { id: 'P2', 类别: '支线任务', 等级: 'D', 标题: '杂务二', 预期收益: ['普通火把×1', '100Z'] },
+            { id: 'P3', 类别: '支线任务', 等级: 'D', 标题: '杂务三', 预期收益: ['普通干粮×1', '100Z'] },
+          ],
+        },
+      },
+    };
+    const pOut = renderEjs(stat, { source: plotTpl });
+    const uOut = renderEjs(stat, { source: updTpl });
+    const aOut = renderEjs(stat, { source: ejsSource });
+    assert.doesNotMatch(pOut, /undefined|NaN|<%|%>/, `team-plot-${tc.name} 不得出现未定义或 EJS 残留`);
+    assertCleanOutput(uOut, `team-upd-${tc.name}`);
+    assertCleanOutput(aOut, `team-all-${tc.name}`);
+    assert.ok(pOut.includes(teamShareLine), `${tc.name}：plot 应命中团队分账边界`);
+    assert.ok(!uOut.includes(teamShareLine), `${tc.name}：双条目 update 角色不得重复注入 _teamShareBit`);
+    assert.ok(aOut.includes(teamShareLine), `${tc.name}：单条目 all 应命中团队分账边界`);
+    assert.ok(!pOut.includes('；；') && !aOut.includes('；；'), `${tc.name}：拼接不得产生双分号`);
+    assert.ok(!aOut.includes('（非货币栏位默认归 <user>）'), `${tc.name}：不得出现全角括号嵌套`);
+  }
+
+  // 4) 纯事件链即使标题含「团队」也不误触发 _teamShareBit
+  const teamChainStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { '灰塔团队远征': { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [{
+          id: 'EC-T',
+          类别: '剧情任务',
+          等级: 'B',
+          标题: '【事件链】灰塔团队远征',
+          方式: '探索',
+          摘要: '随队探索灰塔。',
+          预期收益: ['团队总赏金 30000Z 帝冕币（个人份额 7500Z）'],
+        }],
+      },
+    },
+  };
+  assert.ok(!renderEjs(teamChainStat, { source: plotTpl }).includes(teamShareLine), '纯事件链条目须豁免 _teamShareBit');
+  assert.ok(!renderEjs(teamChainStat, { source: ejsSource }).includes(teamShareLine), '单条目纯事件链须豁免 _teamShareBit');
+
+  // 5) 前端盲盒归类与文本清洗对新团队赏金写法完全兼容
+  const shareRaw = '团队总赏金 12000Z 帝冕币（个人份额 3000Z）';
+  const headRaw = '团队总赏金 12000Z 帝冕币（按人数分账）';
+  assert.equal(cleanRewardDisplayText(shareRaw), shareRaw, 'cleanRewardDisplayText 不得误删（个人份额 3000Z）');
+  assert.equal(cleanRewardDisplayText(headRaw), headRaw, 'cleanRewardDisplayText 不得误删（按人数分账）');
+  const shareCls = classifyRewardSlot(shareRaw, { slot: 3, category: '本地主线', rank: 'C', totalSlots: 3 });
+  const headCls = classifyRewardSlot(headRaw, { slot: 2, category: '支线任务', rank: 'C', totalSlots: 2 });
+  assert.equal(shareCls.tier, 'currency');
+  assert.equal(shareCls.fullLabel, '货币赏金');
+  assert.equal(headCls.tier, 'currency');
+  assert.equal(headCls.fullLabel, '货币赏金');
+});

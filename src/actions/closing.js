@@ -175,6 +175,10 @@ function buildReceiptRecord({
   const hasExplicitClaimed = slotFlags.some((f) => f.claimed);
   const hasExplicitLost = slotFlags.some((f) => !f.claimed && f.explicitLost);
   const remainingSlotsCount = slotFlags.filter((f) => !f.claimed && !f.explicitLost).length;
+  const cleanedFailReason = failEvidenceReason.replace(
+    /(?:避免|防止|以免|险些|差点儿?|险遭|几乎|未能|未|没有|并未|并非|不至于)\s*(?:彻底失败|全线失败|任务失败|失利)/g,
+    '',
+  );
 
   let outcomeLabel = '已完成';
   if (!isGlobalDoneOverride && ABANDONED_STATUS_RE.test(statusText)) {
@@ -189,16 +193,19 @@ function buildReceiptRecord({
     outcomeLabel = '已失败';
   } else if (!hasExplicitClaimed && hasExplicitLost && remainingSlotsCount === 0) {
     outcomeLabel = '已失败';
-  } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(failEvidenceReason)) {
+  } else if (/(?:彻底失败|全线失败|任务失败)/.test(cleanedFailReason)) {
+    outcomeLabel = '已失败';
+  } else if (!hasExplicitClaimed && EXPLICIT_FAIL_REASON_RE.test(cleanedFailReason)) {
     outcomeLabel = '已失败';
   } else if (hasExplicitLost) {
     outcomeLabel = '折损结案';
   }
 
-  const autoClaimFormal = Boolean(fromFormalOnly && outcomeLabel === '已完成');
+  const autoClaimOnClose = outcomeLabel === '已完成' || outcomeLabel === '折损结案';
+  const autoLoseOnClose = outcomeLabel === '已失败' || outcomeLabel === '已放弃';
   const rewardsSummary = slotFlags.map(({ slot, cleanText, claimed, explicitLost }) => {
-    const finalClaimed = claimed || (autoClaimFormal && !explicitLost);
-    const lost = !finalClaimed && explicitLost;
+    const finalClaimed = claimed || (autoClaimOnClose && !explicitLost);
+    const lost = !finalClaimed && (explicitLost || autoLoseOnClose);
     return {
       栏号: slot,
       文本: cleanText,

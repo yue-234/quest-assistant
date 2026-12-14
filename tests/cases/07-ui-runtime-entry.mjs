@@ -590,6 +590,61 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.equal(walk(diaryEl0, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-degraded')).length, 1);
     const diaryEl1 = renderDiaryView(receiptState, { selectedIndex: 1 });
     assert.equal(walk(diaryEl1, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-abandoned')).length, 1, '「普通放弃」应优先判为 is-abandoned');
+
+    // 2b) 待阅结案回执盲盒模式渲染：已完成全明文无问号；折损结案失落栏显「已错失」；已失败/已放弃未领栏显「未获得」且中途已领保留明文
+    const mysteryReceiptState = questBoardState({
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          待阅回执: [
+            {
+              id: 'm_done',
+              标题: '老矿场暗水渗漏',
+              类别: '本地主线',
+              等级: 'C',
+              终局: '已完成',
+              收益结算: [
+                { 栏号: 1, 文本: '矿脉护符（优良饰品）×1', 状态: 'open' },
+                { 栏号: 2, 文本: '优质寒铁矿锭（普通材料）×3', 状态: 'claimed' },
+                { 栏号: 3, 文本: '3500Z 帝冕币', 状态: 'open' },
+              ],
+            },
+            {
+              id: 'm_deg',
+              标题: '古桥修缮护航',
+              类别: '本地主线',
+              等级: 'C',
+              终局: '折损结案',
+              收益结算: [
+                { 栏号: 1, 文本: '石雕护符（优良饰品）×1', 状态: 'lost' },
+                { 栏号: 2, 文本: '2000Z 帝冕币', 状态: 'open' },
+              ],
+            },
+            {
+              id: 'm_fail',
+              标题: '商队押运',
+              类别: '本地主线',
+              等级: 'C',
+              终局: '已失败',
+              收益结算: [
+                { 栏号: 1, 文本: '商队印戒（优良饰品）×1', 状态: 'open' },
+                { 栏号: 2, 文本: '普通补给箱×1', 状态: 'claimed' },
+                { 栏号: 3, 文本: '3000Z 帝冕币', 状态: 'open' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const mysteryStripEl = renderReceiptsStrip(mysteryReceiptState.receipts, { mysteryRewards: true });
+    const mysteryCards = walk(mysteryStripEl, (n) => hasCls(n, 'qh-receipt-card'));
+    assert.equal(mysteryCards.length, 3);
+    const doneChips = walk(mysteryCards[0], (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    assert.deepEqual(doneChips, ['✓矿脉护符（优良饰品）×1', '✓优质寒铁矿锭（普通材料）×3', '✓3500Z 帝冕币'], '圆满结案回执盲盒模式须全部明文 ✓ 且不含 ?');
+    const degChips = walk(mysteryCards[1], (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    assert.deepEqual(degChips, ['✕优良品质（已错失）', '✓2000Z 帝冕币'], '折损结案失落栏在盲盒模式下须显示（已错失），有效栏明文 ✓');
+    const failChips = walk(mysteryCards[2], (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    assert.deepEqual(failChips, ['✕优良品质（未获得）', '✓普通补给箱×1', '✕货币赏金（未获得）'], '已失败回执盲盒模式须保留中途明文 ✓，未领栏显示（未获得）且不含 ?');
   } finally {
     globalThis.document = prevDoc;
   }
@@ -749,7 +804,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   assert.doesNotMatch(updIdle, /语体: /, '日常停留轮不得注入建板语体锚定，保持 +0 Token');
 
   const initUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' }, 事件: {} }, { source: updTpl });
-  assert.match(initUpd, /4~10 字纯任务名，优选 6~8 字，不带 `（个人\/团队）` 后缀；只取单个可见表象、核心物件或地点\/动作短语命名，禁止用「与\/和\/及\/、」串联两个对象或多层「的」字长定语，并禁止泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋/);
+  assert.match(initUpd, /4~10 字纯任务名，优选 6~8 字，不带 `（个人）` 后缀，团队任务可附 `（团队）`；只取单个可见表象、核心物件或地点\/动作短语命名，禁止用「与\/和\/及\/、」串联两个对象或多层「的」字长定语，并禁止泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋/);
   assert.doesNotMatch(initUpd, antiArchaicRe);
 
   // 1b) 单条目 all 模式不重复输出「在板待接」；未接取任务存在残留笔记桶时提示「追加」而非「新建」；换区轮仍放行被提及的跨区剧情任务

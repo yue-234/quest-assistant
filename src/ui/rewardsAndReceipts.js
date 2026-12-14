@@ -69,7 +69,8 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
             rank: r.rank,
             totalSlots: rewards.length,
           });
-          displayTxt = isLost ? `${info.fullLabel}（未获得）` : `${info.fullLabel} ?`;
+          const lostSuffix = r.outcome === 'degraded' ? '已错失' : '未获得';
+          displayTxt = isLost ? `${info.fullLabel}（${lostSuffix}）` : `${info.fullLabel} ?`;
         }
         rwRow.append(
           el('span', `qh-receipt-rw ${cls}`, [

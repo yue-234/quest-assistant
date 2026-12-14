@@ -320,7 +320,7 @@ function findDiaryIndex(diaryEntries, questId, title, opts) {
 function normalizeReceiptOutcome(raw) {
   const s = text(raw).trim();
   const low = s.toLowerCase();
-  if (low === 'abandoned' || /(?:放弃|已放弃|取消|已取消)/.test(s)) {
+  if (low === 'abandoned' || /(?:放弃|已放弃|取消|已取消|终止|已终止|作废|已作废)/.test(s)) {
     return { outcome: 'abandoned', outcomeLabel: '已放弃' };
   }
   if (low === 'failed' || /(?:失败|已失败)/.test(s)) {
@@ -376,6 +376,38 @@ function parseReceipts(rawReceipts, diaryEntries) {
         return { slot, text: cleanRewardText(rwText) || rwText, state, claimed, lost };
       })
       .filter(Boolean);
+    // 读时兜底：兼容旧存档已落盘的 'open' 终局回执（纯内存归一化，不改写 stat_data）
+    if (rewards.length > 0) {
+      const isFormalId = id.startsWith('formal:');
+      const isEventChainReceipt = rank === '事件链' || /[【\[]\s*事件链\s*[】\]]/.test(title);
+      if (
+        outcome === 'degraded'
+        && !isFormalId
+        && !isEventChainReceipt
+        && category !== '支线任务'
+        && !rewards.some((rw) => rw.lost)
+        && rewards[0].slot === 1
+        && !rewards[0].claimed
+      ) {
+        rewards[0].lost = true;
+        rewards[0].state = 'lost';
+      }
+      if (outcome === 'done' || outcome === 'degraded') {
+        for (const rw of rewards) {
+          if (!rw.claimed && !rw.lost) {
+            rw.claimed = true;
+            rw.state = 'claimed';
+          }
+        }
+      } else if (outcome === 'failed' || outcome === 'abandoned') {
+        for (const rw of rewards) {
+          if (!rw.claimed && !rw.lost) {
+            rw.lost = true;
+            rw.state = 'lost';
+          }
+        }
+      }
+    }
     const read = Boolean(r['已阅'] ?? r.read);
     const readMsgCount = toNum(r['已阅消息数'] ?? r.readMsgCount);
     const diaryIndex = findDiaryIndex(diaryEntries, id, title);

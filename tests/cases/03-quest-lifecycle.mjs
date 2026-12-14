@@ -4562,7 +4562,7 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   const voidRcpt = voidReceipts.find((r) => r['标题'] === '作废委托');
   const revRcpt = voidReceipts.find((r) => r['标题'] === '逆转委托');
   assert.equal(voidRcpt?.['终局'], '已放弃', '已作废状态应归为已放弃');
-  assert.equal(voidRcpt?.['收益结算']?.[0]?.['状态'], 'open', '已作废任务不得自动将奖励标为已兑现');
+  assert.equal(voidRcpt?.['收益结算']?.[0]?.['状态'], 'lost', '已作废任务剩余未领栏位应收口为 lost，不残留 open');
   assert.equal(revRcpt?.['终局'], '已完成', '复合终态「第一阶段失败，任务已完成」应归为已完成');
 
   // L3：qa_event_hooks 兼容 EX / 5阶 等级归一化
@@ -5270,4 +5270,273 @@ test('日记续写与回执关联防误撞：屏蔽通用槽位 ID（q1/q2/loc_0
   assert.equal(findDiaryIndex(edgeEntries, 'arc_short', '锻造'), -1, '2 字短标题撞同自定义 ID 时须通过关联校验并拒绝无关项');
   assert.equal(findDiaryIndex(edgeEntries, 'q_other', 'alpha01巡检'), 3, '英数混合标题大小写与下划线归一化后应命中');
   assert.equal(findDiaryIndex(edgeEntries, 'q_stop2', '西门失窃传闻'), -1, '停用词 调查 前后字符不得粘连拼出 门失 伪双字');
+});
+
+test('待阅结案回执全终局收口与旧存档读时兜底（盲盒不残留问号）', () => {
+  // 1) 实测场景回归：《老矿场暗水渗漏》途径 B 圆满结案（中途已兑现 [2]，结案同轮移出两板未补写 [1, 3]）
+  const prevMineStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-8日-15:00' },
+    任务列表: {
+      老矿场暗水渗漏: {
+        状态: '进行中',
+        进展: '已清剿蟹群并撬开溶洞水眼使暗水退去，返抵三号井外取得验收签押及3块优质寒铁矿锭，待回风车镇冒险者公会柜台领取剩余报酬。',
+      },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-8日',
+        已兑现: { mine01: [2] },
+        列表: [{
+          id: 'mine01',
+          类别: '本地主线',
+          等级: 'C',
+          标题: '老矿场暗水渗漏',
+          方式: '委托',
+          预期收益: ['矿脉护符（优良饰品）×1', '优质寒铁矿锭（普通材料）×3', '3500Z 帝冕币'],
+        }],
+      },
+    },
+  };
+  const curMineStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-8日-17:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-8日',
+        已兑现: { mine01: [2] },
+        列表: [],
+      },
+    },
+  };
+  const mineCap = captureAiRemovedReceipts(curMineStat, { prevStat: prevMineStat, chatCount: 12 });
+  assert.ok(!mineCap.skip && mineCap.stat, '途径 B 应捕获《老矿场暗水渗漏》结案回执');
+  const mineRcpt = mineCap.stat.事件.任务情报板['待阅回执'][0];
+  assert.equal(mineRcpt['终局'], '已完成');
+  assert.deepEqual(
+    mineRcpt['收益结算'].map((x) => x['状态']),
+    ['claimed', 'claimed', 'claimed'],
+    '圆满结案同轮直接移出未补写兑现Patch时，所有未失效栏位须收口为 claimed',
+  );
+
+  // 2) 途径 A（sweepClosedQuests）圆满结案未补写 已兑现 -> 全栏落盘为 claimed
+  const sweepDoneStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-9日-10:00' },
+    任务列表: { 谷仓防鼠清查: { 状态: '已完成', 进展: '已交差结清报酬。' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-9日',
+        列表: [{
+          id: 'doneA',
+          类别: '本地主线',
+          等级: 'C',
+          标题: '谷仓防鼠清查',
+          预期收益: ['优良哨戒铃×1', '普通石灰粉×2', '2400Z 帝冕币'],
+        }],
+      },
+    },
+  };
+  const sweptDone = sweepClosedQuests(sweepDoneStat, { chatCount: 14 }).stat;
+  const doneARcpt = sweptDone.事件.任务情报板['待阅回执'][0];
+  assert.equal(doneARcpt['终局'], '已完成');
+  assert.deepEqual(doneARcpt['收益结算'].map((x) => x['状态']), ['claimed', 'claimed', 'claimed']);
+
+  // 3) 折损结案 / 普通完成三分支
+  // 3a) 显式 已失效: [1]，未补写 [2, 3]
+  const degExplicitStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-9日-12:00' },
+    任务列表: { 古桥修缮护航: { 状态: '已完成', 进展: '桥墩保住但遗失了古老印章。' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        已失效: { deg1: [1] },
+        列表: [{
+          id: 'deg1',
+          类别: '本地主线',
+          等级: 'C',
+          标题: '古桥修缮护航',
+          预期收益: ['优良石雕护符×1', '普通修补胶×2', '2000Z 帝冕币'],
+        }],
+      },
+    },
+  };
+  const deg1Rcpt = sweepClosedQuests(degExplicitStat, { chatCount: 15 }).stat.事件.任务情报板['待阅回执'][0];
+  assert.equal(deg1Rcpt['终局'], '折损结案');
+  assert.deepEqual(deg1Rcpt['收益结算'].map((x) => x['状态']), ['lost', 'claimed', 'claimed']);
+
+  // 3b) 状态标「普通完成」且未写 已失效 -> 主线第 1 栏自动 lost、第 2/3 栏 claimed；支线全 claimed
+  const partialMixedStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-9日-14:00' },
+    任务列表: {
+      钟楼齿轮追回: { 状态: '普通完成', 进展: '追回齿轮但未能查出幕后主使。' },
+      码头送盐: { 状态: '普通完成', 进展: '准时送达。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'pm1', 类别: '本地主线', 等级: 'C', 标题: '钟楼齿轮追回', 预期收益: ['优良发条怀表×1', '普通润滑油×2', '2200Z 帝冕币'] },
+          { id: 'ps1', 类别: '支线任务', 等级: 'D', 标题: '码头送盐', 预期收益: ['普通海盐包×2', '400Z 帝冕币'] },
+        ],
+      },
+    },
+  };
+  const partialRcpts = sweepClosedQuests(partialMixedStat, { chatCount: 16 }).stat.事件.任务情报板['待阅回执'];
+  const pm1Rcpt = partialRcpts.find((x) => x.id === 'pm1');
+  const ps1Rcpt = partialRcpts.find((x) => x.id === 'ps1');
+  assert.equal(pm1Rcpt['终局'], '折损结案');
+  assert.deepEqual(pm1Rcpt['收益结算'].map((x) => x['状态']), ['lost', 'claimed', 'claimed']);
+  assert.equal(ps1Rcpt['终局'], '折损结案');
+  assert.deepEqual(ps1Rcpt['收益结算'].map((x) => x['状态']), ['claimed', 'claimed'], '支线标普通完成不误划第 1 栏');
+
+  // 4) 中途领奖后途径 B 强失败 vs 否定/险情词逆转结案
+  const mkRouteB = (progressText, claimedSlots) => {
+    const prev = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+      任务列表: { 商队押运: { 状态: '进行中', 进展: progressText } },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          ...(claimedSlots.length ? { 已兑现: { esc1: claimedSlots } } : {}),
+          列表: [{
+            id: 'esc1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '商队押运',
+            预期收益: ['优良商队印戒×1', '普通补给箱×1', '3000Z 帝冕币'],
+          }],
+        },
+      },
+    };
+    const cur = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-16:00' },
+      任务列表: {},
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          ...(claimedSlots.length ? { 已兑现: { esc1: claimedSlots } } : {}),
+          列表: [],
+        },
+      },
+    };
+    return captureAiRemovedReceipts(cur, { prevStat: prev, chatCount: 18 }).stat.事件.任务情报板['待阅回执'][0];
+  };
+  const failAfterClaimRcpt = mkRouteB('车队遭袭全毁，任务失败，余款作废。', [2]);
+  assert.equal(failAfterClaimRcpt['终局'], '已失败', '中途领奖后出现强失败词「任务失败」应判已失败');
+  assert.deepEqual(failAfterClaimRcpt['收益结算'].map((x) => x['状态']), ['lost', 'claimed', 'lost'], '中途已领保留 claimed，未领栏位收口为 lost');
+
+  const failTotalRcpt = mkRouteB('外围阵线崩盘导致彻底失败。', [2]);
+  assert.equal(failTotalRcpt['终局'], '已失败');
+  assert.deepEqual(failTotalRcpt['收益结算'].map((x) => x['状态']), ['lost', 'claimed', 'lost']);
+
+  const negatedNearFailRcpt = mkRouteB('途经峡谷时险些彻底失败，现已稳住局势护送抵城。', [2]);
+  assert.equal(negatedNearFailRcpt['终局'], '已完成', '「险些彻底失败」被否定词剥离，不得误杀逆转结案');
+  assert.deepEqual(negatedNearFailRcpt['收益结算'].map((x) => x['状态']), ['claimed', 'claimed', 'claimed']);
+
+  const avoidedFailRcpt = mkRouteB('及时堵住缺口避免全线失败，全员平安返镇。', []);
+  assert.equal(avoidedFailRcpt['终局'], '已完成', '「避免全线失败」不得误判为已失败');
+  assert.deepEqual(avoidedFailRcpt['收益结算'].map((x) => x['状态']), ['claimed', 'claimed', 'claimed']);
+
+  // 5) 旧存档读时兜底（parseReceipts 纯内存归一化，不原地改写 stat_data）
+  const legacyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-11日-10:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        待阅回执: [
+          {
+            id: 'old_done',
+            标题: '老矿场旧回执',
+            类别: '本地主线',
+            等级: 'C',
+            终局: '已完成',
+            收益结算: [
+              { 栏号: 1, 文本: '矿脉护符（优良饰品）×1', 状态: 'open' },
+              { 栏号: 2, 文本: '优质寒铁矿锭×3', 状态: 'claimed' },
+              { 栏号: 3, 文本: '3500Z 帝冕币', 状态: 'open' },
+            ],
+          },
+          {
+            id: 'old_partial',
+            标题: '旧主线普通完成',
+            类别: '本地主线',
+            等级: 'C',
+            终局: '普通完成',
+            收益结算: [
+              { 栏号: 1, 文本: '优良核心物×1', 状态: 'open' },
+              { 栏号: 2, 文本: '普通材料×2', 状态: 'open' },
+              { 栏号: 3, 文本: '2000Z 帝冕币', 状态: 'open' },
+            ],
+          },
+          {
+            id: 'old_chain',
+            标题: '旧事件链折损',
+            类别: '剧情任务',
+            等级: '事件链',
+            终局: '折损结案',
+            收益结算: [
+              { 栏号: 1, 文本: '事件链专属物×1', 状态: 'open' },
+              { 栏号: 2, 文本: '1000Z 帝冕币', 状态: 'open' },
+            ],
+          },
+          {
+            id: 'old_fail',
+            标题: '旧任务失败',
+            类别: '本地主线',
+            等级: 'C',
+            终局: '已失败',
+            收益结算: [
+              { 栏号: 1, 文本: '优良护腕×1', 状态: 'open' },
+              { 栏号: 2, 文本: '中途草药×2', 状态: 'claimed' },
+              { 栏号: 3, 文本: '2000Z 帝冕币', 状态: 'open' },
+            ],
+          },
+          {
+            id: 'old_void',
+            标题: '旧任务已作废',
+            类别: '支线任务',
+            等级: 'D',
+            终局: '已作废',
+            收益结算: [
+              { 栏号: 1, 文本: '普通短刀×1', 状态: 'open' },
+            ],
+          },
+          {
+            id: 'old_term',
+            标题: '旧任务已终止',
+            类别: '支线任务',
+            等级: 'D',
+            终局: '已终止',
+            收益结算: [
+              { 栏号: 1, 文本: '普通皮袋×1', 状态: 'open' },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const legacySnapshotBefore = JSON.stringify(legacyStat);
+  const parsedLegacy = questBoardState(legacyStat);
+  assert.equal(JSON.stringify(legacyStat), legacySnapshotBefore, 'parseReceipts 读时兜底不得原地改写 stat_data');
+
+  const byId = Object.fromEntries(parsedLegacy.receipts.map((r) => [r.id, r]));
+  assert.deepEqual(byId.old_done.rewards.map((x) => x.state), ['claimed', 'claimed', 'claimed']);
+  assert.deepEqual(byId.old_partial.rewards.map((x) => x.state), ['lost', 'claimed', 'claimed']);
+  assert.deepEqual(byId.old_chain.rewards.map((x) => x.state), ['claimed', 'claimed'], '事件链折损旧回执不误划第 1 栏');
+  assert.deepEqual(byId.old_fail.rewards.map((x) => x.state), ['lost', 'claimed', 'lost']);
+  assert.equal(byId.old_void.outcome, 'abandoned');
+  assert.deepEqual(byId.old_void.rewards.map((x) => x.state), ['lost'], '已作废旧回执不得反向翻为 claimed');
+  assert.equal(byId.old_term.outcome, 'abandoned');
+  assert.deepEqual(byId.old_term.rewards.map((x) => x.state), ['lost'], '已终止旧回执不得反向翻为 claimed');
 });
