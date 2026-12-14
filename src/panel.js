@@ -11,7 +11,7 @@ import * as host from './host.js';
 import { normalizeClueHighlight, readClueHighlightEnabled, readClueNotifyEnabled, readEntryMode } from './entryMode.js';
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref } from './themePref.js';
-import { readRewardDisplayMode } from './rewardDisplay.js';
+import { normalizeRewardScale, readRewardDisplayMode, readRewardScale } from './rewardDisplay.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readBondLockEnabled, readBondMinAffection, readBondRewardPrefs } from './bond.js';
 import {
@@ -205,6 +205,7 @@ const app = {
     ui.motionEnabled = readMotionEnabled(host.readStorage);
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
+    ui.rewardScale = readRewardScale(host.readStorage);
     ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
     const bondRewards = readBondRewardPrefs(host.readStorage);
     ui.bondRewardItemEnabled = bondRewards.item;
@@ -478,6 +479,16 @@ const app = {
     }
     return ui.clueHighlightEnabled;
   },
+
+  syncRewardScale(scale) {
+    ui.rewardScale = scale !== undefined
+      ? normalizeRewardScale(scale)
+      : readRewardScale(host.readStorage);
+    if (ps.root && ps.root.classList.contains('qh-open') && (ui.activeTab === 'settings' || ui.activeTab === 'board')) {
+      render();
+    }
+    return ui.rewardScale;
+  },
 };
 
 ps.app = app;
@@ -499,6 +510,7 @@ export function mount(options = {}) {
   ui.motionEnabled = readMotionEnabled(host.readStorage);
   ui.themePref = readThemePref(host.readStorage);
   ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
+  ui.rewardScale = readRewardScale(host.readStorage);
   ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
   const initBondRewards = readBondRewardPrefs(host.readStorage);
   ui.bondRewardItemEnabled = initBondRewards.item;

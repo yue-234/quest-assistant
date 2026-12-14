@@ -57,6 +57,7 @@ export {
 export {
   syncBondRewardPrefsToBoard,
   syncClueHighlightPrefToBoard,
+  syncRewardScalePrefToBoard,
   startBondQuestRequest,
   cancelBondQuestRequest,
   disableCharacterBond,

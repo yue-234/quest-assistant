@@ -481,10 +481,10 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
-  assert.match(initOut, /C 级本地主线与支线全栏最高优良，C 级剧情第 1 栏圆满可为稀有，C 级任务同样禁止武器与上述防具（C 级本地主线第 1 栏核心可放至多 1 件实用工具，团队 C 级主线或 C 级剧情第 1 栏核心可放至多 1 件饰品或实用工具）/);
-  assert.match(initOut, /剧情任务（6 栏：第 1 栏核心圆满结案可\+1 档，最高神话，整个任务的成品装备至多 1 件；第 2~3 栏中坚按原等级/);
-  assert.match(initOut, /本地主线（3 栏：第 1 栏原等级核心，高阶或契合线至多 1 件成品核心物，S 级最高传说；第 2 栏中坚比任务等级降 1 档，最低普通/);
-  assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶：第 1 栏按原等级/);
+  assert.match(initOut, /总值与来源红线：/);
+  assert.match(initOut, /低阶红线与分栏（原版写实）：/);
+  assert.match(initOut, /剧情任务（6 栏：1 核心 \/ 2~3 中坚 \/ 4~6 基础）与本地主线（3 栏：1 核心 \/ 2 中坚 \/ 3 基础）都按核心原等级、中坚降 1 档、基础降 2 档/);
+  assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶，全等级禁用武器、防具与饰品）/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
@@ -1073,14 +1073,18 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.notEqual(stripTaskTitle('[残卷] 密信'), stripTaskTitle('[密匙] 密信'), '非白名单方括号前缀不得被通配剥除导致撞名');
   assert.equal(stripTaskTitle('【错案翻查】[活捉问讯] 旧港旧案（团队）'), '旧港旧案');
 
-  // 2) rewardDisplay 经济降档与估值括号防污染：C~S 级剧情第 1 栏可+1档、本地主线不升档、中坚降 1 档、括号内 (估值: 400Z) 不漏显且不误判货币
+  // 2) rewardDisplay 经济降档与估值括号防污染：原版写实默认 0/-1/-2，丰厚越级恢复剧情 +1/0/-1，括号内 (估值: 400Z) 不漏显且不误判货币
   assert.equal(cleanRewardDisplayText('优良秘银短匕（估值: 400Z） ×1'), '优良秘银短匕 ×1');
   assert.equal(classifyRewardSlot('优良秘银短匕（估值: 400Z） ×1').tier, 'uncommon');
-  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'rare', 'C 级剧情第 1 栏可+1档至稀有');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'uncommon', '默认原版写实 C 级剧情第 1 栏按原等级为优良');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6, rewardScale: 'generous' }).tier, 'rare', '丰厚越级 C 级剧情第 1 栏可+1档至稀有');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'uncommon', 'C 级本地主线第 1 栏不升档');
-  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'epic', 'B 级剧情第 1 栏可+1档');
-  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'epic', 'A 级剧情中坚按原等级为史诗');
-  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 4, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', 'A 级剧情基础降 1 档为稀有');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6 }).tier, 'rare', '默认原版写实 B 级剧情第 1 栏按原等级为稀有');
+  assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'B', totalSlots: 6, rewardScale: 'generous' }).tier, 'epic', '丰厚越级 B 级剧情第 1 栏可+1档');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'rare', '默认原版写实 A 级剧情中坚降 1 档为稀有');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'A', totalSlots: 6, rewardScale: 'generous' }).tier, 'epic', '丰厚越级 A 级剧情中坚按原等级为史诗');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 4, category: '剧情任务', rank: 'A', totalSlots: 6 }).tier, 'uncommon', '默认原版写实 A 级剧情基础降 2 档为优良');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 4, category: '剧情任务', rank: 'A', totalSlots: 6, rewardScale: 'generous' }).tier, 'rare', '丰厚越级 A 级剧情基础降 1 档为稀有');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
 
@@ -1106,7 +1110,7 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
     assert.equal(microCount, 1, '本地主线推荐应恰好 1 组带 1 个微词条');
     assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
     assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
-    assert.match(out, /D 级（含全部支线与本地主线）全栏最高普通，禁止放入武器、防具（含鞋靴、护具与防具部件）、饰品与图纸/);
+    assert.match(out, /D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸/);
     assert.match(out, /D~B 级任务一律禁止发放技能书/);
   }
 
@@ -1655,17 +1659,15 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     事件: {},
   }, { source: updSrc });
   assert.match(freshInitOut, /未触发的控制键不预先创建空字段/);
-  assert.match(freshInitOut, /第 2~3 栏中坚按原等级/);
-  assert.match(freshInitOut, /第 4~6 栏基础比任务等级降 1 档，最低普通/);
+  assert.match(freshInitOut, /核心原等级、中坚降 1 档、基础降 2 档（最低普通，S 级最高传说）/);
   assert.match(freshInitOut, /仅限时骨架\/词条或急件设时限（3~15 天）/);
-  assert.match(freshInitOut, /第 2 栏比任务等级降 1 档，最低普通/);
+  assert.match(freshInitOut, /第 2 栏降 1 档，最低普通/);
   // 支线任务 1/2 栏品质推断与世界书一致（第 1 栏原等级、第 2 栏降 1 档最低普通）
   assert.equal(classifyRewardSlot('未知素材×1', { rank: 'B', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'rare');
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'B', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'uncommon');
   assert.equal(classifyRewardSlot('未知素材×1', { rank: 'C', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'uncommon');
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'C', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'D', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
-  assert.match(freshInitOut, /第 3 栏基础比任务等级降 2 档，最低普通/);
   assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
   assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
   assert.match(freshInitOut, /剧情与本地主线优先占用，满 2 条后其余任务省略该键/);
@@ -3308,4 +3310,160 @@ test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额�
   assert.equal(shareCls.fullLabel, '货币赏金');
   assert.equal(headCls.tier, 'currency');
   assert.equal(headCls.fullLabel, '货币赏金');
+});
+
+test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、relocate 保护与空闲轮门禁', () => {
+  const wbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = wbJson.entries['0'].content;
+  const updTpl = wbJson.entries['1'].content;
+
+  // 1) 建板轮（init）：默认原版写实 vs 丰厚越级
+  const initStd = renderEjs({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assertCleanOutput(initStd, 'reward-scale-init-std');
+  assert.match(initStd, /原版写实/);
+  assert.match(initStd, /总值与来源红线/);
+  assert.match(initStd, /货币至多占 1 栏且不放在剧情或本地主线第 1 栏/);
+  assert.match(initStd, /常规调停、跑腿与清剿以货币为主/);
+  assert.match(initStd, /公会仅代发委托人出资/);
+  assert.match(initStd, /单人 C 级禁用饰品（仅满足上述来源的 C 级剧情第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备）；仅团队 C 级剧情或本地主线满足上述来源时第 1 栏可放至多 1 件同阶实用工具或轻量饰品/);
+  assert.match(initStd, /全等级禁用武器、防具与饰品/);
+  assert.match(initStd, /团队总赏金 X（个人份额 Y）/);
+  assert.doesNotMatch(initStd, /丰厚越级|可\+1 档|最高神话|整单/);
+
+  const initGen = renderEjs({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 奖励尺度: 'generous', 待重扫: { 触发日: '复兴纪元488年-4月-12日' } } },
+  }, { source: updTpl });
+  assertCleanOutput(initGen, 'reward-scale-init-gen');
+  assert.match(initGen, /丰厚越级/);
+  assert.match(initGen, /圆满第 1 栏可\+1 档/);
+  assert.match(initGen, /最高神话/);
+  assert.match(initGen, /货币至多占 1 栏且不放在剧情或本地主线第 1 栏/);
+  assert.match(initGen, /公会仅代发委托人出资/);
+  assert.doesNotMatch(initGen, /原版写实/);
+
+  // 2) 全新未建板首轮 init 安全回退 localStorage；既有存档严格单源不读 localStorage
+  const prevStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      writable: true,
+      value: { getItem: (k) => (k === 'quest_helper_reward_scale_v1' ? 'generous' : null) },
+    });
+    const freshInitWithLs = renderEjs({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+      事件: {},
+    }, { source: updTpl });
+    assert.match(freshInitWithLs, /丰厚越级/, '全新未建板首轮 init 应安全回退读取全局 localStorage');
+
+    const existingBoardNoKey = renderEjs({
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+      事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 待重扫: { 触发日: '复兴纪元488年-4月-12日' } } },
+    }, { source: updTpl });
+    assert.match(existingBoardNoKey, /原版写实/, '已有情报板且未写奖励尺度键时须严格走原版写实，不得回退读 localStorage');
+    assert.doesNotMatch(existingBoardNoKey, /丰厚越级/);
+  } finally {
+    if (prevStorageDesc) Object.defineProperty(globalThis, 'localStorage', prevStorageDesc);
+    else delete globalThis.localStorage;
+  }
+
+  // 3) 活跃推进轮（plot 与单条目 all 分别校验）
+  const makeActiveStat = ({ scale, category = '剧情任务', rank = 'C', title = '古渠暗流' }) => ({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: { [title]: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        ...(scale ? { 奖励尺度: scale } : {}),
+        列表: [
+          {
+            id: 'q_act',
+            类别: category,
+            等级: rank,
+            标题: title,
+            方式: '调查',
+            摘要: '调查旧水渠异常。',
+            预期收益: category === '支线任务'
+              ? ['300Z 帝冕币', '普通止血草 ×2']
+              : ['优良炼金滤剂 ×1', '普通原料 ×2', '300Z 帝冕币'],
+          },
+          { id: 'q_pad1', 类别: '支线任务', 等级: 'D', 标题: '南坡采草', 方式: '委托', 预期收益: ['60Z 帝冕币', '绷带 ×2'] },
+          { id: 'q_pad2', 类别: '支线任务', 等级: 'D', 标题: '磨坊清灰', 方式: '委托', 预期收益: ['60Z 帝冕币', '干粮 ×2'] },
+          { id: 'q_pad3', 类别: '支线任务', 等级: 'D', 标题: '巡查旧篱', 方式: '委托', 预期收益: ['60Z 帝冕币', '火把 ×2'] },
+        ],
+      },
+    },
+  });
+
+  const stdStoryPlot = renderEjs(makeActiveStat({}), { source: plotTpl });
+  const stdStoryAll = renderEjs(makeActiveStat({}), { source: ejsSource });
+  for (const [lbl, out] of [['std-story-plot', stdStoryPlot], ['std-story-all', stdStoryAll]]) {
+    assert.match(out, /D普通\/C优良\/B稀有\/A史诗\/S传说封顶/, `${lbl}: 默认档活跃剧情须写明五档封顶`);
+    assert.match(out, /仅秘藏、缴获、工坊试制或权贵重赏可发放成品装备，按 `预期收益` 栏位具象化结算且不额外加赠/, `${lbl}: 默认档活跃剧情须禁临场加赠`);
+    assert.doesNotMatch(out, /可\+1 档|最高神话/, `${lbl}: 默认档活跃剧情不得出现 +1 档或最高神话`);
+  }
+
+  const genStoryPlot = renderEjs(makeActiveStat({ scale: 'generous' }), { source: plotTpl });
+  const genStoryAll = renderEjs(makeActiveStat({ scale: 'generous' }), { source: ejsSource });
+  for (const [lbl, out] of [['gen-story-plot', genStoryPlot], ['gen-story-all', genStoryAll]]) {
+    assert.match(out, /仅剧情任务圆满结案时第 1 栏核心品质可\+1 档/, `${lbl}: 丰厚越级活跃剧情须命中 +1 档`);
+    assert.match(out, /最高神话/, `${lbl}: 丰厚越级活跃剧情须命中最高神话`);
+  }
+
+  const genLocalPlot = renderEjs(makeActiveStat({ scale: 'generous', category: '本地主线', title: '风车修缮' }), { source: plotTpl });
+  const genLocalAll = renderEjs(makeActiveStat({ scale: 'generous', category: '本地主线', title: '风车修缮' }), { source: ejsSource });
+  const genLocalAllClaimLine = genLocalAll.split('\n').find((l) => l.includes('分批兑现:')) || '';
+  assert.doesNotMatch(genLocalPlot, /可\+1 档|最高神话/, '丰厚越级仅本地主线活跃时 plot 不得出现 +1 档或最高神话');
+  assert.match(genLocalAllClaimLine, /品质按原等级封顶/, '丰厚越级仅本地主线活跃时 all 分批兑现应写明品质按原等级封顶');
+  assert.doesNotMatch(genLocalAllClaimLine, /可\+1 档|最高神话/, '丰厚越级仅本地主线活跃时 all 分批兑现不得出现 +1 档或最高神话');
+
+  const stdSidePlot = renderEjs(makeActiveStat({ category: '支线任务', title: '麦田除虫' }), { source: plotTpl });
+  const stdSideAll = renderEjs(makeActiveStat({ category: '支线任务', title: '麦田除虫' }), { source: ejsSource });
+  assert.match(stdSidePlot, /总值匹配委托基准与委托人财力，不发放武器、防具与饰品/);
+  assert.match(stdSideAll, /总值匹配委托基准与委托人财力，不发放武器、防具与饰品/);
+
+  // 4) relocate 时 _preservedKeysText 保留「奖励尺度」
+  const relocOut = renderEjs({
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-4月-14日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        奖励尺度: 'generous',
+        列表: [],
+      },
+    },
+  }, { source: updTpl });
+  assert.match(relocOut, /「奖励尺度」/, '换区重建列表时须保护既有「奖励尺度」控制键');
+
+  // 5) 空闲轮字符长度门禁（默认与 generous 均无膨胀）
+  for (const scale of [undefined, 'generous']) {
+    const idleBase = {
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+      任务列表: {},
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          更新日: '复兴纪元488年-4月-12日',
+          ...(scale ? { 奖励尺度: scale } : {}),
+          列表: [
+            { id: 'q1', 类别: '剧情任务', 等级: 'C', 标题: '古渠暗流', 方式: '调查', 预期收益: ['400Z'] },
+            { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '粮仓盘点', 方式: '委托', 预期收益: ['300Z'] },
+            { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '药草采摘', 方式: '委托', 预期收益: ['50Z'] },
+            { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '夜巡守望', 方式: '委托', 预期收益: ['50Z'] },
+          ],
+        },
+      },
+    };
+    const idleUpd = renderEjs(idleBase, { source: updTpl });
+    const idleAll = renderEjs(idleBase, { source: ejsSource });
+    assert.ok(idleAll.length < 2400, `scale=${scale || 'std'} 空闲 all 长度 ${idleAll.length} 须 < 2400`);
+    assert.ok(idleUpd.length < 2900, `scale=${scale || 'std'} 空闲 upd 长度 ${idleUpd.length} 须 < 2900`);
+    assert.doesNotMatch(idleUpd, /低阶红线与分栏|总值与来源红线/);
+  }
 });

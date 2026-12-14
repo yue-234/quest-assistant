@@ -52,6 +52,8 @@ import {
   diffNotesSnapshots,
   HIDDEN_CHAINS_KEY,
   REWARD_DISPLAY_MODES,
+  REWARD_SCALE_KEY,
+  REWARD_SCALES,
   cleanRewardDisplayText,
   classifyRewardSlot,
   mountFab,
@@ -739,14 +741,18 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
   assert.equal(cleanRewardDisplayText('秘银短匕（单件估值: 400Z） ×1'), '秘银短匕 ×1');
   assert.equal(cleanRewardDisplayText('火油瓶（市场估价 120Z） ×2'), '火油瓶 ×2');
   assert.equal(classifyRewardSlot('神秘核心 ×1', { slot: 1, category: '剧情任务', rank: 'D', totalSlots: 6 }).tier, 'common');
-  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'legendary');
-  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'epic');
-  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'uncommon');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'S', totalSlots: 6 }).tier, 'rare');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'common');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'common');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'S', totalSlots: 6, rewardScale: 'generous' }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 5, category: '剧情任务', rank: 'S', totalSlots: 6, rewardScale: 'generous' }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '剧情任务', rank: 'C', totalSlots: 6, rewardScale: 'generous' }).tier, 'uncommon');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'C', totalSlots: 3 }).tier, 'common');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'S', totalSlots: 3 }).tier, 'rare');
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'D', totalSlots: 3 }).tier, 'common');
-  assert.equal(classifyRewardSlot('老核心 ×1', { slot: 1, category: '剧情任务', rank: 'A', totalSlots: 10 }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('老核心 ×1', { slot: 1, category: '剧情任务', rank: 'A', totalSlots: 10 }).tier, 'epic');
+  assert.equal(classifyRewardSlot('老核心 ×1', { slot: 1, category: '剧情任务', rank: 'A', totalSlots: 10, rewardScale: 'generous' }).tier, 'legendary');
 
   // 5) 25 词白名单全覆盖 + 全/半角混写 + 空格等级标签
   const all25 = [
@@ -2952,6 +2958,42 @@ test('正文线索高亮端到端运行态回归：冷挂载防误删、连点�
   assert.match(hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID).textContent, /color:\s*inherit\s*!important/i);
   assert.equal(panelDocRef.querySelector('[data-clue-highlight="off"]')?.getAttribute('aria-checked'), 'true');
   assert.equal(latestStat.事件.任务情报板.正文线索高亮, false);
+
+  // 5) 设置页「任务奖励尺度」双选组渲染、点击同步与外部 API 联动 + 旧存档显式品级盲盒兼容
+  const prevDocForBox = globalThis.document;
+  try {
+    const miniDoc = createMiniDom();
+    miniDoc.createTextNode = (s) => ({ tagName: '#TEXT', textContent: String(s ?? ''), innerHTML: String(s ?? ''), children: [] });
+    globalThis.document = miniDoc;
+    const legacyBox = renderQuestRewardsBox(
+      {
+        id: 'q_leg',
+        category: '剧情任务',
+        rank: 'C',
+        rewards: ['稀有级护符 ×1', '史诗级权杖 ×1', '300Z 帝冕币', '普通药剂 ×2', '工坊折扣券 ×1', '船长人情 ×1'],
+      },
+      { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY, rewardScale: REWARD_SCALES.STANDARD },
+    );
+    assert.match(legacyBox.innerHTML, /is-tier-rare/, '旧存档显式稀有项在默认 standard 档仍应显示稀有色阶');
+    assert.match(legacyBox.innerHTML, /is-tier-epic/, '旧存档显式史诗项在默认 standard 档仍应显示史诗色阶');
+  } finally {
+    globalThis.document = prevDocForBox;
+  }
+  const stdBtn = panelDocRef.querySelector('[data-reward-scale="standard"]');
+  const genBtn = panelDocRef.querySelector('[data-reward-scale="generous"]');
+  assert.ok(stdBtn && genBtn, '设置页应渲染原版写实与丰厚越级双选按钮');
+  assert.equal(stdBtn.getAttribute('aria-checked'), 'true');
+  assert.equal(genBtn.getAttribute('aria-checked'), 'false');
+  genBtn.click();
+  await clock.advanceAsync(50);
+  assert.equal(storage.get(REWARD_SCALE_KEY), REWARD_SCALES.GENEROUS);
+  assert.equal(latestStat.事件.任务情报板.奖励尺度, REWARD_SCALES.GENEROUS);
+  assert.equal(panelDocRef.querySelector('[data-reward-scale="generous"]')?.getAttribute('aria-checked'), 'true');
+  hostWin.QuestHelperApp.setRewardScale(REWARD_SCALES.STANDARD);
+  await clock.advanceAsync(250);
+  assert.equal(storage.get(REWARD_SCALE_KEY), REWARD_SCALES.STANDARD);
+  assert.equal(Object.prototype.hasOwnProperty.call(latestStat.事件.任务情报板, '奖励尺度'), false, '外部 API 切回默认后应删去多余键');
+  assert.equal(panelDocRef.querySelector('[data-reward-scale="standard"]')?.getAttribute('aria-checked'), 'true');
 
   hostWin.QuestHelperApp.stop();
   assert.equal(hostDoc.getElementById(CLUE_HIGHLIGHT_STYLE_ID), null, 'stop() 后应彻底移除宿主 style 节点');

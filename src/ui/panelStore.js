@@ -8,7 +8,7 @@ import * as host from '../host.js';
 import { ENTRY_MODES, readClueNotifyEnabled, readEntryMode } from '../entryMode.js';
 import { readMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, readThemePref, resolveTheme } from '../themePref.js';
-import { REWARD_DISPLAY_MODES, readRewardDisplayMode } from '../rewardDisplay.js';
+import { REWARD_DISPLAY_MODES, REWARD_SCALES, readRewardDisplayMode } from '../rewardDisplay.js';
 import { DEFAULT_SCRIPT_REF, readScriptRef } from '../scriptRef.js';
 import { isQuestPrefsResetNoticeDismissed } from '../questPrefs.js';
 
@@ -57,6 +57,7 @@ export const ui = {
   motionEnabled: true,
   themePref: THEME_PREFS.LIGHT,
   rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY,
+  rewardScale: REWARD_SCALES.STANDARD,
   latestTag: '',
   remoteTags: [],
   latestTagState: 'idle',

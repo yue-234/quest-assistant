@@ -30,11 +30,17 @@ import {
   writeThemePref,
   REWARD_DISPLAY_KEY,
   REWARD_DISPLAY_MODES,
+  REWARD_SCALE_KEY,
+  REWARD_SCALES,
   normalizeRewardDisplayMode,
   readRewardDisplayMode,
   writeRewardDisplayMode,
+  normalizeRewardScale,
+  readRewardScale,
+  writeRewardScale,
   cleanRewardDisplayText,
   classifyRewardSlot,
+  syncRewardScalePrefToBoard,
   mountFab,
   buildWorldbookJson,
   renderQuestCustomizeView,
@@ -212,8 +218,10 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   assert.equal(classifyRewardSlot('85000Z 帝冕币（或等值金狮商会票据）').tier, 'currency');
   assert.equal(classifyRewardSlot('捕雾者行会中级通行徽记 ×1').label, '凭证');
   assert.equal(classifyRewardSlot('雾晶港海上商团基础声望').label, '声望');
-  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A' }).tier, 'legendary');
-  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'S' }).tier, 'mythic');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A' }).tier, 'epic');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'S' }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'A', rewardScale: 'generous' }).tier, 'legendary');
+  assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '剧情任务', rank: 'S', rewardScale: 'generous' }).tier, 'mythic');
   assert.equal(classifyRewardSlot('神秘遗物 ×1', { slot: 1, category: '本地主线', rank: 'A' }).tier, 'epic');
   assert.equal(classifyRewardSlot('神秘战利品 ×1', { slot: 1, category: '支线任务', rank: 'B' }).tier, 'rare');
   assert.equal(classifyRewardSlot('神秘战利品 ×1', { slot: 1, category: '支线任务', rank: 'S' }).tier, 'rare');
@@ -1143,4 +1151,47 @@ test('自定义命名方案与导入导出：持久化往返、同名覆盖、�
   // 删除
   const afterDel = deleteCustomQuestPreset(reloaded, r2.preset.id);
   assert.equal(afterDel.length, 1);
+});
+
+test('任务奖励尺度：存储归一化、存档静默同步、旧存档显式品级盲盒兼容、折价清洗与凭证人情归类', () => {
+  // 1) 存储读写与归一化
+  const bag = new Map();
+  const read = (k) => bag.get(k);
+  const write = (k, v) => bag.set(k, v);
+  assert.equal(readRewardScale(read), REWARD_SCALES.STANDARD);
+  assert.equal(normalizeRewardScale('丰厚越级'), REWARD_SCALES.GENEROUS);
+  assert.equal(normalizeRewardScale('越级'), REWARD_SCALES.GENEROUS);
+  assert.equal(normalizeRewardScale('未知值'), REWARD_SCALES.STANDARD);
+  assert.equal(writeRewardScale(write, 'generous'), REWARD_SCALES.GENEROUS);
+  assert.equal(bag.get(REWARD_SCALE_KEY), 'generous');
+  assert.equal(readRewardScale(read), REWARD_SCALES.GENEROUS);
+  assert.equal(writeRewardScale(write, 'standard'), REWARD_SCALES.STANDARD);
+  assert.equal(readRewardScale(read), REWARD_SCALES.STANDARD);
+
+  // 2) syncRewardScalePrefToBoard 与 hasPendingMaintenance / maintainQuestBoard
+  const emptyStat = { 世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' }, 事件: {} };
+  assert.equal(syncRewardScalePrefToBoard(emptyStat, 'generous').skip, true, '无情报板时不得建空壳');
+  assert.equal(hasPendingMaintenance(emptyStat, { rewardScale: 'generous' }), false);
+
+  const boardStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
+    事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 列表: [] } },
+  };
+  assert.equal(hasPendingMaintenance(boardStat, { rewardScale: 'standard' }), false);
+  assert.equal(hasPendingMaintenance(boardStat, { rewardScale: 'generous' }), true);
+  const toGen = maintainQuestBoard(boardStat, { rewardScale: 'generous' });
+  assert.equal(toGen.stat.事件.任务情报板.奖励尺度, 'generous');
+  assert.equal(hasPendingMaintenance(toGen.stat, { rewardScale: 'generous' }), false);
+  assert.equal(hasPendingMaintenance(toGen.stat, { rewardScale: 'standard' }), true);
+  const backStd = maintainQuestBoard(toGen.stat, { rewardScale: 'standard' });
+  assert.equal(Object.prototype.hasOwnProperty.call(backStd.stat.事件.任务情报板, '奖励尺度'), false, '切回默认应删除多余键');
+
+  // 3) 旧存档带显式品级词时，默认 standard 档仍准确显示显式品级；折价清洗与凭证/人情归类
+  assert.equal(classifyRewardSlot('稀有级护符 ×1', { slot: 1, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'rare');
+  assert.equal(classifyRewardSlot('史诗级权杖 ×1', { slot: 2, category: '剧情任务', rank: 'C', totalSlots: 6 }).tier, 'epic');
+  assert.equal(cleanRewardDisplayText('优良秘银罗盘（折价: 800Z） ×1'), '优良秘银罗盘 ×1');
+  assert.equal(classifyRewardSlot('商会引荐信 ×1').label, '凭证');
+  assert.equal(classifyRewardSlot('工坊折扣券 ×1').label, '凭证');
+  assert.equal(classifyRewardSlot('海港互助盟约 ×1').label, '凭证');
+  assert.equal(classifyRewardSlot('船长人情 ×1').label, '声望');
 });

@@ -356,6 +356,7 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
   // 预期收益印章勾选区（剧情 6 栏启用专属圆满奖励横幅 + 固定 5 列信封）
   const rewardBox = renderQuestRewardsBox(item, {
     rewardDisplayMode: ui.rewardDisplayMode,
+    rewardScale: ui.rewardScale,
     questEditRewards: ui.questEditRewards,
     onCycleSlot: (questId, slotNo, questTitle) => run(
       '已更新收益状态',

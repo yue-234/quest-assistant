@@ -179,6 +179,22 @@ const _normStance = (raw) => {
   return 'auto';
 };
 const _qbStance = _normStance(_qb['行动立场']);
+const _normRewardScale = (raw) => {
+  const s = _txt(raw).trim().toLowerCase();
+  if (s === 'generous' || s === '丰厚' || s === '丰厚越级' || s === '越级') return 'generous';
+  return 'standard';
+};
+const _fallbackGlobalRewardScale = () => {
+  if (_hasQb) return '';
+  try {
+    return typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function'
+      ? localStorage.getItem('quest_helper_reward_scale_v1') || ''
+      : '';
+  } catch {
+    return '';
+  }
+};
+const _qbRewardScale = _normRewardScale(_hasQb ? _qb['奖励尺度'] : _fallbackGlobalRewardScale());
 const _rawClueHighlight = _hasQb && Object.prototype.hasOwnProperty.call(_qb, '正文线索高亮')
   ? _qb['正文线索高亮']
   : undefined;

@@ -24,11 +24,11 @@ export const DATA = {
     /** 角色 50 破冰/溯心线结案当轮，将剩余间章收束为该跨度（约 1 个问答回合告别余韵）。 */
     bond50InterludeWrap: 2,
     /**
-     * 三大类别：建议上限、核心层品质偏移（+1 仅在剧情任务圆满结案时作用于第 1 栏核心层，主线/支线按原等级）、
+     * 三大类别：建议上限、默认核心层品质偏移（原版写实默认全类别 0 偏移；丰厚越级档由世界书按需启用剧情第 1 栏 +1）、
      * 固定预期收益栏位数与跨区保留规则。
      */
     categories: {
-      剧情任务: { max: 2, rewardSlots: 6, qualityShift: 1, crossRegion: true },
+      剧情任务: { max: 2, rewardSlots: 6, qualityShift: 0, crossRegion: true },
       本地主线: { max: 2, rewardSlots: 3, qualityShift: 0, crossRegion: false },
       支线任务: { max: 3, rewardSlots: 2, qualityShift: 0, crossRegion: false },
     },

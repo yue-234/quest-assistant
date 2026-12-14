@@ -2,14 +2,14 @@
 
 import { SCRIPT_VERSION, WORLDBOOK_VERSION } from '../data.js';
 import { CORE_NAME, SPEAKER } from '../state.js';
-import { syncBondRewardPrefsToBoard, syncClueHighlightPrefToBoard } from '../actions.js';
+import { syncBondRewardPrefsToBoard, syncClueHighlightPrefToBoard, syncRewardScalePrefToBoard } from '../actions.js';
 import { el, renderNoteCallout } from '../panelViews.js';
 import { writeBondLockEnabled, writeBondRewardPrefs } from '../bond.js';
 import { commit, generating, replySettleRemainingMs } from '../commit.js';
 import { ENTRY_MODES, writeClueHighlightEnabled, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
 import { writeMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, writeThemePref } from '../themePref.js';
-import { REWARD_DISPLAY_MODES, writeRewardDisplayMode } from '../rewardDisplay.js';
+import { REWARD_DISPLAY_MODES, REWARD_SCALES, writeRewardDisplayMode, writeRewardScale } from '../rewardDisplay.js';
 import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import * as host from '../host.js';
 import {
@@ -140,6 +140,38 @@ export function switchRewardDisplayMode(nextMode) {
         : '已切换为「完整明文」收益显示',
       'ok',
     );
+  }
+}
+
+export function switchRewardScale(nextScale) {
+  const normalized = writeRewardScale(host.writeStorage, nextScale);
+  const changed = normalized !== ui.rewardScale;
+  ui.rewardScale = normalized;
+  if (typeof ps.app?.onRewardScaleChange === 'function') {
+    ps.app.onRewardScaleChange(normalized);
+  }
+  const wasSweeping = ps.sweeping;
+  render();
+  if (changed) {
+    toast(
+      normalized === REWARD_SCALES.GENEROUS
+        ? '已切换为「丰厚越级」奖励尺度（剧情任务圆满第 1 栏可 +1 档，后续新建、重扫及结算生效）'
+        : '已切换为「原版写实」奖励尺度（遵循原版价格与低阶装备限制，后续新建、重扫及结算生效）',
+      'ok',
+    );
+    const curChatId = host.readChatId?.() || '';
+    const settleMs = replySettleRemainingMs({ chatCount: progressCount(), chatId: curChatId });
+    const triggeredByRender = !wasSweeping && ps.sweeping;
+    if (!generating() && !triggeredByRender && !ps.app?.hasPendingBondClamp?.() && !settleMs) {
+      void commit(
+        (statNow) => syncRewardScalePrefToBoard(statNow, ui.rewardScale),
+        { core: CORE_NAME, speaker: SPEAKER, redraw: false, expectedChatId: curChatId },
+      ).catch(() => {
+        /* 忽略写锁繁忙，后续后台维护自动对齐 */
+      });
+    } else if (!triggeredByRender) {
+      ps.app?.onRequestBondMaintenance?.();
+    }
   }
 }
 
@@ -461,6 +493,45 @@ export function renderSettingsView({ compact }) {
         { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
       ),
     ]),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '任务奖励尺度'),
+    el('div', 'qh-setting-choices', [
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardScale === REWARD_SCALES.STANDARD ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '原版写实'),
+            el('span', 'qh-setting-choice-badge', '默认'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '遵循原版价格与低阶装备限制，D/C 级不发放武器与防具，品质按任务等级封顶'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardScale === REWARD_SCALES.STANDARD ? 'true' : 'false',
+          'data-reward-scale': REWARD_SCALES.STANDARD,
+        },
+        { click: () => switchRewardScale(REWARD_SCALES.STANDARD) },
+      ),
+      el(
+        'button',
+        'qh-setting-choice' + (ui.rewardScale === REWARD_SCALES.GENEROUS ? ' is-active' : ''),
+        [
+          el('div', 'qh-setting-choice-top', [
+            el('span', 'qh-setting-choice-name', '丰厚越级'),
+          ]),
+          el('div', 'qh-setting-choice-desc', '剧情任务圆满时第 1 栏品质可 +1 档，仍遵循委托人财力与合理来源限制'),
+        ],
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': ui.rewardScale === REWARD_SCALES.GENEROUS ? 'true' : 'false',
+          'data-reward-scale': REWARD_SCALES.GENEROUS,
+        },
+        { click: () => switchRewardScale(REWARD_SCALES.GENEROUS) },
+      ),
+    ], { role: 'radiogroup', 'aria-label': '任务奖励尺度' }),
     el('div', 'qh-setting-divider'),
     el('div', 'qh-setting-label', '正文线索高亮'),
     el('div', 'qh-setting-choices', [

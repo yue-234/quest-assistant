@@ -160,6 +160,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
 
   const receiptsNode = renderReceiptsStrip(qb.receipts, {
     mysteryRewards: ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY,
+    rewardScale: ui.rewardScale,
     onDismiss: (receiptId) => run(
       '已收起结案回执',
       (s) => {

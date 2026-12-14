@@ -18,6 +18,7 @@ import {
 } from '../questPrefs.js';
 import { clampPendingBond50Stat } from '../bond.js';
 import { readClueHighlightEnabled } from '../entryMode.js';
+import { readRewardScale } from '../rewardDisplay.js';
 import { syncClueHighlightStyle } from './clueHighlightStyle.js';
 
 export function createMaintenanceLoop(rt) {
@@ -37,6 +38,19 @@ export function createMaintenanceLoop(rt) {
       syncClueHighlightStyle(rt.doc, live, rt.clueStyleOwner);
       try {
         rt.frame?.contentWindow?.questHelperPanel?.syncClueHighlight?.(live);
+      } catch {
+        /* 忽略 */
+      }
+    }
+    return live;
+  };
+
+  const syncLiveRewardScale = () => {
+    const live = readRewardScale(host.readStorage);
+    if (live !== rt.rewardScale) {
+      rt.rewardScale = live;
+      try {
+        rt.frame?.contentWindow?.questHelperPanel?.syncRewardScale?.(live);
       } catch {
         /* 忽略 */
       }
@@ -132,6 +146,7 @@ export function createMaintenanceLoop(rt) {
       && !isDefaultQuestGenPrefs(storedPrefs),
     );
     const liveClueHighlightGate = syncLiveClueHighlight();
+    const liveRewardScaleGate = syncLiveRewardScale();
     if (!hasActivePendingClamp && !hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
@@ -144,6 +159,7 @@ export function createMaintenanceLoop(rt) {
       bondLockEnabled: rt.bondLockEnabled,
       bondRewardPrefs: rt.bondRewardPrefs,
       clueHighlightEnabled: liveClueHighlightGate,
+      rewardScale: liveRewardScaleGate,
     })) {
       if (curChatId && !shouldSeedPrefs) markChatPrefsSeeded(host.writeStorage, curChatId);
       rt.refreshOpenPanel();
@@ -199,6 +215,7 @@ export function createMaintenanceLoop(rt) {
           const liveProgCount = progressChatCount(liveChat);
           const liveStoredPrefs = readStoredQuestPrefs(host.readStorage);
           const liveClueHighlight = syncLiveClueHighlight();
+          const liveRewardScale = syncLiveRewardScale();
           const liveShouldSeed = Boolean(
             curChatId
             && !hasChatPrefsSeeded(host.readStorage, curChatId)
@@ -217,6 +234,7 @@ export function createMaintenanceLoop(rt) {
             bondLockEnabled: rt.bondLockEnabled,
             bondRewardPrefs: rt.bondRewardPrefs,
             clueHighlightEnabled: liveClueHighlight,
+            rewardScale: liveRewardScale,
           });
           if (maintRes && maintRes.clearedLegacyGenPrefs) clearedLegacyPrefs = true;
           return maintRes;
@@ -270,6 +288,7 @@ export function createMaintenanceLoop(rt) {
     const curCount = effectiveChatCount(chat);
     const curProgCount = progressChatCount(chat);
     const liveClueHighlight = syncLiveClueHighlight();
+    const liveRewardScale = syncLiveRewardScale();
     return hasPendingMaintenance(stat, {
       floor: curFloor,
       chatCount: curCount,
@@ -280,6 +299,7 @@ export function createMaintenanceLoop(rt) {
       bondLockEnabled: rt.bondLockEnabled,
       bondRewardPrefs: rt.bondRewardPrefs,
       clueHighlightEnabled: liveClueHighlight,
+      rewardScale: liveRewardScale,
     });
   };
 

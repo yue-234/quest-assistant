@@ -4543,7 +4543,8 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: 'EX', totalSlots: 2 }).label, '稀有', '支线 EX 级应按支线稀有封顶，不得跌落普通');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: '5阶', totalSlots: 2 }).label, '稀有', '支线 5阶 应按支线稀有封顶');
   assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '支线任务', rank: '2阶', totalSlots: 2 }).label, '优良', '支线 2阶 应对应优良');
-  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '剧情任务', rank: '5阶', totalSlots: 6 }).label, '神话', '剧情 5阶 第1栏核心应与 S 级一致升至神话');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '剧情任务', rank: '5阶', totalSlots: 6 }).label, '传说', '默认原版写实 剧情 5阶 第1栏核心按原等级为传说');
+  assert.equal(classifyRewardSlot('秘藏宝匣 ×1', { slot: 1, category: '剧情任务', rank: '5阶', totalSlots: 6, rewardScale: 'generous' }).label, '神话', '丰厚越级 剧情 5阶 第1栏核心应与 S 级一致升至神话');
 
   // 4d) L4：已作废/已终止归入已放弃（不触发 autoClaimFormal），复合终态「第一阶段失败，任务已完成」归入已完成
   const prevVoidStat = {

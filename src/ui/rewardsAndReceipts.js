@@ -1,6 +1,6 @@
 // 待阅结案回执卡片与委托预期收益三态盲盒 / 金字塔展示。
 
-import { REWARD_DISPLAY_MODES, classifyRewardSlot, cleanRewardDisplayText } from '../rewardDisplay.js';
+import { REWARD_DISPLAY_MODES, REWARD_SCALES, classifyRewardSlot, cleanRewardDisplayText } from '../rewardDisplay.js';
 import { formatQuestRankLabel } from '../state.js';
 import {
   el,
@@ -14,7 +14,7 @@ import {
 } from './domPrimitives.js';
 
 /** 渲染「待阅结案回执」区域；无回执时返回 null。 */
-export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryRewards = false } = {}) {
+export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryRewards = false, rewardScale = REWARD_SCALES.STANDARD } = {}) {
   const list = Array.isArray(receipts) ? receipts : [];
   if (list.length === 0) return null;
 
@@ -68,6 +68,7 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
             category: r.category,
             rank: r.rank,
             totalSlots: rewards.length,
+            rewardScale,
           });
           const lostSuffix = r.outcome === 'degraded' ? '已错失' : '未获得';
           displayTxt = isLost ? `${info.fullLabel}（${lostSuffix}）` : `${info.fullLabel} ?`;
@@ -122,7 +123,7 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
 /** 渲染单条任务的预期收益区（剧情 6 栏启用专属 1+2+3 圆满奖励金字塔；其余保持原网格）。 */
 export function renderQuestRewardsBox(
   item,
-  { rewardDisplayMode = REWARD_DISPLAY_MODES.MYSTERY, questEditRewards = false, onCycleSlot } = {},
+  { rewardDisplayMode = REWARD_DISPLAY_MODES.MYSTERY, rewardScale = REWARD_SCALES.STANDARD, questEditRewards = false, onCycleSlot } = {},
 ) {
   const rewardItems = Array.isArray(item.rewardItems) && item.rewardItems.length > 0
     ? item.rewardItems
@@ -188,6 +189,7 @@ export function renderQuestRewardsBox(
         category: item.category,
         rank: item.rank,
         totalSlots: rewardItems.length,
+        rewardScale,
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -223,6 +225,7 @@ export function renderQuestRewardsBox(
         category: item.category,
         rank: item.rank,
         totalSlots: rewardItems.length,
+        rewardScale,
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -269,6 +272,7 @@ export function renderQuestRewardsBox(
             category: item.category,
             rank: item.rank,
             totalSlots: rewardItems.length,
+            rewardScale,
           })
         : null;
       const tierCls = perfectTierInfo ? ` is-tier-${perfectTierInfo.tier}` : '';

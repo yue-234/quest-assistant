@@ -14,6 +14,7 @@ import {
 } from './entryMode.js';
 import { removeClueHighlightStyle, syncClueHighlightStyle } from './runtime/clueHighlightStyle.js';
 import { readMotionEnabled } from './motionPref.js';
+import { readRewardScale, writeRewardScale } from './rewardDisplay.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readThemePref, resolveTheme, writeThemePref } from './themePref.js';
 import { readBondLockEnabled, readBondRewardPrefs } from './bond.js';
@@ -59,6 +60,7 @@ export function start() {
     entryMode: readEntryMode(host.readStorage),
     clueNotifyEnabled: readClueNotifyEnabled(host.readStorage),
     clueHighlightEnabled: readClueHighlightEnabled(host.readStorage),
+    rewardScale: readRewardScale(host.readStorage),
     motionEnabled: readMotionEnabled(host.readStorage),
     themePref: readThemePref(host.readStorage),
     bondLockEnabled: readBondLockEnabled(host.readStorage),
@@ -196,6 +198,23 @@ export function start() {
         /* 忽略 */
       }
       return rt.clueHighlightEnabled;
+    },
+    getRewardScale: () => rt.rewardScale,
+    setRewardScale: (scale) => {
+      rt.rewardScale = writeRewardScale(host.writeStorage, scale);
+      try {
+        rt.frame?.contentWindow?.questHelperPanel?.syncRewardScale?.(rt.rewardScale);
+      } catch {
+        /* 忽略 */
+      }
+      try {
+        if (!generating() && maintenance.hasAnyPendingMaintenance()) {
+          maintenance.schedulePassAfter(200);
+        }
+      } catch {
+        /* 忽略 */
+      }
+      return rt.rewardScale;
     },
     getScriptMeta: rt.getScriptMeta,
   };

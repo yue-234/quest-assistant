@@ -3,11 +3,49 @@
 // 可在设置页切换为「完整明文（detail）」。
 
 export const REWARD_DISPLAY_KEY = 'quest_helper_reward_display_v1';
+export const REWARD_SCALE_KEY = 'quest_helper_reward_scale_v1';
 
 export const REWARD_DISPLAY_MODES = Object.freeze({
   MYSTERY: 'mystery',
   DETAIL: 'detail',
 });
+
+export const REWARD_SCALES = Object.freeze({
+  STANDARD: 'standard',
+  GENEROUS: 'generous',
+});
+
+/** 归一化任务奖励尺度，仅 'generous'/丰厚越级 切入丰厚越级，其余默认返回 'standard'（原版写实）。 */
+export function normalizeRewardScale(value) {
+  const cleaned = String(value ?? '').trim().toLowerCase();
+  if (cleaned === REWARD_SCALES.GENEROUS || cleaned === '丰厚' || cleaned === '丰厚越级' || cleaned === '越级') {
+    return REWARD_SCALES.GENEROUS;
+  }
+  return REWARD_SCALES.STANDARD;
+}
+
+/** 从宿主存储读取任务奖励尺度，默认返回 'standard'。 */
+export function readRewardScale(readStorage) {
+  if (typeof readStorage !== 'function') return REWARD_SCALES.STANDARD;
+  try {
+    return normalizeRewardScale(readStorage(REWARD_SCALE_KEY));
+  } catch {
+    return REWARD_SCALES.STANDARD;
+  }
+}
+
+/** 将任务奖励尺度持久化到宿主存储并返回归一化值。 */
+export function writeRewardScale(writeStorage, scale) {
+  const normalized = normalizeRewardScale(scale);
+  if (typeof writeStorage === 'function') {
+    try {
+      writeStorage(REWARD_SCALE_KEY, normalized);
+    } catch {
+      /* 忽略存储异常 */
+    }
+  }
+  return normalized;
+}
 
 /** 归一化收益显示模式，仅 'detail' 切回完整明文，其余默认返回 'mystery'。 */
 export function normalizeRewardDisplayMode(value) {
@@ -46,7 +84,7 @@ export function cleanRewardDisplayText(raw) {
   const text = String(raw ?? '').trim();
   if (!text) return '';
   return text
-    .replace(/[（(]\s*(?:(?:核心层|中坚层|基础层|原等级|同等级|品质\s*\+\s*1\s*档?|仅核心层\s*\+\s*1\s*档?)[^）)]*|(?:约|大约|单件|市场)?(?:估值|估价|作价|价值|市价|总价|预算|折合|约值|参考价)\s*[:：]?\s*(?:约\s*)?\d[^）)]*)[）)]/gi, '')
+    .replace(/[（(]\s*(?:(?:核心层|中坚层|基础层|原等级|同等级|品质\s*\+\s*1\s*档?|仅核心层\s*\+\s*1\s*档?)[^）)]*|(?:约|大约|单件|市场)?(?:估值|估价|作价|价值|市价|总价|预算|折合|折价|约值|参考价)\s*[:：]?\s*(?:约\s*)?\d[^）)]*)[）)]/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim() || text;
 }
@@ -69,7 +107,7 @@ function tierAtOffset(baseIdx, offset) {
   return TIER_LADDER[idx];
 }
 
-function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
+function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0, rewardScale = REWARD_SCALES.STANDARD) {
   const r = String(rank ?? '').trim().toUpperCase();
   const cat = String(category ?? '').trim();
   const s = Number(slot);
@@ -84,13 +122,18 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
     band = tot >= 8
       ? (s >= 1 && s <= 3 ? 'core' : (s >= 4 && s <= 7 ? 'mid' : 'base'))
       : (s === 1 ? 'core' : (s >= 2 && s <= 3 ? 'mid' : 'base'));
-    // 剧情任务三阶梯：核心 +1 档（C~S 级与 2~5 阶，最高神话）、中坚 +0（原等级）、基础 -1 档（最低普通）
-    if (band === 'core') {
-      const allowShift = baseIdx >= 1 && baseIdx <= 4;
-      return tierAtOffset(baseIdx, allowShift ? 1 : 0);
+    // 剧情任务三阶梯：原版写实 0/-1/-2（与本地主线一致）；丰厚越级 +1/0/-1（C~S 级与 2~5 阶最高神话）
+    if (normalizeRewardScale(rewardScale) === REWARD_SCALES.GENEROUS) {
+      if (band === 'core') {
+        const allowShift = baseIdx >= 1 && baseIdx <= 4;
+        return tierAtOffset(baseIdx, allowShift ? 1 : 0);
+      }
+      if (band === 'mid') return tierAtOffset(baseIdx, 0);
+      return tierAtOffset(baseIdx, -1);
     }
-    if (band === 'mid') return tierAtOffset(baseIdx, 0);
-    return tierAtOffset(baseIdx, -1);
+    if (band === 'core') return tierAtOffset(baseIdx, 0);
+    if (band === 'mid') return tierAtOffset(baseIdx, -1);
+    return tierAtOffset(baseIdx, -2);
   }
   if (cat === '本地主线') {
     band = tot >= 5
@@ -108,7 +151,7 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0) {
  * 优先识别带「级」的显式品级前缀，避免括号补充说明或道具名字里的品质词误判。
  * 返回 { tier, label, fullLabel }。
  */
-export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '', totalSlots = 0 } = {}) {
+export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '', totalSlots = 0, rewardScale = REWARD_SCALES.STANDARD } = {}) {
   const text = cleanRewardDisplayText(rawText);
 
   // 1) 显式品级标签（带「级」或开头定级），避免受后文括号或物品名称影响
@@ -135,17 +178,17 @@ export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = ''
   if (/金币|银币|铜币|帝冕币|票据|赏金|货币|资金/.test(text) || /\d+\s*[Zz](?:\b|[^a-zA-Z])/.test(bare)) {
     return { tier: 'currency', label: '货币', fullLabel: '货币赏金' };
   }
-  if (/通行|徽记|徽章|凭证|许可|推荐信|委任状|契约/.test(text)) {
+  if (/通行|徽记|徽章|凭证|许可|推荐信|引荐信|折扣券|盟约|委任状|契约/.test(text)) {
     return { tier: 'reputation', label: '凭证', fullLabel: '身份凭证' };
   }
-  if (/声望|名望|好感|人脉|情报|头衔|爵位/.test(text)) {
+  if (/声望|名望|好感|人脉|人情|情报|头衔|爵位/.test(text)) {
     return { tier: 'reputation', label: '声望', fullLabel: '声望人脉' };
   }
   if (/普通|常见|常规/.test(bare)) {
     return { tier: 'common', label: '普通', fullLabel: '普通品质' };
   }
 
-  const inferred = inferTierFromRankAndSlot(rank, category, slot, totalSlots);
+  const inferred = inferTierFromRankAndSlot(rank, category, slot, totalSlots, rewardScale);
   return {
     tier: inferred.tier,
     label: inferred.label,

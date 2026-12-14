@@ -9,6 +9,7 @@ import {
   syncFrameBox as syncFrameBoxElement,
 } from '../frameLayout.js';
 import { normalizeBondRewardPrefs } from '../bond.js';
+import { normalizeRewardScale } from '../rewardDisplay.js';
 import { DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import { THEME_PREFS, normalizeThemePref } from '../themePref.js';
 import { clearUiHandoff, consumeUiHandoff, panelDocument, saveUiHandoff } from './hostBridge.js';
@@ -115,6 +116,9 @@ export function createFrameShell(rt) {
       panel.onClueHighlightChange = (enabled) => {
         rt.clueHighlightEnabled = Boolean(enabled);
         syncClueHighlightStyle(doc, rt.clueHighlightEnabled, rt.clueStyleOwner);
+      };
+      panel.onRewardScaleChange = (scale) => {
+        rt.rewardScale = normalizeRewardScale(scale);
       };
       panel.onMotionChange = (enabled) => {
         rt.motionEnabled = !!enabled;
