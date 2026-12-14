@@ -295,7 +295,7 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
     lastUserMessageId: 0,
   });
   assertCleanOutput(mentionedOut, 'mentioned');
-  assert.match(mentionedOut, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(mentionedOut, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
   assert.match(mentionedOut, /白石暗潮/);
   assert.match(mentionedOut, /教团跨城筹备仪式/);
   assert.match(mentionedOut, /史诗护符/);
@@ -488,7 +488,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
   assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
-  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件/);
+  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
   assert.match(initOut, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
@@ -1548,15 +1548,15 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);
-    assert.match(out, /如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相` 与 `机制门槛`，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案/);
+    assert.match(out, /如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相`、`机制门槛` 与未兑现 `\[□\]` 或已错失 `\[✕\]` 非货币项，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案/);
     assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
     assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认/);
   }
   assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
   assert.doesNotMatch(mentionUpd, /选项与选项思考/, '变量更新条不得注入行动选项规则');
   assert.match(mentionUpd, /未查实的作案定性或未出现的特定证据形态/);
-  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
-  assert.match(mentionAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(mentionAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
   assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/, '变量更新条不得重复注入单轮步幅与锚点');
 
   // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活单轮步幅、波折节拍与委托权责
@@ -1572,8 +1572,8 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     assert.match(out, /波折节拍:/, 'relocate 提及保留剧情任务时必须激活波折节拍');
     assert.match(out, /委托权责:/, 'relocate 提及保留剧情任务时必须激活委托权责');
   }
-  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
-  assert.match(relAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(relAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
 
   // 4) 验证其余修改的骨架与微词条（阵营调停、违约追讨、护送突围、协同守防、平衡势力、契约漏洞）
   const multiComboStat = {
@@ -1732,7 +1732,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
   // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线），活跃轮保留三档栏数口径
-  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（剧情任务 6 栏 \/ 本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要` 与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（剧情任务 6 栏 \/ 本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
   const activeHookOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     任务列表: { 杂务一: { 状态: '进行中' } },
@@ -2741,7 +2741,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   const underworldUpd = renderEjs(underworldStat, { source: updTpl });
   assertCleanOutput(underworldUpd, 'quest-closure-underworld-init');
   assert.match(underworldUpd, /立场视角（地下与反派）:[\s\S]*主体任务取自黑市悬赏、地下密托、同行交易或无雇主的主动机会/);
-  assert.match(underworldUpd, /无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与潜在收获，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求/);
+  assert.match(underworldUpd, /无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求/);
   assert.doesNotMatch(underworldUpd, closedAntiArchaicRe);
 
   // 3) 野外轻模式：不被常规城镇有委托分流误伤，保持无雇主生态与战利品自洽，同时带可行交割/变现路径
@@ -2759,7 +2759,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   const wildScanUpd = renderEjs(wildScanStat, { source: updTpl, chat: [{ is_user: true, mes: '探索森林' }] });
   assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
   assert.match(wildScanUpd, /野外轻模式（共 2~3 条，全部非公开/);
-  assert.match(wildScanUpd, /平实交代环境异象、生态威胁、目标动向与潜在收获，不强设委托方/);
+  assert.match(wildScanUpd, /平实交代环境异象、生态威胁、目标动向与大致收获方向，不强设委托方/);
   assert.match(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
   assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
   assert.doesNotMatch(wildScanUpd, closedAntiArchaicRe);
@@ -2857,7 +2857,7 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   assert.match(localPlot, /存在隐情时不由单方 NPC 初次接触就直接说破/);
   assert.match(localPlot, /【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍/);
   assert.match(localPlot, /提前查证、站队或改变原有局势都会真实改写后续反应）/);
-  assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露）:/);
+  assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
   assert.match(localPlot, /<user> 未明示前往时不代写跨地点转场/);
   assert.match(localPlot, /但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场/);
   assert.match(localPlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程/);
@@ -2895,7 +2895,7 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日-08:00' },
     事件: {},
   }, { source: updTpl });
-  const forbiddenPromptTermsRe = /血气|斗气|以太|建单|委托单|官府|暗牌|口供|酒馆耳目|白嫖|刷好感|找乐子|吃掉点击|务必|再次强调|绝对禁止|千万不要|切勿|实锤|交底|直给|玩家/;
+  const forbiddenPromptTermsRe = /血气|斗气|以太|建单|委托单|官府|暗牌|口供|酒馆耳目|白嫖|刷好感|找乐子|吃掉点击|务必|再次强调|绝对禁止|千万不要|切勿|实锤|交底|直给|玩家|盲盒/;
   for (const [label, text] of [
     ['localPlot', localPlot],
     ['localUpd', localUpd],
@@ -2916,4 +2916,242 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   };
   assert.ok(estGeminiTokens(localPlot) <= 2200, `常规单本地悬疑剧情引导条估算 Token 过高: ${estGeminiTokens(localPlot)}`);
   assert.ok(estGeminiTokens(crossPlot) <= 2400, `单跨城悬疑剧情引导条估算 Token 过高: ${estGeminiTokens(crossPlot)}`);
+});
+
+test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路回归（双条目/单条目/纯支线/竞速/DLC/静默门控）', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const secretRuleRe = /`预期收益` 中未兑现 `\[□\]` 与已错失 `\[✕\]`（含 `本步失效`）的非货币项，除 `摘要` 已公开写明外，在接洽、推进、折损传闻与转场全程都按未公开的额外收获处理：只提明面定额货币、已公开报酬或品质概括，禁止在正文（对话、旁白与告示）、`<task_info>` 奖励栏或行动选项（含选项思考与转场选项）中报出具体名称或品类，也不得借「约定」、传闻或错失惋惜点破，仅在实际交付、拾取或兑现揭晓当轮再按预设栏位具象化发放/;
+  const plotAnchorRe = /未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项/;
+  const updAnchorRe = /未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项/;
+
+  // 1) 双条目主线全链路：含 [□]、[✕] 与竞速本步失效
+  const raceMainStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { 老矿场暗水渗漏: { 状态: '进行中', 进展: '[488年-1月-4日] 已勘察井口。' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-4日',
+        已兑现: { 'MINE-01': [2] },
+        已失效: { 'MINE-01': [3] },
+        列表: [
+          {
+            id: 'MINE-01',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '老矿场暗水渗漏',
+            方式: '探索',
+            地点: '风车镇',
+            摘要: '矿主悬赏下井排查暗水渗漏并清理堵塞水眼。',
+            真相: '【多方竞速】另一支小队正赶往三号矿道抢先清理。',
+            更新日: '复兴纪元488年-1月-4日',
+            预期收益: ['优良防潮护符×1', '优质寒铁矿锭×3', '3500Z帝冕币'],
+          },
+          { id: 'PAD-1', 类别: '支线任务', 等级: 'D', 标题: '南坡拾柴', 预期收益: ['普通松枝×2', '50Z'] },
+          { id: 'PAD-2', 类别: '支线任务', 等级: 'D', 标题: '西桥巡查', 预期收益: ['普通提灯×1', '50Z'] },
+          { id: 'PAD-3', 类别: '支线任务', 等级: 'D', 标题: '谷仓防潮', 预期收益: ['普通石灰袋×2', '50Z'] },
+        ],
+      },
+    },
+  };
+  const racePlot = renderEjs(raceMainStat, { source: plotTpl });
+  const raceUpd = renderEjs(raceMainStat, { source: updTpl });
+  assert.match(racePlot, secretRuleRe);
+  assert.match(racePlot, /不引用后台 `幕后真相`、`机制门槛` 与未兑现 `\[□\]` 或已错失 `\[✕\]` 非货币项/);
+  assert.match(racePlot, new RegExp(`已跟踪任务（\`幕后真相\` 仅按各角色知情范围演绎，不提前查出或透露；${plotAnchorRe.source}）:`));
+  assert.doesNotMatch(racePlot, /已跟踪任务（[^）]*（[^）]*）[^）]*）:/, '列表头不得出现双层全角括号嵌套');
+  assert.match(raceUpd, new RegExp(`板上任务（${updAnchorRe.source}）:`));
+  assert.doesNotMatch(raceUpd, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎|文末行动选项|选项与选项思考/, '变量更新条不得泄漏剧情规则或选项思考');
+  assert.doesNotMatch(raceUpd, /板上任务（[^）]*（[^）]*）[^）]*）:/, 'order:99999 列表头不得出现双层全角括号嵌套');
+
+  // 2) 纯支线活跃兜底（无单轮步幅、无幕后真相）
+  const sideOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { 城西草药补采: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          {
+            id: 'SD-01',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '城西草药补采',
+            方式: '委托',
+            地点: '风车镇',
+            摘要: '药房急缺两捆止血草。',
+            预期收益: ['普通急救草药包×2', '120Z帝冕币'],
+          },
+          { id: 'PAD-1', 类别: '支线任务', 等级: 'D', 标题: '南坡拾柴', 预期收益: ['普通松枝×2', '50Z'] },
+          { id: 'PAD-2', 类别: '支线任务', 等级: 'D', 标题: '西桥巡查', 预期收益: ['普通提灯×1', '50Z'] },
+          { id: 'PAD-3', 类别: '支线任务', 等级: 'D', 标题: '谷仓防潮', 预期收益: ['普通石灰袋×2', '50Z'] },
+        ],
+      },
+    },
+  };
+  const sidePlot = renderEjs(sideOnlyStat, { source: plotTpl });
+  const sideUpd = renderEjs(sideOnlyStat, { source: updTpl });
+  assert.doesNotMatch(sidePlot, /单轮步幅:/);
+  assert.match(sidePlot, secretRuleRe, '纯支线无单轮步幅时仍须由通用规则完整兜底正文与选项防剧透');
+  assert.match(sidePlot, new RegExp(`已跟踪任务（${plotAnchorRe.source}）:`));
+  assert.doesNotMatch(sidePlot, /已跟踪任务（[^）]*`幕后真相`/);
+  assert.match(sideUpd, new RegExp(`板上任务（${updAnchorRe.source}）:`));
+
+  // 3) mentioned 统一 [n□] 格式、refill 全量旧任务联动与公会 DLC 委托板封口
+  const mentionedAndDlcStat = {
+    世界: { 地点: '风车镇-冒险者公会大厅', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: {},
+    事件: {
+      冒险者扩展: { 冒险者公会: { 启用: true } },
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          {
+            id: 'PUB-01',
+            类别: '支线任务',
+            等级: 'C',
+            标题: '南坡林道清障',
+            方式: '委托',
+            引导: '冒险者公会公告板',
+            地点: '风车镇',
+            摘要: '公会张贴悬赏清理倒伏枯木。',
+            预期收益: ['优良伐木手斧×1', '500Z帝冕币'],
+          },
+          {
+            id: 'PUB-02',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '河岸石灯巡检',
+            方式: '委托',
+            引导: '冒险者公会公告板',
+            地点: '风车镇',
+            摘要: '镇公所请人补点河岸石灯。',
+            预期收益: ['普通灯油瓶×2', '150Z帝冕币'],
+          },
+        ],
+      },
+    },
+  };
+  const mentionChat = [{ is_user: true, mes: '我在公会委托板前打听南坡林道清障的详情。' }];
+  const dlcPlot = renderEjs(mentionedAndDlcStat, { source: plotTpl, chat: mentionChat, lastUserMessageId: 0 });
+  const dlcUpd = renderEjs(mentionedAndDlcStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
+  assert.match(dlcUpd, /\[1□\]优良伐木手斧×1/, 'mentioned 项在 order:99999 中必须带 [1□] 标记而非裸明文');
+  assert.match(dlcPlot, secretRuleRe, 'refill 轮与 mentioned 场景下剧情引导条须展开完整保密规则');
+  assert.match(dlcPlot, /不提前列出未兑现 `\[□\]` 非货币项/, '公会委托板看榜态须封堵未兑现非货币项');
+
+  // 4) 静默门控（全 [✓]、0 跟踪空闲、纯事件链）vs 仅剩 [✕] 保持激活
+  const allClaimedStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { 城西草药补采: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        已兑现: { 'SD-01': [1, 2] },
+        列表: [
+          {
+            id: 'SD-01',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '城西草药补采',
+            方式: '委托',
+            地点: '风车镇',
+            摘要: '药房急缺两捆止血草。',
+            预期收益: ['普通急救草药包×2', '120Z帝冕币'],
+          },
+          { id: 'PAD-1', 类别: '支线任务', 等级: 'D', 标题: '南坡拾柴', 预期收益: ['普通松枝×2', '50Z'] },
+          { id: 'PAD-2', 类别: '支线任务', 等级: 'D', 标题: '西桥巡查', 预期收益: ['普通提灯×1', '50Z'] },
+          { id: 'PAD-3', 类别: '支线任务', 等级: 'D', 标题: '谷仓防潮', 预期收益: ['普通石灰袋×2', '50Z'] },
+        ],
+      },
+    },
+  };
+  const allClaimedPlot = renderEjs(allClaimedStat, { source: plotTpl });
+  const allClaimedUpd = renderEjs(allClaimedStat, { source: updTpl });
+  assert.doesNotMatch(allClaimedPlot, secretRuleRe, '全部已兑现时剧情引导条应退回轻兜底');
+  assert.match(allClaimedPlot, /`<task_info>` 奖励栏只写明面定额货币、`摘要` 已公开报酬或品质概括，不提前列出未兑现的具体物品/);
+  assert.doesNotMatch(allClaimedPlot, plotAnchorRe, '全部已兑现时剧情列表头不得输出保密锚点');
+  assert.doesNotMatch(allClaimedUpd, updAnchorRe, '全部已兑现时变量列表头不得输出保密锚点');
+
+  const onlyLostStat = {
+    ...allClaimedStat,
+    事件: {
+      任务情报板: {
+        ...allClaimedStat.事件.任务情报板,
+        已兑现: { 'SD-01': [2] },
+        已失效: { 'SD-01': [1] },
+      },
+    },
+  };
+  const onlyLostPlot = renderEjs(onlyLostStat, { source: plotTpl });
+  const onlyLostUpd = renderEjs(onlyLostStat, { source: updTpl });
+  assert.match(onlyLostPlot, secretRuleRe, '仅剩已错失 [✕] 栏位时仍须保持保密规则激活');
+  assert.match(onlyLostPlot, plotAnchorRe);
+  assert.match(onlyLostUpd, updAnchorRe);
+
+  const chainOnlyStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: { 失落圣印: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [{
+          id: 'EC-01',
+          类别: '剧情任务',
+          等级: 'B',
+          标题: '【事件链】失落圣印',
+          方式: '调查',
+          地点: '风车镇',
+          摘要: '追查旧圣印下落。',
+          预期收益: ['稀有圣印碎片×1'],
+        }],
+      },
+    },
+  };
+  const chainPlot = renderEjs(chainOnlyStat, { source: plotTpl });
+  const chainUpd = renderEjs(chainOnlyStat, { source: updTpl });
+  assert.doesNotMatch(chainPlot, secretRuleRe, '纯事件链豁免情报板收益保密长句');
+  assert.doesNotMatch(chainPlot, plotAnchorRe);
+  assert.doesNotMatch(chainUpd, updAnchorRe);
+
+  // 5) 单条目模式（all）动静分离
+  const idleAllStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-10日-12:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [
+          { id: 'I-1', 类别: '支线任务', 等级: 'D', 标题: '杂务甲', 预期收益: ['普通绳索×1', '50Z'] },
+          { id: 'I-2', 类别: '支线任务', 等级: 'D', 标题: '杂务乙', 预期收益: ['普通火把×2', '50Z'] },
+          { id: 'I-3', 类别: '支线任务', 等级: 'D', 标题: '杂务丙', 预期收益: ['普通干粮×2', '50Z'] },
+        ],
+      },
+    },
+  };
+  const idleAllOut = renderEjs(idleAllStat, { source: ejsSource });
+  assert.doesNotMatch(idleAllOut, secretRuleRe, '单条目 0 跟踪空闲轮不得注入长保密规则');
+  assert.doesNotMatch(idleAllOut, updAnchorRe);
+  const activeAllOut = renderEjs(raceMainStat, { source: ejsSource });
+  assert.match(activeAllOut, secretRuleRe, '单条目活跃轮须展开与双条目一致的共享保密规则');
+  assert.match(activeAllOut, new RegExp(`板上任务（\`幕后真相\` 仅按各角色知情范围演绎，不提前查出或透露；${updAnchorRe.source}）:`));
+
+  // 6) 上游摘要封口（城镇 init、野外 rescan、非生成轮剧情追加活跃/非活跃两分支）
+  const townInitUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日' }, 事件: {} }, { source: updTpl });
+  assert.match(townInitUpd, /报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
+  const wildRescanUpd = renderEjs({
+    世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-1月-1日' },
+    事件: { 任务情报板: { 区域键: '永寂雷林', 区域: '永寂雷林', 待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 }, 列表: [] } },
+  }, { source: updTpl });
+  assert.match(wildRescanUpd, /也不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
+  assert.match(raceUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/, '活跃轮剧情追加分支 1 须封口摘要');
+  assert.match(allClaimedUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
+  assert.match(idleAllOut, /`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`/, '空闲轮剧情追加分支 2 须封口摘要');
 });

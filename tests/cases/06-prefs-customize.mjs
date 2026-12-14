@@ -246,8 +246,8 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['0'].content });
   const updateIdle = renderEjs({ 世界: { 地点: '雾晶港', 时间: '488年-6月-12日' }, 事件: {} }, { source: dual.entries['1'].content });
-  assert.match(plotIdle, /接取时的 `<task_info>` 奖励栏只写明面约定报酬与品质概括，不提前列出未兑现的具体物品/);
-  assert.match(updateIdle, /`奖励` 只写明面货币或基础报酬及「另含对应品质额外收获」，不得把未兑现的具体物品逐条抄入/);
+  assert.match(plotIdle, /`<task_info>` 奖励栏只写明面定额货币、`摘要` 已公开报酬或品质概括，不提前列出未兑现的具体物品/);
+  assert.match(updateIdle, /`奖励` 只写明面定额货币、`摘要` 已公开报酬及「另含对应品质额外收获」，不得提前写入其余未兑现 `\[□\]` 非货币项的名称或品类/);
 });
 
 test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验、旧名自动兼容与本地播种', () => {
