@@ -2889,6 +2889,14 @@ const _storyArcRewardClause = _qbRewardScale === 'generous'
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
+const _storyArcStagePaceMap = {
+  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步共识，同时显露背后的关键阻力，不提前揭示全部底牌',
+  '变局': '主角原有方案受阻，面临现实损耗、内部动摇或阵营抉择压力，并在僵局中留出一条需要付出代价的可行出路，避免反复停滞',
+  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出承担后果的最终抉择，核心矛盾落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
+};
+const _storyArcStagePaceHint = (_storyArcEffectiveActive && !_storyArcEffectiveActive.pendingWrap)
+  ? (_storyArcStagePaceMap[_storyArcEffectiveActive.stage] || '')
+  : '';
 const _storyArcDiaryContinueHint = (() => {
   if (!_emitUpdate || !_storyArcEffectiveActive || !_storyArcDiaryMeta) return '';
   const idx = _storyArcDiaryMeta.idx;
@@ -3809,6 +3817,9 @@ _%>
 <% if (_sa.recaps.length) { _%>
       前情: <%- _sa.recaps.join('；') %>
 <% } _%>
+<% if (_storyArcStagePaceHint) { _%>
+      本拍节奏: <%- _storyArcStagePaceHint %>
+<% } _%>
       推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍核心两难都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与担代价，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
@@ -4008,7 +4019,7 @@ _%>
 <% } else if (_emitPlot && _storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`，不泄露后台 `执念`/`印象`/`现状`）；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
+<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`，不泄露后台 `执念`/`印象`/`现状`）；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>

@@ -101,6 +101,14 @@ const _storyArcRewardClause = _qbRewardScale === 'generous'
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
+const _storyArcStagePaceMap = {
+  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步共识，同时显露背后的关键阻力，不提前揭示全部底牌',
+  '变局': '主角原有方案受阻，面临现实损耗、内部动摇或阵营抉择压力，并在僵局中留出一条需要付出代价的可行出路，避免反复停滞',
+  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出承担后果的最终抉择，核心矛盾落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
+};
+const _storyArcStagePaceHint = (_storyArcEffectiveActive && !_storyArcEffectiveActive.pendingWrap)
+  ? (_storyArcStagePaceMap[_storyArcEffectiveActive.stage] || '')
+  : '';
 const _storyArcDiaryContinueHint = (() => {
   if (!_emitUpdate || !_storyArcEffectiveActive || !_storyArcDiaryMeta) return '';
   const idx = _storyArcDiaryMeta.idx;

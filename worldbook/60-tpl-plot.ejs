@@ -40,6 +40,9 @@ _%>
 <% if (_sa.recaps.length) { _%>
       前情: <%- _sa.recaps.join('；') %>
 <% } _%>
+<% if (_storyArcStagePaceHint) { _%>
+      本拍节奏: <%- _storyArcStagePaceHint %>
+<% } _%>
       推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍核心两难都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与担代价，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;

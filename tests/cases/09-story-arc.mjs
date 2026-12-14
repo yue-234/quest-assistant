@@ -622,3 +622,59 @@ test('委托板胶囊命名防撞：纯事件链显示事件链 N，含老档剧
   assert.equal(qbMixed.counts.story, 3);
   assert.equal(qbMixed.counts.storyOnlyEventChains, false, '存在老档非事件链剧情任务时应保持显示剧情 N');
 });
+
+test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，update/礼让/待收束/空闲严格零注入', () => {
+  const mkStageStat = (stage, extra = {}) => ({
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {},
+    事件: {
+      ...(extra.mainEvent ? { 开启: true, 标题: '血姬降临', 阶段: '第二幕', 结束: false } : {}),
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-6月-5日',
+        余波: { 星辉城: ['[绿]【市集兴旺】一切如常'] },
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '南门旧账', 方式: '调查', 引导: '酒馆', 地点: '星辉城', 摘要: '核查旧账。', 预期收益: ['100金币', '商会推荐信', '旧徽章'], 更新日: '复兴纪元488年-6月-5日' },
+        ],
+        剧情: {
+          进行中: {
+            id: 'arc_pace',
+            标题: '灰塔余烬',
+            等级: 'A',
+            阶段: stage,
+            地点: '星辉城',
+            更新日: '复兴纪元488年-6月-5日',
+            主角: { 姓名: '罗兰', 来源: '原创', 身份: '旧矿场测绘师', 执念: '查清塌方真相', 印象: '审慎试探' },
+            现状: '矿区封锁升级。',
+            纪要: [],
+            分道: false,
+            待收束: Boolean(extra.pendingWrap),
+          },
+        },
+      },
+    },
+  });
+
+  const expectedByStage = [
+    ['起势', /本拍节奏: 确立主角处境与当前核心目标/, /；本拍节奏：确立主角处境与当前核心目标/],
+    ['变局', /本拍节奏: 主角原有方案受阻/, /；本拍节奏：主角原有方案受阻/],
+    ['终局', /本拍节奏: 收束前期伏笔与 <user> 带来的影响/, /；本拍节奏：收束前期伏笔与 <user> 带来的影响/],
+  ];
+
+  for (const [stage, plotRe, allRe] of expectedByStage) {
+    const st = mkStageStat(stage);
+    const pOut = renderEjs(st, { source: plotSrc });
+    const aOut = renderEjs(st, { source: ejsSource });
+    const uOut = renderEjs(st, { source: updateSrc });
+    assert.match(pOut, plotRe, `plot 模式 ${stage} 应注入对应节奏提示`);
+    assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
+    assert.doesNotMatch(uOut, /本拍节奏/, `独立 update 模式 ${stage} 不应注入本拍节奏提示`);
+  }
+
+  // 礼让期与待收束态静默不注入
+  const yieldPlot = renderEjs(mkStageStat('变局', { mainEvent: true }), { source: plotSrc });
+  assert.doesNotMatch(yieldPlot, /本拍节奏/);
+  const wrapPlot = renderEjs(mkStageStat('变局', { pendingWrap: true }), { source: plotSrc });
+  assert.doesNotMatch(wrapPlot, /本拍节奏/);
+});
