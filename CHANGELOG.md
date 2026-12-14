@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-12-15
+
+### `v3.11.0`（`e5eae10` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书规则（收紧默认奖励尺度并新增「原版写实 / 丰厚越级」双档、豁免高阶同伴与高阶队伍免受低阶任务板压制、兼容组队赏金分账、封堵未兑现及已错失非货币收益提前剧透）与前端设置页奖励尺度切换及待阅结案回执盲盒收口，**须导入新版 `v3.11.0` 世界书（[命定任务助手世界书v3.11.0.json](命定任务助手世界书v3.11.0.json)）并升级前端脚本至 `v3.11.0`**。
+
+#### 重要更新
+- **【奖励尺度双档开关（原版写实 / 丰厚越级）与默认尺度收紧】**（`894d806`、`b2ac241`）【需更新世界书】【需更新脚本】：
+  - **收紧默认「原版写实」奖励口径**（[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）：统一按原等级封顶（剧情与本地主线核心原等级、中坚降 1 档、基础降 2 档），收紧低阶红线（D 级禁用武器/防具/饰品/图纸，C 级禁用武器/防具/图纸且单人禁用饰品，D~B 级禁用技能书，支线禁用成品装备），总值与成品装备来源匹配委托基准、委托人财力与涉案利益。
+  - **新增双档设置与跨存档静默同步**（[src/ui/settingsPage.js](src/ui/settingsPage.js)、[src/actions/bondAndMaintain.js](src/actions/bondAndMaintain.js)、[src/rewardDisplay.js](src/rewardDisplay.js)、[worldbook/10-utils-region.js](worldbook/10-utils-region.js)）：设置页新增「原版写实 / 丰厚越级」双档开关，选「丰厚越级」时恢复原「剧情任务圆满第 1 栏可 +1 档」并同步写入 `/事件/任务情报板/奖励尺度: "generous"`（默认档不占存档键，新档首轮建板同步带入、跨区重置自动保留）；兼容旧存档显式品级盲盒展示、折价清洗与凭证人情归类。
+
+#### 优化
+- **【高阶同伴与高阶队伍豁免低阶任务板压制】**（`edc7b6a`）【需更新世界书】：
+  - 在城镇与野外版「在板可接」表头（[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)）明确本板仅面向 `<user>` 及与板上等级相符的常规委托/探索，实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托、组织调令或应对独立事务，不写入本板，也不强行安排他们接取板上低阶委托。
+  - 在「冒险者公会 / 狩猎行会联动」补齐高阶分流，防止 `[GuildBoard]` / `[HuntBoard]` 将高阶队友锁死在板上低阶条目；将「层级匹配 / 层级与串联」（[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）主语收窄为任务中的敌对角色与幕后势力，明确不限制高阶同伴的真实实力与独立事务。
+
+#### 修复
+- **【组队赏金分账兼容与待阅结案回执盲盒收口】**（`4e08d97`）【需更新世界书】【需更新脚本】：
+  - 放开城镇团队任务的 `（团队）` 后缀并规范团队赏金格式（`团队总赏金 X（个人份额 Y）` / `按人数分账`），结算按 `<user>` 份额分账且非货币栏位默认归 `<user>`；修复 [src/state/diaryReceipts.js](src/state/diaryReceipts.js) 与 [src/actions/closing.js](src/actions/closing.js) 中待阅结案回执的盲盒收口问题。
+- **【封堵未兑现及已错失非货币收益提前剧透】**（`e5eae10`）【需更新世界书】：
+  - 在剧情引导条、变量更新条的通用规则、建板摘要、接取写入、`<task_info>` 奖励栏及公会联动中统一约束未兑现 `[□]` 与已错失 `[✕]` 非货币具体物品名称及品类仅在兑现当轮揭晓，禁止提前写入正文、选项或摘要。
+
+#### 其他
+- **【协作规范补充与 `v3.11.0` 正式打包验证】**（`35dcce3` ~ 本次发版）【需更新世界书】【需更新脚本】：
+  - 在 [AGENTS.md](AGENTS.md) 补充测试分支验证通过后按涉及文件精准本地提交与敏感文件排除规则。
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.11.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；重新运行 `node build.mjs` 生成 `v3.11.0` 全套分发产物（自动清理旧版 `v3.10.0` 交付文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`118/118` 全部通过）。
+
+---
+
 ## 2026-12-13
 
 ### `v3.10.0`（`14ac8c6` ~ 本次发版）
