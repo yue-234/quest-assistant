@@ -283,8 +283,9 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
   assertCleanOutput(frozenOut, 'frozen');
   assert.match(frozenOut, /同区域常规停留/);
   assert.doesNotMatch(frozenOut, /待演进/);
-  // 常规长显仅输出无剧透的公开摘要目录，绝不泄露幕后真相与未兑现具体收益
-  assert.match(frozenOut, /在板可接（/);
+  // 常规长显仅输出无剧透的公开摘要目录，绝不泄露幕后真相与未兑现具体收益，且豁免高阶同伴与高阶队伍
+  assert.match(frozenOut, /在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编/);
+  assert.match(frozenOut, /实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务/);
   assert.match(frozenOut, /白石暗潮：远方商路异动/);
   assert.match(frozenOut, /商队失联/);
   assert.doesNotMatch(frozenOut, /教团跨城筹备仪式|史诗护符|金币 ×300/);
@@ -474,10 +475,11 @@ test('EJS 长线波折结构（advance）与全模式去古风/语体回归', ()
 
 test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n✕]/[n□] 渲染', () => {
   // 1) init 输出：收益高→低分层规格（剧情 1 / 2~3 / 4~6；本地主线 1 / 2 / 3；支线 2 栏最高 B 级；未限定等级区域常规最高 A 级）
-  const initOut = renderEjs({
+  const initStat = {
     世界: { 地点: '雾晶港-主城', 时间: '复兴纪元488年-6月-10日-12:00' },
     事件: {},
-  });
+  };
+  const initOut = renderEjs(initStat);
   assertCleanOutput(initOut, 'reward-tier-init');
   assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
@@ -492,7 +494,9 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /两者都写明至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励），避免只列限制却缺少收尾方案/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
-  assert.match(initOut, /更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子/);
+  assert.match(initOut, /任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
+  const initPlotOut = renderEjs(initStat, { source: buildWorldbookJson(ejsSource, WORLDBOOK_VERSION).entries['0'].content });
+  assert.match(initPlotOut, /层级匹配:[\s\S]*任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
   assert.match(initOut, /圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放/);
   assert.doesNotMatch(initOut, /禁塞|精选小件|上探|可开 S|不靠主观|不使用主观|未限区域|止于|大区声望|当地声望人情/);
 
@@ -592,7 +596,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）/);
   assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
-  assert.match(maintainOut, /高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击）；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
+  assert.match(maintainOut, /任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
   assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
   assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
   assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
@@ -743,12 +747,12 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   const outIdle = renderEjs(baseStat({}));
   assertCleanOutput(outIdle, 'gating-idle');
   const outIdleLen = outIdle.replace(/\r/g, '').length;
-  assert.ok(outIdleLen < 2400, `0 接取日常渲染（见闻开放态）应控制在 2400 字符以内，实际为 ${outIdleLen}`);
+  assert.ok(outIdleLen < 2550, `0 接取日常渲染（见闻开放态）应控制在 2550 字符以内，实际为 ${outIdleLen}`);
   const mutedIdleStat = baseStat({});
   mutedIdleStat.事件.任务情报板.见闻 = { 雾晶港: [{ 日期: '复兴纪元488年-6月-24日', 分类: '风貌', 标题: '潮雾钟楼', 正文: '今早雾气很重。' }] };
   const outIdleMuted = renderEjs(mutedIdleStat);
   const outIdleMutedLen = outIdleMuted.replace(/\r/g, '').length;
-  assert.ok(outIdleMutedLen < 2200, `0 接取日常渲染（见闻静音态）应瘦身至 2200 字符以内，实际为 ${outIdleMutedLen}`);
+  assert.ok(outIdleMutedLen < 2350, `0 接取日常渲染（见闻静音态）应瘦身至 2350 字符以内，实际为 ${outIdleMutedLen}`);
   assert.doesNotMatch(outIdle, /层级护栏:/, '0 接取闲聊轮不应冗余输出层级护栏');
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);

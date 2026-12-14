@@ -2804,7 +2804,7 @@ const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
 const _ind = '';
 const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
 const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
-const _tierSequelRule = `${_tierGuardRule}。高于任务等级的人物与势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击）；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联`;
+const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联`;
 const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
 const _rhythmRule = _qbHasStoryActive
   ? `已接取的剧情任务跨城多线推进并错开骨架（跨区不触发恶化，连续未推进满 ${_storyAdvanceDays} 天对手或局势自行演进 1 步，有明确时限且剩余超过 14 天时放宽到 10 天，未过时限不直接判彻底失败；跨地进入新阶段时可动态刷新该条 \`时限\` 与 \`地点\`）；本地主线限本区${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救；支线限本区单点闭环直接推进，不设反转`
@@ -3255,8 +3255,8 @@ const _renderBoardCatalog = (indent) => {
     return `${indent}在板可接（${compactReason}，不主动展开；${replyCond}按原标题与渠道回应，不改名重编）: ${items.join('、')}\n`;
   }
   const head = _qbWildBoardUnmuted
-    ? `${indent}在板可接（当前野外区域机遇，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表）:`
-    : `${indent}在板可接（本地任务沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表，突发遭遇或同伴私事可另起任务）:`;
+    ? `${indent}在板可接（当前野外区域机遇，仅面向 <user> 的同阶常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
+    : `${indent}在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表；实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务）:`;
   const rows = _qbBoardCatalogItems.map((it) => {
     const t = _stripBackendTags(it.title) || it.title;
     const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');
@@ -3339,7 +3339,7 @@ const _advDlcShowBoardListing = Boolean(
   && _qbOpenPublicItems.length > 0,
 );
 const _advDlcBoardListingRule = _advDlcShowBoardListing
-  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位呈现，不提前列出未兑现 \`[□]\` 非货币项，不为了凑满 3 项而添加超标物品，空位再按当地设定补足`
+  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位呈现，不提前列出未兑现 \`[□]\` 非货币项，不为了凑满 3 项而添加超标物品，空位再按当地设定补足；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
   : '';
 const _advDlcShowTurninAlign = Boolean(
   _advDlcProfile
@@ -3431,7 +3431,7 @@ _%>
 <% if (_qbHasNonChainActive) { _%>
     节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
 <% } _%>
-    层级匹配: <%- _tierGuardRule %>；更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子
+    层级匹配: <%- _tierGuardRule %>；任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务
 <% } else if (_qbHasNonChainActive && !_qbHasStoryOrLocalActive) { _%>
     节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
     层级与串联: <%- _tierSequelRule %>
@@ -3697,7 +3697,7 @@ _%>
 <% if (_advDlcGenProfileRule) { _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>档案参考: <%- _advDlcGenProfileRule %>
 <% } _%>
-<%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级剧情任务可出现六层神话与七层成神对手）；更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子
+<%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级剧情任务可出现六层神话与七层成神对手）；任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务
 <%- _ind %>    预期收益: <%- _genRewardSpecLine %><% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
 <% if (_emitPlot && (_qbHasNonChainActive || _qbHasEventChainActive || _qbHasFormalOnlyActive || _advDlcPlotRule)) { _%>

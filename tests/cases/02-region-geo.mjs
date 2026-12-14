@@ -1274,7 +1274,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
 
   const wildSelfPlot = renderEjs(wildSelfBoardStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看委托板有什么任务，继续在雷林探路。' }], geoData: officialGeo });
   const wildSelfUpd = renderEjs(wildSelfBoardStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.match(wildSelfPlot, /在板可接（当前野外区域机遇，.*都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇/);
+  assert.match(wildSelfPlot, /在板可接（当前野外区域机遇，仅面向 <user> 的同阶常规探索，.*都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇/);
+  assert.match(wildSelfPlot, /实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务/);
   assert.doesNotMatch(wildSelfPlot, /均为非公开/, '严禁半文言词「均」回潮');
   assert.match(wildSelfPlot, /古雷树残骸异动/, '野外自刷板在板目录应解除静音展示机遇');
   assert.match(wildSelfPlot, /隔绝留白:/, '解静范围不得波及【多方竞速】隔绝暂存');

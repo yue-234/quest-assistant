@@ -4741,6 +4741,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.match(guildAskPlot, /\[GuildBoard\]/);
   assert.match(guildAskPlot, /禁止填入「非公开」条目/);
   assert.match(guildAskPlot, /不为了凑满 3 项而添加超标物品/);
+  assert.match(guildAskPlot, /上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在冒险者公会另接高阶委托时不受低阶条目限制/);
 
   const privateOnlyBoard = mkBoardStat({
     loc: '雾晶港-冒险者公会',
@@ -4773,7 +4774,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   });
   const beastPlot = renderEjs(beastAskStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看悬赏榜。' }] });
   assert.doesNotMatch(beastPlot, /\*\*/);
-  assert.match(beastPlot, /狩猎行会联动:[\s\S]*\[HuntBoard\][\s\S]*D~S 级对应 1~5 阶[\s\S]*积分与履历结算/);
+  assert.match(beastPlot, /狩猎行会联动:[\s\S]*\[HuntBoard\][\s\S]*D~S 级对应 1~5 阶[\s\S]*高阶同伴或高阶队伍在狩猎行会另接高阶委托时不受低阶条目限制[\s\S]*积分与履历结算/);
   assert.doesNotMatch(beastPlot, /冒险者公会联动:|\[GuildBoard\]/, '兽族区域双档案共存时应优先狩猎行会而非冒险者公会');
 
   const humanAskStat = mkBoardStat({

@@ -140,7 +140,7 @@ _%>
 <% if (_advDlcGenProfileRule) { _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>档案参考: <%- _advDlcGenProfileRule %>
 <% } _%>
-<%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级剧情任务可出现六层神话与七层成神对手）；更高层级的人物与势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子
+<%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级剧情任务可出现六层神话与七层成神对手）；任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务
 <%- _ind %>    预期收益: <%- _genRewardSpecLine %><% if (_qbHasTracked && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
 <% if (_emitPlot && (_qbHasNonChainActive || _qbHasEventChainActive || _qbHasFormalOnlyActive || _advDlcPlotRule)) { _%>
