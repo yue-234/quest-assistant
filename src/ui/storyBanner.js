@@ -279,7 +279,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     const act = sa.active;
     const expanded = ui.storyExpanded !== false;
     const statusLabel = act.pendingWrap
-      ? '待自然收束'
+      ? '待中断'
       : (act.away ? '分道中' : (act.climax ? '终局高潮' : ''));
     const statusCls = act.pendingWrap
       ? 'is-wrap'
@@ -383,16 +383,16 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         el(
           'button',
           'qh-btn qh-btn--sm ' + (act.pendingWrap ? 'qh-btn--teal' : 'qh-btn--paper'),
-          act.pendingWrap ? '取消自然收束' : '自然收束',
+          act.pendingWrap ? '取消中断' : '中断任务',
           {
             type: 'button',
             title: act.pendingWrap
-              ? '取消下一回合自动分道淡出'
-              : '下一回合由剧情体面写出分道或淡出并归档',
+              ? '取消下一回合中断并收尾当前篇章'
+              : '下一回合由剧情体面写出分道或淡出并结束本篇章',
           },
           {
             click: () => run(
-              act.pendingWrap ? '已取消自然收束预约' : '已预约下一回合自然收束',
+              act.pendingWrap ? '已取消中断任务预约' : '已预约下一回合中断任务',
               (s) => requestStoryArcWrap(s, { cancel: act.pendingWrap }),
               { redraw: false },
             ),
@@ -404,12 +404,12 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el(
             'button',
             'qh-btn qh-btn--sm qh-btn--danger',
-            '确认静默移除',
+            '确认删除任务',
             { type: 'button' },
             {
               click: () => {
                 ui.confirmRemoveStoryArc = false;
-                void run('已静默移除当前剧情篇章', (s) => removeActiveStoryArc(s), { redraw: false });
+                void run('已删除当前剧情篇章', (s) => removeActiveStoryArc(s), { redraw: false });
               },
             },
           ),
@@ -431,8 +431,8 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el(
             'button',
             'qh-btn qh-btn--sm qh-btn--ghost-ink',
-            '静默移除',
-            { type: 'button', title: '直接移除当前篇章（不占回合、不记入往期）' },
+            '删除任务',
+            { type: 'button', title: '立即彻底删除当前篇章（不占回合、不记入往期）' },
             {
               click: () => {
                 ui.confirmRemoveStoryArc = true;

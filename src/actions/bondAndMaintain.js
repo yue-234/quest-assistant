@@ -607,8 +607,8 @@ export function requestStoryArcWrap(stat, { cancel = false } = {}) {
   return {
     stat: next,
     done: wantWrap
-      ? `已预约自然收束「${active.title}」，下一回合将体面分道并归档`
-      : `已取消「${active.title}」的自然收束预约`,
+      ? `已预约中断「${active.title}」，下一回合将体面分道并收尾`
+      : `已取消「${active.title}」的中断预约`,
   };
 }
 
@@ -625,7 +625,7 @@ export function removeActiveStoryArc(stat) {
   }
   delete storyObj['进行中'];
   writeCleanStoryArc(board, storyObj);
-  return { stat: next, done: `已静默移除剧情篇章「${active.title}」` };
+  return { stat: next, done: `已删除剧情篇章「${active.title}」` };
 }
 
 /** 取消羁绊页的待开启预约。 */
