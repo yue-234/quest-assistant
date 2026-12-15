@@ -971,6 +971,7 @@ test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏
     ui.storyExpanded = true;
     const activeState = readState({
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+      关系列表: { 罗兰: { 在场: true, 好感度: 20 } },
       事件: {
         任务情报板: {
           剧情: {
@@ -992,10 +993,41 @@ test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏
     }).questBoard;
     const activeEl = renderStoryBanner(activeState.storyArc, { bond: activeState.bond, compact: false });
     const activeHtml = activeEl.innerHTML || '';
+    assert.match(activeEl.className || '', /\bis-active\b/, '进行中横幅应挂 is-active 状态类启用淡紫渐变样式');
+    assert.doesNotMatch(activeHtml, /qh-story-stepper/, '已砍掉笨重三格进度条，不应再渲染 qh-story-stepper');
+    assert.match(activeHtml, /qh-story-stage-dots/, '标题行阶段胶囊应包含三点星轨指示');
+    assert.match(activeHtml, /qh-story-hero-avatar/, '展开态主角行应包含首字徽印');
+    assert.match(activeHtml, /qh-story-hero-present/, '主角在场且未隐藏时应显示在场小标');
+    assert.match(activeHtml, /qh-story-recap-item/, '有阶段纪要时应渲染时间轴纪要条目');
     assert.doesNotMatch(activeHtml, /绝密执念防泄露|绝密印象防泄露|绝密现状防泄露/, 'DOM 不得泄露后台防剧透字段');
     assert.doesNotMatch(activeHtml, /同行中/, '常规进行态未分道/未高潮/未待收束时不应渲染多余的同行中胶囊');
     assert.match(activeHtml, /qh-btn--ghost-ink/, '次要按钮须使用已定义的 qh-btn--ghost-ink');
     assert.doesNotMatch(activeHtml, /qh-btn--ghost(?![-a-z])/, '不得残留未定义的裸 qh-btn--ghost 类名');
+
+    // 1b) 起势无纪要 & 隐藏角色：不输出空态废话、不泄露隐藏角色在场态
+    const emptyRecapState = readState({
+      世界: { 地点: '红叶镇', 时间: '复兴纪元488年-1月-1日' },
+      关系列表: { 薇诺娜: { 在场: true, _隐藏: true } },
+      事件: {
+        任务情报板: {
+          剧情: {
+            进行中: {
+              id: 'arc_dom2',
+              标题: '西境旧剑客',
+              等级: 'C',
+              阶段: '起势',
+              地点: '红叶镇',
+              更新日: '复兴纪元488年-1月-1日',
+              主角: { 姓名: '薇诺娜', 来源: '原创', 身份: '商队护卫' },
+              纪要: [],
+            },
+          },
+        },
+      },
+    }).questBoard;
+    const emptyRecapHtml = renderStoryBanner(emptyRecapState.storyArc, { bond: emptyRecapState.bond }).innerHTML || '';
+    assert.doesNotMatch(emptyRecapHtml, /自动记录阶段纪要|qh-story-recaps/, '起势尚无纪要时不应渲染空态占位废话');
+    assert.doesNotMatch(emptyRecapHtml, /qh-story-hero-present/, '_隐藏 角色不得显示在场小标');
 
     // 2) 空闲态展开启幕台：验证输入框保焦类名及 pendingStart 羁绊角色芯片禁用
     ui.storyLauncherOpen = true;

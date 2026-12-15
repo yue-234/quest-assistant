@@ -354,6 +354,9 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
   let active = null;
   if (rawActive) {
     const stageIndex = Math.max(0, STORY_ARC_STAGES.indexOf(rawActive.stage));
+    const heroRel = rawActive.hero.name && !STORY_ARC_UNSAFE_KEYS.has(rawActive.hero.name)
+      ? obj(relRoot[rawActive.hero.name])
+      : null;
     active = {
       id: rawActive.id,
       title: rawActive.title,
@@ -369,6 +372,7 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
         name: rawActive.hero.name,
         source: rawActive.hero.source,
         identity: rawActive.hero.identity,
+        present: Boolean(heroRel && heroRel['在场'] === true && heroRel['_隐藏'] !== true),
       },
       recaps: rawActive.recaps,
       diaryIndex: findDiaryIndex(diaryEntries, rawActive.id, rawActive.title),

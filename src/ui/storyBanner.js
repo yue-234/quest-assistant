@@ -180,7 +180,10 @@ function buildCompletedDrawer(completed) {
 export function renderStoryBanner(storyArc, { bond = null, compact = false } = {}) {
   const sa = storyArc || { active: null, omen: null, pending: null, completed: [], relationNames: [], blockedCharacters: [] };
   const completed = Array.isArray(sa.completed) ? sa.completed : [];
-  const wrap = el('section', 'qh-story-banner' + (compact ? ' is-compact' : ''));
+  const stateCls = sa.active
+    ? ' is-active'
+    : (sa.pending ? ' is-pending' : (sa.omen ? ' is-omen' : ' is-idle'));
+  const wrap = el('section', 'qh-story-banner' + stateCls + (compact ? ' is-compact' : ''));
 
   // 状态 1：进行中史诗篇章
   if (sa.active) {
@@ -193,6 +196,16 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       ? 'is-wrap'
       : (act.climax ? 'is-climax' : (act.away ? 'is-away' : ''));
 
+    const stageDots = el(
+      'span',
+      'qh-story-stage-dots',
+      STORY_ARC_STAGES.map((st, idx) => {
+        const cls = idx < act.stageIndex ? 'is-done' : (idx === act.stageIndex ? 'is-cur' : 'is-next');
+        return el('span', `qh-story-stage-dot ${cls}`, '', { title: st });
+      }),
+      { 'aria-hidden': 'true' },
+    );
+
     const header = el(
       'div',
       'qh-story-head is-clickable',
@@ -200,7 +213,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         el('div', 'qh-story-head-main', [
           el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级`),
           el('span', 'qh-story-title', act.title),
-          el('span', 'qh-story-stage-pill', act.stage),
+          el('span', 'qh-story-stage-pill', [stageDots, el('span', '', act.stage)]),
           statusLabel ? el('span', `qh-story-status-pill ${statusCls}`, statusLabel) : null,
         ]),
         el('span', 'qh-story-chevron', expanded ? '收起 ▲' : '展开 ▼'),
@@ -223,25 +236,28 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     wrap.append(header);
 
     if (expanded) {
-      const stepper = el('div', 'qh-story-stepper', STORY_ARC_STAGES.map((st, idx) => {
-        const cls = idx < act.stageIndex ? 'is-done' : (idx === act.stageIndex ? 'is-cur' : 'is-next');
-        return el('span', `qh-story-step ${cls}`, st);
-      }));
-
-      const heroMeta = [
-        `${act.hero.name}（${act.hero.source}）`,
-        act.hero.identity || '',
-        act.location ? `当前动向：${act.location}` : '',
+      const avatarChar = String(act.hero.name || '').trim().slice(0, 1) || '主';
+      const metaBits = [
+        act.location ? `动向：${act.location}` : '',
         act.updatedDay ? `更新：${act.updatedDay}` : '',
       ].filter(Boolean);
 
-      const heroCard = el('div', 'qh-story-hero-card', [
-        el('div', 'qh-story-hero-line', heroMeta.join(' · ')),
+      const heroRow = el('div', 'qh-story-hero', [
+        el('span', 'qh-story-hero-avatar', avatarChar, { 'aria-hidden': 'true' }),
+        el('div', 'qh-story-hero-body', [
+          el('div', 'qh-story-hero-main', [
+            el('span', 'qh-story-hero-name', act.hero.name),
+            el('span', 'qh-story-hero-source', act.hero.source),
+            act.hero.present ? el('span', 'qh-story-hero-present', '在场') : null,
+            act.hero.identity ? el('span', 'qh-story-hero-id', act.hero.identity) : null,
+          ]),
+          metaBits.length > 0 ? el('div', 'qh-story-hero-meta', metaBits.join(' · ')) : null,
+        ]),
       ]);
 
-      const recapsNode = el('div', 'qh-story-recaps', act.recaps.length > 0
-        ? act.recaps.map((line) => el('div', 'qh-story-recap-item', line))
-        : [el('div', 'qh-story-recap-empty', '篇章已开启，推进到关键转折后会自动记录阶段纪要。')]);
+      const recapsNode = act.recaps.length > 0
+        ? el('div', 'qh-story-recaps', act.recaps.map((line) => el('div', 'qh-story-recap-item', line)))
+        : null;
 
       const actions = [];
       if (act.diaryIndex >= 0) {
@@ -337,8 +353,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
 
       wrap.append(
         el('div', 'qh-story-dossier', [
-          stepper,
-          heroCard,
+          heroRow,
           recapsNode,
           el('div', 'qh-story-actions', actions),
         ]),
