@@ -40,26 +40,61 @@ const _storyArcAwayDue = Boolean(
   && _storyArcActive.updatedOrd !== null
   && (_curDayOrd - _storyArcActive.updatedOrd) >= _storyAwayAdvanceDays,
 );
-const _storyArcRelocateOmenDue = Boolean(
-  _qbMode === 'relocate'
-  && !_qbWildRescan
-  && !_isIsolatedLoc
-  && !_interludeActive
-  && !_storyArcYieldActive
-  && !_storyArcActive
-  && !_storyArcPending
-  && !(_storyArcOmen && _storyArcOmen.locked)
-  && !_qbHasAcceptedStory
-  && !_bondActive
-  && _lastVisitOrd === null
-  && _localAftermathShown.length === 0
-  && _makeRng(`story_omen|${_region.key || _region.name || 'world'}|${_day}`)() < _storyNewTownOmenChance,
+const _storyArcOmenPanelWoken = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && _storyArcOmen.panelWoken,
 );
-const _storyArcHasUnlockedOmen = Boolean(_storyArcOmen && !_storyArcOmen.locked);
+const _storyArcOmenJustMet = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmenPanelWoken
+  && _storyArcOmen.msgCount !== null
+  && _curTurnBase <= _storyArcOmen.msgCount + 2,
+);
+const _storySeekRe = /(找|寻|打听|问起|下落|踪迹|追查)/;
+const _storyArcOmenChatWoken = Boolean(
+  _storyArcOmen
+  && _lastUserMsgRaw
+  && (
+    (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmen.title.length >= 4 && _lastUserMsgRaw.includes(_storyArcOmen.title))
+    || (_storyArcOmen.alias.length >= 3 && _lastUserMsgRaw.includes(_storyArcOmen.alias))
+    || (
+      _storyArcOmen.clues.length > 0
+      && _storySeekRe.test(_lastUserMsgRaw)
+      && _storyArcOmen.clues.some((c) => _lastUserMsgRaw.includes(c))
+    )
+  ),
+);
+const _storyArcOmenWoken = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmenJustMet
+  && (_storyArcOmenPanelWoken || _storyArcOmenChatWoken),
+);
+const _storyArcOmenMentioned = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind !== '擦肩'
+  && _lastUserMsgRaw
+  && ((_storyArcOmen.heroName && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmen.title && _lastUserMsgRaw.includes(_storyArcOmen.title))),
+);
+const _storyArcOmenRelevant = Boolean(
+  _storyArcOmen && (
+    _storyArcOmen.kind === '擦肩'
+      ? (_storyArcOmenJustMet || _storyArcOmenWoken)
+      : (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned)
+  ),
+);
+const _storyArcHasUnlockedOmen = Boolean(
+  _storyArcOmen
+  && !_storyArcOmen.locked
+  && _storyArcOmen.kind !== '擦肩',
+);
 const _storyArcNeedClearOmen = Boolean(
   _storyArcHasUnlockedOmen
-  && (_qbMode === 'rescan' || _qbMode === 'relocate')
-  && !_storyArcRelocateOmenDue,
+  && (_qbMode === 'rescan' || _qbMode === 'relocate'),
 );
 const _storyArcClearOmenPatch = _storyArcNeedClearOmen
   ? (_storyArcExistKeys.length <= 1 && _storyArcHasOmenKey
@@ -75,14 +110,50 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_qbHasAcceptedStory
   && !_storyArcYieldActive,
 );
-const _storyArcOmenMentioned = Boolean(
-  _storyArcOmen
-  && _lastMsgRaw
-  && ((_storyArcOmen.heroName && _lastMsgRaw.includes(_storyArcOmen.heroName))
-    || (_storyArcOmen.title && _lastMsgRaw.includes(_storyArcOmen.title))),
+const _isContinueGen = ['continue', 'append', 'appendFinal'].includes(_genType);
+const _storyVenueInLoc = /(酒馆|旅馆|旅店|客栈|茶馆|集市|市集|广场|街市|商业街|大道|餐馆|饭馆|面包房|驿站)/.test(_rawWorldLoc);
+const _storyLeisureInMsg = Boolean(
+  _lastUserMsgRaw
+  && /(酒馆|旅馆|旅店|客栈|早饭|早餐|午饭|晚饭|吃饭|点餐|点菜|喝杯|喝酒|喝茶|集市|市集|广场|街上|逛|散步|闲逛|歇脚|歇息|休息|买点|铺子|面包|肉汤)/.test(_lastUserMsgRaw),
 );
-const _storyArcOmenRelevant = Boolean(
-  _storyArcOmen && (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned),
+const _storyUrgentInMsg = Boolean(
+  _lastUserMsgRaw
+  && /(战斗|攻击|动手|砍|刺|杀|逃跑|追杀|潜行|偷袭|暗杀|急救|包扎|审讯|拷问)/.test(_lastUserMsgRaw),
+);
+const _storyCanReplaceOmen = !_storyArcOmen || (
+  _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmen.locked
+  && !_storyArcOmen.sameRegion
+  && !_storyArcOmenJustMet
+  && !_storyArcOmenWoken
+);
+const _storySaveSalt = _txt(
+  (_stCtx && (_stCtx.chatId || _stCtx.name1))
+  || _lastVisitDay
+  || _qb['更新日']
+  || '',
+).trim();
+const _storyTownHit = _makeRng(
+  `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
+)() < _storyNewTownOmenChance;
+const _storyArcEncounterDue = Boolean(
+  _qbMode === 'maintain'
+  && !_isContinueGen
+  && !_isWildRegion
+  && !_isIsolatedLoc
+  && !_interludeActive
+  && !_storyArcYieldActive
+  && !_storyArcActive
+  && !_storyArcPending
+  && !_qbHasAcceptedStory
+  && !_qbHasStoryOrLocalActive
+  && !_bondTargetForRules
+  && !_dueLead
+  && !_storyRegionAlreadyMet
+  && _storyCanReplaceOmen
+  && (_storyVenueInLoc || _storyLeisureInMsg)
+  && !_storyUrgentInMsg
+  && _storyTownHit,
 );
 const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _storyArcActive : null;
 const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
@@ -99,7 +170,7 @@ const _storyArcOmenEffective = Boolean(
   !_storyArcYieldActive
   && _storyArcOmenRelevant
   && !_storyArcNeedClearOmen
-  && !_storyArcRelocateOmenDue
+  && !_storyArcEncounterDue
   && !_storyArcAftershockPromotesToOmen
   && !(_storyArcOmen && _storyArcOmen.heroName && _storyArcHookBlockedChars.has(_storyArcOmen.heroName)),
 );
@@ -107,7 +178,7 @@ const _storyArcHasAnyUpdateWork = Boolean(
   _storyArcEffectiveActive
   || _storyArcPendingEffective
   || _storyArcOmenEffective
-  || _storyArcRelocateOmenDue
+  || _storyArcEncounterDue
   || _storyArcNeedClearOmen,
 );
 const _storyArcRewardClause = _qbRewardScale === 'generous'
@@ -186,7 +257,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '标题': om.title,
       '等级': om.rank || 'B',
       '阶段': '起势',
-      '地点': om.location || _region.name || '<当前区域>',
+      '地点': _region.name || om.location || '<当前区域>',
       '更新日': _day || '<当前日期>',
       '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
@@ -195,23 +266,31 @@ const _storyArcUpdatePatchGuide = (() => {
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: initObj });
-    parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+    if (_storyArcOmenWoken) {
+      parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
+    } else {
+      parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+    }
   }
-  if (_storyArcRelocateOmenDue) {
+  if (_storyArcEncounterDue) {
     const omenObj = {
       id: _storyArcNewId,
-      '标题': '<4~8字前兆名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
+      '标题': '<4~8字篇章名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
       '等级': '<C~S>',
       '来源': '原创',
+      '形态': '擦肩',
       '主角名': '<原创主角名，有隐瞒时写对外化名或称呼>',
+      '称呼': '<3~8字正文可见称呼或装扮，不点破未公开真名>',
       '地点': _region.name || '<当前区域>',
-      '引子': '<40~75字公开风声、主角初印象与当地打听切入点，不点破暗中隐情>',
+      '引子': '<40~75字正文可见擦肩经过、随身细节与初印象，不点破暗中隐情>',
+      '特征词': ['<2~4字可见外貌或物件词>', '<2~4字可见特征词>'],
+      '消息数': _curTurnBase,
       '锁定': false,
     };
     const omenPatch = _hasStoryArcNode
       ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
       : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
-    parts.push(`首次抵达新城镇偶遇（可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+    parts.push(`本轮正文安排原创过客擦肩出场后，写入轻量擦肩前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案、不写入 \`/任务列表\`；如果本轮未安排该过客出场，跳过写入）`);
   } else if (_storyArcNeedClearOmen) {
     parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
   }

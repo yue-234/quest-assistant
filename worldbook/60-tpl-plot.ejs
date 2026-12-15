@@ -51,7 +51,17 @@ _%>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
+<% if (_storyArcOmenJustMet) { _%>
+    刚擦肩过客（<%- _so.title %>｜<%- _so.heroName || _so.alias || '路人' %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 `/任务列表`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回
+<% } else if (_storyArcOmenWoken) {
+  const _absHint = _storyRelAbsentHint(_so.heroName);
+_%>
+    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前城镇' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇城镇，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（`起势`→`变局`→`终局`，不写入 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+<% } else { _%>
     剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
+<% } _%>
+<% } else if (_storyArcEncounterDue) { _%>
+    旅途擦肩（原创过客）: 当前处于城镇日常间隙，在当前场所安排 1 位原创命运主角顺路擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 `/任务列表`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本在镇上的行动方向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情
 <% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>

@@ -26,11 +26,14 @@ import {
 import {
   STORY_ARC_BOARD_KEY,
   STORY_ARC_UNSAFE_KEYS,
+  buildStoryOmenWakeDraft,
   buildStoryRoleInquiryDraft,
   computeStoryArcMaintenance,
+  isStoryArcYielding,
   parseActiveStoryArc,
   parseStoryArcOmen,
   parseStoryArcPending,
+  pushVisitedStoryRegion,
   readStoryArcNode,
 } from '../storyArc.js';
 import { REWARD_SCALES, normalizeRewardScale } from '../rewardDisplay.js';
@@ -286,6 +289,15 @@ export function startBondQuestRequest(
   if (pendingStory && !pendingStory.expired && pendingStory.roleName === name) {
     return { error: `「${name}」已在启幕台预约剧情篇章，请先取消预约后再开启羁绊线` };
   }
+  const omenStory = parseStoryArcOmen(storyNode['前兆'], { chatCount: progCountCheck });
+  const omenWakeActive = Boolean(
+    omenStory
+    && omenStory.wakeMsgCount !== null
+    && (omenStory.wakeActive || isStoryArcYielding(stat)),
+  );
+  if (omenWakeActive && omenStory.heroName === name) {
+    return { error: `「${name}」已在剧情横幅预约重逢启幕，请先取消待重逢后再开启羁绊线` };
+  }
   const disabled = cleanBondList(curBond['已关闭']);
   if (disabled.includes(name)) {
     return { error: `「${name}」的角色线已关闭，请先在底部折叠区恢复` };
@@ -369,6 +381,102 @@ function applyStoryArcInterludeAction(board, action, chatCount) {
   }
 }
 
+function checkStoryHeroConflict(stat, cleanRole, { curCountNum = null, eventHooks = null } = {}) {
+  if (!cleanRole) return '';
+  if (STORY_ARC_UNSAFE_KEYS.has(cleanRole)) return '无效的角色名称';
+  const bondNode = readBondNode(stat);
+  const activeBond = parseActiveBondTask(bondNode['进行中']);
+  if (activeBond && activeBond.character === cleanRole) {
+    return `「${cleanRole}」当前正在进行羁绊线，请待其结束后再开启剧情篇章`;
+  }
+  const pendingBond = parsePendingBondStart(bondNode['待开启']);
+  const pendingBondExpired = Boolean(
+    pendingBond
+    && curCountNum !== null
+    && pendingBond.msgCount !== null
+    && curCountNum > pendingBond.msgCount + 2,
+  );
+  if (pendingBond && !pendingBondExpired && pendingBond.character === cleanRole) {
+    return `「${cleanRole}」已预约羁绊线，请先取消羁绊预约后再开启剧情篇章`;
+  }
+  const board = boardNode(stat);
+  const hookSources = [eventHooks, board['事件链配置']];
+  for (const raw of hookSources) {
+    let parsed = raw;
+    if (typeof parsed === 'string') {
+      try { parsed = JSON.parse(parsed); } catch { parsed = null; }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+    for (const cfg of Object.values(parsed)) {
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const bc = cfg.story && (cfg.story.blockCharacters ?? cfg.story['屏蔽角色']);
+      if (Array.isArray(bc) && bc.some((x) => safeStr(x).trim() === cleanRole)) {
+        return `「${cleanRole}」当前正由活跃事件链占用，暂不可预约为剧情主角`;
+      }
+      const bdChar = cfg.bond && safeStr(cfg.bond.character ?? cfg.bond['角色']).trim();
+      if (bdChar && bdChar === cleanRole) {
+        return `「${cleanRole}」当前正由活跃事件链占用，暂不可预约为剧情主角`;
+      }
+    }
+    break;
+  }
+  return '';
+}
+
+/** 唤醒当前擦肩剧情前兆（写/删 前兆.续接消息数），返回无名安全打听句。 */
+export function wakeStoryOmenRequest(
+  stat,
+  { cancel = false, chatCount = null, progressCount = null, chat = null, eventHooks = null } = {},
+) {
+  const curStory = readStoryArcNode(stat);
+  const existingActive = parseActiveStoryArc(curStory['进行中']);
+  if (existingActive) {
+    return { error: `当前正在进行剧情篇章「${existingActive.title}」，请先收束后再开启下一篇` };
+  }
+  const omen = parseStoryArcOmen(curStory['前兆']);
+  if (!omen) return { error: '当前没有可开启的剧情前兆' };
+  const label = omen.kind === '擦肩'
+    ? (omen.alias || omen.title)
+    : (omen.heroName || omen.title);
+  if (cancel) {
+    if (!Object.prototype.hasOwnProperty.call(obj(curStory['前兆']), '续接消息数')) {
+      return { skip: true };
+    }
+    const next = draft(stat);
+    const board = ensureBoard(next);
+    const storyObj = obj(board[STORY_ARC_BOARD_KEY]);
+    const nextOmen = { ...obj(storyObj['前兆']) };
+    delete nextOmen['续接消息数'];
+    storyObj['前兆'] = nextOmen;
+    writeCleanStoryArc(board, storyObj);
+    return { stat: next, done: `已取消「${label}」的待重逢预约` };
+  }
+  const progCount = progressChatCount(chat, chatCount, progressCount);
+  const curCountNum = progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))
+    ? Math.floor(Number(progCount))
+    : null;
+  if (omen.heroName) {
+    const conflict = checkStoryHeroConflict(stat, omen.heroName, { curCountNum, eventHooks });
+    if (conflict) return { error: conflict };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const storyObj = obj(board[STORY_ARC_BOARD_KEY]);
+  storyObj['前兆'] = {
+    ...obj(storyObj['前兆']),
+    续接消息数: curCountNum !== null ? curCountNum : 0,
+  };
+  if (Object.prototype.hasOwnProperty.call(storyObj, '待开启')) {
+    delete storyObj['待开启'];
+  }
+  writeCleanStoryArc(board, storyObj);
+  return {
+    stat: next,
+    done: `已预约与「${label}」重逢启幕`,
+    draftText: buildStoryOmenWakeDraft(omen),
+  };
+}
+
 /** 启幕台预约开启新版剧情篇章（可选指定世界书角色或原创题材倾向）。 */
 export function startStoryArcRequest(
   stat,
@@ -389,41 +497,11 @@ export function startStoryArcRequest(
     ? Math.floor(Number(progCount))
     : null;
   if (cleanRole) {
-    const bondNode = readBondNode(stat);
-    const activeBond = parseActiveBondTask(bondNode['进行中']);
-    if (activeBond && activeBond.character === cleanRole) {
-      return { error: `「${cleanRole}」当前正在进行羁绊线，请待其结束后再开启剧情篇章` };
-    }
-    const pendingBond = parsePendingBondStart(bondNode['待开启']);
-    const pendingBondExpired = Boolean(
-      pendingBond
-      && curCountNum !== null
-      && pendingBond.msgCount !== null
-      && curCountNum > pendingBond.msgCount + 2,
-    );
-    if (pendingBond && !pendingBondExpired && pendingBond.character === cleanRole) {
-      return { error: `「${cleanRole}」已预约羁绊线，请先取消羁绊预约后再开启剧情篇章` };
-    }
-    const board = boardNode(stat);
-    const hookSources = [eventHooks, board['事件链配置']];
-    for (const raw of hookSources) {
-      let parsed = raw;
-      if (typeof parsed === 'string') {
-        try { parsed = JSON.parse(parsed); } catch { parsed = null; }
-      }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
-      for (const cfg of Object.values(parsed)) {
-        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
-        const bc = cfg.story && (cfg.story.blockCharacters ?? cfg.story['屏蔽角色']);
-        if (Array.isArray(bc) && bc.some((x) => safeStr(x).trim() === cleanRole)) {
-          return { error: `「${cleanRole}」当前正由活跃事件链占用，暂不可预约为剧情主角` };
-        }
-        const bdChar = cfg.bond && safeStr(cfg.bond.character ?? cfg.bond['角色']).trim();
-        if (bdChar && bdChar === cleanRole) {
-          return { error: `「${cleanRole}」当前正由活跃事件链占用，暂不可预约为剧情主角` };
-        }
-      }
-      break;
+    const conflict = checkStoryHeroConflict(stat, cleanRole, { curCountNum, eventHooks });
+    if (conflict) return { error: conflict };
+    const existingOmen = parseStoryArcOmen(curStory['前兆']);
+    if (existingOmen && existingOmen.kind === '擦肩' && existingOmen.heroName === cleanRole) {
+      return wakeStoryOmenRequest(stat, { chatCount, progressCount, chat, eventHooks });
     }
   }
   const next = draft(stat);
@@ -438,6 +516,11 @@ export function startStoryArcRequest(
     pend['消息数'] = 0;
   }
   storyObj['待开启'] = pend;
+  if (storyObj['前兆'] && typeof storyObj['前兆'] === 'object' && !Array.isArray(storyObj['前兆']) && Object.prototype.hasOwnProperty.call(storyObj['前兆'], '续接消息数')) {
+    const nextOmen = { ...storyObj['前兆'] };
+    delete nextOmen['续接消息数'];
+    storyObj['前兆'] = nextOmen;
+  }
   writeCleanStoryArc(board, storyObj);
   const relRoot = obj(obj(stat)['关系列表']);
   const inRelations = Boolean(cleanRole && Object.prototype.hasOwnProperty.call(relRoot, cleanRole));
@@ -481,13 +564,17 @@ export function toggleStoryOmenLock(stat) {
   };
 }
 
-/** 手动忽略并清除当前剧情前兆。 */
+/** 手动忽略并清除当前剧情前兆（擦肩前兆同步记入 已偶遇区 防同城复刷）。 */
 export function dismissStoryOmen(stat) {
   const curStory = readStoryArcNode(stat);
   if (!curStory['前兆']) return { skip: true };
+  const omen = parseStoryArcOmen(curStory['前兆']);
   const next = draft(stat);
   const board = ensureBoard(next);
   const storyObj = obj(board[STORY_ARC_BOARD_KEY]);
+  if (omen && omen.kind === '擦肩' && omen.location) {
+    pushVisitedStoryRegion(storyObj, omen.location);
+  }
   delete storyObj['前兆'];
   writeCleanStoryArc(board, storyObj);
   return { stat: next, done: '已略过当前剧情前兆' };
@@ -516,7 +603,7 @@ export function requestStoryArcWrap(stat, { cancel = false } = {}) {
   };
 }
 
-/** 立即静默移除当前进行中的剧情篇章（兜底逃生舱：不归档、不触发间章静默）。 */
+/** 立即静默移除当前进行中的剧情篇章（兜底逃生舱：不归档、不触发间章静默，同步记入 已偶遇区 防原地复活）。 */
 export function removeActiveStoryArc(stat) {
   const curStory = readStoryArcNode(stat);
   const active = parseActiveStoryArc(curStory['进行中']);
@@ -524,6 +611,9 @@ export function removeActiveStoryArc(stat) {
   const next = draft(stat);
   const board = ensureBoard(next);
   const storyObj = obj(board[STORY_ARC_BOARD_KEY]);
+  if (active.location) {
+    pushVisitedStoryRegion(storyObj, active.location);
+  }
   delete storyObj['进行中'];
   writeCleanStoryArc(board, storyObj);
   return { stat: next, done: `已静默移除剧情篇章「${active.title}」` };

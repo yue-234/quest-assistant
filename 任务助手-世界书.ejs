@@ -30,18 +30,23 @@ let _sd = typeof getvar === 'function' ? getvar('stat_data', { defaults: {} }) :
 if (typeof _sd === 'string') { try { _sd = JSON.parse(_sd); } catch (e) { _sd = {}; } }
 if (!_sd || typeof _sd !== 'object') _sd = {};
 
+const _stCtx = (() => {
+  try {
+    if (typeof SillyTavern !== 'object' || !SillyTavern) return null;
+    return typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
+  } catch (e) { return null; }
+})();
 const _chatList = (() => {
   try {
-    if (typeof SillyTavern !== 'object' || !SillyTavern) return [];
-    const ctx = typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
-    if (ctx && Array.isArray(ctx.chat)) return ctx.chat;
-    if (Array.isArray(SillyTavern.chat)) return SillyTavern.chat;
+    if (_stCtx && Array.isArray(_stCtx.chat)) return _stCtx.chat;
+    if (typeof SillyTavern === 'object' && SillyTavern && Array.isArray(SillyTavern.chat)) return SillyTavern.chat;
     return [];
   } catch (e) { return []; }
 })();
 const _shortMsgCount = _qa.effectiveChatCount(_chatList);
 const _msgCount = _qa.progressChatCount(_chatList);
 const _lastNonSysIsAssistant = _qa.lastNonSystemIsAssistant(_chatList);
+const _curTurnBase = _lastNonSysIsAssistant === true ? Math.max(0, _msgCount - 1) : _msgCount;
 const _lastId = (typeof lastUserMessageId === 'number' && lastUserMessageId >= 0)
   ? lastUserMessageId
   : (_chatList.length > 0 ? _chatList.length - 1 : -1);
@@ -1020,6 +1025,15 @@ for (let i = _chatList.length - 1; i >= 0 && _scanMsgs.length < 2; i -= 1) {
   if (m.is_user) break;
 }
 const _lastMsgRaw = _scanMsgs.join('\n');
+let _lastUserMsgRaw = '';
+for (let i = _chatList.length - 1; i >= 0; i -= 1) {
+  const m = _obj(_chatList[i]);
+  if (m.is_system) continue;
+  if (m.is_user) {
+    _lastUserMsgRaw = _txt(m['mes']);
+    break;
+  }
+}
 const _lastMsgNorm = _stripTaskTitle(_lastMsgRaw);
 const _storyAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyAdvanceDays)) || 5;
 const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 2;
@@ -1212,18 +1226,79 @@ const _storyArcOmen = (() => {
   const heroName = _txt(r['主角名'] || r['主角']).trim();
   if (!title && !hook) return null;
   const location = _txt(r['地点']).trim();
+  const kind = _txt(r['形态']).trim();
+  const alias = _txt(r['称呼']).trim();
+  const clues = Array.isArray(r['特征词'])
+    ? r['特征词'].map((x) => _txt(x).trim()).filter((x) => x.length >= 2 && x.length <= 6).slice(0, 4)
+    : [];
+  const msgRaw = _txt(r['消息数']).trim();
+  const msgCount = msgRaw !== '' && Number.isFinite(Number(msgRaw)) ? Math.floor(Number(msgRaw)) : null;
+  const wakeRaw = _txt(r['续接消息数']).trim();
+  const wakeMsgCount = wakeRaw !== '' && Number.isFinite(Number(wakeRaw)) ? Math.floor(Number(wakeRaw)) : null;
+  const panelWoken = Boolean(wakeMsgCount !== null && _curTurnBase <= wakeMsgCount + _storyPendingExpireMsgs);
   return {
     id: _txt(r['id'] || r['编号']).trim(),
     title: title || (heroName ? `${heroName}的传闻` : '未知前兆'),
     rank: _txt(r['等级']).trim() || 'B',
     source: _normStorySource(r['来源']),
+    kind,
     heroName,
+    alias,
     location,
     sameRegion: _storySameLoc(location),
     hook,
+    clues,
+    msgCount,
+    wakeMsgCount,
+    panelWoken,
     locked: r['锁定'] === true,
   };
 })();
+
+const _storyArcVisitedRegions = Array.isArray(_storyArcNode['已偶遇区'])
+  ? _storyArcNode['已偶遇区'].map((x) => _txt(x).trim()).filter(Boolean).slice(-12)
+  : [];
+const _storyRegionAlreadyMet = (() => {
+  if (_storyArcVisitedRegions.some((loc) => _storySameLoc(loc))) return true;
+  let startIdx = _chatList.length - 1;
+  if (_lastNonSysIsAssistant === true) {
+    while (startIdx >= 0) {
+      const tailMsg = _chatList[startIdx];
+      startIdx -= 1;
+      if (tailMsg && typeof tailMsg === 'object' && !tailMsg.is_system) break;
+    }
+  }
+  let scanned = 0;
+  for (let i = startIdx; i >= 0 && scanned < 50; i -= 1) {
+    const m = _chatList[i];
+    if (!m || typeof m !== 'object') continue;
+    const v = m.variables && typeof m.variables === 'object' ? m.variables[m.swipe_id ?? 0] : null;
+    const hs = (v && typeof v === 'object' ? v.stat_data : null) || (m.stat && typeof m.stat === 'object' ? m.stat : null);
+    if (!hs || typeof hs !== 'object') continue;
+    scanned += 1;
+    const hStory = _obj(_obj(_obj(hs['事件'])['任务情报板'])['剧情']);
+    const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
+    if (hDoneLen !== _storyArcCompleted.length) continue;
+    const hOm = _obj(hStory['前兆']);
+    if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) return true;
+    const hAct = _obj(hStory['进行中']);
+    if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) return true;
+  }
+  return false;
+})();
+
+const _storyRelAbsentHint = (heroName) => {
+  const name = _txt(heroName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const rel = _obj(_obj(_sd['关系列表'])[name]);
+  if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const bits = [];
+  if (outfit) bits.push(`着装：${outfit}`);
+  if (bg) bits.push(`背景：${bg}`);
+  return bits.join('；');
+};
 
 const _storyArcTitleSet = new Set();
 const _storyArcNormTitleSet = new Set();
@@ -1254,17 +1329,17 @@ const _storyArcUsedIds = new Set([
   ..._storyArcCompleted.map((c) => c.id).filter(Boolean),
 ]);
 const _storyArcNewId = (() => {
-  const rng = _makeRng(`story_id|${_day}|${_msgCount}|${_region.key || _region.name || 'world'}`);
+  const rng = _makeRng(`story_id|${_day}|${_curTurnBase}|${_region.key || _region.name || 'world'}`);
   for (let i = 0; i < 8; i += 1) {
     const hex = Math.floor(rng() * 0x10000).toString(16).padStart(4, '0');
     const cand = `arc_${hex}`;
     if (!_storyArcUsedIds.has(cand)) return cand;
   }
-  return `arc_${((_msgCount * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
+  return `arc_${((_curTurnBase * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
-  : _msgCount;
+  : _curTurnBase;
 const _storyArcPickArchetype = (() => {
   const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
   return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
@@ -2830,26 +2905,61 @@ const _storyArcAwayDue = Boolean(
   && _storyArcActive.updatedOrd !== null
   && (_curDayOrd - _storyArcActive.updatedOrd) >= _storyAwayAdvanceDays,
 );
-const _storyArcRelocateOmenDue = Boolean(
-  _qbMode === 'relocate'
-  && !_qbWildRescan
-  && !_isIsolatedLoc
-  && !_interludeActive
-  && !_storyArcYieldActive
-  && !_storyArcActive
-  && !_storyArcPending
-  && !(_storyArcOmen && _storyArcOmen.locked)
-  && !_qbHasAcceptedStory
-  && !_bondActive
-  && _lastVisitOrd === null
-  && _localAftermathShown.length === 0
-  && _makeRng(`story_omen|${_region.key || _region.name || 'world'}|${_day}`)() < _storyNewTownOmenChance,
+const _storyArcOmenPanelWoken = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && _storyArcOmen.panelWoken,
 );
-const _storyArcHasUnlockedOmen = Boolean(_storyArcOmen && !_storyArcOmen.locked);
+const _storyArcOmenJustMet = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmenPanelWoken
+  && _storyArcOmen.msgCount !== null
+  && _curTurnBase <= _storyArcOmen.msgCount + 2,
+);
+const _storySeekRe = /(找|寻|打听|问起|下落|踪迹|追查)/;
+const _storyArcOmenChatWoken = Boolean(
+  _storyArcOmen
+  && _lastUserMsgRaw
+  && (
+    (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmen.title.length >= 4 && _lastUserMsgRaw.includes(_storyArcOmen.title))
+    || (_storyArcOmen.alias.length >= 3 && _lastUserMsgRaw.includes(_storyArcOmen.alias))
+    || (
+      _storyArcOmen.clues.length > 0
+      && _storySeekRe.test(_lastUserMsgRaw)
+      && _storyArcOmen.clues.some((c) => _lastUserMsgRaw.includes(c))
+    )
+  ),
+);
+const _storyArcOmenWoken = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmenJustMet
+  && (_storyArcOmenPanelWoken || _storyArcOmenChatWoken),
+);
+const _storyArcOmenMentioned = Boolean(
+  _storyArcOmen
+  && _storyArcOmen.kind !== '擦肩'
+  && _lastUserMsgRaw
+  && ((_storyArcOmen.heroName && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmen.title && _lastUserMsgRaw.includes(_storyArcOmen.title))),
+);
+const _storyArcOmenRelevant = Boolean(
+  _storyArcOmen && (
+    _storyArcOmen.kind === '擦肩'
+      ? (_storyArcOmenJustMet || _storyArcOmenWoken)
+      : (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned)
+  ),
+);
+const _storyArcHasUnlockedOmen = Boolean(
+  _storyArcOmen
+  && !_storyArcOmen.locked
+  && _storyArcOmen.kind !== '擦肩',
+);
 const _storyArcNeedClearOmen = Boolean(
   _storyArcHasUnlockedOmen
-  && (_qbMode === 'rescan' || _qbMode === 'relocate')
-  && !_storyArcRelocateOmenDue,
+  && (_qbMode === 'rescan' || _qbMode === 'relocate'),
 );
 const _storyArcClearOmenPatch = _storyArcNeedClearOmen
   ? (_storyArcExistKeys.length <= 1 && _storyArcHasOmenKey
@@ -2865,14 +2975,50 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_qbHasAcceptedStory
   && !_storyArcYieldActive,
 );
-const _storyArcOmenMentioned = Boolean(
-  _storyArcOmen
-  && _lastMsgRaw
-  && ((_storyArcOmen.heroName && _lastMsgRaw.includes(_storyArcOmen.heroName))
-    || (_storyArcOmen.title && _lastMsgRaw.includes(_storyArcOmen.title))),
+const _isContinueGen = ['continue', 'append', 'appendFinal'].includes(_genType);
+const _storyVenueInLoc = /(酒馆|旅馆|旅店|客栈|茶馆|集市|市集|广场|街市|商业街|大道|餐馆|饭馆|面包房|驿站)/.test(_rawWorldLoc);
+const _storyLeisureInMsg = Boolean(
+  _lastUserMsgRaw
+  && /(酒馆|旅馆|旅店|客栈|早饭|早餐|午饭|晚饭|吃饭|点餐|点菜|喝杯|喝酒|喝茶|集市|市集|广场|街上|逛|散步|闲逛|歇脚|歇息|休息|买点|铺子|面包|肉汤)/.test(_lastUserMsgRaw),
 );
-const _storyArcOmenRelevant = Boolean(
-  _storyArcOmen && (_storyArcOmen.sameRegion || _storyArcOmen.locked || _storyArcOmenMentioned),
+const _storyUrgentInMsg = Boolean(
+  _lastUserMsgRaw
+  && /(战斗|攻击|动手|砍|刺|杀|逃跑|追杀|潜行|偷袭|暗杀|急救|包扎|审讯|拷问)/.test(_lastUserMsgRaw),
+);
+const _storyCanReplaceOmen = !_storyArcOmen || (
+  _storyArcOmen.kind === '擦肩'
+  && !_storyArcOmen.locked
+  && !_storyArcOmen.sameRegion
+  && !_storyArcOmenJustMet
+  && !_storyArcOmenWoken
+);
+const _storySaveSalt = _txt(
+  (_stCtx && (_stCtx.chatId || _stCtx.name1))
+  || _lastVisitDay
+  || _qb['更新日']
+  || '',
+).trim();
+const _storyTownHit = _makeRng(
+  `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
+)() < _storyNewTownOmenChance;
+const _storyArcEncounterDue = Boolean(
+  _qbMode === 'maintain'
+  && !_isContinueGen
+  && !_isWildRegion
+  && !_isIsolatedLoc
+  && !_interludeActive
+  && !_storyArcYieldActive
+  && !_storyArcActive
+  && !_storyArcPending
+  && !_qbHasAcceptedStory
+  && !_qbHasStoryOrLocalActive
+  && !_bondTargetForRules
+  && !_dueLead
+  && !_storyRegionAlreadyMet
+  && _storyCanReplaceOmen
+  && (_storyVenueInLoc || _storyLeisureInMsg)
+  && !_storyUrgentInMsg
+  && _storyTownHit,
 );
 const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _storyArcActive : null;
 const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
@@ -2889,7 +3035,7 @@ const _storyArcOmenEffective = Boolean(
   !_storyArcYieldActive
   && _storyArcOmenRelevant
   && !_storyArcNeedClearOmen
-  && !_storyArcRelocateOmenDue
+  && !_storyArcEncounterDue
   && !_storyArcAftershockPromotesToOmen
   && !(_storyArcOmen && _storyArcOmen.heroName && _storyArcHookBlockedChars.has(_storyArcOmen.heroName)),
 );
@@ -2897,7 +3043,7 @@ const _storyArcHasAnyUpdateWork = Boolean(
   _storyArcEffectiveActive
   || _storyArcPendingEffective
   || _storyArcOmenEffective
-  || _storyArcRelocateOmenDue
+  || _storyArcEncounterDue
   || _storyArcNeedClearOmen,
 );
 const _storyArcRewardClause = _qbRewardScale === 'generous'
@@ -2976,7 +3122,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '标题': om.title,
       '等级': om.rank || 'B',
       '阶段': '起势',
-      '地点': om.location || _region.name || '<当前区域>',
+      '地点': _region.name || om.location || '<当前区域>',
       '更新日': _day || '<当前日期>',
       '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
@@ -2985,23 +3131,31 @@ const _storyArcUpdatePatchGuide = (() => {
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: initObj });
-    parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+    if (_storyArcOmenWoken) {
+      parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
+    } else {
+      parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+    }
   }
-  if (_storyArcRelocateOmenDue) {
+  if (_storyArcEncounterDue) {
     const omenObj = {
       id: _storyArcNewId,
-      '标题': '<4~8字前兆名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
+      '标题': '<4~8字篇章名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
       '等级': '<C~S>',
       '来源': '原创',
+      '形态': '擦肩',
       '主角名': '<原创主角名，有隐瞒时写对外化名或称呼>',
+      '称呼': '<3~8字正文可见称呼或装扮，不点破未公开真名>',
       '地点': _region.name || '<当前区域>',
-      '引子': '<40~75字公开风声、主角初印象与当地打听切入点，不点破暗中隐情>',
+      '引子': '<40~75字正文可见擦肩经过、随身细节与初印象，不点破暗中隐情>',
+      '特征词': ['<2~4字可见外貌或物件词>', '<2~4字可见特征词>'],
+      '消息数': _curTurnBase,
       '锁定': false,
     };
     const omenPatch = _hasStoryArcNode
       ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
       : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
-    parts.push(`首次抵达新城镇偶遇（可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+    parts.push(`本轮正文安排原创过客擦肩出场后，写入轻量擦肩前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案、不写入 \`/任务列表\`；如果本轮未安排该过客出场，跳过写入）`);
   } else if (_storyArcNeedClearOmen) {
     parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
   }
@@ -3847,7 +4001,17 @@ _%>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
+<% if (_storyArcOmenJustMet) { _%>
+    刚擦肩过客（<%- _so.title %>｜<%- _so.heroName || _so.alias || '路人' %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 `/任务列表`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回
+<% } else if (_storyArcOmenWoken) {
+  const _absHint = _storyRelAbsentHint(_so.heroName);
+_%>
+    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前城镇' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇城镇，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（`起势`→`变局`→`终局`，不写入 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+<% } else { _%>
     剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
+<% } _%>
+<% } else if (_storyArcEncounterDue) { _%>
+    旅途擦肩（原创过客）: 当前处于城镇日常间隙，在当前场所安排 1 位原创命运主角顺路擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 `/任务列表`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本在镇上的行动方向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情
 <% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>
@@ -4009,7 +4173,7 @@ _%>
   const _lostCnt = _hasLost ? Object.keys(_lostMap).length : 0;
   const _showListForm = _qbNeedGen || !_qbExistKeys.includes('列表') || !_qbListIsArr;
 _%>
-任务情报板: <% if (!_hasQb) { %>未创建<% } else { %>已存在（当前板区：<%- _qbRegionName || _qbRegionKey || '未记录' %><% if (_showListForm) { %>；列表形态：<%- _qbExistKeys.includes('列表') ? (_qbListIsArr ? '数组' : '对象') : '未建立' %><% } %>；在板任务：<%- _qbItems.length %> 条<% if (_qbNeedResetList) { %>（需保留：<%- _qbShownItems.length %> 条）<% } %><% if (_claimedCnt > 0) { %>；已兑现键：<%- _claimedCnt %><% } %><% if (_lostCnt > 0) { %>；已失效键：<%- _lostCnt %><% } %>；当前区余波键：<%- _localAftermathKey ? '已存在（' + _localAftermathKey + '）' : '未建立' %><% if (_showDirectorStateMeta) { %>；余震冷却：<%- _aftershockCooldown %>；待引爆：<%- _rawLeads.length %> 条<% if (_interludeActive) { %>；间章冷却到消息 <%- _interludeUntil %><% } %><% } %><% if (_bondActive) { %>；进行中羁绊：<%- _bondActive.character %>（<%- _bondActive.tier %>档·<%- _bondActive.stage %>）<% } else if (_bondPendingStart) { %>；待开启羁绊：<%- _bondPendingStart.character %>（<%- _bondPendingStart.tier %>档）<% } %><% if (_storyArcActive) { %>；进行中剧情：<%- _storyArcActive.title %>（<%- _storyArcActive.stage %>·<%- _storyArcActive.away ? '分道' : '同行' %>）<% } else if (_storyArcPending) { %>；待开启剧情：<%- _storyArcPending.roleName || '原创' %><% } else if (_storyArcOmen) { %>；剧情前兆：<%- _storyArcOmen.title %><% if (_storyArcOmen.locked) { %>（锁定）<% } %><% } %>）<% } %>
+任务情报板: <% if (!_hasQb) { %>未创建<% } else { %>已存在（当前板区：<%- _qbRegionName || _qbRegionKey || '未记录' %><% if (_showListForm) { %>；列表形态：<%- _qbExistKeys.includes('列表') ? (_qbListIsArr ? '数组' : '对象') : '未建立' %><% } %>；在板任务：<%- _qbItems.length %> 条<% if (_qbNeedResetList) { %>（需保留：<%- _qbShownItems.length %> 条）<% } %><% if (_claimedCnt > 0) { %>；已兑现键：<%- _claimedCnt %><% } %><% if (_lostCnt > 0) { %>；已失效键：<%- _lostCnt %><% } %>；当前区余波键：<%- _localAftermathKey ? '已存在（' + _localAftermathKey + '）' : '未建立' %><% if (_showDirectorStateMeta) { %>；余震冷却：<%- _aftershockCooldown %>；待引爆：<%- _rawLeads.length %> 条<% if (_interludeActive) { %>；间章冷却到消息 <%- _interludeUntil %><% } %><% } %><% if (_bondActive) { %>；进行中羁绊：<%- _bondActive.character %>（<%- _bondActive.tier %>档·<%- _bondActive.stage %>）<% } else if (_bondPendingStart) { %>；待开启羁绊：<%- _bondPendingStart.character %>（<%- _bondPendingStart.tier %>档）<% } %><% if (_storyArcActive) { %>；进行中剧情：<%- _storyArcActive.title %>（<%- _storyArcActive.stage %>·<%- _storyArcActive.away ? '分道' : '同行' %>）<% } else if (_storyArcPending) { %>；待开启剧情：<%- _storyArcPending.roleName || '原创' %><% } else if (_storyArcOmen && (_storyArcOmen.kind !== '擦肩' || _storyArcOmenJustMet || _storyArcOmenWoken)) { %>；剧情前兆：<%- _storyArcOmen.title %><% if (_storyArcOmen.locked) { %>（锁定）<% } %><% } %>）<% } %>
 </任务情报板当前状态>
 任务情报板变量更新规则（路径为 `事件.任务情报板`）:
 <% } else { _%>
@@ -4043,8 +4207,20 @@ _%>
   const _sp = _storyArcPendingEffective;
 _%>
 <%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
-<% } else if (_emitPlot && _storyArcOmenEffective) { _%>
-<%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
+<% } else if (_emitPlot && _storyArcOmenEffective) {
+  const _so = _storyArcOmen;
+_%>
+<% if (_storyArcOmenJustMet) { _%>
+<%- _ind %>    刚擦肩过客（<%- _so.title %>｜<%- _so.heroName || _so.alias || '路人' %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入三拍剧情篇章（不写 `/任务列表`）；如果 <user> 离开或未搭理，自然错身断开，不尾随、不二次撞见，也不在行动选项中强行拉回
+<% } else if (_storyArcOmenWoken) {
+  const _absHint = _storyRelAbsentHint(_so.heroName);
+_%>
+<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前城镇' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇城镇，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+<% } else { _%>
+<%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
+<% } _%>
+<% } else if (_emitPlot && _storyArcEncounterDue) { _%>
+<%- _ind %>    旅途擦肩（原创过客）: 城镇日常间隙在当前场所安排 1 位原创命运主角顺路擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常动向，禁止跨场二次撞见或泄露未公开姓名与隐情
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
 <%- _ind %>    线索标注: <%- _clueHighlightRule %>
@@ -4252,7 +4428,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务<% if (_storyArcRelocateOmenDue) { %>；另按上方「剧情篇章更新」为首次抵达的新城镇写入 1 条轻量剧情前兆<% } else if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_isWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进或结案时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore && !_storyArcAwayDue && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 1~2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 1~2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 1~2 条本地主线 + 2~3 条支线任务<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_isWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进、结案或擦肩过客出场时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleWildExplore && !_storyArcAwayDue && !_storyArcEncounterDue && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`

@@ -14,6 +14,7 @@ import {
   maintainQuestBoard,
   startBondQuestRequest,
   startStoryArcRequest,
+  wakeStoryOmenRequest,
   cancelStoryArcRequest,
   toggleStoryOmenLock,
   dismissStoryOmen,
@@ -22,6 +23,7 @@ import {
   isStoryArcTitle,
   isStoryArcClimax,
   buildStoryRoleInquiryDraft,
+  buildStoryOmenWakeDraft,
   readStoryArcState,
   computeStoryArcMaintenance,
 } from '../helpers/env.mjs';
@@ -170,30 +172,54 @@ test('新版剧情篇章 EJS 全生命周期：空闲零膨胀、三拍防跳拍
   assert.doesNotMatch(pendPlotExpired, /剧情篇章启幕/, '超过 +6 消息宽限的 待开启 应自动失效');
 });
 
-test('新版剧情篇章：新城镇 35% 偶遇（独立 PRNG/非 init）、未锁定前兆显式清理、余震双分支与 qa_event_hooks 避让', () => {
-  // 1) init 绝不触发新城镇偶遇；首次抵达未访问新城镇按独立 PRNG 采样命中 35% 偶遇
-  const initOut = renderEjs({ 世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-5月-1日' }, 事件: {} }, { source: updateSrc });
-  assert.doesNotMatch(initOut, /首次抵达新城镇偶遇/, 'init 模式不得触发新城镇偶遇');
+test('新版剧情篇章：城镇日常闲暇 35% 擦肩偶遇（非 init/relocate）、未锁定传统前兆显式清理、余震双分支与 qa_event_hooks 避让', () => {
+  // 1) init 与 relocate 均不静默触发旧偶遇；maintain 城镇日常场所按 35% 确定性命中旅途擦肩
+  const initOut = renderEjs({ 世界: { 地点: '铁炉堡-红枫酒馆', 时间: '复兴纪元488年-5月-1日' }, 事件: {} }, { source: updateSrc });
+  assert.doesNotMatch(initOut, /首次抵达新城镇偶遇|写入轻量擦肩前兆/, 'init 模式不得触发擦肩偶遇');
+
+  const relocStat = {
+    世界: { 地点: '星港城-码头酒馆', 时间: '复兴纪元488年-5月-2日' },
+    事件: {
+      任务情报板: {
+        区域键: '旧城镇',
+        区域: '旧城镇',
+        更新日: '复兴纪元488年-5月-1日',
+        区域访问日: { 旧城镇: '复兴纪元488年-5月-1日' },
+        余波: { 旧城镇: ['[绿]【平稳】正常。'] },
+        列表: [{ id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '旧城巡防', 预期收益: ['金币 ×10'] }],
+      },
+    },
+  };
+  const relocOut = renderEjs(relocStat, { source: updateSrc });
+  assert.doesNotMatch(relocOut, /首次抵达新城镇偶遇|写入轻量擦肩前兆/, 'relocate 模式不再静默预写前兆');
 
   let omenHits = 0;
   for (let i = 1; i <= 30; i += 1) {
-    const relocStat = {
-      世界: { 地点: `星港城${i}`, 时间: `复兴纪元488年-5月-${(i % 25) + 1}日` },
+    const town = `星港城${i}`;
+    const maintainStat = {
+      世界: { 地点: `${town}-十字大道-红枫酒馆`, 时间: '复兴纪元488年-5月-2日' },
       事件: {
         任务情报板: {
-          区域键: '旧城镇',
-          区域: '旧城镇',
-          更新日: '复兴纪元488年-5月-1日',
-          区域访问日: { 旧城镇: '复兴纪元488年-5月-1日' },
-          余波: { 旧城镇: ['[绿]【平稳】正常。'] },
-          列表: [{ id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '旧城巡防', 预期收益: ['金币 ×10'] }],
+          区域键: town,
+          区域: town,
+          更新日: '复兴纪元488年-5月-2日',
+          余波: { [town]: ['[绿]【平稳】正常。'] },
+          列表: [
+            { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '镇务巡查', 预期收益: ['a', 'b', 'c'] },
+            { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '采集草药', 预期收益: ['a', 'b'] },
+            { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '夜巡粮仓', 预期收益: ['a', 'b'] },
+          ],
         },
       },
     };
-    const out = renderEjs(relocStat, { source: updateSrc });
-    if (out.includes('首次抵达新城镇偶遇')) omenHits += 1;
+    const out = renderEjs(maintainStat, {
+      source: updateSrc,
+      chat: [{ is_user: true, mes: '1' }],
+      chatId: 'save_sample_01',
+    });
+    if (out.includes('写入轻量擦肩前兆')) omenHits += 1;
   }
-  assert.ok(omenHits >= 3 && omenHits <= 20, `30 次首访新城镇采样应稳定命中约 35% 偶遇（当前 ${omenHits}/30）`);
+  assert.ok(omenHits >= 3 && omenHits <= 20, `30 次城镇日常闲暇采样应稳定命中约 35% 擦肩偶遇（当前 ${omenHits}/30）`);
 
   // 2) 未锁定旧前兆在 rescan 时显式输出 remove，锁定前兆保留不删；非同区未锁定前兆在普通停留轮不空转注入立项 Patch
   const unlockedOmenRescan = {
@@ -394,7 +420,15 @@ test('新版剧情篇章前端动作、4 处防手滑守卫、防剧透视图与
   const unwrapped = requestStoryArcWrap(wrapped.stat, { cancel: true });
   assert.equal(unwrapped.stat.事件.任务情报板.剧情.进行中.待收束, false);
   const silentlyRemoved = removeActiveStoryArc(activeWithAccidentalFormal);
-  assert.equal(silentlyRemoved.stat.事件.任务情报板.剧情, undefined);
+  assert.deepEqual(
+    silentlyRemoved.stat.事件.任务情报板.剧情,
+    { 已偶遇区: ['盐霜镇'] },
+    '带地点的静默移除应记入 已偶遇区 防同城原地复活',
+  );
+  const noLocActive = JSON.parse(JSON.stringify(activeWithAccidentalFormal));
+  noLocActive.事件.任务情报板.剧情.进行中.地点 = '';
+  const noLocRemoved = removeActiveStoryArc(noLocActive);
+  assert.equal(noLocRemoved.stat.事件.任务情报板.剧情, undefined, '无地点的进行中篇章静默移除后应直接删空 剧情 节点');
   assert.equal(
     computeStoryArcMaintenance(silentlyRemoved.stat, { prevStat: activeWithAccidentalFormal, chatCount: 20 }).interludeAction,
     null,
@@ -1038,4 +1072,319 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   const dirAt13 = (plotAt13.match(/可参考方向：([^；]+)；/) || [])[1];
   assert.ok(dirAt12, 'plot 侧应抽出有效方向描述');
   assert.equal(dirAt13, dirAt12, '锚定 pending.msgCount 后跨楼层（12 vs 13）应抽出同一方向描述');
+});
+
+test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边抗Swipe、N+2严+0字符、无名寻人、面板直立优先、离场回喂与前端维护', async () => {
+  const mkBaseTownStat = (town, extraStory = undefined, extraLoc = `${town}-十字大道-红枫酒馆`) => ({
+    世界: { 地点: extraLoc, 时间: '复兴纪元488年-1月-1日-10:15' },
+    任务列表: {},
+    关系列表: {},
+    事件: {
+      任务情报板: {
+        区域键: town,
+        区域: town,
+        更新日: '复兴纪元488年-1月-1日',
+        余波: { [town]: ['[绿]【市集繁荣】一切平稳。'] },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '磨坊修缮', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '采集草药', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '夜巡粮仓', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+        ...(extraStory ? { 剧情: extraStory } : {}),
+      },
+    },
+  });
+
+  // 找一个在 save_alpha 下稳定命中 35% 的城镇名，并验证跨存档盐独立变化
+  let hitTown = '';
+  for (let i = 1; i <= 50; i += 1) {
+    const cand = `红叶镇${i}`;
+    const p = renderEjs(mkBaseTownStat(cand), {
+      source: plotSrc,
+      chat: [{ is_user: true, mes: '1' }],
+      chatId: 'save_alpha',
+    });
+    if (p.includes('旅途擦肩（原创过客）:')) {
+      hitTown = cand;
+      break;
+    }
+  }
+  assert.ok(hitTown, '50 次采样内应找到命中 35% 旅途擦肩的城镇');
+
+  let saltDiffFound = false;
+  for (let s = 1; s <= 20; s += 1) {
+    const p = renderEjs(mkBaseTownStat(hitTown), {
+      source: plotSrc,
+      chat: [{ is_user: true, mes: '1' }],
+      chatId: `save_other_${s}`,
+    });
+    if (!p.includes('旅途擦肩（原创过客）:')) {
+      saltDiffFound = true;
+      break;
+    }
+  }
+  assert.equal(saltDiffFound, true, '不同存档 chatId 盐应使 35% 抽签独立变化，不跨档写死同一城镇');
+
+  // 1) 双源日常场所检（回 "1" 靠酒馆地点触发 / 非酒馆靠吃早饭发言触发 / 战斗词拦截 / continue 拦截 / _bondPendingStart 拦截）
+  const hitStat = mkBaseTownStat(hitTown);
+  const turnNPlot = renderEjs(hitStat, { source: plotSrc, chat: [{ is_user: true, mes: '1' }], chatId: 'save_alpha' });
+  const turnNUpd = renderEjs(hitStat, { source: updateSrc, chat: [{ is_user: true, mes: '1' }], chatId: 'save_alpha' });
+  const turnNAll = renderEjs(hitStat, { source: ejsSource, chat: [{ is_user: true, mes: '1' }], chatId: 'save_alpha' });
+  assert.match(turnNPlot, /旅途擦肩（原创过客）:/);
+  assert.match(turnNPlot, /至多 1~2 项涉及该过客/);
+  assert.doesNotMatch(`${turnNPlot}\n${turnNUpd}\n${turnNAll}`, /一击脱离|灰绒兜帽少女|玩家|按其动向/);
+  assert.match(turnNUpd, /写入轻量擦肩前兆/);
+  assert.match(turnNUpd, /"形态":"擦肩"/);
+  assert.match(turnNUpd, /"特征词":/);
+  assert.match(turnNUpd, /或擦肩过客出场时按上方「剧情篇章更新」写入/);
+  assert.doesNotMatch(turnNUpd, /以上都没有变动（含本轮刚跨城）时跳过写入任务情报板/);
+  assertCleanOutput(turnNUpd, 'brush-turnN-upd');
+  assertCleanOutput(turnNAll, 'brush-turnN-all');
+
+  const nonVenueLeisure = renderEjs(mkBaseTownStat(hitTown, undefined, `${hitTown}-城南石桥`), {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '在桥边歇脚买点面包吃早饭' }],
+    chatId: 'save_alpha',
+  });
+  assert.match(nonVenueLeisure, /旅途擦肩（原创过客）:/, '非酒馆地点但发言为休闲日常应触发旅途擦肩');
+
+  const urgentBlocked = renderEjs(hitStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '拔剑动手攻击酒馆里的刺客' }],
+    chatId: 'save_alpha',
+  });
+  assert.doesNotMatch(urgentBlocked, /旅途擦肩/, '含战斗/攻击等紧张动词时应拦截旅途擦肩');
+
+  const continueBlocked = renderEjs(hitStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '点一份炖肉汤' }],
+    chatId: 'save_alpha',
+    generateType: 'continue',
+  });
+  assert.doesNotMatch(continueBlocked, /旅途擦肩/, 'continue 续写模式应拦截旅途擦肩');
+
+  const bondPendStat = mkBaseTownStat(hitTown);
+  bondPendStat.事件.任务情报板.羁绊 = { 待开启: { 角色: '艾琳', 档位: 50, 类型: '破冰', 消息数: 1 } };
+  const bondPendBlocked = renderEjs(bondPendStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '在酒馆找艾琳聊天' }],
+    chatId: 'save_alpha',
+  });
+  assert.doesNotMatch(bondPendBlocked, /旅途擦肩/, '存在 羁绊.待开启 时应拦截旅途擦肩防撞车');
+
+  // 2) Turn N Swipe 跳过重 Roll 尾楼查重，不被旧页 擦肩 前兆反杀
+  const swipeTailOldOmen = mkBaseTownStat(hitTown, {
+    前兆: { id: 'arc_old', 标题: '旧页过客', 形态: '擦肩', 主角名: '旧人', 地点: hitTown, 引子: '旧页擦肩', 消息数: 1 },
+  });
+  const turnNSwipeChat = [
+    { is_user: true, mes: '进酒馆点碗肉汤' },
+    { is_user: false, mes: '旧页 AI 回复', variables: { 0: { stat_data: swipeTailOldOmen } }, swipe_id: 0 },
+  ];
+  const turnNSwipePlot = renderEjs(hitStat, {
+    source: plotSrc,
+    chat: turnNSwipeChat,
+    chatId: 'save_alpha',
+    generateType: 'swipe',
+  });
+  assert.match(turnNSwipePlot, /旅途擦肩（原创过客）:/, 'Turn N Swipe 时应跳过正在重 Roll 的尾楼非系统消息，不被旧页擦肩前兆反杀');
+
+  // 3) Turn N+1 轻分岔（含抗 Swipe）vs Turn N+2 静默态严格 +0 字符 & 零红点反跳
+  const brushOmen = {
+    id: 'arc_3105',
+    标题: '灰兜帽与半张车票',
+    等级: 'C',
+    来源: '原创',
+    形态: '擦肩',
+    主角名: '泽露特',
+    称呼: '灰绒兜帽少女',
+    地点: hitTown,
+    引子: '红枫酒馆邻桌的灰绒兜帽少女，攥着半张艾瑟嘉德驿票，打听马车是否登记名册。',
+    特征词: ['兜帽', '车票', '艾瑟嘉德'],
+    消息数: 10,
+    锁定: false,
+  };
+  const brushStat = mkBaseTownStat(hitTown, { 前兆: brushOmen, 已偶遇区: [hitTown] });
+  brushStat.关系列表 = {
+    泽露特: {
+      在场: false,
+      着装: '外披一件连帽灰绒旅行斗篷，袖口露出一截精致滚边。',
+      背景故事: '生于帝国中部领主庄园，趁祭典前夜偷偷溜出家门躲避联姻。',
+    },
+  };
+  const mkAlternatingChat = (count, lastUserText, lastAiText = '上一轮 AI 回复含 <char_info> 泽露特 </char_info>') => {
+    const arr = [];
+    for (let i = 0; i < count; i += 1) {
+      const isUser = i % 2 === 0;
+      arr.push({
+        is_user: isUser,
+        is_system: false,
+        mes: isUser ? (i >= count - 2 ? lastUserText : '日常对话') : lastAiText,
+      });
+    }
+    return arr;
+  };
+  // 消息数=10，Turn N+1（curCount=12，is_user 结尾 => curTurnBase=12 <= 12）
+  const nPlus1Chat = [...mkAlternatingChat(11, '日常'), { is_user: true, is_system: false, mes: '站起来靠近那个人' }];
+  const nPlus1Plot = renderEjs(brushStat, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  const nPlus1Upd = renderEjs(brushStat, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  assert.match(nPlus1Plot, /刚擦肩过客（灰兜帽与半张车票｜泽露特｜/);
+  assert.match(nPlus1Plot, /自然错身断开，不尾随、不安排二次撞见/);
+  assert.match(nPlus1Upd, /未介入时保持前兆不变/);
+
+  // Turn N+1 Swipe（13 条消息，尾楼为 AI => curTurnBase=12 <= 12，仍保活）
+  const nPlus1SwipeChat = [...nPlus1Chat, { is_user: false, is_system: false, mes: '待重roll的回复' }];
+  const nPlus1SwipePlot = renderEjs(brushStat, { source: plotSrc, chat: nPlus1SwipeChat, chatId: 'save_alpha', generateType: 'swipe' });
+  assert.match(nPlus1SwipePlot, /刚擦肩过客（灰兜帽与半张车票/, 'Turn N+1 Swipe 仍应保持轻分岔窗口');
+
+  // Turn N+2 静默态（curCount=14，上一条 AI 含真名「泽露特」，但玩家说去公会看看）：严格 +0 字符且不自唤醒
+  const silentChat = [
+    ...mkAlternatingChat(12, '旧消息', 'AI 回复包含 泽露特 与 灰兜帽与半张车票'),
+    { is_user: false, is_system: false, mes: '<char_info>姓名: 泽露特</char_info>' },
+    { is_user: true, is_system: false, mes: '去冒险者公会看看委托板' },
+  ];
+  const baselineNoStoryStat = mkBaseTownStat(hitTown, { 已偶遇区: [hitTown] });
+  baselineNoStoryStat.关系列表 = brushStat.关系列表;
+  const basePlot = renderEjs(baselineNoStoryStat, { source: plotSrc, chat: silentChat, chatId: 'save_alpha' });
+  const baseUpd = renderEjs(baselineNoStoryStat, { source: updateSrc, chat: silentChat, chatId: 'save_alpha' });
+  const baseAll = renderEjs(baselineNoStoryStat, { source: ejsSource, chat: silentChat, chatId: 'save_alpha' });
+  const silentPlot = renderEjs(brushStat, { source: plotSrc, chat: silentChat, chatId: 'save_alpha' });
+  const silentUpd = renderEjs(brushStat, { source: updateSrc, chat: silentChat, chatId: 'save_alpha' });
+  const silentAll = renderEjs(brushStat, { source: ejsSource, chat: silentChat, chatId: 'save_alpha' });
+  assert.equal(silentPlot, basePlot, 'N+2 静默态 plot 必须严格 +0 字符');
+  assert.equal(silentUpd, baseUpd, 'N+2 静默态 update 必须严格 +0 字符（含当前状态行隐藏）');
+  assert.equal(silentAll, baseAll, 'N+2 静默态 all 必须严格 +0 字符');
+  assert.ok(silentUpd.length < 2550, `N+2 静默态 update 须守住 < 2550 门禁（当前 ${silentUpd.length}）`);
+
+  // 零红点反跳：擦肩前兆全程不写入 progressToken
+  const brushUiState = readStoryArcState(brushStat, { chatCount: 14 });
+  assert.equal(brushUiState.progressToken, '', '擦肩前兆不得进入 progressToken 以防 N+1→N+2 幽灵红点');
+
+  // 4) 无名寻人组合唤醒（仅买兜帽不误触；含寻人动词+特征词精准唤醒）与离场档案安全回喂
+  const buyHatChat = [...silentChat.slice(0, -1), { is_user: true, is_system: false, mes: '去铺子买一顶兜帽御寒' }];
+  const buyHatPlot = renderEjs(brushStat, { source: plotSrc, chat: buyHatChat, chatId: 'save_alpha' });
+  assert.doesNotMatch(buyHatPlot, /重逢启幕/, '无寻人动词仅提特征词不应误唤醒静默擦肩前兆');
+
+  const seekChat = [...silentChat.slice(0, -1), { is_user: true, is_system: false, mes: '去打听那个戴兜帽的女孩的下落' }];
+  const seekPlot = renderEjs(brushStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
+  const seekUpd = renderEjs(brushStat, { source: updateSrc, chat: seekChat, chatId: 'save_alpha' });
+  assert.match(seekPlot, /重逢启幕（灰兜帽与半张车票｜C级｜泽露特｜初遇：/);
+  assert.match(seekPlot, /后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：着装：外披一件连帽灰绒旅行斗篷.*背景：生于帝国中部领主庄园/);
+  assert.match(seekUpd, /擦肩前兆「灰兜帽与半张车票」已被唤醒并顺接启幕/);
+  assert.doesNotMatch(seekUpd, /未介入时保持前兆不变/, '唤醒态 update 应使用直立语气');
+
+  // _隐藏 === true 或 在场 === true 时不补喂离场档案
+  const hiddenRelStat = JSON.parse(JSON.stringify(brushStat));
+  hiddenRelStat.关系列表.泽露特._隐藏 = true;
+  const hiddenRelPlot = renderEjs(hiddenRelStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
+  assert.doesNotMatch(hiddenRelPlot, /后台档案参考/, '_隐藏 === true 的角色不得被补喂离场档案');
+  const presentRelStat = JSON.parse(JSON.stringify(brushStat));
+  presentRelStat.关系列表.泽露特.在场 = true;
+  const presentRelPlot = renderEjs(presentRelStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
+  assert.doesNotMatch(presentRelPlot, /后台档案参考/, '在场 === true 的角色不重复补喂离场档案');
+
+  // 5) Turn N 刚出楼即点面板「开启篇章」→ Turn N+1 直走重逢启幕（不被轻分岔压回）+ 跨城寻人优先于新城偶遇 + 跨城地点校准
+  const wakeRes = wakeStoryOmenRequest(brushStat, { chatCount: 10 });
+  assert.ok(!wakeRes.error);
+  assert.equal(wakeRes.stat.事件.任务情报板.剧情.前兆.续接消息数, 10);
+  assert.equal(wakeRes.draftText, `去打听一下先前在${hitTown}遇见的灰绒兜帽少女的下落。`, '擦肩打听句应优先使用公开称呼防剧透真名');
+  assert.equal(buildStoryOmenWakeDraft(brushUiState.omen).includes('泽露特'), false);
+
+  const turnN1PanelWokenPlot = renderEjs(wakeRes.stat, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  const turnN1PanelWokenUpd = renderEjs(wakeRes.stat, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  assert.match(turnN1PanelWokenPlot, /重逢启幕（灰兜帽与半张车票/, 'Turn N 刚出楼点面板开启，Turn N+1 应直接进入重逢启幕而非被轻分岔压回');
+  assert.doesNotMatch(turnN1PanelWokenPlot, /刚擦肩过客/);
+  assert.match(turnN1PanelWokenUpd, /擦肩前兆「灰兜帽与半张车票」已被唤醒并顺接启幕/);
+
+  // 跨城到命中 35% 的另一座城酒馆，且输入寻人句 → 跨城寻人优先于新城偶遇，立项地点校准为当前城
+  const crossTownStat = mkBaseTownStat(hitTown, { 前兆: { ...brushOmen, 地点: '风车镇' } });
+  crossTownStat.关系列表 = brushStat.关系列表;
+  const crossSeekPlot = renderEjs(crossTownStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
+  const crossSeekUpd = renderEjs(crossTownStat, { source: updateSrc, chat: seekChat, chatId: 'save_alpha' });
+  assert.match(crossSeekPlot, /重逢启幕（灰兜帽与半张车票.*初遇：风车镇/);
+  assert.match(crossSeekPlot, /当前已不在初遇城镇，如果合理可按对方动向或驿路线索/);
+  assert.doesNotMatch(crossSeekPlot, /旅途擦肩（原创过客）:/, '跨城寻人当轮不得被新城 35% 偶遇覆盖撞车');
+  assert.match(crossSeekUpd, new RegExp(`"地点":"${hitTown}"`), '跨城唤醒立项地点应校准为当前所在城镇');
+
+  // 6) 前端维护、互斥、合流与 DOM 防剧透验证
+  // 捕获新增擦肩前兆写入 已偶遇区
+  const freshBrushStat = mkBaseTownStat('白石城', { 前兆: { ...brushOmen, 地点: '白石城' } });
+  const capPlan = computeStoryArcMaintenance(freshBrushStat, { chatCount: 12 });
+  assert.equal(capPlan.storyChanged, true);
+  assert.deepEqual(capPlan.nextStory.已偶遇区, ['白石城']);
+
+  // 礼让期保活 wakeActive & 顺延 续接消息数；非礼让期超 +6 仅删 续接消息数 保留前兆
+  const yieldingWakeStat = JSON.parse(JSON.stringify(wakeRes.stat));
+  yieldingWakeStat.事件.开启 = true;
+  const yieldUi = readStoryArcState(yieldingWakeStat, { chatCount: 25 });
+  assert.equal(yieldUi.omen.wakeActive, true, '礼让期 UI 应对 omen.wakeActive 保活');
+  const yieldPlan = computeStoryArcMaintenance(yieldingWakeStat, { chatCount: 25 });
+  assert.equal(yieldPlan.nextStory.前兆.续接消息数, 25, '礼让期维护应顺延 前兆.续接消息数');
+
+  const expiredWakePlan = computeStoryArcMaintenance(wakeRes.stat, { chatCount: 25 });
+  assert.equal(expiredWakePlan.nextStory.前兆.续接消息数, undefined, '非礼让期超 +6 仅删 续接消息数 单键');
+  assert.equal(expiredWakePlan.nextStory.前兆.标题, '灰兜帽与半张车票', '超期清理 续接消息数 后仍保留前兆本身');
+
+  // 正常结案清空 已偶遇区（delete，不留空数组壳）；空/畸形 已偶遇区 清洗
+  const dirtyVisitedStat = mkBaseTownStat(hitTown, { 已偶遇区: [] });
+  const cleanEmptyVisited = computeStoryArcMaintenance(dirtyVisitedStat, { chatCount: 15 });
+  assert.equal(cleanEmptyVisited.nextStory, null, '空数组 已偶遇区 应被彻底清理不留空壳');
+
+  const prevActForSettle = mkBaseTownStat(hitTown, {
+    已偶遇区: [hitTown, '风车镇'],
+    进行中: {
+      id: 'arc_3105',
+      标题: '灰兜帽与半张车票',
+      等级: 'C',
+      阶段: '终局',
+      地点: hitTown,
+      更新日: '复兴纪元488年-1月-1日',
+      主角: { 姓名: '泽露特', 来源: '原创', 身份: '兜帽旅人' },
+    },
+  });
+  const afterSettleStat = mkBaseTownStat(hitTown, {
+    已偶遇区: [hitTown, '风车镇'],
+    已完结: [{ id: 'arc_3105', 标题: '灰兜帽与半张车票', 主角名: '泽露特', 结局: '顺利脱身远行', 结案日: '复兴纪元488年-1月-5日' }],
+  });
+  const settledPlan = computeStoryArcMaintenance(afterSettleStat, { prevStat: prevActForSettle, chatCount: 30 });
+  assert.ok(settledPlan.interludeAction, '正常结案应触发间章');
+  assert.equal(Object.prototype.hasOwnProperty.call(settledPlan.nextStory, '已偶遇区'), false, '正常结案应 delete 已偶遇区 开启下一轮回');
+
+  // dismissStoryOmen 写入 已偶遇区；startBondQuestRequest 拦截同角色 wakeActive；startStoryArcRequest 同人合流/他人清唤醒
+  const dismissedBrush = dismissStoryOmen(freshBrushStat);
+  assert.deepEqual(dismissedBrush.stat.事件.任务情报板.剧情, { 已偶遇区: ['白石城'] });
+
+  const bondBlockedByWake = startBondQuestRequest(wakeRes.stat, '泽露特', 50, { chatCount: 11 });
+  assert.match(bondBlockedByWake.error || '', /预约重逢启幕/, '存在同角色 omen.wakeActive 时应拦截羁绊预约');
+
+  const mergedStart = startStoryArcRequest(brushStat, { roleName: '泽露特', chatCount: 14 });
+  assert.ok(!mergedStart.error);
+  assert.equal(mergedStart.stat.事件.任务情报板.剧情.待开启, undefined, '启幕台点选命中现存擦肩主角时应合流到 前兆.续接消息数');
+  assert.equal(mergedStart.stat.事件.任务情报板.剧情.前兆.续接消息数, 14);
+
+  const otherStart = startStoryArcRequest(wakeRes.stat, { roleName: '艾琳', chatCount: 14 });
+  assert.ok(!otherStart.error);
+  assert.equal(otherStart.stat.事件.任务情报板.剧情.待开启.角色名, '艾琳');
+  assert.equal(otherStart.stat.事件.任务情报板.剧情.前兆.续接消息数, undefined, '预约其他角色时应顺手清除旧 前兆.续接消息数');
+
+  // DOM 回归：旅途擦肩卡片不泄露未公开真名，唤醒态展示 待重逢 与 取消待重逢
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const brushCardState = readState(brushStat, { chatCount: 14 }).questBoard;
+    const brushHtml = renderStoryBanner(brushCardState.storyArc, { bond: brushCardState.bond }).innerHTML || '';
+    assert.match(brushHtml, /旅途擦肩 · C级/);
+    assert.match(brushHtml, /灰绒兜帽少女/);
+    assert.doesNotMatch(brushHtml, /泽露特/, '擦肩前兆卡片有公开称呼时不得提前泄露未公开真名');
+    assert.match(brushHtml, /开启篇章/);
+
+    const wokenCardState = readState(wakeRes.stat, { chatCount: 11 }).questBoard;
+    const wokenHtml = renderStoryBanner(wokenCardState.storyArc, { bond: wokenCardState.bond }).innerHTML || '';
+    assert.match(wokenHtml, /待重逢/);
+    assert.match(wokenHtml, /取消待重逢/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

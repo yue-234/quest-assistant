@@ -94,6 +94,7 @@ import {
   syncClueHighlightPrefToBoard,
   syncRewardScalePrefToBoard,
   startStoryArcRequest,
+  wakeStoryOmenRequest,
   cancelStoryArcRequest,
   toggleStoryOmenLock,
   dismissStoryOmen,
@@ -120,6 +121,7 @@ import {
   isStoryArcTitle,
   isStoryArcClimax,
   buildStoryRoleInquiryDraft,
+  buildStoryOmenWakeDraft,
   buildStoryOmenEngageDraft,
   readStoryArcState,
   computeStoryArcMaintenance,
@@ -394,7 +396,10 @@ const builtOfflineScriptJsonPath = path.join(__dirname, builtOfflineScriptJsonNa
 const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 
-function renderEjs(statData, { chat = [], lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
+function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
+  const stContext = { chat };
+  if (chatId) stContext.chatId = chatId;
+  if (name1) stContext.name1 = name1;
   const ctx = {
     getvar: (k) => {
       if (k === 'stat_data') return statData;
@@ -403,7 +408,7 @@ function renderEjs(statData, { chat = [], lastUserMessageId = 0, geoData = {}, e
       return undefined;
     },
     getLocalVar: (k) => (k === 'runtime_geo_compact_data' ? geoData : {}),
-    SillyTavern: { getContext: () => ({ chat }) },
+    SillyTavern: { getContext: () => stContext },
     lastUserMessageId,
     ...(typeof destinyImmersiveMode === 'function' ? { destinyImmersiveMode } : {}),
     ...(generateType ? { generateType } : {}),
@@ -672,6 +677,7 @@ export {
   syncClueHighlightPrefToBoard,
   syncRewardScalePrefToBoard,
   startStoryArcRequest,
+  wakeStoryOmenRequest,
   cancelStoryArcRequest,
   toggleStoryOmenLock,
   dismissStoryOmen,
@@ -688,6 +694,7 @@ export {
   isStoryArcTitle,
   isStoryArcClimax,
   buildStoryRoleInquiryDraft,
+  buildStoryOmenWakeDraft,
   buildStoryOmenEngageDraft,
   readStoryArcState,
   computeStoryArcMaintenance,

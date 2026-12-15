@@ -10,18 +10,23 @@ let _sd = typeof getvar === 'function' ? getvar('stat_data', { defaults: {} }) :
 if (typeof _sd === 'string') { try { _sd = JSON.parse(_sd); } catch (e) { _sd = {}; } }
 if (!_sd || typeof _sd !== 'object') _sd = {};
 
+const _stCtx = (() => {
+  try {
+    if (typeof SillyTavern !== 'object' || !SillyTavern) return null;
+    return typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
+  } catch (e) { return null; }
+})();
 const _chatList = (() => {
   try {
-    if (typeof SillyTavern !== 'object' || !SillyTavern) return [];
-    const ctx = typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
-    if (ctx && Array.isArray(ctx.chat)) return ctx.chat;
-    if (Array.isArray(SillyTavern.chat)) return SillyTavern.chat;
+    if (_stCtx && Array.isArray(_stCtx.chat)) return _stCtx.chat;
+    if (typeof SillyTavern === 'object' && SillyTavern && Array.isArray(SillyTavern.chat)) return SillyTavern.chat;
     return [];
   } catch (e) { return []; }
 })();
 const _shortMsgCount = _qa.effectiveChatCount(_chatList);
 const _msgCount = _qa.progressChatCount(_chatList);
 const _lastNonSysIsAssistant = _qa.lastNonSystemIsAssistant(_chatList);
+const _curTurnBase = _lastNonSysIsAssistant === true ? Math.max(0, _msgCount - 1) : _msgCount;
 const _lastId = (typeof lastUserMessageId === 'number' && lastUserMessageId >= 0)
   ? lastUserMessageId
   : (_chatList.length > 0 ? _chatList.length - 1 : -1);

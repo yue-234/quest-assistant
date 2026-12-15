@@ -59,6 +59,7 @@ export {
   syncClueHighlightPrefToBoard,
   syncRewardScalePrefToBoard,
   startStoryArcRequest,
+  wakeStoryOmenRequest,
   cancelStoryArcRequest,
   toggleStoryOmenLock,
   dismissStoryOmen,

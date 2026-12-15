@@ -309,6 +309,15 @@ for (let i = _chatList.length - 1; i >= 0 && _scanMsgs.length < 2; i -= 1) {
   if (m.is_user) break;
 }
 const _lastMsgRaw = _scanMsgs.join('\n');
+let _lastUserMsgRaw = '';
+for (let i = _chatList.length - 1; i >= 0; i -= 1) {
+  const m = _obj(_chatList[i]);
+  if (m.is_system) continue;
+  if (m.is_user) {
+    _lastUserMsgRaw = _txt(m['mes']);
+    break;
+  }
+}
 const _lastMsgNorm = _stripTaskTitle(_lastMsgRaw);
 const _storyAdvanceDays = (_data.questBoard && Number(_data.questBoard.storyAdvanceDays)) || 5;
 const _raceAdvanceDays = (_data.questBoard && Number(_data.questBoard.raceAdvanceDays)) || 2;

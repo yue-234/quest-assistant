@@ -8,6 +8,7 @@ import {
 } from '../storyArc.js';
 import {
   startStoryArcRequest,
+  wakeStoryOmenRequest,
   cancelStoryArcRequest,
   toggleStoryOmenLock,
   dismissStoryOmen,
@@ -388,25 +389,81 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     return wrap;
   }
 
-  // 状态 3：存在轻量前兆
+  // 状态 3：存在轻量前兆（含旅途擦肩过客）
   if (sa.omen) {
     const om = sa.omen;
-    const metaParts = [om.heroName, om.location].filter(Boolean).join(' · ');
-    const actions = [
+    const isBrush = om.kind === '擦肩';
+    const metaParts = [isBrush ? (om.alias || om.heroName) : om.heroName, om.location].filter(Boolean).join(' · ');
+    const actions = [];
+    if (isBrush) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm ' + (om.wakeActive ? 'qh-btn--paper' : 'qh-btn--teal'),
+          om.wakeActive ? '取消待重逢' : '开启篇章',
+          {
+            type: 'button',
+            title: om.wakeActive
+              ? '取消下一回合重逢启幕预约'
+              : '预约下一回合与该过客重逢并正式开启剧情篇章',
+          },
+          {
+            click: async () => {
+              let draftOut = '';
+              let succeeded = false;
+              await run(
+                om.wakeActive ? '已取消待重逢预约' : '已预约重逢启幕',
+                (s) => {
+                  const liveChat = chatArray();
+                  const res = wakeStoryOmenRequest(s, {
+                    cancel: om.wakeActive,
+                    chat: liveChat,
+                    chatCount: effectiveChatCount(liveChat),
+                    progressCount: progressChatCount(liveChat),
+                    eventHooks: currentEventHooks(),
+                  });
+                  if (res && res.draftText) draftOut = res.draftText;
+                  return res;
+                },
+                {
+                  redraw: false,
+                  after: () => { succeeded = true; },
+                },
+              );
+              if (succeeded && !om.wakeActive && draftOut) {
+                await pushStoryDraftToInput(draftOut, '已预约重逢并填入打听引子（未自动发送）');
+              }
+            },
+          },
+        ),
+      );
+    }
+    actions.push(
       el(
         'button',
         'qh-btn qh-btn--sm qh-btn--paper' + (om.locked ? ' is-intent-on' : ''),
         om.locked ? '★ 已锁定' : '☆ 锁定',
-        { type: 'button', title: '锁定后跨区迁入或重扫不会清除此剧情前兆' },
+        {
+          type: 'button',
+          title: isBrush
+            ? '锁定后跨城遇新过客时不会被替换'
+            : '锁定后跨区迁入或重扫不会清除此剧情前兆',
+        },
         { click: () => run(om.locked ? '已取消锁定剧情前兆' : '已锁定剧情前兆', (s) => toggleStoryOmenLock(s), { redraw: false }) },
       ),
-      el(
-        'button',
-        'qh-btn qh-btn--sm qh-btn--teal',
-        '填入切入引子',
-        { type: 'button', title: '往输入框填入一条打听风声的引子句' },
-        { click: () => { void pushStoryDraftToInput(buildStoryOmenEngageDraft(om)); } },
-      ),
+    );
+    if (!isBrush) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--teal',
+          '填入切入引子',
+          { type: 'button', title: '往输入框填入一条打听风声的引子句' },
+          { click: () => { void pushStoryDraftToInput(buildStoryOmenEngageDraft(om)); } },
+        ),
+      );
+    }
+    actions.push(
       el(
         'button',
         'qh-btn qh-btn--sm qh-btn--paper',
@@ -422,16 +479,17 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       el(
         'button',
         'qh-btn qh-btn--sm qh-btn--ghost-ink',
-        '略过前兆',
-        { type: 'button', title: '清除当前剧情前兆，不再提示' },
-        { click: () => run('已略过当前剧情前兆', (s) => dismissStoryOmen(s), { redraw: false }) },
+        isBrush ? '略过' : '略过前兆',
+        { type: 'button', title: isBrush ? '略过该擦肩过客，不再在当前城镇重复触发' : '清除当前剧情前兆，不再提示' },
+        { click: () => run(isBrush ? '已略过该擦肩过客' : '已略过当前剧情前兆', (s) => dismissStoryOmen(s), { redraw: false }) },
       ),
-    ];
+    );
     wrap.append(
       el('div', 'qh-story-omen', [
         el('div', 'qh-story-head-main', [
-          el('span', 'qh-story-kicker', `剧情前兆 · ${om.rank}级`),
+          el('span', 'qh-story-kicker', `${isBrush ? '旅途擦肩' : '剧情前兆'} · ${om.rank}级`),
           el('span', 'qh-story-title', om.title),
+          isBrush && om.wakeActive ? el('span', 'qh-story-stage-pill', '待重逢') : null,
           metaParts ? el('span', 'qh-story-omen-meta', metaParts) : null,
         ]),
         om.hook ? el('div', 'qh-story-omen-hook', om.hook) : null,

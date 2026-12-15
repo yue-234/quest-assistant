@@ -134,18 +134,79 @@ const _storyArcOmen = (() => {
   const heroName = _txt(r['主角名'] || r['主角']).trim();
   if (!title && !hook) return null;
   const location = _txt(r['地点']).trim();
+  const kind = _txt(r['形态']).trim();
+  const alias = _txt(r['称呼']).trim();
+  const clues = Array.isArray(r['特征词'])
+    ? r['特征词'].map((x) => _txt(x).trim()).filter((x) => x.length >= 2 && x.length <= 6).slice(0, 4)
+    : [];
+  const msgRaw = _txt(r['消息数']).trim();
+  const msgCount = msgRaw !== '' && Number.isFinite(Number(msgRaw)) ? Math.floor(Number(msgRaw)) : null;
+  const wakeRaw = _txt(r['续接消息数']).trim();
+  const wakeMsgCount = wakeRaw !== '' && Number.isFinite(Number(wakeRaw)) ? Math.floor(Number(wakeRaw)) : null;
+  const panelWoken = Boolean(wakeMsgCount !== null && _curTurnBase <= wakeMsgCount + _storyPendingExpireMsgs);
   return {
     id: _txt(r['id'] || r['编号']).trim(),
     title: title || (heroName ? `${heroName}的传闻` : '未知前兆'),
     rank: _txt(r['等级']).trim() || 'B',
     source: _normStorySource(r['来源']),
+    kind,
     heroName,
+    alias,
     location,
     sameRegion: _storySameLoc(location),
     hook,
+    clues,
+    msgCount,
+    wakeMsgCount,
+    panelWoken,
     locked: r['锁定'] === true,
   };
 })();
+
+const _storyArcVisitedRegions = Array.isArray(_storyArcNode['已偶遇区'])
+  ? _storyArcNode['已偶遇区'].map((x) => _txt(x).trim()).filter(Boolean).slice(-12)
+  : [];
+const _storyRegionAlreadyMet = (() => {
+  if (_storyArcVisitedRegions.some((loc) => _storySameLoc(loc))) return true;
+  let startIdx = _chatList.length - 1;
+  if (_lastNonSysIsAssistant === true) {
+    while (startIdx >= 0) {
+      const tailMsg = _chatList[startIdx];
+      startIdx -= 1;
+      if (tailMsg && typeof tailMsg === 'object' && !tailMsg.is_system) break;
+    }
+  }
+  let scanned = 0;
+  for (let i = startIdx; i >= 0 && scanned < 50; i -= 1) {
+    const m = _chatList[i];
+    if (!m || typeof m !== 'object') continue;
+    const v = m.variables && typeof m.variables === 'object' ? m.variables[m.swipe_id ?? 0] : null;
+    const hs = (v && typeof v === 'object' ? v.stat_data : null) || (m.stat && typeof m.stat === 'object' ? m.stat : null);
+    if (!hs || typeof hs !== 'object') continue;
+    scanned += 1;
+    const hStory = _obj(_obj(_obj(hs['事件'])['任务情报板'])['剧情']);
+    const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
+    if (hDoneLen !== _storyArcCompleted.length) continue;
+    const hOm = _obj(hStory['前兆']);
+    if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) return true;
+    const hAct = _obj(hStory['进行中']);
+    if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) return true;
+  }
+  return false;
+})();
+
+const _storyRelAbsentHint = (heroName) => {
+  const name = _txt(heroName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const rel = _obj(_obj(_sd['关系列表'])[name]);
+  if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const bits = [];
+  if (outfit) bits.push(`着装：${outfit}`);
+  if (bg) bits.push(`背景：${bg}`);
+  return bits.join('；');
+};
 
 const _storyArcTitleSet = new Set();
 const _storyArcNormTitleSet = new Set();
@@ -176,17 +237,17 @@ const _storyArcUsedIds = new Set([
   ..._storyArcCompleted.map((c) => c.id).filter(Boolean),
 ]);
 const _storyArcNewId = (() => {
-  const rng = _makeRng(`story_id|${_day}|${_msgCount}|${_region.key || _region.name || 'world'}`);
+  const rng = _makeRng(`story_id|${_day}|${_curTurnBase}|${_region.key || _region.name || 'world'}`);
   for (let i = 0; i < 8; i += 1) {
     const hex = Math.floor(rng() * 0x10000).toString(16).padStart(4, '0');
     const cand = `arc_${hex}`;
     if (!_storyArcUsedIds.has(cand)) return cand;
   }
-  return `arc_${((_msgCount * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
+  return `arc_${((_curTurnBase * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
-  : _msgCount;
+  : _curTurnBase;
 const _storyArcPickArchetype = (() => {
   const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
   return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];

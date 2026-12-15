@@ -88,8 +88,8 @@ export function parseActiveStoryArc(raw) {
   };
 }
 
-/** 解析轻量剧情前兆。 */
-export function parseStoryArcOmen(raw) {
+/** 解析轻量剧情前兆（支持旅途擦肩扩展字段与续接唤醒窗口）。 */
+export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = obj(raw);
   const rawTitle = safeStr(r['标题']).trim();
@@ -97,16 +97,67 @@ export function parseStoryArcOmen(raw) {
   const hook = safeStr(r['引子']).trim();
   const heroName = safeStr(r['主角名'] || r['主角']).trim();
   if (!title && !hook) return null;
+  const kind = safeStr(r['形态']).trim();
+  const alias = safeStr(r['称呼']).trim();
+  const clues = Array.isArray(r['特征词'])
+    ? r['特征词'].map((x) => safeStr(x).trim()).filter((x) => x.length >= 2 && x.length <= 6).slice(0, 4)
+    : [];
+  const rawMsg = safeStr(r['消息数']).trim();
+  const msgCount = rawMsg !== '' && Number.isFinite(Number(rawMsg)) ? Math.floor(Number(rawMsg)) : null;
+  const rawWake = safeStr(r['续接消息数']).trim();
+  const wakeMsgCount = rawWake !== '' && Number.isFinite(Number(rawWake)) ? Math.floor(Number(rawWake)) : null;
+  const expireSpan = storyArcConfig().pendingExpireMessages;
+  const curCount = chatCount !== null && chatCount !== undefined && Number.isFinite(Number(chatCount))
+    ? Math.floor(Number(chatCount))
+    : null;
+  const wakeExpired = Boolean(curCount !== null && wakeMsgCount !== null && curCount > wakeMsgCount + expireSpan);
+  const wakeActive = Boolean(wakeMsgCount !== null && !wakeExpired);
   return {
     id: safeStr(r['id'] || r['编号']).trim(),
     title: title || (heroName ? `${heroName}的传闻` : '未知前兆'),
     rank: safeStr(r['等级']).trim() || 'B',
     source: normalizeStorySource(r['来源']),
+    kind,
     heroName,
+    alias,
     location: safeStr(r['地点']).trim(),
     hook,
+    clues,
+    msgCount,
+    wakeMsgCount,
+    wakeExpired,
+    wakeActive,
     locked: r['锁定'] === true,
   };
+}
+
+/** 将已触发擦肩/移除的城镇名去重写入纯前端维护数组 `已偶遇区`（上限 12）。 */
+export function pushVisitedStoryRegion(storyObj, loc) {
+  if (!storyObj || typeof storyObj !== 'object' || Array.isArray(storyObj)) return false;
+  const cleanLoc = safeStr(loc).trim();
+  const hasRaw = Object.prototype.hasOwnProperty.call(storyObj, '已偶遇区');
+  const rawArr = Array.isArray(storyObj['已偶遇区']) ? storyObj['已偶遇区'] : [];
+  const next = [];
+  for (const item of rawArr) {
+    const s = safeStr(item).trim();
+    if (s && !next.includes(s)) next.push(s);
+  }
+  if (cleanLoc && !next.includes(cleanLoc)) next.push(cleanLoc);
+  const trimmed = next.slice(-12);
+  if (trimmed.length === 0) {
+    if (hasRaw) {
+      delete storyObj['已偶遇区'];
+      return true;
+    }
+    return false;
+  }
+  const same = hasRaw
+    && Array.isArray(storyObj['已偶遇区'])
+    && storyObj['已偶遇区'].length === trimmed.length
+    && storyObj['已偶遇区'].every((v, idx) => v === trimmed[idx]);
+  if (same) return false;
+  storyObj['已偶遇区'] = trimmed;
+  return true;
 }
 
 /** 解析前端启幕台预约（待开启）。 */
@@ -192,9 +243,22 @@ export function buildStoryRoleInquiryDraft(roleName) {
   return `向旁人打听关于${name}的近况与动向。`;
 }
 
+/** 构造擦肩过客的无名安全打听句（优先公开称呼，避免提前泄露未公开真名）。 */
+export function buildStoryOmenWakeDraft(omen) {
+  if (!omen) return '';
+  if (omen.kind !== '擦肩') return buildStoryOmenEngageDraft(omen);
+  const target = safeStr(omen.alias).trim() || safeStr(omen.heroName).trim() || safeStr(omen.title).trim();
+  if (!target) return '';
+  const loc = safeStr(omen.location).trim();
+  return loc
+    ? `去打听一下先前在${loc}遇见的${target}的下落。`
+    : `去打听一下先前遇见的${target}的下落。`;
+}
+
 /** 构造主动切入当前前兆的自然引子句。 */
 export function buildStoryOmenEngageDraft(omen) {
   if (!omen) return '';
+  if (omen.kind === '擦肩') return buildStoryOmenWakeDraft(omen);
   const target = safeStr(omen.heroName).trim() || safeStr(omen.title).trim();
   if (!target) return '';
   return omen.heroName
@@ -267,7 +331,13 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
   const node = readStoryArcNode(stat);
   const rawActive = parseActiveStoryArc(node['进行中']);
   const yielding = isStoryArcYielding(stat, { eventHooks });
-  const omen = rawActive ? null : parseStoryArcOmen(node['前兆']);
+  const rawOmen = rawActive ? null : parseStoryArcOmen(node['前兆'], { chatCount });
+  const omen = rawOmen
+    ? {
+        ...rawOmen,
+        wakeActive: Boolean(rawOmen.wakeActive || (yielding && rawOmen.wakeMsgCount !== null)),
+      }
+    : null;
   const parsedPending = rawActive ? null : parseStoryArcPending(node['待开启'], { chatCount });
   const pending = parsedPending && (!parsedPending.expired || yielding) ? parsedPending : null;
   const completed = parseStoryArcCompleted(node['已完结']);
@@ -307,7 +377,7 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
     sigParts.push(`sa:act:${active.id}|${active.stage}|${active.location}|${active.recaps.length}|${active.away ? 1 : 0}|${active.updatedDay}|${active.pendingWrap ? 1 : 0}`);
   } else if (pending) {
     sigParts.push(`sa:pend:${pending.roleName}|${pending.theme}`);
-  } else if (omen) {
+  } else if (omen && omen.kind !== '擦肩') {
     sigParts.push(`sa:omen:${omen.id || omen.title}|${omen.locked ? 1 : 0}`);
   }
 
@@ -394,6 +464,9 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
         decCooldown: true,
       };
       nextStory['已结算间章'] = { id: prevActive.id, 至消息数: untilMsg };
+      if (Object.prototype.hasOwnProperty.call(nextStory, '已偶遇区')) {
+        delete nextStory['已偶遇区'];
+      }
       storyChanged = true;
       settledThisTick = true;
     }
@@ -444,6 +517,35 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
+  // 4.5 维护擦肩前兆的 已偶遇区 记录与 续接消息数 礼让顺延/过期清理
+  const yieldingNow = isStoryArcYielding(stat, { eventHooks });
+  const curOmenParsed = Object.prototype.hasOwnProperty.call(nextStory, '前兆')
+    ? parseStoryArcOmen(nextStory['前兆'], { chatCount: curCount })
+    : null;
+  if (curOmenParsed && curOmenParsed.kind === '擦肩' && curOmenParsed.location && !settledThisTick) {
+    if (pushVisitedStoryRegion(nextStory, curOmenParsed.location)) {
+      storyChanged = true;
+    }
+  }
+  if (curOmenParsed && Object.prototype.hasOwnProperty.call(obj(nextStory['前兆']), '续接消息数')) {
+    if (curActive || curOmenParsed.wakeMsgCount === null) {
+      const nextOmen = { ...obj(nextStory['前兆']) };
+      delete nextOmen['续接消息数'];
+      nextStory['前兆'] = nextOmen;
+      storyChanged = true;
+    } else if (yieldingNow) {
+      if (curCount !== null && curCount > curOmenParsed.wakeMsgCount) {
+        nextStory['前兆'] = { ...obj(nextStory['前兆']), 续接消息数: curCount };
+        storyChanged = true;
+      }
+    } else if (curOmenParsed.wakeExpired) {
+      const nextOmen = { ...obj(nextStory['前兆']) };
+      delete nextOmen['续接消息数'];
+      nextStory['前兆'] = nextOmen;
+      storyChanged = true;
+    }
+  }
+
   // 5. 清理已完结超额截断与畸形/空壳子键
   if (Object.prototype.hasOwnProperty.call(nextStory, '进行中') && !parseActiveStoryArc(nextStory['进行中'])) {
     delete nextStory['进行中'];
@@ -452,6 +554,14 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
   if (Object.prototype.hasOwnProperty.call(nextStory, '前兆') && !parseStoryArcOmen(nextStory['前兆'])) {
     delete nextStory['前兆'];
     storyChanged = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(nextStory, '已偶遇区')) {
+    if (!Array.isArray(nextStory['已偶遇区'])) {
+      delete nextStory['已偶遇区'];
+      storyChanged = true;
+    } else if (pushVisitedStoryRegion(nextStory, '')) {
+      storyChanged = true;
+    }
   }
   if (Object.prototype.hasOwnProperty.call(nextStory, '已完结')) {
     if (!Array.isArray(nextStory['已完结']) || nextStory['已完结'].length === 0) {
