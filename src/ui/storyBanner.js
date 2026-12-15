@@ -332,10 +332,23 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         el('span', 'qh-story-hero-avatar-char', avatarChar),
       ], { 'aria-hidden': 'true' });
       hydratePartnerAvatar(avatarEl, act.hero.name);
-      const metaBits = [
-        act.location ? `动向：${act.location}` : '',
-        act.updatedDay ? `更新：${act.updatedDay}` : '',
-      ].filter(Boolean);
+      const metaRows = [];
+      if (act.location) {
+        metaRows.push(
+          el('div', 'qh-story-meta-row', [
+            el('span', 'qh-story-meta-label', '动向'),
+            el('span', 'qh-story-meta-val', act.location),
+          ]),
+        );
+      }
+      if (act.updatedDay) {
+        metaRows.push(
+          el('div', 'qh-story-meta-row', [
+            el('span', 'qh-story-meta-label', '更新'),
+            el('span', 'qh-story-meta-val', act.updatedDay),
+          ]),
+        );
+      }
 
       const heroRow = el('div', 'qh-story-hero', [
         avatarEl,
@@ -344,11 +357,11 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
             el('span', 'qh-story-hero-name', act.hero.name),
             el('span', 'qh-story-hero-source', act.hero.source),
             act.hero.present ? el('span', 'qh-story-hero-present', '在场') : null,
-            act.hero.identity ? el('span', 'qh-story-hero-id', act.hero.identity) : null,
           ]),
-          metaBits.length > 0 ? el('div', 'qh-story-hero-meta', metaBits.join(' · ')) : null,
+          act.hero.identity ? el('div', 'qh-story-hero-id', act.hero.identity) : null,
         ]),
       ]);
+      const metaNode = metaRows.length > 0 ? el('div', 'qh-story-meta-list', metaRows) : null;
 
       const recapsNode = act.recaps.length > 0
         ? el('div', 'qh-story-recaps', act.recaps.map((line) => el('div', 'qh-story-recap-item', line)))
@@ -449,6 +462,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       wrap.append(
         el('div', 'qh-story-dossier', [
           heroRow,
+          metaNode,
           recapsNode,
           el('div', 'qh-story-actions', actions),
         ]),

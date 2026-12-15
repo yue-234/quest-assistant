@@ -1039,8 +1039,7 @@
 
 .qh[data-theme="dark"] .qh-story-banner.is-active .qh-story-chevron,
 .qh[data-theme="dark"] .qh-story-banner.is-omen .qh-story-omen-meta,
-.qh[data-theme="dark"] .qh-story-banner.is-pending .qh-story-pending-desc,
-.qh[data-theme="dark"] .qh-story-hero-meta {
+.qh[data-theme="dark"] .qh-story-banner.is-pending .qh-story-pending-desc {
   color: #b7a2cc;
 }
 
@@ -1065,8 +1064,13 @@
 }
 
 .qh[data-theme="dark"] .qh-story-hero-id,
+.qh[data-theme="dark"] .qh-story-meta-val,
 .qh[data-theme="dark"] .qh-story-recap-item {
   color: #d6c7e6;
+}
+
+.qh[data-theme="dark"] .qh-story-meta-label {
+  color: #ad97c4;
 }
 
 .qh[data-theme="dark"] .qh-story-recap-item {
