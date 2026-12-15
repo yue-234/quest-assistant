@@ -17,6 +17,35 @@ import { findDiaryIndex } from './state/diaryReceipts.js';
 export const STORY_ARC_BOARD_KEY = '剧情';
 export const STORY_ARC_STAGES = ['起势', '变局', '终局'];
 export const STORY_ARC_UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const HERO_NAME_SEP_RE = /[·•・‧･.\s]/;
+const HERO_NAME_SEP_HEAD_RE = /^[·•・‧･.\s]/;
+
+/** 在对象映射中解析主角键名：精确命中优先，否则仅允许 >=2 字无分隔符简称唯一命中带间隔号/空格前缀键。 */
+export function resolveHeroRelationKey(relRoot, heroName) {
+  if (!relRoot || typeof relRoot !== 'object' || Array.isArray(relRoot)) return '';
+  const name = safeStr(heroName).trim();
+  if (!name || STORY_ARC_UNSAFE_KEYS.has(name)) return '';
+  if (
+    Object.prototype.hasOwnProperty.call(relRoot, name)
+    && relRoot[name]
+    && typeof relRoot[name] === 'object'
+    && !Array.isArray(relRoot[name])
+  ) {
+    return name;
+  }
+  if (name.length < 2 || HERO_NAME_SEP_RE.test(name)) return '';
+  let matched = '';
+  for (const key of Object.keys(relRoot)) {
+    if (!key || STORY_ARC_UNSAFE_KEYS.has(key)) continue;
+    const val = relRoot[key];
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    if (key.length <= name.length || !key.startsWith(name)) continue;
+    if (!HERO_NAME_SEP_HEAD_RE.test(key.slice(name.length, name.length + 1))) continue;
+    if (matched) return '';
+    matched = key;
+  }
+  return matched;
+}
 
 function storyArcConfig() {
   const cfg = DATA.questBoard && DATA.questBoard.storyArc;
@@ -194,12 +223,17 @@ export function parseStoryArcCompleted(raw) {
     const hero = safeStr(r['主角名'] || r['主角']).trim();
     if (!title && !hero) continue;
     const rawDate = safeStr(r['结案日'] || r['日期']).trim();
+    const closedMsgRaw = r['结案消息数'];
+    const closedMsgNum = closedMsgRaw !== '' && closedMsgRaw !== null && closedMsgRaw !== undefined
+      ? Number(closedMsgRaw)
+      : NaN;
     out.push({
       id: safeStr(r['id'] || r['编号']).trim(),
       title,
       hero,
       ending: safeStr(r['结局']).trim(),
       date: normalizeDay(rawDate) || rawDate,
+      closedMsgCount: Number.isFinite(closedMsgNum) && closedMsgNum >= 0 ? Math.floor(closedMsgNum) : null,
     });
   }
   return out.slice(-cap);
@@ -354,11 +388,9 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
   let active = null;
   if (rawActive) {
     const stageIndex = Math.max(0, STORY_ARC_STAGES.indexOf(rawActive.stage));
-    const heroRel = rawActive.hero.name
-      && !STORY_ARC_UNSAFE_KEYS.has(rawActive.hero.name)
-      && Object.prototype.hasOwnProperty.call(relRoot, rawActive.hero.name)
-      ? obj(relRoot[rawActive.hero.name])
-      : null;
+    const heroRelKey = resolveHeroRelationKey(relRoot, rawActive.hero.name);
+    const heroRel = heroRelKey ? obj(relRoot[heroRelKey]) : null;
+    const heroHidden = Boolean(heroRel && heroRel['_隐藏'] === true);
     active = {
       id: rawActive.id,
       title: rawActive.title,
@@ -372,9 +404,10 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
       climax: rawActive.stage === '终局' && !rawActive.away,
       hero: {
         name: rawActive.hero.name,
+        avatarKey: heroRelKey && !heroHidden ? heroRelKey : rawActive.hero.name,
         source: rawActive.hero.source,
         identity: rawActive.hero.identity,
-        present: Boolean(heroRel && heroRel['在场'] === true && heroRel['_隐藏'] !== true),
+        present: Boolean(heroRel && heroRel['在场'] === true && !heroHidden),
       },
       recaps: rawActive.recaps,
       diaryIndex: findDiaryIndex(diaryEntries, rawActive.id, rawActive.title),
@@ -473,6 +506,26 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
         decCooldown: true,
       };
       nextStory['已结算间章'] = { id: prevActive.id, 至消息数: untilMsg };
+      if (Array.isArray(nextStory['已完结'])) {
+        for (let i = nextStory['已完结'].length - 1; i >= 0; i -= 1) {
+          const item = nextStory['已完结'][i];
+          if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+          const itemId = safeStr(item['id'] || item['编号']).trim();
+          const itemRawTitle = safeStr(item['标题']).trim();
+          const itemTitle = stripQuestBackendTags(itemRawTitle) || itemRawTitle;
+          const matched = (prevActive.id && itemId && itemId === prevActive.id)
+            || (prevActive.title && itemTitle === prevActive.title)
+            || (prevNorm && itemTitle && stripTaskTitle(itemTitle) === prevNorm);
+          if (!matched) continue;
+          const existingRaw = item['结案消息数'];
+          const hasValidClosedMsg = existingRaw !== '' && existingRaw !== null && existingRaw !== undefined
+            && Number.isFinite(Number(existingRaw)) && Number(existingRaw) >= 0;
+          if (!hasValidClosedMsg) {
+            item['结案消息数'] = curCount;
+          }
+          break;
+        }
+      }
       if (Object.prototype.hasOwnProperty.call(nextStory, '已偶遇区')) {
         delete nextStory['已偶遇区'];
       }

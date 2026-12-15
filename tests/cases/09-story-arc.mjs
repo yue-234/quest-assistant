@@ -1921,3 +1921,103 @@ test('原版状态栏头像只读联动：同步挂载/缓存重绘、IDB 优先
     globalThis.SillyTavern = prevSt;
   }
 });
+
+test('剧情篇章纯前端兜底：>=2字唯一简称前缀匹配在场与头像 + 结案自动补写结案消息数', async () => {
+  const host = await import('../../src/host.js');
+  const { parseStoryArcCompleted } = await import('../../src/storyArc.js');
+
+  const mkActStat = (heroName, relMap) => ({
+    世界: { 地点: '红叶镇', 时间: '复兴纪元488年-1月-5日' },
+    关系列表: relMap,
+    事件: {
+      任务情报板: {
+        剧情: {
+          进行中: {
+            id: 'arc_alias_match',
+            标题: '西境旧剑客',
+            等级: 'C',
+            阶段: '起势',
+            地点: '红叶镇',
+            更新日: '复兴纪元488年-1月-5日',
+            主角: { 姓名: heroName, 来源: '原创', 身份: '商队护卫' },
+          },
+        },
+      },
+    },
+  });
+
+  // 1) >=2 字简称在 /关系列表 唯一命中带间隔号/空格全名时点亮在场并提供 avatarKey
+  const uniqueHit = readStoryArcState(mkActStat('薇诺娜', { '薇诺娜·诺兰': { 在场: true } }));
+  assert.equal(uniqueHit.active.hero.present, true, '唯一命中 薇诺娜·诺兰 时应点亮在场标');
+  assert.equal(uniqueHit.active.hero.avatarKey, '薇诺娜·诺兰', '未隐藏唯一命中应返回全名 avatarKey 供头像查找');
+
+  for (const sep of ['•', '・', '‧', '･', '.', ' ']) {
+    const sepHit = readStoryArcState(mkActStat('艾琳', { [`艾琳${sep}霜叶`]: { 在场: true } }));
+    assert.equal(sepHit.active.hero.present, true, `分隔符 "${sep}" 应兼容唯一简称兜底`);
+  }
+
+  // 2) 单字简称、重名多命中、无分隔符粘连、_隐藏 角色均严格拦截防误伤
+  const singleChar = readStoryArcState(mkActStat('薇', { '薇·诺兰': { 在场: true } }));
+  assert.equal(singleChar.active.hero.present, false, '单字简称不得触发前缀兜底');
+  assert.equal(singleChar.active.hero.avatarKey, '薇');
+
+  const dupMatch = readStoryArcState(mkActStat('薇诺娜', {
+    '薇诺娜·诺兰': { 在场: true },
+    '薇诺娜·卡兰': { 在场: false },
+  }));
+  assert.equal(dupMatch.active.hero.present, false, '存在重名多条命中时严禁猜测');
+  assert.equal(dupMatch.active.hero.avatarKey, '薇诺娜');
+
+  const gluedName = readStoryArcState(mkActStat('薇诺', { '薇诺娜': { 在场: true } }));
+  assert.equal(gluedName.active.hero.present, false, '无间隔号/空格的粘连前缀不得误匹配');
+
+  const hiddenHit = readStoryArcState(mkActStat('薇诺娜', { '薇诺娜·诺兰': { 在场: true, _隐藏: true } }));
+  assert.equal(hiddenHit.active.hero.present, false, '_隐藏 角色即使唯一命中也不得亮在场标');
+  assert.equal(hiddenHit.active.hero.avatarKey, '薇诺娜', '_隐藏 角色不得通过 avatarKey 泄露完整键名');
+
+  // 3) 外部立绘包 partners 同步支持精确优先 + >=2 字唯一前缀兜底，重名与单字拦截
+  const prevGetVars = globalThis.getVariables;
+  globalThis.getVariables = () => ({
+    status: {
+      externalAvatars: {
+        partners: {
+          '丝特拉·林': { url: 'https://cdn.example.com/stella-lin.png' },
+          '伊芙·甲': { url: 'https://cdn.example.com/eve-a.png' },
+          '伊芙·乙': { url: 'https://cdn.example.com/eve-b.png' },
+          '露·西': { url: 'https://cdn.example.com/lu.png' },
+        },
+      },
+    },
+  });
+  try {
+    assert.equal(host.readChatPartnerAvatarUrl('丝特拉'), 'https://cdn.example.com/stella-lin.png');
+    assert.equal(host.readChatPartnerAvatarUrl('伊芙'), '', '外部立绘包重名简称不得误匹配');
+    assert.equal(host.readChatPartnerAvatarUrl('露'), '', '外部立绘包单字简称不得误匹配');
+  } finally {
+    globalThis.getVariables = prevGetVars;
+  }
+
+  // 4) 结案维护顺手补写 结案消息数（零额外写回；已有有效值不覆盖）
+  const prevStat = mkActStat('薇诺娜', {});
+  const settledStat = {
+    世界: { 地点: '红叶镇', 时间: '复兴纪元488年-1月-9日' },
+    事件: {
+      任务情报板: {
+        剧情: {
+          已完结: [
+            { id: 'arc_alias_match', 标题: '西境旧剑客', 主角名: '薇诺娜', 结局: '各自远行', 结案日: '复兴纪元488年-1月-9日' },
+          ],
+        },
+      },
+    },
+  };
+  const plan = computeStoryArcMaintenance(settledStat, { prevStat, chatCount: 42 });
+  assert.equal(plan.storyChanged, true);
+  assert.equal(plan.nextStory.已完结[0].结案消息数, 42, '正常结案维护应顺手为刚归档条目补写 结案消息数');
+  assert.equal(parseStoryArcCompleted(plan.nextStory.已完结)[0].closedMsgCount, 42);
+
+  const presetClosedStat = JSON.parse(JSON.stringify(settledStat));
+  presetClosedStat.事件.任务情报板.剧情.已完结[0].结案消息数 = 18;
+  const preservePlan = computeStoryArcMaintenance(presetClosedStat, { prevStat, chatCount: 42 });
+  assert.equal(preservePlan.nextStory.已完结[0].结案消息数, 18, '已有有效 结案消息数 时不得覆盖');
+});

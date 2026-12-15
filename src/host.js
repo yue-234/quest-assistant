@@ -557,14 +557,35 @@ export function readAvatarScopeKey() {
   return `status:${fromHelper || fromCtx || 'unknown-character'}`;
 }
 
+const PARTNER_NAME_SEP_RE = /[·•・‧･.\s]/;
+const PARTNER_NAME_SEP_HEAD_RE = /^[·•・‧･.\s]/;
+const PARTNER_UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function resolvePartnerMapKey(partners, partnerName) {
+  if (!partners || typeof partners !== 'object' || Array.isArray(partners)) return '';
+  const name = String(partnerName || '').trim();
+  if (!name || PARTNER_UNSAFE_KEYS.has(name)) return '';
+  if (Object.prototype.hasOwnProperty.call(partners, name)) return name;
+  if (name.length < 2 || PARTNER_NAME_SEP_RE.test(name)) return '';
+  let matched = '';
+  for (const key of Object.keys(partners)) {
+    if (!key || PARTNER_UNSAFE_KEYS.has(key)) continue;
+    if (key.length <= name.length || !key.startsWith(name)) continue;
+    if (!PARTNER_NAME_SEP_HEAD_RE.test(key.slice(name.length, name.length + 1))) continue;
+    if (matched) return '';
+    matched = key;
+  }
+  return matched;
+}
+
 /** 同步只读查询聊天变量中的外部立绘包伙伴头像（status.externalAvatars.partners）。 */
 export function readChatPartnerAvatarUrl(partnerName) {
   const name = String(partnerName || '').trim();
   if (!name) return '';
   const url = readChatScopedVar('status', (st) => {
     const partners = st?.externalAvatars?.partners;
-    if (!partners || typeof partners !== 'object' || !Object.prototype.hasOwnProperty.call(partners, name)) return '';
-    return partners[name]?.url;
+    const key = resolvePartnerMapKey(partners, name);
+    return key ? partners[key]?.url : '';
   });
   return sanitizeAvatarUrl(url, { externalOnly: true });
 }

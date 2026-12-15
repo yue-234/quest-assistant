@@ -331,7 +331,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       const avatarEl = el('span', 'qh-story-hero-avatar', [
         el('span', 'qh-story-hero-avatar-char', avatarChar),
       ], { 'aria-hidden': 'true' });
-      hydratePartnerAvatar(avatarEl, act.hero.name);
+      hydratePartnerAvatar(avatarEl, act.hero.avatarKey || act.hero.name);
       const metaRows = [];
       if (act.location) {
         metaRows.push(
