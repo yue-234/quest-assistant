@@ -1073,11 +1073,6 @@
   border-left-color: rgba(176, 134, 224, 0.5);
 }
 
-.qh[data-theme="dark"] .qh-story-status-pill.is-sync {
-  color: #89dfb2;
-  background: rgba(74, 168, 120, 0.16);
-}
-
 .qh[data-theme="dark"] .qh-story-status-pill.is-away {
   color: #f2c678;
   background: rgba(226, 164, 76, 0.18);

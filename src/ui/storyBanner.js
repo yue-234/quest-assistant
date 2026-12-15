@@ -18,6 +18,7 @@ import {
 import { effectiveChatCount, progressChatCount } from '../state.js';
 import * as host from '../host.js';
 import {
+  ps,
   ui,
   render,
   toast,
@@ -29,10 +30,35 @@ import {
 
 const AVATAR_CACHE_TTL_MS = 8000;
 const storyAvatarCache = new Map();
+const storyAvatarInFlight = new Map();
+let lastAvatarCacheEpoch = -1;
 
-function mountAvatarImg(avatarEl, url) {
-  if (!avatarEl || !url) return;
-  if (avatarEl.isConnected === false) return;
+function findAvatarImg(avatarEl) {
+  if (!avatarEl) return null;
+  if (typeof avatarEl.querySelector === 'function') {
+    return avatarEl.querySelector('.qh-story-hero-avatar-img');
+  }
+  if (Array.isArray(avatarEl.children)) {
+    return avatarEl.children.find((c) => c?.classList?.contains?.('qh-story-hero-avatar-img')) || null;
+  }
+  return null;
+}
+
+function applyAvatarImg(avatarEl, url) {
+  if (!avatarEl) return;
+  const existing = findAvatarImg(avatarEl);
+  if (!url) {
+    avatarEl.classList?.remove('has-img');
+    existing?.remove?.();
+    return;
+  }
+  if (existing) {
+    if (existing.getAttribute?.('src') !== url) {
+      existing.setAttribute?.('src', url);
+    }
+    avatarEl.classList?.add('has-img');
+    return;
+  }
   const img = el('img', 'qh-story-hero-avatar-img', '', { src: url, alt: '', loading: 'lazy' });
   img.addEventListener?.('error', () => {
     avatarEl.classList?.remove('has-img');
@@ -45,35 +71,48 @@ function mountAvatarImg(avatarEl, url) {
 function hydratePartnerAvatar(avatarEl, heroName) {
   const name = String(heroName || '').trim();
   if (!avatarEl || !name) return;
+  const reqEpoch = ps.chatEpoch;
+  if (lastAvatarCacheEpoch !== reqEpoch) {
+    storyAvatarCache.clear();
+    storyAvatarInFlight.clear();
+    lastAvatarCacheEpoch = reqEpoch;
+  }
+  const scopeKey = typeof host.readAvatarScopeKey === 'function' ? host.readAvatarScopeKey() : '';
+  const chatId = typeof host.readChatId === 'function' ? host.readChatId() : '';
+  const cacheKey = `${reqEpoch}::${scopeKey}::${chatId}::${name}`;
   const now = Date.now();
-  const cached = storyAvatarCache.get(name);
+  const cached = storyAvatarCache.get(cacheKey);
   if (cached && now - cached.at < AVATAR_CACHE_TTL_MS) {
-    if (cached.url) mountAvatarImg(avatarEl, cached.url);
+    if (cached.url) applyAvatarImg(avatarEl, cached.url);
     return;
   }
   const syncUrl = typeof host.readChatPartnerAvatarUrl === 'function'
     ? host.readChatPartnerAvatarUrl(name)
     : '';
   if (syncUrl) {
-    mountAvatarImg(avatarEl, syncUrl);
+    applyAvatarImg(avatarEl, syncUrl);
   }
   if (typeof host.readPartnerAvatarUrl !== 'function') return;
-  void host.readPartnerAvatarUrl(name).then((url) => {
-    storyAvatarCache.set(name, { url: url || '', at: Date.now() });
-    if (!url) {
-      if (syncUrl && avatarEl.classList?.contains('has-img')) {
-        avatarEl.classList.remove('has-img');
-        avatarEl.querySelector?.('.qh-story-hero-avatar-img')?.remove?.();
-      }
-      return;
-    }
-    if (url === syncUrl) return;
-    if (syncUrl && avatarEl.classList?.contains('has-img')) {
-      const oldImg = avatarEl.querySelector?.('.qh-story-hero-avatar-img');
-      if (oldImg) oldImg.setAttribute('src', url);
-      return;
-    }
-    mountAvatarImg(avatarEl, url);
+  let pending = storyAvatarInFlight.get(cacheKey);
+  if (!pending) {
+    pending = Promise.resolve(host.readPartnerAvatarUrl(name))
+      .then((url) => {
+        const safeUrl = url || '';
+        if (reqEpoch === ps.chatEpoch) {
+          storyAvatarCache.set(cacheKey, { url: safeUrl, at: Date.now() });
+        }
+        return safeUrl;
+      })
+      .finally(() => {
+        if (storyAvatarInFlight.get(cacheKey) === pending) {
+          storyAvatarInFlight.delete(cacheKey);
+        }
+      });
+    storyAvatarInFlight.set(cacheKey, pending);
+  }
+  void pending.then((url) => {
+    if (reqEpoch !== ps.chatEpoch || avatarEl.isConnected === false) return;
+    applyAvatarImg(avatarEl, url);
   }).catch(() => {});
 }
 

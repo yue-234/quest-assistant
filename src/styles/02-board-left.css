@@ -738,6 +738,7 @@
   font-size: 15px;
   font-weight: 800;
   color: var(--qh-ink);
+  overflow-wrap: anywhere;
 }
 
 .qh-story-banner.is-active .qh-story-title,
@@ -786,11 +787,6 @@
   border-color: #6d4099;
   background: #6d4099;
   box-shadow: 0 0 0 2px rgba(123, 76, 168, 0.2);
-}
-
-.qh-story-status-pill.is-sync {
-  background: rgba(46, 132, 74, 0.14);
-  color: #215b40;
 }
 
 .qh-story-status-pill.is-away {
@@ -930,6 +926,7 @@
 .qh-story-hero-id {
   font-size: 13px;
   color: #4a355e;
+  overflow-wrap: anywhere;
 }
 
 .qh-story-hero-meta {
@@ -947,6 +944,7 @@
 .qh-story-recap-item {
   font-size: 12.5px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
   color: #3a274c;
   padding-left: 10px;
   border-left: 2px solid rgba(123, 76, 168, 0.45);

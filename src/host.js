@@ -521,14 +521,36 @@ export function readEventHooks() {
   return readChatScopedVar('qa_event_hooks', parseEventHooksValue);
 }
 
-function sanitizeAvatarUrl(raw) {
-  const s = typeof raw === 'string' ? raw.trim() : '';
-  if (!s) return '';
-  if (/^(data:image\/|https?:\/\/|blob:)/i.test(s)) return s;
-  return '';
+function isDisallowedSvgUrl(str) {
+  let decoded = str.toLowerCase();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    return true;
+  }
+  return decoded.includes('.svg') || decoded.includes('image/svg+xml');
 }
 
-function readAvatarScopeKey() {
+function sanitizeAvatarUrl(raw, { externalOnly = false } = {}) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return '';
+  if (!externalOnly && /^data:image\//i.test(s)) {
+    return /^data:image\/(png|jpe?g|webp|gif|avif|bmp|x-icon|vnd\.microsoft\.icon)(?:[;,]|$)/i.test(s) ? s : '';
+  }
+  try {
+    const u = new URL(s);
+    const allowedProto = externalOnly
+      ? u.protocol === 'https:'
+      : (u.protocol === 'https:' || u.protocol === 'http:');
+    if (!allowedProto) return '';
+    if (isDisallowedSvgUrl(s)) return '';
+    return s;
+  } catch {
+    return '';
+  }
+}
+
+export function readAvatarScopeKey() {
   const getCurChar = helper('getCurrentCharacterName');
   const fromHelper = typeof getCurChar === 'function' ? trySafe(() => String(getCurChar() || '').trim(), '') : '';
   const fromCtx = fromHelper ? '' : trySafe(() => String(stContext()?.name2 || '').trim(), '');
@@ -539,8 +561,12 @@ function readAvatarScopeKey() {
 export function readChatPartnerAvatarUrl(partnerName) {
   const name = String(partnerName || '').trim();
   if (!name) return '';
-  const url = readChatScopedVar('status', (st) => st?.externalAvatars?.partners?.[name]?.url);
-  return sanitizeAvatarUrl(url);
+  const url = readChatScopedVar('status', (st) => {
+    const partners = st?.externalAvatars?.partners;
+    if (!partners || typeof partners !== 'object' || !Object.prototype.hasOwnProperty.call(partners, name)) return '';
+    return partners[name]?.url;
+  });
+  return sanitizeAvatarUrl(url, { externalOnly: true });
 }
 
 /** 只读探测原版状态栏 IndexedDB 伙伴头像（永不建库、不写库；返回 null 表示无记录，'' 表示用户主动移除）。 */
@@ -555,15 +581,22 @@ function readIdbPartnerAvatarRecord(scopeKey, partnerName) {
       resolve(val);
     };
     try {
-      const req = idb.open('status-avatar-db', 1);
+      const req = idb.open('status-avatar-db');
       req.onupgradeneeded = () => {
         trySafe(() => req.transaction?.abort());
         finish(null);
       };
-      req.onerror = () => finish(null);
+      req.onerror = (ev) => {
+        trySafe(() => ev?.preventDefault?.());
+        finish(null);
+      };
       req.onblocked = () => finish(null);
       req.onsuccess = () => {
         const db = req.result;
+        if (settled) {
+          trySafe(() => db?.close());
+          return;
+        }
         try {
           if (!db || !db.objectStoreNames?.contains('avatars')) {
             trySafe(() => db?.close());

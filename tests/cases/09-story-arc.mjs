@@ -1692,3 +1692,232 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     globalThis.document = prevDoc;
   }
 });
+
+test('原版状态栏头像只读联动：同步挂载/缓存重绘、IDB 优先与 removed 墓碑、跨卡隔离与协议拦截', async () => {
+  const host = await import('../../src/host.js');
+  const { ps, ui } = await import('../../src/ui/panelStore.js');
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+
+  const prevDoc = globalThis.document;
+  const prevIdb = globalThis.indexedDB;
+  const prevGetVars = globalThis.getVariables;
+  const prevGetChar = globalThis.getCurrentCharacterName;
+  const prevSt = globalThis.SillyTavern;
+  const prevExpanded = ui.storyExpanded;
+  const prevEpoch = ps.chatEpoch;
+
+  const findByClass = (root, cls) => {
+    if (!root) return null;
+    if (root.classList?.contains?.(cls)) return root;
+    for (const c of root.children || []) {
+      const hit = findByClass(c, cls);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const flushAsync = async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    await new Promise((r) => setTimeout(r, 15));
+  };
+  const makeActiveSa = (heroName) => ({
+    active: {
+      id: 'arc_avatar_test',
+      title: '西境旧剑客',
+      rank: 'C',
+      stage: '起势',
+      stageIndex: 0,
+      location: '红叶镇',
+      updatedDay: '复兴纪元488年-1月-1日',
+      away: false,
+      pendingWrap: false,
+      climax: false,
+      hero: { name: heroName, source: '世界书', identity: '护卫', present: true },
+      recaps: [],
+      diaryIndex: -1,
+    },
+    omen: null,
+    pending: null,
+    completed: [],
+    relationNames: [],
+    blockedCharacters: [],
+  });
+
+  let curCharName = '命定之诗';
+  let curChatId = 'chat_avatar_a';
+  let chatPartners = {};
+  let idbStore = new Map();
+  let idbMissing = false;
+  let openCalls = [];
+  let abortCalls = 0;
+  let errorPrevented = 0;
+  let delayIdb = false;
+
+  const makeMockIdb = () => ({
+    open(...args) {
+      openCalls.push(args);
+      const req = { result: null, transaction: null };
+      const runOpen = () => {
+        if (idbMissing) {
+          req.transaction = {
+            abort() {
+              abortCalls += 1;
+            },
+          };
+          req.onupgradeneeded?.({});
+          req.onerror?.({
+            preventDefault() {
+              errorPrevented += 1;
+            },
+          });
+          return;
+        }
+        req.result = {
+          objectStoreNames: { contains: (n) => n === 'avatars' },
+          close() {},
+          transaction() {
+            return {
+              onabort: null,
+              objectStore() {
+                return {
+                  get(key) {
+                    const getReq = { result: idbStore.get(key) };
+                    queueMicrotask(() => getReq.onsuccess?.());
+                    return getReq;
+                  },
+                };
+              },
+            };
+          },
+        };
+        req.onsuccess?.();
+      };
+      if (delayIdb) setTimeout(runOpen, 5);
+      else queueMicrotask(runOpen);
+      return req;
+    },
+  });
+
+  globalThis.document = doc;
+  globalThis.indexedDB = makeMockIdb();
+  globalThis.getCurrentCharacterName = () => curCharName;
+  globalThis.getVariables = () => ({ status: { externalAvatars: { partners: chatPartners } } });
+  globalThis.SillyTavern = { getContext: () => ({ chatId: curChatId, chat: [] }) };
+  ui.storyExpanded = true;
+
+  try {
+    // 1) 协议与 SVG 分层安全校验
+    chatPartners = {
+      合法立绘: { url: 'https://cdn.example.com/stella.png' },
+      非HTTPS: { url: 'http://cdn.example.com/stella.png' },
+      外链SVG: { url: 'https://cdn.example.com/stella.svg?v=1' },
+      编码SVG: { url: 'https://cdn.example.com/stella%2esvg' },
+      脚本协议: { url: 'javascript:alert(1)' },
+      Blob协议: { url: 'blob:https://cdn.example.com/1234' },
+    };
+    assert.equal(host.readChatPartnerAvatarUrl('合法立绘'), 'https://cdn.example.com/stella.png');
+    assert.equal(host.readChatPartnerAvatarUrl('非HTTPS'), '', 'externalAvatars 应拒绝非 HTTPS');
+    assert.equal(host.readChatPartnerAvatarUrl('外链SVG'), '', 'externalAvatars 应拒绝 .svg');
+    assert.equal(host.readChatPartnerAvatarUrl('编码SVG'), '', 'externalAvatars 应拒绝 URL 编码的 %2esvg');
+    assert.equal(host.readChatPartnerAvatarUrl('脚本协议'), '');
+    assert.equal(host.readChatPartnerAvatarUrl('Blob协议'), '');
+    assert.equal(host.readChatPartnerAvatarUrl('toString'), '', '原型键不得泄漏');
+
+    // IDB 拒绝 data:image/svg+xml 与 blob:，放行合法 data:image/png 与 http/https
+    idbStore.set('status:命定之诗::partner::恶意SVG', { source_type: 'upload', value: 'data:image/svg+xml,<svg/>' });
+    idbStore.set('status:命定之诗::partner::本地Blob', { source_type: 'upload', value: 'blob:https://local/1' });
+    idbStore.set('status:命定之诗::partner::本地PNG', { source_type: 'upload', value: 'data:image/png;base64,AAA' });
+    assert.equal(await host.readPartnerAvatarUrl('恶意SVG'), '');
+    assert.equal(await host.readPartnerAvatarUrl('本地Blob'), '');
+    assert.equal(await host.readPartnerAvatarUrl('本地PNG'), 'data:image/png;base64,AAA');
+
+    // 2) 不传版本号打开 + 库不存在时 onupgradeneeded 主动 abort 永不建库
+    openCalls = [];
+    idbMissing = true;
+    assert.equal(await host.readPartnerAvatarUrl('合法立绘'), 'https://cdn.example.com/stella.png');
+    assert.equal(openCalls.length, 1);
+    assert.deepEqual(openCalls[0], ['status-avatar-db'], 'idb.open 不得硬编码版本号，防止未来 VersionError');
+    assert.equal(abortCalls, 1, '库不存在时必须主动 abort 事务，严禁建空库');
+    assert.equal(errorPrevented, 1, 'abort 引发的 onerror 应 preventDefault');
+    idbMissing = false;
+
+    // 3) [高危 #1 回归] 外部立绘包首帧同步挂载（构建期 isConnected === false）+ 缓存二次重绘仍保留 <img>
+    ps.chatEpoch += 1;
+    openCalls = [];
+    chatPartners = { 丝特拉: { url: 'https://cdn.example.com/stella.png' } };
+    const banner1 = renderStoryBanner(makeActiveSa('丝特拉'));
+    const avatar1 = findByClass(banner1, 'qh-story-hero-avatar');
+    assert.equal(avatar1.isConnected, false, '构建期节点尚未挂入文档');
+    assert.equal(findByClass(avatar1, 'qh-story-hero-avatar-img')?.getAttribute('src'), 'https://cdn.example.com/stella.png', '构建期同步预挂不得被 isConnected === false 吞掉');
+    doc.body.append(banner1);
+    await flushAsync();
+    assert.equal(findByClass(avatar1, 'qh-story-hero-avatar-img')?.getAttribute('src'), 'https://cdn.example.com/stella.png', '异步返回后外部立绘包头像应保留');
+
+    // 8s 缓存内二次重绘（构建期 isConnected === false）
+    const openCountBeforeCached = openCalls.length;
+    const banner2 = renderStoryBanner(makeActiveSa('丝特拉'));
+    const avatar2 = findByClass(banner2, 'qh-story-hero-avatar');
+    assert.equal(findByClass(avatar2, 'qh-story-hero-avatar-img')?.getAttribute('src'), 'https://cdn.example.com/stella.png', '命中缓存二次重绘也不得因 isConnected === false 退回首字徽印');
+    assert.equal(openCalls.length, openCountBeforeCached, '命中 8s 缓存不应重复打开 IndexedDB');
+    banner1.remove();
+
+    // 4) IDB 自定义头像优先覆盖外部立绘包 + 并发去重（双节点同渲染只 open 一次）
+    ps.chatEpoch += 1;
+    openCalls = [];
+    delayIdb = true;
+    idbStore.set('status:命定之诗::partner::丝特拉', { source_type: 'upload', value: 'data:image/png;base64,CUSTOM' });
+    const banner3a = renderStoryBanner(makeActiveSa('丝特拉'));
+    const banner3b = renderStoryBanner(makeActiveSa('丝特拉'));
+    doc.body.append(banner3a);
+    doc.body.append(banner3b);
+    await flushAsync();
+    assert.equal(openCalls.length, 1, '并发同键查询应复用在途 Promise 只开一次 IDB');
+    assert.equal(findByClass(banner3b, 'qh-story-hero-avatar-img')?.getAttribute('src'), 'data:image/png;base64,CUSTOM', 'IDB 自定义头像应覆盖外部立绘包');
+    banner3a.remove();
+    banner3b.remove();
+
+    // 5) IDB removed 墓碑压制外部立绘包回退，并撤掉同步预挂的 <img> 与 has-img
+    ps.chatEpoch += 1;
+    idbStore.set('status:命定之诗::partner::丝特拉', { source_type: 'removed', value: '' });
+    const banner4 = renderStoryBanner(makeActiveSa('丝特拉'));
+    const avatar4 = findByClass(banner4, 'qh-story-hero-avatar');
+    assert.ok(findByClass(avatar4, 'qh-story-hero-avatar-img'), '冷态首帧先预挂外部立绘包');
+    doc.body.append(banner4);
+    await flushAsync();
+    assert.equal(findByClass(avatar4, 'qh-story-hero-avatar-img'), null, 'IDB removed 墓碑必须撤下预挂 <img>');
+    assert.equal(avatar4.classList.contains('has-img'), false, 'IDB removed 墓碑必须同步移除 has-img');
+    banner4.remove();
+
+    // 6) 跨角色卡 / 跨聊天隔离：切换角色卡名或 chatEpoch 后，同名主角不命中旧缓存
+    curCharName = '另一张角色卡';
+    idbStore.set('status:另一张角色卡::partner::丝特拉', { source_type: 'upload', value: 'data:image/webp;base64,CARD_B' });
+    const banner5 = renderStoryBanner(makeActiveSa('丝特拉'));
+    doc.body.append(banner5);
+    await flushAsync();
+    assert.equal(findByClass(banner5, 'qh-story-hero-avatar-img')?.getAttribute('src'), 'data:image/webp;base64,CARD_B', '切换角色卡后 scopeKey 隔离应立即生效');
+    banner5.remove();
+
+    // 7) 节点在异步回包前已卸载时，迟到回调不得污染已卸载节点
+    ps.chatEpoch += 1;
+    chatPartners = {};
+    idbStore.set('status:另一张角色卡::partner::迟到角色', { source_type: 'upload', value: 'data:image/png;base64,LATE' });
+    const banner6 = renderStoryBanner(makeActiveSa('迟到角色'));
+    doc.body.append(banner6);
+    banner6.remove();
+    await flushAsync();
+    assert.equal(findByClass(banner6, 'qh-story-hero-avatar-img'), null, '已卸载节点的迟到异步回包不得挂载 <img>');
+  } finally {
+    delayIdb = false;
+    ps.chatEpoch = prevEpoch;
+    ui.storyExpanded = prevExpanded;
+    globalThis.document = prevDoc;
+    globalThis.indexedDB = prevIdb;
+    globalThis.getVariables = prevGetVars;
+    globalThis.getCurrentCharacterName = prevGetChar;
+    globalThis.SillyTavern = prevSt;
+  }
+});

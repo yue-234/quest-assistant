@@ -354,7 +354,9 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
   let active = null;
   if (rawActive) {
     const stageIndex = Math.max(0, STORY_ARC_STAGES.indexOf(rawActive.stage));
-    const heroRel = rawActive.hero.name && !STORY_ARC_UNSAFE_KEYS.has(rawActive.hero.name)
+    const heroRel = rawActive.hero.name
+      && !STORY_ARC_UNSAFE_KEYS.has(rawActive.hero.name)
+      && Object.prototype.hasOwnProperty.call(relRoot, rawActive.hero.name)
       ? obj(relRoot[rawActive.hero.name])
       : null;
     active = {
