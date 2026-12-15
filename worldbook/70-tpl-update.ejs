@@ -55,12 +55,12 @@ _%>
 <% } else if (_storyArcOmenWoken) {
   const _absHint = _storyRelAbsentHint(_so.heroName);
 _%>
-<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前城镇' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇城镇，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
 <% } else { _%>
 <%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
 <% } else if (_emitPlot && _storyArcEncounterDue) { _%>
-<%- _ind %>    旅途擦肩（原创过客）: 城镇日常间隙在当前场所安排 1 位原创命运主角顺路擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常动向，禁止跨场二次撞见或泄露未公开姓名与隐情
+<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
 <%- _ind %>    线索标注: <%- _clueHighlightRule %>

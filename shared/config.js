@@ -28,6 +28,7 @@ export const DATA = {
       maxActive: 1,
       awayAdvanceDays: 10,
       pendingExpireMessages: 6,
+      encounterCooldownMessages: 20,
       maxCompleted: 12,
       newTownOmenChance: 0.35,
     },

@@ -1095,10 +1095,11 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     },
   });
 
-  // 找一个在 save_alpha 下稳定命中 35% 的城镇名，并验证跨存档盐独立变化
+  // 找一个在 save_alpha 下稳定命中 35% 的城镇名（纯中文地名，贴合地理正则），并验证跨存档盐独立变化
+  const cnTags = '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥青赤白黑金木水火土风雷云霜露松竹梅兰星月日辰烟霞';
   let hitTown = '';
-  for (let i = 1; i <= 50; i += 1) {
-    const cand = `红叶镇${i}`;
+  for (let i = 0; i < cnTags.length; i += 1) {
+    const cand = `苍${cnTags[i]}镇`;
     const p = renderEjs(mkBaseTownStat(cand), {
       source: plotSrc,
       chat: [{ is_user: true, mes: '1' }],
@@ -1141,12 +1142,65 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   assertCleanOutput(turnNUpd, 'brush-turnN-upd');
   assertCleanOutput(turnNAll, 'brush-turnN-all');
 
-  const nonVenueLeisure = renderEjs(mkBaseTownStat(hitTown, undefined, `${hitTown}-城南石桥`), {
+  // 异族聚落非酒馆场所（无酒馆/旅馆/集市白名单字眼，且发言无吃喝休闲关键词）同样可命中 35% 旅途擦肩
+  let elfHitLoc = '';
+  for (let i = 0; i < cnTags.length; i += 1) {
+    const eName = `咏${cnTags[i]}心池`;
+    const ep = renderEjs(mkBaseTownStat(eName, undefined, `艾尔文海姆-${eName}`), {
+      source: plotSrc,
+      chat: [{ is_user: true, mes: '沿着精灵古树林荫小道往前走' }],
+      chatId: 'save_alpha',
+    });
+    if (ep.includes('旅途擦肩（原创过客）:')) {
+      elfHitLoc = eName;
+      break;
+    }
+  }
+  assert.ok(elfHitLoc, '异族聚落非酒馆场所（如咏灵心池）应纳入旅途擦肩池');
+
+  // 野外大区（板区冻结在旧城红叶镇，玩家位于风X草原，_isWildRegion/_isIsolatedLoc 均为 true）同样纳入 35% 旅途池
+  let wildHitLoc = '';
+  for (let i = 0; i < cnTags.length; i += 1) {
+    const wName = `风${cnTags[i]}草原`;
+    const wp = renderEjs(mkBaseTownStat('红叶镇', undefined, wName), {
+      source: plotSrc,
+      chat: [{ is_user: true, mes: '在草原篝火旁歇脚看风景' }],
+      chatId: 'save_alpha',
+    });
+    if (wp.includes('旅途擦肩（原创过客）:')) {
+      wildHitLoc = wName;
+      break;
+    }
+  }
+  assert.ok(wildHitLoc, '野外大区冻结态（_isWildRegion/_isIsolatedLoc 为真）应不再连坐，可命中 35% 旅途擦肩');
+
+  const privateRoomBlocked = renderEjs(mkBaseTownStat(hitTown, undefined, `${hitTown}-红枫酒馆-二楼客房`), {
     source: plotSrc,
-    chat: [{ is_user: true, mes: '在桥边歇脚买点面包吃早饭' }],
+    chat: [{ is_user: true, mes: '整理行李' }],
     chatId: 'save_alpha',
   });
-  assert.match(nonVenueLeisure, /旅途擦肩（原创过客）:/, '非酒馆地点但发言为休闲日常应触发旅途擦肩');
+  assert.doesNotMatch(privateRoomBlocked, /旅途擦肩/, '私密房间（二楼客房）应拦截旅途擦肩');
+
+  const dungeonBlocked = renderEjs(mkBaseTownStat(hitTown, undefined, `${hitTown}-地下矿坑`), {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '继续往里走' }],
+    chatId: 'save_alpha',
+  });
+  assert.doesNotMatch(dungeonBlocked, /旅途擦肩/, '封闭绝地（地下矿坑）应拦截旅途擦肩');
+
+  const sleepBlocked = renderEjs(mkBaseTownStat(hitTown), {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '准备睡觉入睡休息到天亮' }],
+    chatId: 'save_alpha',
+  });
+  assert.doesNotMatch(sleepBlocked, /旅途擦肩/, '睡觉/冥想等独处动作应拦截旅途擦肩');
+
+  const emptyMsgBlocked = renderEjs(mkBaseTownStat(hitTown), {
+    source: plotSrc,
+    chat: [],
+    chatId: 'save_alpha',
+  });
+  assert.doesNotMatch(emptyMsgBlocked, /旅途擦肩/, '无用户输入空渲染不得误触发旅途擦肩');
 
   const urgentBlocked = renderEjs(hitStat, {
     source: plotSrc,
@@ -1301,9 +1355,18 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const crossSeekPlot = renderEjs(crossTownStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
   const crossSeekUpd = renderEjs(crossTownStat, { source: updateSrc, chat: seekChat, chatId: 'save_alpha' });
   assert.match(crossSeekPlot, /重逢启幕（灰兜帽与半张车票.*初遇：风车镇/);
-  assert.match(crossSeekPlot, /当前已不在初遇城镇，如果合理可按对方动向或驿路线索/);
+  assert.match(crossSeekPlot, /当前已不在初遇地点，如果合理可按对方动向或驿路线索/);
   assert.doesNotMatch(crossSeekPlot, /旅途擦肩（原创过客）:/, '跨城寻人当轮不得被新城 35% 偶遇覆盖撞车');
   assert.match(crossSeekUpd, new RegExp(`"地点":"${hitTown}"`), '跨城唤醒立项地点应校准为当前所在城镇');
+
+  // 10 回合（20 条消息）跨区 CD：msgCount=10 时，curTurnBase=28(<30) 拦住跨区懒替换，curTurnBase=30(>=30) 放行新擦肩
+  const cdBlockedChat = [...mkAlternatingChat(27, '在集市逛街'), { is_user: true, is_system: false, mes: '在广场散步' }];
+  const cdBlockedPlot = renderEjs(crossTownStat, { source: plotSrc, chat: cdBlockedChat, chatId: 'save_alpha' });
+  assert.doesNotMatch(cdBlockedPlot, /旅途擦肩（原创过客）:/, '距上次擦肩未满 10 回合（20 条消息）时，跨区不得覆盖旧前兆触发新擦肩');
+
+  const cdReadyChat = [...mkAlternatingChat(29, '在集市逛街'), { is_user: true, is_system: false, mes: '在广场散步' }];
+  const cdReadyPlot = renderEjs(crossTownStat, { source: plotSrc, chat: cdReadyChat, chatId: 'save_alpha' });
+  assert.match(cdReadyPlot, /旅途擦肩（原创过客）:/, '满 10 回合（20 条消息）跨区 CD 后，新区域应允许触发并懒替换未锁定擦肩前兆');
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区

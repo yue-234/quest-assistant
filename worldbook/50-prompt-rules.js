@@ -111,14 +111,11 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_storyArcYieldActive,
 );
 const _isContinueGen = ['continue', 'append', 'appendFinal'].includes(_genType);
-const _storyVenueInLoc = /(酒馆|旅馆|旅店|客栈|茶馆|集市|市集|广场|街市|商业街|大道|餐馆|饭馆|面包房|驿站)/.test(_rawWorldLoc);
-const _storyLeisureInMsg = Boolean(
-  _lastUserMsgRaw
-  && /(酒馆|旅馆|旅店|客栈|早饭|早餐|午饭|晚饭|吃饭|点餐|点菜|喝杯|喝酒|喝茶|集市|市集|广场|街上|逛|散步|闲逛|歇脚|歇息|休息|买点|铺子|面包|肉汤)/.test(_lastUserMsgRaw),
-);
+const _storyBlockedLocRe = /(卧室|客房|套房|房间|浴室|书房|寝室|私室|闺房|地牢|地下城|地城|密室|牢房|监狱|墓穴|陵寝|地宫|深渊|禁地|洞窟|洞穴|矿洞|矿坑|密道|暗道|下水道|地下水渠|地下室|暗牢|地窖|绝壁|秘境|裂隙|虚空)/;
+const _storyBlockedLoc = Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
 const _storyUrgentInMsg = Boolean(
   _lastUserMsgRaw
-  && /(战斗|攻击|动手|砍|刺|杀|逃跑|追杀|潜行|偷袭|暗杀|急救|包扎|审讯|拷问)/.test(_lastUserMsgRaw),
+  && /(战斗|攻击|动手|砍|刺|杀|逃跑|追杀|潜行|偷袭|暗杀|潜入|急救|包扎|审讯|拷问|睡觉|入睡|就寝|冥想|修炼|整理背包)/.test(_lastUserMsgRaw),
 );
 const _storyCanReplaceOmen = !_storyArcOmen || (
   _storyArcOmen.kind === '擦肩'
@@ -126,6 +123,7 @@ const _storyCanReplaceOmen = !_storyArcOmen || (
   && !_storyArcOmen.sameRegion
   && !_storyArcOmenJustMet
   && !_storyArcOmenWoken
+  && (_storyArcOmen.msgCount === null || _curTurnBase >= _storyArcOmen.msgCount + _storyEncounterCooldownMsgs)
 );
 const _storySaveSalt = _txt(
   (_stCtx && (_stCtx.chatId || _stCtx.name1))
@@ -137,10 +135,11 @@ const _storyTownHit = _makeRng(
   `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
 )() < _storyNewTownOmenChance;
 const _storyArcEncounterDue = Boolean(
-  _qbMode === 'maintain'
+  _hasQb
+  && _qbMode === 'maintain'
   && !_isContinueGen
-  && !_isWildRegion
-  && !_isIsolatedLoc
+  && !_storyBlockedLoc
+  && Boolean(_lastUserMsgRaw && _lastUserMsgRaw.trim())
   && !_interludeActive
   && !_storyArcYieldActive
   && !_storyArcActive
@@ -151,7 +150,6 @@ const _storyArcEncounterDue = Boolean(
   && !_dueLead
   && !_storyRegionAlreadyMet
   && _storyCanReplaceOmen
-  && (_storyVenueInLoc || _storyLeisureInMsg)
   && !_storyUrgentInMsg
   && _storyTownHit,
 );

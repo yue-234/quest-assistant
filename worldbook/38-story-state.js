@@ -15,6 +15,7 @@ const _storyArcArchetypes = [
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
 const _storyPendingExpireMsgs = Number(_storyArcCfg.pendingExpireMessages) || 6;
+const _storyEncounterCooldownMsgs = Number(_storyArcCfg.encounterCooldownMessages) || 20;
 const _storyMaxCompleted = Number(_storyArcCfg.maxCompleted) || 12;
 const _storyNewTownOmenChance = Number.isFinite(Number(_storyArcCfg.newTownOmenChance))
   ? Number(_storyArcCfg.newTownOmenChance)
