@@ -46,7 +46,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或竞争，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
