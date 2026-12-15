@@ -267,7 +267,7 @@ export function startBondQuestRequest(
   stat,
   characterName,
   tier,
-  { type = '', chatCount = null, progressCount = null, chat = null, bondRewardPrefs = null } = {},
+  { type = '', chatCount = null, progressCount = null, chat = null, eventHooks = null, bondRewardPrefs = null } = {},
 ) {
   const name = safeStr(characterName).trim();
   const numTier = Number(tier) === 100 ? 100 : (Number(tier) === 50 ? 50 : 0);
@@ -285,15 +285,16 @@ export function startBondQuestRequest(
     return { error: `「${name}」当前正在进行剧情篇章，请待其收束后再开启羁绊线` };
   }
   const progCountCheck = progressChatCount(chat, chatCount, progressCount);
+  const storyYielding = isStoryArcYielding(stat, { eventHooks });
   const pendingStory = parseStoryArcPending(storyNode['待开启'], { chatCount: progCountCheck });
-  if (pendingStory && !pendingStory.expired && pendingStory.roleName === name) {
+  if (pendingStory && (!pendingStory.expired || storyYielding) && pendingStory.roleName === name) {
     return { error: `「${name}」已在启幕台预约剧情篇章，请先取消预约后再开启羁绊线` };
   }
   const omenStory = parseStoryArcOmen(storyNode['前兆'], { chatCount: progCountCheck });
   const omenWakeActive = Boolean(
     omenStory
     && omenStory.wakeMsgCount !== null
-    && (omenStory.wakeActive || isStoryArcYielding(stat)),
+    && (omenStory.wakeActive || storyYielding),
   );
   if (omenWakeActive && omenStory.heroName === name) {
     return { error: `「${name}」已在剧情横幅预约重逢启幕，请先取消待重逢后再开启羁绊线` };

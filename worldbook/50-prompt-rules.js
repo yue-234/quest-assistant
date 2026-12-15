@@ -108,6 +108,8 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_storyArcActive
   && !_storyArcPending
   && !(_storyArcOmen && _storyArcOmen.locked)
+  && !_storyArcOmenJustMet
+  && !_storyArcOmenWoken
   && !_qbHasAcceptedStory
   && !_storyArcYieldActive,
 );

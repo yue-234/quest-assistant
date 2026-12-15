@@ -498,6 +498,7 @@ export function render(options = {}) {
                 chat: liveChat,
                 chatCount: effectiveChatCount(liveChat),
                 progressCount: progressChatCount(liveChat),
+                eventHooks: currentEventHooks(),
                 bondRewardPrefs: currentBondRewardPrefs(),
               });
             },

@@ -1243,7 +1243,7 @@ const _storyArcOmen = (() => {
   const panelWoken = Boolean(wakeMsgCount !== null && _curTurnBase <= wakeMsgCount + _storyPendingExpireMsgs);
   return {
     id: _txt(r['id'] || r['编号']).trim(),
-    title: title || (heroName ? `${heroName}的传闻` : '未知前兆'),
+    title: title || (kind === '擦肩' ? (alias || '旅途偶遇') : (heroName ? `${heroName}的传闻` : '未知前兆')),
     rank: _txt(r['等级']).trim() || 'B',
     source: _normStorySource(r['来源']),
     kind,
@@ -2978,6 +2978,8 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_storyArcActive
   && !_storyArcPending
   && !(_storyArcOmen && _storyArcOmen.locked)
+  && !_storyArcOmenJustMet
+  && !_storyArcOmenWoken
   && !_qbHasAcceptedStory
   && !_storyArcYieldActive,
 );

@@ -1387,7 +1387,55 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
 
   const cdReadyChat = [...mkAlternatingChat(29, '在集市逛街'), { is_user: true, is_system: false, mes: '在广场散步' }];
   const cdReadyPlot = renderEjs(crossTownStat, { source: plotSrc, chat: cdReadyChat, chatId: 'save_alpha' });
+  const cdReadyUpd = renderEjs(crossTownStat, { source: updateSrc, chat: cdReadyChat, chatId: 'save_alpha' });
   assert.match(cdReadyPlot, /旅途擦肩（原创过客）:/, '满 10 回合（20 条消息）跨区 CD 后，新区域应允许触发并懒替换未锁定擦肩前兆');
+  assert.match(
+    cdReadyUpd,
+    /"op":"replace","path":"\/事件\/任务情报板\/剧情\/前兆"/,
+    '满跨区 CD 懒替换既有擦肩前兆时 update 应精确输出 replace /事件/任务情报板/剧情/前兆',
+  );
+
+  // 一审补测 1：到期「假象余震」不得覆盖刚擦肩热窗口（JustMet）或面板已唤醒（PanelWoken）的擦肩前兆，须降级为高阶本地主线二段
+  const aftershockLead = { 标题: '旧磨坊案', 区域: hitTown, 类型: '假象余震', 引信: '印泥异样', 触发后消息数: 2, 过期消息数: 30 };
+  const justMetWithLead = JSON.parse(JSON.stringify(brushStat));
+  justMetWithLead.事件.任务情报板.导演状态 = { 待引爆: [aftershockLead] };
+  const justMetLeadPlot = renderEjs(justMetWithLead, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  const justMetLeadUpd = renderEjs(justMetWithLead, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  assert.match(justMetLeadPlot, /刚擦肩过客（灰兜帽与半张车票/, '假象余震到期不得压掉 Turn N+1 刚擦肩热分岔');
+  assert.match(justMetLeadUpd, /因果引爆（高阶本地主线二段）/, '热窗口期间到期假象余震应降级为高阶本地主线二段');
+  assert.doesNotMatch(justMetLeadUpd, /因果引爆（熟人升格剧情前兆）/, '热窗口期间不得用余震前兆覆盖当前擦肩前兆');
+
+  const panelWokenWithLead = JSON.parse(JSON.stringify(wakeRes.stat));
+  panelWokenWithLead.事件.任务情报板.导演状态 = { 待引爆: [aftershockLead] };
+  const wokenLeadPlot = renderEjs(panelWokenWithLead, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  const wokenLeadUpd = renderEjs(panelWokenWithLead, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  assert.match(wokenLeadPlot, /重逢启幕（灰兜帽与半张车票/, '假象余震到期不得销毁玩家已点的待重逢预约');
+  assert.match(wokenLeadUpd, /因果引爆（高阶本地主线二段）/, '待重逢期间到期假象余震应降级为高阶本地主线二段');
+
+  // 一审补测 2：_storyRegionAlreadyMet 历史扫描跳过 is_system: true 快照（含尾楼系统消息）
+  const sysHistoryChat = [
+    { is_user: false, is_system: true, mes: '系统日志', variables: { 0: { stat_data: swipeTailOldOmen } }, swipe_id: 0 },
+    { is_user: true, is_system: false, mes: '进酒馆点碗热汤' },
+    { is_user: false, is_system: true, mes: '尾部系统提示', variables: { 0: { stat_data: swipeTailOldOmen } }, swipe_id: 0 },
+  ];
+  const sysHistoryPlot = renderEjs(hitStat, { source: plotSrc, chat: sysHistoryChat, chatId: 'save_alpha' });
+  assert.match(sysHistoryPlot, /旅途擦肩（原创过客）:/, 'is_system: true 历史消息挂载的旧前兆快照不得误拦正常旅途擦肩');
+
+  // 一审补测 3：世界书缺标题擦肩前兆同步防真名回退（不拼出 泽露特的传闻）
+  const wbNoTitleBrush = JSON.parse(JSON.stringify(brushStat));
+  wbNoTitleBrush.事件.任务情报板.剧情.前兆.标题 = '';
+  const wbNoTitlePlot = renderEjs(wbNoTitleBrush, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  const wbNoTitleUpd = renderEjs(wbNoTitleBrush, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
+  assert.doesNotMatch(`${wbNoTitlePlot}\n${wbNoTitleUpd}`, /泽露特的传闻/, '世界书侧擦肩前兆缺标题时不得回退拼出 真名的传闻');
+  assert.match(wbNoTitlePlot, /刚擦肩过客（灰绒兜帽少女｜灰绒兜帽少女｜档案名：泽露特/, '缺标题时世界书应优先回退公开称呼');
+
+  // 一审补测 4：startBondQuestRequest 透传 eventHooks 礼让期保活拦截过期 待开启 / 待重逢
+  const yieldHooks = { ev_story: { active: true, title: '主线事件链', story: { yield: true } } };
+  const bondBlockedByHookYieldWake = startBondQuestRequest(wakeRes.stat, '泽露特', 50, { chatCount: 30, eventHooks: yieldHooks });
+  assert.match(bondBlockedByHookYieldWake.error || '', /预约重逢启幕/, 'qa_event_hooks 礼让期超 +6 仍应保活拦截同角色羁绊预约');
+  const pendForHookYield = startStoryArcRequest(brushStat, { roleName: '艾琳', chatCount: 10 });
+  const bondBlockedByHookYieldPend = startBondQuestRequest(pendForHookYield.stat, '艾琳', 50, { chatCount: 30, eventHooks: yieldHooks });
+  assert.match(bondBlockedByHookYieldPend.error || '', /启幕台预约剧情篇章/, 'qa_event_hooks 礼让期超 +6 仍应保活拦截同角色待开启羁绊冲突');
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount
