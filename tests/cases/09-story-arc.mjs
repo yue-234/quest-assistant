@@ -700,9 +700,9 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
   });
 
   const expectedByStage = [
-    ['起势', /本拍节奏: 确立主角眼前处境与明面动向/, /；本拍节奏：确立主角眼前处境与明面动向/],
-    ['变局', /本拍节奏: 主角原有方案受阻/, /；本拍节奏：主角原有方案受阻/],
-    ['终局', /本拍节奏: 收束前期伏笔与 <user> 带来的影响/, /；本拍节奏：收束前期伏笔与 <user> 带来的影响/],
+    ['起势', /本拍节奏: 确立主角眼前处境、明面动向与行事习惯/, /；本拍节奏：确立主角眼前处境、明面动向与行事习惯/],
+    ['变局', /本拍节奏: 主角原有做法因变故或强敌受挫/, /；本拍节奏：主角原有做法因变故或强敌受挫/],
+    ['终局', /本拍节奏: 收束前期伏笔与 <user> 带来的影响.*以具体行动印证蜕变、坚守或归宿/, /；本拍节奏：收束前期伏笔与 <user> 带来的影响.*以具体行动印证蜕变、坚守或归宿/],
   ];
 
   for (const [stage, plotRe, allRe] of expectedByStage) {
@@ -712,6 +712,8 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
     const uOut = renderEjs(st, { source: updateSrc });
     assert.match(pOut, plotRe, `plot 模式 ${stage} 应注入对应节奏提示`);
     assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
+    assert.match(pOut, /主角自行判断与抉择，<user> 的武力可清障但替不了主角亲历成长/, `plot 模式 ${stage} 应包含主角自主抉择护栏`);
+    assert.match(aOut, /主角自行判断与抉择，<user> 的武力可清障但替不了主角亲历成长/, `all 模式 ${stage} 应同步包含主角自主抉择护栏`);
     assert.match(pOut, /各角色按知情范围与当场可见言行反应/, `plot 模式 ${stage} 应包含知情与可见言行认知边界`);
     assert.match(pOut, /不替 <user> 察觉或表态/, `plot 模式 ${stage} 应禁止代写 <user> 察觉或表态`);
     assert.doesNotMatch(pOut, /｜同行/, `plot 模式 ${stage} 非分道态不应强贴同行标签`);
@@ -1051,13 +1053,13 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   assert.match(allAt12, /有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破/, '首轮启幕 all 应同步防自曝与旁白选项剧透');
   assert.doesNotMatch(
     plotAt12,
-    /参考原型「|王道试炼|奇遇同行|隐姓出逃|异族初行|秘境寻踪|家徽风波|民俗狩魔|旧部重甲|铁笼破枷|异血宿命/,
+    /参考原型「|王道试炼|奇遇同行|隐姓出逃|异族初行|秘境寻踪|家徽风波|民俗狩魔|旧部重甲|脱枷求生|异血宿命/,
     '不得把 4 字原型标签直接喂给模型防抄标签污染',
   );
   assert.doesNotMatch(
     plotAt12,
-    /避开学者研究|工匠测绘|蒸汽机械|远征开拓|学术执念|失控造物|宗族|贵族千金|尘世|部族少主|比武夺魁|暗夜旧账|打法/,
-    '不得出现反面粉红大象禁词、学术工匠词或已清理古风口语词',
+    /避开学者研究|工匠测绘|蒸汽机械|远征开拓|学术执念|失控造物|宗族|贵族千金|尘世|部族少主|比武夺魁|暗夜旧账|打法|性格与专长/,
+    '不得出现反面粉红大象禁词、学术工匠词、已清理古风口语词或抢原版性格池的性格与专长措辞',
   );
 
   // 2) 跨楼层 PRNG 稳定性 & update 侧占位词止漏
@@ -1067,7 +1069,7 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   assert.match(updAt13, /取核心物件、人物称谓或旅途短语，不拼「的\/与\/和」，不写单场琐事或隐情/, 'update 立项标题占位词应给出正面短语锚点并防拼接');
   assert.match(updAt13, /有隐瞒时写对外化名或称呼/, 'update 立项姓名占位词应支持对外化名');
   assert.match(updAt13, /6~16字外人可见称呼或装扮，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
-  assert.match(updAt13, /贯穿全篇的核心心愿或暗中顾忌/, 'update 立项执念占位词应拉长至全篇格局');
+  assert.match(updAt13, /贯穿全篇的核心心愿与内在牵绊或顾忌/, 'update 立项执念占位词应拉长至全篇格局并兼容内在牵绊与顾忌');
   const dirAt12 = (plotAt12.match(/可参考方向：([^；]+)；/) || [])[1];
   const dirAt13 = (plotAt13.match(/可参考方向：([^；]+)；/) || [])[1];
   assert.ok(dirAt12, 'plot 侧应抽出有效方向描述');
@@ -1487,12 +1489,12 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     const [, dirText, profileText] = dm;
     seenDirs.add(dirText);
     seenProfiles.add(profileText);
-    assert.match(profileText, /种族与出身贴合当地风土/, '人物轮廓应注明贴合当地风土而不硬随机种族');
-    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐|扎心|缺根筋|今日宜忌|强迫症|喝凉水都塞牙|灵异传闻|碎碎念|初出茅庐的|胆大机灵的|意气风发的|爽利干练的|沉稳务实的|利落果断的|饱经风霜的|气场沉稳的/, '不得含已清理黑话、旧硬锁词或冲突性格前缀');
+    assert.match(profileText, /^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土$/, `人物轮廓应为最纯粹中性年龄性别锚点：${profileText}`);
+    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐|逃避联姻的贵族后裔|骄傲爱惹事|性格与专长/, '不得含已清理黑话、旧硬锁词、逃婚诱饵或抢性格池措辞');
     if (dirText.includes('挂剑多年的老骑士')) {
       assert.doesNotMatch(profileText, /半大少年|半大少女|青年男性|青年女性/, '旧部重甲不得拼出少年或青年轮廓');
     }
-    if (dirText.includes('悄悄离家或藏起真实身份') || dirText.includes('年轻剑士、见习骑士') || dirText.includes('骄傲爱惹事的领主后裔')) {
+    if (dirText.includes('藏起真实身份的候补圣职') || dirText.includes('剑士、见习骑士') || dirText.includes('卷入比武大会、领地宿怨')) {
       assert.doesNotMatch(profileText, /中年男性|中年女性/, '年轻系原型不得拼出中年轮廓');
     }
     if (dirText.includes('追踪变异魔兽')) {
@@ -1500,23 +1502,25 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     }
   }
   assert.equal(seenDirs.size, 10, '连续 10 次右滑（swipes.length 0..9）应轮遍全部 10 个原创原型不重复');
-  assert.ok(seenProfiles.size >= 8, `连续 10 次右滑人物轮廓应充分轮换（当前 ${seenProfiles.size}）`);
+  assert.ok(seenProfiles.size >= 5, `连续 10 次右滑人物轮廓应充分轮换（当前 ${seenProfiles.size}）`);
 
   const saltDirs = new Set();
+  const allSeenPersonas = new Set();
   for (let k = 1; k <= 12; k += 1) {
     const pendOnlyStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
     const p = renderEjs(pendOnlyStat, { source: plotSrc, chat: [{ is_user: true, mes: '逛逛' }], chatId: `diff_save_${k}` });
-    const m = p.match(/可参考方向：([^；]+)；/);
-    if (m) saltDirs.add(m[1]);
+    const m = p.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
+    if (m) {
+      saltDirs.add(m[1]);
+      allSeenPersonas.add(m[2]);
+    }
   }
   assert.ok(saltDirs.size >= 3, `不同 chatId 存档盐在同一天同城镇应抽出多个不同原型（当前 ${saltDirs.size}）`);
 
-  // 29 条性格词条适配过滤矩阵 + 纯中性性别年龄轮廓 + 动态互质步进防锁死回归
-  const matrixQuirks = new Set();
-  const singleSaveQuirks = new Set();
+  // 跨存档 × 右滑覆盖全部 8 项纯中性轮廓 + 精确年龄段边界 + 手填 theme 零性格词抢戏校验
   const matrixPendStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
-  for (let sIdx = 1; sIdx <= 8; sIdx += 1) {
-    for (let sw = 0; sw < 30; sw += 1) {
+  for (let sIdx = 1; sIdx <= 6; sIdx += 1) {
+    for (let sw = 0; sw < 10; sw += 1) {
       const mChat = sw === 0
         ? [{ is_user: true, is_system: false, mes: '逛逛' }]
         : [
@@ -1532,39 +1536,25 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
       const m = out.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
       assert.ok(m, `matrix_save_${sIdx} sw=${sw} 应输出可参考方向与人物轮廓`);
       const [, dir, prof] = m;
-      const pm = prof.match(/^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，(.+)，种族与出身贴合当地风土$/);
-      assert.ok(pm, `人物轮廓应为纯中性年龄性别前缀：${prof}`);
-      const [, personaLabel, quirkText] = pm;
-      matrixQuirks.add(quirkText);
-      if (sIdx === 1) singleSaveQuirks.add(quirkText);
-      assert.doesNotMatch(quirkText, /扎心|缺根筋|今日宜忌|强迫症|喝凉水都塞牙|灵异传闻|碎碎念|小本本|吐槽欲/, `性格词条不应残留已清理现代词：${quirkText}`);
-      if (quirkText.includes('操心别人冷暖吃喝')) {
-        assert.match(personaLabel, /^(成年女性|中年女性)$/, `护短老妈子仅限成年/中年女性，实际：${personaLabel}`);
-        assert.doesNotMatch(dir, /身陷捕奴队/, '护短老妈子不得配铁笼破枷');
-      }
-      if (quirkText.includes('容貌出众、乍看颇有威势')) {
-        assert.match(personaLabel, /^(青年女性|成年女性)$/, `笨蛋美人仅限青年/成年女性，实际：${personaLabel}`);
-        assert.doesNotMatch(dir, /挂剑多年的老骑士|身陷捕奴队/, '笨蛋美人不得配旧部重甲或铁笼破枷');
-      }
-      if (quirkText.includes('夸张名号') || quirkText.includes('说话结巴')) {
-        assert.match(personaLabel, /^(半大少年|半大少女|青年男性|青年女性)$/, `少年/青年限定词条不得配成年或中年，实际：${personaLabel}`);
-      }
-      if (quirkText.includes('最戳痛处的实话') || quirkText.includes('挑特产买礼物')) {
-        assert.doesNotMatch(personaLabel, /^中年/, `天然黑/姐控妹控不得配中年，实际：${personaLabel}`);
-      }
-      if (dir.includes('身陷捕奴队')) {
-        assert.doesNotMatch(quirkText, /挑特产买礼物|讲究整洁规整|吃食酒水很挑剔|爱凑热闹看戏|极度自来熟|方向感很差|迷信运势占卜|皮面手札/, `铁笼破枷抽中冲突词条：${quirkText}`);
-      }
+      const pm = prof.match(/^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土$/);
+      assert.ok(pm, `人物轮廓应严格为最纯粹纯中性轮廓：${prof}`);
+      allSeenPersonas.add(prof);
       if (dir.includes('挂剑多年的老骑士')) {
-        assert.doesNotMatch(quirkText, /说话结巴|夸张名号|爱凑热闹看戏|天真糊涂|最戳痛处的实话|讲究整洁规整|稀奇古怪的小石子/, `旧部重甲抽中冲突词条：${quirkText}`);
+        assert.match(pm[1], /^(成年男性|成年女性|中年男性|中年女性)$/, `旧部重甲仅限成年/中年，实际：${pm[1]}`);
       }
-      if (dir.includes('骄傲爱惹事')) {
-        assert.doesNotMatch(quirkText, /说话结巴|表情极少|表面懒散|随时随地都能靠着打盹/, `家徽风波抽中冲突词条：${quirkText}`);
+      if (dir.includes('藏起真实身份的候补圣职') || dir.includes('剑士、见习骑士') || dir.includes('卷入比武大会、领地宿怨')) {
+        assert.doesNotMatch(pm[1], /^中年/, `年轻系原型不得配中年，实际：${pm[1]}`);
       }
     }
   }
-  assert.ok(matrixQuirks.size >= 24, `240 次跨存档右滑应广泛覆盖 29 条性格池（当前 ${matrixQuirks.size}）`);
-  assert.ok(singleSaveQuirks.size >= 15, `单存档连续 30 次右滑应持续轮换不同性格不卡死（当前 ${singleSaveQuirks.size}）`);
+  assert.equal(allSeenPersonas.size, 8, `跨存档与右滑遍历应覆盖全部 8 项纯中性轮廓（当前 ${allSeenPersonas.size}）`);
+
+  const themedPendStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '边城旧誓', 消息数: 2 } });
+  const themedPlot = renderEjs(themedPendStat, { source: plotSrc, chat: [{ is_user: true, mes: '逛逛' }] });
+  const themedAll = renderEjs(themedPendStat, { source: ejsSource, chat: [{ is_user: true, mes: '逛逛' }] });
+  assert.match(themedPlot, /主角专长刻意错开 <user> 形成互补或较劲/, '手填 theme plot 分支应使用专长而非性格与专长');
+  assert.match(themedAll, /主角专长刻意错开 <user> 形成互补或较劲/, '手填 theme all 分支应同步使用专长而非性格与专长');
+  assert.doesNotMatch(`${themedPlot}\n${themedAll}`, /性格与专长/, '手填 theme 双端不得残留性格与专长');
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount
