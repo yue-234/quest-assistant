@@ -1488,7 +1488,7 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     seenDirs.add(dirText);
     seenProfiles.add(profileText);
     assert.match(profileText, /种族与出身贴合当地风土/, '人物轮廓应注明贴合当地风土而不硬随机种族');
-    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐/, '不得含已清理黑话或旧硬锁词');
+    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐|扎心|缺根筋|今日宜忌|强迫症|喝凉水都塞牙|灵异传闻|碎碎念|初出茅庐的|胆大机灵的|意气风发的|爽利干练的|沉稳务实的|利落果断的|饱经风霜的|气场沉稳的/, '不得含已清理黑话、旧硬锁词或冲突性格前缀');
     if (dirText.includes('挂剑多年的老骑士')) {
       assert.doesNotMatch(profileText, /半大少年|半大少女|青年男性|青年女性/, '旧部重甲不得拼出少年或青年轮廓');
     }
@@ -1510,6 +1510,61 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     if (m) saltDirs.add(m[1]);
   }
   assert.ok(saltDirs.size >= 3, `不同 chatId 存档盐在同一天同城镇应抽出多个不同原型（当前 ${saltDirs.size}）`);
+
+  // 29 条性格词条适配过滤矩阵 + 纯中性性别年龄轮廓 + 动态互质步进防锁死回归
+  const matrixQuirks = new Set();
+  const singleSaveQuirks = new Set();
+  const matrixPendStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
+  for (let sIdx = 1; sIdx <= 8; sIdx += 1) {
+    for (let sw = 0; sw < 30; sw += 1) {
+      const mChat = sw === 0
+        ? [{ is_user: true, is_system: false, mes: '逛逛' }]
+        : [
+            { is_user: true, is_system: false, mes: '逛逛' },
+            { is_user: false, is_system: false, mes: `页${sw}`, swipes: new Array(sw).fill('页') },
+          ];
+      const out = renderEjs(matrixPendStat, {
+        source: plotSrc,
+        chat: mChat,
+        chatId: `matrix_save_${sIdx}`,
+        generateType: sw === 0 ? '' : 'swipe',
+      });
+      const m = out.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
+      assert.ok(m, `matrix_save_${sIdx} sw=${sw} 应输出可参考方向与人物轮廓`);
+      const [, dir, prof] = m;
+      const pm = prof.match(/^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，(.+)，种族与出身贴合当地风土$/);
+      assert.ok(pm, `人物轮廓应为纯中性年龄性别前缀：${prof}`);
+      const [, personaLabel, quirkText] = pm;
+      matrixQuirks.add(quirkText);
+      if (sIdx === 1) singleSaveQuirks.add(quirkText);
+      assert.doesNotMatch(quirkText, /扎心|缺根筋|今日宜忌|强迫症|喝凉水都塞牙|灵异传闻|碎碎念|小本本|吐槽欲/, `性格词条不应残留已清理现代词：${quirkText}`);
+      if (quirkText.includes('操心别人冷暖吃喝')) {
+        assert.match(personaLabel, /^(成年女性|中年女性)$/, `护短老妈子仅限成年/中年女性，实际：${personaLabel}`);
+        assert.doesNotMatch(dir, /身陷捕奴队/, '护短老妈子不得配铁笼破枷');
+      }
+      if (quirkText.includes('容貌出众、乍看颇有威势')) {
+        assert.match(personaLabel, /^(青年女性|成年女性)$/, `笨蛋美人仅限青年/成年女性，实际：${personaLabel}`);
+        assert.doesNotMatch(dir, /挂剑多年的老骑士|身陷捕奴队/, '笨蛋美人不得配旧部重甲或铁笼破枷');
+      }
+      if (quirkText.includes('夸张名号') || quirkText.includes('说话结巴')) {
+        assert.match(personaLabel, /^(半大少年|半大少女|青年男性|青年女性)$/, `少年/青年限定词条不得配成年或中年，实际：${personaLabel}`);
+      }
+      if (quirkText.includes('最戳痛处的实话') || quirkText.includes('挑特产买礼物')) {
+        assert.doesNotMatch(personaLabel, /^中年/, `天然黑/姐控妹控不得配中年，实际：${personaLabel}`);
+      }
+      if (dir.includes('身陷捕奴队')) {
+        assert.doesNotMatch(quirkText, /挑特产买礼物|讲究整洁规整|吃食酒水很挑剔|爱凑热闹看戏|极度自来熟|方向感很差|迷信运势占卜|皮面手札/, `铁笼破枷抽中冲突词条：${quirkText}`);
+      }
+      if (dir.includes('挂剑多年的老骑士')) {
+        assert.doesNotMatch(quirkText, /说话结巴|夸张名号|爱凑热闹看戏|天真糊涂|最戳痛处的实话|讲究整洁规整|稀奇古怪的小石子/, `旧部重甲抽中冲突词条：${quirkText}`);
+      }
+      if (dir.includes('骄傲爱惹事')) {
+        assert.doesNotMatch(quirkText, /说话结巴|表情极少|表面懒散|随时随地都能靠着打盹/, `家徽风波抽中冲突词条：${quirkText}`);
+      }
+    }
+  }
+  assert.ok(matrixQuirks.size >= 24, `240 次跨存档右滑应广泛覆盖 29 条性格池（当前 ${matrixQuirks.size}）`);
+  assert.ok(singleSaveQuirks.size >= 15, `单存档连续 30 次右滑应持续轮换不同性格不卡死（当前 ${singleSaveQuirks.size}）`);
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount

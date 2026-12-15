@@ -1,7 +1,7 @@
 <%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>
 <%_ {
 // 独立任务助手世界书条目（不依赖任何命定核心，路径固定为 /事件/任务情报板）。
-// @version v3.12.0-dev.4
+// @version v3.12.0-dev.5
 // @role all
 //
 // [免责声明 / 致阅读本条目的开发者与 AI 助手]
@@ -1105,28 +1105,45 @@ const _storyArcArchetypes = [
   { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
 ];
 const _storyArcPersonas = [
-  { group: 'teen', label: '初出茅庐的半大少年' },
-  { group: 'teen', label: '胆大机灵的半大少女' },
-  { group: 'youth', label: '意气风发的青年男性' },
-  { group: 'youth', label: '爽利干练的青年女性' },
-  { group: 'adult', label: '沉稳务实的成年男性' },
-  { group: 'adult', label: '利落果断的成年女性' },
-  { group: 'vet', label: '饱经风霜的中年男性' },
-  { group: 'vet', label: '气场沉稳的中年女性' },
+  { group: 'teen', gender: 'm', label: '半大少年' },
+  { group: 'teen', gender: 'f', label: '半大少女' },
+  { group: 'youth', gender: 'm', label: '青年男性' },
+  { group: 'youth', gender: 'f', label: '青年女性' },
+  { group: 'adult', gender: 'm', label: '成年男性' },
+  { group: 'adult', gender: 'f', label: '成年女性' },
+  { group: 'vet', gender: 'm', label: '中年男性' },
+  { group: 'vet', gender: 'f', label: '中年女性' },
 ];
 const _storyArcQuirks = [
-  '嘴硬爱逞强却总被细节出卖',
-  '精打细算爱砍价但关键时刻很讲义气',
-  '方向感很差却偏偏不肯承认迷路',
-  '习惯随手在皮面手札里记账或涂画见闻',
-  '对吃食酒水很挑剔却意外好打交道',
-  '说话直来直去、见了荒唐事总忍不住当面调侃',
-  '表面懒散怕麻烦、遇上正事却异常较真',
-  '喜欢跟陌生人打小赌或切磋较劲',
-  '总把随身旧物件擦拭修补得一尘不染',
-  '爱逞口舌之快却意外心软护短',
-  '警惕心重、落座前总要先看清出口与退路',
-  '对各地奇闻怪谈着迷、动不动就追着打听',
+  { text: '嘴硬爱逞强却总被细节出卖' },
+  { text: '精打细算爱砍价但关键时刻很讲义气' },
+  { excludeTags: ['铁笼破枷'], text: '方向感很差却偏偏不肯承认迷路' },
+  { excludeTags: ['铁笼破枷'], text: '习惯随手在皮面手札里记账或涂画见闻' },
+  { excludeTags: ['铁笼破枷'], text: '对吃食酒水很挑剔却意外好打交道' },
+  { text: '说话直来直去、见了荒唐事总忍不住当面调侃' },
+  { excludeTags: ['家徽风波', '铁笼破枷'], text: '表面懒散怕麻烦、遇上正事却异常较真' },
+  { text: '喜欢跟陌生人打小赌或切磋较劲' },
+  { text: '总把随身旧物件擦拭修补得一尘不染' },
+  { text: '警惕心重、落座前总要先看清出口与退路' },
+  { excludeTags: ['铁笼破枷'], text: '对各地奇闻怪谈着迷、动不动就追着打听' },
+  { ageGroups: ['teen', 'youth'], excludeTags: ['旧部重甲', '铁笼破枷'], text: '说话爱端架子、喜欢给寻常物件和招式起夸张名号，一被戳穿就耳朵发红' },
+  { excludeTags: ['旧部重甲', '家徽风波'], text: '反应总是慢半拍、思路常拐到奇怪的地方，却偶尔一语道破要害' },
+  { ageGroups: ['teen', 'youth'], excludeTags: ['旧部重甲', '家徽风波', '铁笼破枷'], text: '极度怕生、一被搭话就眼神乱飘、说话结巴，还拼命想装出老练镇定' },
+  { excludeTags: ['家徽风波'], text: '表情极少、说话惜字如金，却对小动物或甜食毫无抵抗力' },
+  { excludeTags: ['王道试炼', '家徽风波'], text: '总是笑眯眯客客气气，话里却常带不动声色的试探与绵里藏针' },
+  { excludeTags: ['铁笼破枷', '隐姓出逃', '异血宿命', '旧部重甲'], text: '极度自来熟、聊两句就像相识多年，热心过头常顺手帮倒忙' },
+  { excludeTags: ['旧部重甲', '铁笼破枷'], text: '运气奇差、走两步就能撞上倒霉事，却早已习惯沉着善后、总能歪打正着' },
+  { excludeTags: ['隐姓出逃', '铁笼破枷'], text: '举止浮夸爱吹牛、见人就爱顺口夸两句，真遇事反倒比谁都靠谱' },
+  { excludeTags: ['旧部重甲', '铁笼破枷', '王道试炼', '隐姓出逃', '民俗狩魔'], text: '爱凑热闹看戏、总在旁边小声点评局势，真烧到自己头上了才忙着开溜' },
+  { excludeTags: ['铁笼破枷', '旧部重甲'], text: '极度讲究整洁规整，见不得东西摆歪或衣领起皱，忍不住顺手替人整理' },
+  { excludeTags: ['铁笼破枷', '家徽风波'], text: '随时随地都能靠着打盹、迷迷糊糊像没睡醒，一碰正事眼神立刻清亮' },
+  { genders: ['f'], ageGroups: ['youth', 'adult'], excludeTags: ['旧部重甲', '铁笼破枷'], text: '容貌出众、乍看颇有威势，一开口却天真糊涂、经常闹出让人哭笑不得的误会' },
+  { ageGroups: ['teen', 'youth', 'adult'], excludeTags: ['旧部重甲', '铁笼破枷'], text: '神情真诚无辜，却总能用最平静的语气说出最戳痛处的实话，说完还一脸理所当然' },
+  { ageGroups: ['teen', 'youth', 'adult'], excludeTags: ['铁笼破枷', '旧部重甲', '异血宿命'], text: '张口闭口都是自家姐姐或妹妹的好，挑特产买礼物比赶正事还上心' },
+  { genders: ['f'], ageGroups: ['adult', 'vet'], excludeTags: ['铁笼破枷'], text: '嘴上爱念叨挑毛病，行动却操心别人冷暖吃喝、动不动就塞干粮或顺手护短' },
+  { excludeTags: ['铁笼破枷'], text: '迷信运势占卜，动不动抛硬币或看云色测算，嘴里常念叨吉兆与避讳' },
+  { excludeTags: ['铁笼破枷'], text: '白天胆大包天敢闯险地，一进暗处或听到幽魂异闻就脊背发凉硬撑面子' },
+  { excludeTags: ['铁笼破枷', '旧部重甲'], text: '热衷收集稀奇古怪的小石子、旧徽章或异域瓶罐，一聊起藏品就两眼放光' },
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -1384,6 +1401,13 @@ const _storySwipeOffset = (() => {
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
   : _curTurnBase;
+const _storyCoprimeStep = (len) => {
+  if (len <= 1) return 1;
+  for (const s of [7, 5, 3, 2, 1]) {
+    if (len % s !== 0) return s;
+  }
+  return 1;
+};
 const _storyArcPickRoll = (() => {
   const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}|${_storySaveSalt}`);
   const archIdx = (Math.floor(rng() * _storyArcArchetypes.length) + _storySwipeOffset) % _storyArcArchetypes.length;
@@ -1392,8 +1416,15 @@ const _storyArcPickRoll = (() => {
     ? _storyArcPersonas.filter((p) => archetype.ageGroups.includes(p.group))
     : _storyArcPersonas;
   const persona = personaPool[(Math.floor(rng() * personaPool.length) + _storySwipeOffset) % personaPool.length] || _storyArcPersonas[0];
-  const quirk = _storyArcQuirks[(Math.floor(rng() * _storyArcQuirks.length) + _storySwipeOffset * 5) % _storyArcQuirks.length] || _storyArcQuirks[0];
-  return { archetype, profile: `${persona.label}，${quirk}，种族与出身贴合当地风土` };
+  const quirkPool = _storyArcQuirks.filter((q) => (
+    (!q.genders || q.genders.includes(persona.gender))
+    && (!q.ageGroups || q.ageGroups.includes(persona.group))
+    && (!q.excludeTags || !q.excludeTags.includes(archetype.tag))
+  ));
+  const activeQuirks = quirkPool.length ? quirkPool : _storyArcQuirks;
+  const quirkStep = _storyCoprimeStep(activeQuirks.length);
+  const quirkObj = activeQuirks[(Math.floor(rng() * activeQuirks.length) + _storySwipeOffset * quirkStep) % activeQuirks.length] || activeQuirks[0];
+  return { archetype, profile: `${persona.label}，${quirkObj.text}，种族与出身贴合当地风土` };
 })();
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
 const _storyArcPickProfile = _storyArcPickRoll.profile;
