@@ -117,10 +117,17 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   const devRemote = buildScriptJson('v3.1.0-dev', 'v3.1.0-dev');
   const stableOffline = buildOfflineScriptJson(code, 'v3.1.0', 'v3.1.0');
   const devOffline = buildOfflineScriptJson(code, 'v3.1.0-dev', 'v3.1.0-dev');
+  const devNumberedRemote = buildScriptJson('v3.12.0-dev.1', 'v3.12.0-dev.1');
+  const devNumberedOffline = buildOfflineScriptJson(code, 'v3.12.0-dev.1', 'v3.12.0-dev.1');
   assert.equal(scriptFilename('v3.1.0'), '命定任务助手脚本.json');
   assert.equal(scriptFilename('v3.1.0-dev'), '命定任务助手脚本-v3.1.0-dev.json');
+  assert.equal(scriptFilename('v3.12.0-dev.1'), '命定任务助手脚本-v3.12.0-dev.1.json');
   assert.equal(offlineScriptFilename('v3.1.0'), '命定任务助手脚本-本地版-v3.1.0.json');
   assert.equal(offlineScriptFilename('v3.1.0-dev'), '命定任务助手脚本-本地版-v3.1.0-dev.json');
+  assert.equal(offlineScriptFilename('v3.12.0-dev.1'), '命定任务助手脚本-本地版-v3.12.0-dev.1.json');
+  assert.equal(devNumberedRemote.id, devRemote.id, '带序号测试版远程脚本应沿用 dev 测试通道独立 UUID');
+  assert.equal(devNumberedOffline.id, devOffline.id, '带序号测试版离线脚本应沿用 dev 测试通道独立 UUID');
+  assert.equal(devNumberedRemote.name, '命定任务助手（v3.12.0-dev.1 测试版）');
   assert.equal(new Set([stableRemote.id, devRemote.id, stableOffline.id, devOffline.id]).size, 4, '四通道脚本 UUID 必须两两互异');
   // 防产物陈旧：dist 必须同步包含最新 UI 重构与 [hidden] 兜底规则
   assert.match(code, /qh-env-svg/, 'dist 产物必须包含最新三态信封 UI 重构');
@@ -1560,6 +1567,15 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     false,
     'dev 测试通道不得由正式线兼容补丁触发红点',
   );
+  assert.equal(
+    evaluateSettingsUpdateNotice({
+      wbCheck: { mismatch: false },
+      releaseSummary: { hasCompatibleScriptUpdate: true, compatibleScriptVersion: 'v3.12.1' },
+      meta: { offlineBundle: false, loadedRef: 'v3.12.0-dev.1', defaultRef: 'main', scriptVersion: 'v3.12.0-dev.1' },
+    }).showSettingsDot,
+    false,
+    '带序号的 -dev.N 测试版不得由正式线兼容补丁触发红点',
+  );
   const crossMinor = evaluateSettingsUpdateNotice({
     wbCheck: { mismatch: false },
     releaseSummary: { hasCompatibleScriptUpdate: false, hasWorldbookUpdate: true, latestWorldbookVersion: 'v3.3.0' },
@@ -2460,7 +2476,11 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await envPanelMatched.clock.advanceAsync(40);
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-check').disabled, false, '检查更新完成后必须解除按钮禁用态');
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '手动检查更新成功应走 toast 而非占行绿框');
-  assert.match(matchedDoc.querySelector('.qh-toast').textContent, new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`));
+  const isDevBuild = /-dev(?:\.\d+)?$/i.test(SCRIPT_VERSION);
+  assert.match(
+    matchedDoc.querySelector('.qh-toast').textContent,
+    isDevBuild ? /已是最新版.*v3\.1\.0/ : new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`),
+  );
   // 验证展开高级面板后在相同渲染生命周期内保持展开（el({ hidden: false }) 不得写入 hidden="false"）
   matchedDoc.querySelector('.qh-setting-ver-adv-toggle').click();
   assert.equal(matchedDoc.querySelector('.qh-setting-ver-adv-body').hidden, true);
@@ -2483,9 +2503,13 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   const patchDoc = envPanelPatch.createdNodes.get('quest-helper-studio').contentWindow.document;
   const patchCompatBtn = patchDoc.querySelector('.qh-setting-wb-compat-btn');
   const patchSettingsTab = patchDoc.querySelector('[data-tab="settings"]');
-  assert.equal(patchCompatBtn.hidden, false, '存在同线补丁时应展示唯一一键升级按钮');
-  assert.equal(patchCompatBtn.textContent, `一键更新至 ${nextPatchTag}`);
-  assert.equal(patchSettingsTab.classList.contains('has-update'), true, '存在同线补丁时设置页签应亮起红点');
+  assert.equal(patchCompatBtn.hidden, false, '存在同线补丁时应展示唯一升级或切换按钮');
+  assert.equal(patchCompatBtn.textContent, isDevBuild ? `切至 ${nextPatchTag}` : `一键更新至 ${nextPatchTag}`);
+  assert.equal(
+    patchSettingsTab.classList.contains('has-update'),
+    !isDevBuild,
+    isDevBuild ? 'dev 测试通道不得由正式线补丁点亮设置红点' : '存在同线补丁时设置页签应亮起红点',
+  );
 
   // 即使所有远端标签接口完全不可达，只要世界书版本高于当前脚本（script_outdated），仍应给出本地可点击的目标切版按钮
   const envPanelOfflineOutdated = makeRuntimeEnv({
@@ -2511,7 +2535,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     realPanel: true,
     fetchHandler: async (url) => {
       if (recoverOnline && url.includes('api.github.com/repos/')) {
-        return { ok: true, status: 200, json: async () => [{ name: SCRIPT_VERSION }] };
+        return { ok: true, status: 200, json: async () => [{ name: SCRIPT_VERSION }, { name: 'v3.1.0' }] };
       }
       return { ok: false, status: 503, text: async () => '' };
     },
@@ -2533,15 +2557,19 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await envPanelRecover.clock.advanceAsync(40);
   assert.equal(recDoc.querySelector('.qh-setting-ver-check').disabled, false, '恢复检查完成后按钮必须解除禁用');
   assert.equal(recDoc.querySelector('.qh-setting-ver-feedback').hidden, true, '网络恢复重新检查成功后应自动清除过期错误框');
-  assert.match(recDoc.querySelector('.qh-toast').textContent, new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`));
+  assert.match(
+    recDoc.querySelector('.qh-toast').textContent,
+    isDevBuild ? /已是最新版.*v3\.1\.0/ : new RegExp(`已是最新版.*${escRe(SCRIPT_VERSION)}`),
+  );
 
   // 6f) 断网重查不丢旧缓存按钮、dev 隔离 overrideRef、固定写库清 SCRIPT_REF_KEY 及端到端按钮联动
+  const releaseWbTag = scriptVerParts ? `v${scriptVerParts[1]}.${scriptVerParts[2]}.0` : WORLDBOOK_VERSION;
   let cachedCheckOnline = true;
   const envOutdatedCached = makeRuntimeEnv({
     realPanel: true,
     fetchHandler: async (url) => {
       if (cachedCheckOnline && url.includes('api.github.com/repos/')) {
-        return { ok: true, status: 200, json: async () => [{ name: SCRIPT_VERSION }, { name: 'v3.1.0' }] };
+        return { ok: true, status: 200, json: async () => [{ name: releaseWbTag }, { name: 'v3.1.0' }] };
       }
       return { ok: false, status: 503, text: async () => '' };
     },
@@ -2560,7 +2588,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   await envOutdatedCached.clock.advanceAsync(40);
   assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').hidden, false, '断网重查失败时不得清空既有 ui.remoteTags 导致已知切回按钮消失');
   assert.equal(cacheDoc.querySelector('.qh-setting-wb-compat-btn').textContent, '切回 v3.1.0');
-  assert.match(cacheDoc.querySelector('.qh-setting-wb-ver').textContent, new RegExp(`（最新：${escRe(WORLDBOOK_VERSION)}）`), '保留缓存 tags 时世界书最新版本号提示亦不得丢失');
+  assert.match(cacheDoc.querySelector('.qh-setting-wb-ver').textContent, new RegExp(`（最新：${escRe(releaseWbTag)}）`), '保留缓存 tags 时世界书最新版本号提示亦不得丢失');
 
   // dev 测试通道加载器不得误读正式版 localStorage 中的 quest_helper_script_ref_v1
   const envDevChannel = makeRuntimeEnv({

@@ -99,10 +99,15 @@ export function worldbookFilename(version = WORLDBOOK_VERSION) {
   return `命定任务助手世界书${ver}.json`;
 }
 
+/** 判断版本号是否为开发测试版（支持 `-dev` 与 `-dev.1` / `-dev.2` 等递增序号）。 */
+export function isDevVersion(version) {
+  return /-dev(?:\.\d+)?$/i.test(String(version ?? '').trim());
+}
+
 /** 生成标准酒馆导入脚本 JSON 文件名（测试版带版本号后缀，正式版固定为「命定任务助手脚本.json」）。 */
 export function scriptFilename(version = SCRIPT_VERSION) {
   const ver = String(version ?? '').trim();
-  return /-dev$/i.test(ver) ? `命定任务助手脚本-${ver}.json` : '命定任务助手脚本.json';
+  return isDevVersion(ver) ? `命定任务助手脚本-${ver}.json` : '命定任务助手脚本.json';
 }
 
 /** 生成本地离线版酒馆导入脚本 JSON 文件名（内置完整脚本正文，零外网与 CDN 缓存依赖）。 */
@@ -507,7 +512,7 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
 /** 构造可直接导入酒馆脚本助手（TavernHelper）的标准 JSON 脚本文件。 */
 export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
-  const isDev = /-dev$/i.test(ver);
+  const isDev = isDevVersion(ver);
   const wbName = worldbookFilename(worldbookVersion);
   return {
     type: 'script',
@@ -537,7 +542,7 @@ export const OFFLINE_BUNDLE_PRELUDE =
 /** 构造本地离线版标准酒馆 JSON 脚本文件（直接内嵌完整打包脚本，无任何网络与 CDN 缓存依赖）。 */
 export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
-  const isDev = /-dev$/i.test(ver);
+  const isDev = isDevVersion(ver);
   const wbName = worldbookFilename(worldbookVersion);
   return {
     type: 'script',
