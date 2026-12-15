@@ -993,10 +993,10 @@ test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏
     }).questBoard;
     const activeEl = renderStoryBanner(activeState.storyArc, { bond: activeState.bond, compact: false });
     const activeHtml = activeEl.innerHTML || '';
-    assert.match(activeEl.className || '', /\bis-active\b/, '进行中横幅应挂 is-active 状态类启用淡紫渐变样式');
+    assert.match(activeEl.className || '', /\bis-active\b/, '进行中横幅应挂 is-active 状态类启用半透明淡紫渐变样式');
     assert.doesNotMatch(activeHtml, /qh-story-stepper/, '已砍掉笨重三格进度条，不应再渲染 qh-story-stepper');
-    assert.match(activeHtml, /qh-story-stage-dots/, '标题行阶段胶囊应包含三点星轨指示');
-    assert.match(activeHtml, /qh-story-hero-avatar/, '展开态主角行应包含首字徽印');
+    assert.match(activeHtml, /qh-story-head-right[^>]*>[\s\S]*qh-story-stage-pill[\s\S]*qh-story-stage-dots/, '三点星轨阶段标应固定在标题行右侧固定槽内');
+    assert.match(activeHtml, /qh-story-hero-avatar/, '展开态主角行应包含头像/首字徽印容器');
     assert.match(activeHtml, /qh-story-hero-present/, '主角在场且未隐藏时应显示在场小标');
     assert.match(activeHtml, /qh-story-recap-item/, '有阶段纪要时应渲染时间轴纪要条目');
     assert.doesNotMatch(activeHtml, /绝密执念防泄露|绝密印象防泄露|绝密现状防泄露/, 'DOM 不得泄露后台防剧透字段');

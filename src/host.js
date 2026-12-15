@@ -521,4 +521,98 @@ export function readEventHooks() {
   return readChatScopedVar('qa_event_hooks', parseEventHooksValue);
 }
 
+function sanitizeAvatarUrl(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return '';
+  if (/^(data:image\/|https?:\/\/|blob:)/i.test(s)) return s;
+  return '';
+}
+
+function readAvatarScopeKey() {
+  const getCurChar = helper('getCurrentCharacterName');
+  const fromHelper = typeof getCurChar === 'function' ? trySafe(() => String(getCurChar() || '').trim(), '') : '';
+  const fromCtx = fromHelper ? '' : trySafe(() => String(stContext()?.name2 || '').trim(), '');
+  return `status:${fromHelper || fromCtx || 'unknown-character'}`;
+}
+
+/** 同步只读查询聊天变量中的外部立绘包伙伴头像（status.externalAvatars.partners）。 */
+export function readChatPartnerAvatarUrl(partnerName) {
+  const name = String(partnerName || '').trim();
+  if (!name) return '';
+  const url = readChatScopedVar('status', (st) => st?.externalAvatars?.partners?.[name]?.url);
+  return sanitizeAvatarUrl(url);
+}
+
+/** 只读探测原版状态栏 IndexedDB 伙伴头像（永不建库、不写库；返回 null 表示无记录，'' 表示用户主动移除）。 */
+function readIdbPartnerAvatarRecord(scopeKey, partnerName) {
+  const idb = trySafe(() => parentWindow.indexedDB, null) || trySafe(() => globalThis.indexedDB, null);
+  if (!idb || typeof idb.open !== 'function') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    try {
+      const req = idb.open('status-avatar-db', 1);
+      req.onupgradeneeded = () => {
+        trySafe(() => req.transaction?.abort());
+        finish(null);
+      };
+      req.onerror = () => finish(null);
+      req.onblocked = () => finish(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          if (!db || !db.objectStoreNames?.contains('avatars')) {
+            trySafe(() => db?.close());
+            finish(null);
+            return;
+          }
+          const tx = db.transaction('avatars', 'readonly');
+          const store = tx.objectStore('avatars');
+          const getReq = store.get(`${scopeKey}::partner::${partnerName}`);
+          getReq.onsuccess = () => {
+            const rec = getReq.result;
+            trySafe(() => db.close());
+            if (!rec || typeof rec !== 'object') {
+              finish(null);
+              return;
+            }
+            if (rec.source_type === 'removed') {
+              finish('');
+              return;
+            }
+            finish(sanitizeAvatarUrl(rec.value) || null);
+          };
+          getReq.onerror = () => {
+            trySafe(() => db.close());
+            finish(null);
+          };
+          tx.onabort = () => {
+            trySafe(() => db.close());
+            finish(null);
+          };
+        } catch {
+          trySafe(() => db?.close());
+          finish(null);
+        }
+      };
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+/** 只读联动原版状态栏伙伴头像：优先 status-avatar-db 自定义头像，其次聊天变量外部立绘包。 */
+export async function readPartnerAvatarUrl(partnerName) {
+  const name = String(partnerName || '').trim();
+  if (!name) return '';
+  const idbRes = await readIdbPartnerAvatarRecord(readAvatarScopeKey(), name);
+  if (idbRes === '') return '';
+  if (idbRes) return idbRes;
+  return readChatPartnerAvatarUrl(name);
+}
+
 export { parentWindow };

@@ -27,6 +27,56 @@ import {
   jumpToDiary,
 } from './panelStore.js';
 
+const AVATAR_CACHE_TTL_MS = 8000;
+const storyAvatarCache = new Map();
+
+function mountAvatarImg(avatarEl, url) {
+  if (!avatarEl || !url) return;
+  if (avatarEl.isConnected === false) return;
+  const img = el('img', 'qh-story-hero-avatar-img', '', { src: url, alt: '', loading: 'lazy' });
+  img.addEventListener?.('error', () => {
+    avatarEl.classList?.remove('has-img');
+    img.remove?.();
+  });
+  avatarEl.classList?.add('has-img');
+  avatarEl.append(img);
+}
+
+function hydratePartnerAvatar(avatarEl, heroName) {
+  const name = String(heroName || '').trim();
+  if (!avatarEl || !name) return;
+  const now = Date.now();
+  const cached = storyAvatarCache.get(name);
+  if (cached && now - cached.at < AVATAR_CACHE_TTL_MS) {
+    if (cached.url) mountAvatarImg(avatarEl, cached.url);
+    return;
+  }
+  const syncUrl = typeof host.readChatPartnerAvatarUrl === 'function'
+    ? host.readChatPartnerAvatarUrl(name)
+    : '';
+  if (syncUrl) {
+    mountAvatarImg(avatarEl, syncUrl);
+  }
+  if (typeof host.readPartnerAvatarUrl !== 'function') return;
+  void host.readPartnerAvatarUrl(name).then((url) => {
+    storyAvatarCache.set(name, { url: url || '', at: Date.now() });
+    if (!url) {
+      if (syncUrl && avatarEl.classList?.contains('has-img')) {
+        avatarEl.classList.remove('has-img');
+        avatarEl.querySelector?.('.qh-story-hero-avatar-img')?.remove?.();
+      }
+      return;
+    }
+    if (url === syncUrl) return;
+    if (syncUrl && avatarEl.classList?.contains('has-img')) {
+      const oldImg = avatarEl.querySelector?.('.qh-story-hero-avatar-img');
+      if (oldImg) oldImg.setAttribute('src', url);
+      return;
+    }
+    mountAvatarImg(avatarEl, url);
+  }).catch(() => {});
+}
+
 async function pushStoryDraftToInput(sentence, okMsg) {
   if (!sentence) return;
   if (ui.insertedPiece) {
@@ -213,10 +263,12 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         el('div', 'qh-story-head-main', [
           el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级`),
           el('span', 'qh-story-title', act.title),
-          el('span', 'qh-story-stage-pill', [stageDots, el('span', '', act.stage)]),
           statusLabel ? el('span', `qh-story-status-pill ${statusCls}`, statusLabel) : null,
         ]),
-        el('span', 'qh-story-chevron', expanded ? '收起 ▲' : '展开 ▼'),
+        el('div', 'qh-story-head-right', [
+          el('span', 'qh-story-stage-pill', [stageDots, el('span', '', act.stage)]),
+          el('span', 'qh-story-chevron', expanded ? '收起 ▲' : '展开 ▼'),
+        ]),
       ],
       { role: 'button', tabindex: '0', 'aria-expanded': expanded ? 'true' : 'false' },
       {
@@ -237,13 +289,17 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
 
     if (expanded) {
       const avatarChar = String(act.hero.name || '').trim().slice(0, 1) || '主';
+      const avatarEl = el('span', 'qh-story-hero-avatar', [
+        el('span', 'qh-story-hero-avatar-char', avatarChar),
+      ], { 'aria-hidden': 'true' });
+      hydratePartnerAvatar(avatarEl, act.hero.name);
       const metaBits = [
         act.location ? `动向：${act.location}` : '',
         act.updatedDay ? `更新：${act.updatedDay}` : '',
       ].filter(Boolean);
 
       const heroRow = el('div', 'qh-story-hero', [
-        el('span', 'qh-story-hero-avatar', avatarChar, { 'aria-hidden': 'true' }),
+        avatarEl,
         el('div', 'qh-story-hero-body', [
           el('div', 'qh-story-hero-main', [
             el('span', 'qh-story-hero-name', act.hero.name),
