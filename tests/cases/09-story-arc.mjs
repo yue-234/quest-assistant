@@ -1437,6 +1437,34 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const bondBlockedByHookYieldPend = startBondQuestRequest(pendForHookYield.stat, '艾琳', 50, { chatCount: 30, eventHooks: yieldHooks });
   assert.match(bondBlockedByHookYieldPend.error || '', /启幕台预约剧情篇章/, 'qa_event_hooks 礼让期超 +6 仍应保活拦截同角色待开启羁绊冲突');
 
+  // 一审附记 1 补测：【假象余震二段】即使弱模型误把一阶段 余震引信 复制进真相，也不得输出留种 Patch
+  const asStage2Stat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: { 磨坊旧案追查: { 状态: '进行中', 目标: '核查残账' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-5日',
+        列表: [
+          {
+            id: 'as2',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '磨坊旧案追查',
+            方式: '调查',
+            地点: '风车镇',
+            预期收益: ['金币 ×120', '密信', '徽章'],
+            真相: '【假象余震二段】幕后商行试图毁账｜余震引信：账本印泥残留异常',
+            更新日: '复兴纪元488年-6月-5日',
+          },
+        ],
+      },
+    },
+  };
+  const asStage2Upd = renderEjs(asStage2Stat, { source: updateSrc, chat: [{ is_user: true, mes: '结案交付' }] });
+  assert.doesNotMatch(asStage2Upd, /留种Patch|待引爆/, '【假象余震二段】即使误带余震引信也不得再次输出留种 Patch');
+
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount
   const missingMsgOmen = { ...brushOmen, 地点: '白石城' };

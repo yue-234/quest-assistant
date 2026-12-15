@@ -287,6 +287,13 @@ export function createMaintenanceLoop(rt) {
     const curFloor = rt.readHostFloor();
     const curCount = effectiveChatCount(chat);
     const curProgCount = progressChatCount(chat);
+    const curChatId = host.readChatId();
+    const storedPrefs = readStoredQuestPrefs(host.readStorage);
+    const shouldSeedPrefs = Boolean(
+      curChatId
+      && !hasChatPrefsSeeded(host.readStorage, curChatId)
+      && !isDefaultQuestGenPrefs(storedPrefs),
+    );
     const liveClueHighlight = syncLiveClueHighlight();
     const liveRewardScale = syncLiveRewardScale();
     return hasPendingMaintenance(stat, {
@@ -296,6 +303,8 @@ export function createMaintenanceLoop(rt) {
       chat,
       geoData: rt.readHostGeoData(),
       eventHooks: rt.readHostEventHooks(),
+      defaultGenPrefs: storedPrefs,
+      seedGenPrefs: shouldSeedPrefs,
       bondLockEnabled: rt.bondLockEnabled,
       bondRewardPrefs: rt.bondRewardPrefs,
       clueHighlightEnabled: liveClueHighlight,

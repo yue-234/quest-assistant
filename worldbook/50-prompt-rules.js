@@ -388,6 +388,7 @@ const _leadTitleSet = new Set(
 );
 const _canSeedFuse = (it) => {
   if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo) return false;
+  if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) return false;
   if (it.fuseInfo.isAftershock && it.lostCount > 0) return false;
   if (_leadTitleSet.has(_stripBackendTags(it.title) || it.title)) return false;
   if (_keptLeads.length >= 2) return false;
