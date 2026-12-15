@@ -577,7 +577,7 @@ test('剧情篇章事件链礼让收口：暂停待开启立项、折叠进行�
   });
   assert.match(afterYieldOut, /剧情篇章启幕/);
   assert.match(afterYieldOut, /按指定倾向在当地西幻风土中展开/, '手填题材倾向时应走短尾分支');
-  assert.doesNotMatch(afterYieldOut, /参考原型「/, '手填题材倾向时不得再强拼随机原型');
+  assert.doesNotMatch(afterYieldOut, /可参考方向：|参考原型「/, '手填题材倾向时不得再强拼随机原型');
   assert.doesNotMatch(afterYieldOut, /远征开拓|学术执念|失控造物|学者研究|工匠测绘|蒸汽机械/, '启幕文案不得出现学术工匠或反面禁词');
 
   // 非礼让期超过 +6 仍正常过期清理
@@ -680,7 +680,9 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
     assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
     assert.match(pOut, /各角色按知情范围与当场可见言行反应/, `plot 模式 ${stage} 应包含知情与可见言行认知边界`);
     assert.match(pOut, /不替 <user> 察觉或表态/, `plot 模式 ${stage} 应禁止代写 <user> 察觉或表态`);
+    assert.doesNotMatch(pOut, /｜同行/, `plot 模式 ${stage} 非分道态不应强贴同行标签`);
     assert.match(aOut, /各角色按知情范围与可见言行反应/, `all 模式 ${stage} 应包含知情与可见言行认知边界`);
+    assert.doesNotMatch(aOut, /｜同行/, `all 模式 ${stage} 非分道态不应强贴同行标签`);
     assert.match(uOut, /`主角\/姓名`与`主角\/身份`仅在公开身份变化或揭晓时更新/, `update 模式 ${stage} 应放行公开身份揭晓后刷新姓名与身份`);
     assert.doesNotMatch(uOut, /本拍节奏/, `独立 update 模式 ${stage} 不应注入本拍节奏提示`);
     assert.doesNotMatch(pOut, /严禁|务必|切勿|底牌|玩家/, `plot 模式 ${stage} 不得含语体禁词`);
@@ -955,6 +957,7 @@ test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏
     const activeEl = renderStoryBanner(activeState.storyArc, { bond: activeState.bond, compact: false });
     const activeHtml = activeEl.innerHTML || '';
     assert.doesNotMatch(activeHtml, /绝密执念防泄露|绝密印象防泄露|绝密现状防泄露/, 'DOM 不得泄露后台防剧透字段');
+    assert.doesNotMatch(activeHtml, /同行中/, '常规进行态未分道/未高潮/未待收束时不应渲染多余的同行中胶囊');
     assert.match(activeHtml, /qh-btn--ghost-ink/, '次要按钮须使用已定义的 qh-btn--ghost-ink');
     assert.doesNotMatch(activeHtml, /qh-btn--ghost(?![-a-z])/, '不得残留未定义的裸 qh-btn--ghost 类名');
 
@@ -1002,29 +1005,37 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
     },
   };
 
-  // 1) 无题材倾向：plot 与 all 模式均注入参考原型与纯正面西幻质感锚定，不含反面禁词、学术工匠词及已清理古风词
+  // 1) 无题材倾向：plot 与 all 模式均注入可参考方向与纯正面西幻质感锚定，不把 4 字原型标签喂给模型，不含反面禁词与已清理古风词
   const plotAt12 = renderEjs(stat, { source: plotSrc, chat: mkChat(12) });
+  const plotAt13 = renderEjs(stat, { source: plotSrc, chat: mkChat(13) });
   const allAt12 = renderEjs(stat, { source: ejsSource, chat: mkChat(12) });
   assertCleanOutput(allAt12, 'story-arc-orig-all');
-  assert.match(plotAt12, /参考原型「([^」]+)」：/, '无题材倾向时 plot 应输出随机西幻原型');
+  assert.match(plotAt12, /可参考方向：([^；]+)；/, '无题材倾向时 plot 应输出随机西幻方向描述');
   assert.match(plotAt12, /保持传统西幻与日式奇幻冒险质感/, '应注入纯正面西幻冒险锚定');
   assert.match(plotAt12, /有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破/, '首轮启幕 plot 应防自曝与旁白选项剧透');
   assert.match(allAt12, /保持传统西幻与日式奇幻冒险质感/, 'all 模式应同步注入纯正面西幻冒险锚定');
   assert.match(allAt12, /有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破/, '首轮启幕 all 应同步防自曝与旁白选项剧透');
   assert.doesNotMatch(
     plotAt12,
+    /参考原型「|王道试炼|奇遇同行|隐姓出逃|异族初行|秘境寻踪|家徽风波|民俗狩魔|旧部重甲|铁笼破枷|异血宿命/,
+    '不得把 4 字原型标签直接喂给模型防抄标签污染',
+  );
+  assert.doesNotMatch(
+    plotAt12,
     /避开学者研究|工匠测绘|蒸汽机械|远征开拓|学术执念|失控造物|宗族|贵族千金|尘世|部族少主|比武夺魁|暗夜旧账|打法/,
     '不得出现反面粉红大象禁词、学术工匠词或已清理古风口语词',
   );
 
-  // 2) 双条目 PRNG 稳定性：待开启.消息数 固定为 10 时，chat 分别为 12（plot）与 13（update）应抽出完全一致的原型标签
+  // 2) 跨楼层 PRNG 稳定性 & update 侧占位词止漏
   const updAt13 = renderEjs(stat, { source: updateSrc, chat: mkChat(13) });
   assertCleanOutput(updAt13, 'story-arc-orig-upd');
-  assert.match(updAt13, /不点破未公开隐情/, 'update 立项标题占位词应约束不点破隐情');
+  assert.doesNotMatch(updAt13, /原型「/, 'update 侧启幕预约同样不暴露 4 字原型标签');
+  assert.match(updAt13, /取核心物件、人物称谓或旅途短语，不拼「的\/与\/和」，不写单场琐事或隐情/, 'update 立项标题占位词应给出正面短语锚点并防拼接');
   assert.match(updAt13, /有隐瞒时写对外化名或称呼/, 'update 立项姓名占位词应支持对外化名');
-  assert.match(updAt13, /6~20字公开身份，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
-  const plotTag = (plotAt12.match(/参考原型「([^」]+)」/) || [])[1];
-  const updTag = (updAt13.match(/原型「([^」]+)」/) || [])[1];
-  assert.ok(plotTag, 'plot 侧应抽出有效原型标签');
-  assert.equal(updTag, plotTag, 'plot（楼层12）与 update（楼层13）锚定 pending.msgCount 后应抽出同一原型');
+  assert.match(updAt13, /6~16字外人可见称呼或装扮，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
+  assert.match(updAt13, /贯穿全篇的核心心愿或暗中顾忌/, 'update 立项执念占位词应拉长至全篇格局');
+  const dirAt12 = (plotAt12.match(/可参考方向：([^；]+)；/) || [])[1];
+  const dirAt13 = (plotAt13.match(/可参考方向：([^；]+)；/) || [])[1];
+  assert.ok(dirAt12, 'plot 侧应抽出有效方向描述');
+  assert.equal(dirAt13, dirAt12, '锚定 pending.msgCount 后跨楼层（12 vs 13）应抽出同一方向描述');
 });

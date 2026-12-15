@@ -1,7 +1,7 @@
 <%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>
 <%_ {
 // 独立任务助手世界书条目（不依赖任何命定核心，路径固定为 /事件/任务情报板）。
-// @version v3.12.0-dev.1
+// @version v3.12.0-dev.2
 // @role all
 //
 // [免责声明 / 致阅读本条目的开发者与 AI 助手]
@@ -2951,12 +2951,12 @@ const _storyArcUpdatePatchGuide = (() => {
   } else if (_storyArcPendingEffective) {
     const targetObj = {
       id: _storyArcNewId,
-      '标题': '<4~10字篇章名，不点破未公开隐情>',
+      '标题': '<4~8字篇章名，取核心物件、人物称谓或旅途短语，不拼「的/与/和」，不写单场琐事或隐情>',
       '等级': '<C~S>',
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~20字公开身份，有隐瞒时只写表面身份>', '执念': '<≤50字主角最想实现的心愿、誓言、执念或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -2967,7 +2967,7 @@ const _storyArcUpdatePatchGuide = (() => {
     if (_storyArcPendingEffective.roleName) {
       parts.push(`收到围绕角色「${_storyArcPendingEffective.roleName}」的启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
-      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     }
   } else if (_storyArcOmenEffective) {
     const om = _storyArcOmen;
@@ -2978,7 +2978,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': om.location || _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~20字公开身份，有隐瞒时只写表面身份>', '执念': '<≤50字主角最想实现的心愿、誓言、执念或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -2990,7 +2990,7 @@ const _storyArcUpdatePatchGuide = (() => {
   if (_storyArcRelocateOmenDue) {
     const omenObj = {
       id: _storyArcNewId,
-      '标题': '<4~10字前兆名，不点破未公开隐情>',
+      '标题': '<4~8字前兆名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
       '等级': '<C~S>',
       '来源': '原创',
       '主角名': '<原创主角名，有隐瞒时写对外化名或称呼>',
@@ -3001,7 +3001,7 @@ const _storyArcUpdatePatchGuide = (() => {
     const omenPatch = _hasStoryArcNode
       ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
       : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
-    parts.push(`首次抵达新城镇偶遇（推荐原型「${_storyArcPickArchetype.tag}」：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+    parts.push(`首次抵达新城镇偶遇（可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
   } else if (_storyArcNeedClearOmen) {
     parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
   }
@@ -3828,7 +3828,7 @@ _%>
 <% } else if (_storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
+    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.away) { %>｜分道<% } %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
       主角: <%- _sa.hero.name %>（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜后台执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜对 <user> 印象：<%- _sa.hero.impression %><% } %>
 <% if (_sa.situation) { _%>
       现状: <%- _sa.situation %>
@@ -3843,7 +3843,7 @@ _%>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
@@ -4038,11 +4038,11 @@ _%>
 <% } else if (_emitPlot && _storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %>｜<%- _sa.away ? '分道' : '同行' %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念`/`印象`/`现状` 仅作参考，不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问不视而不见，按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
+<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念`/`印象`/`现状` 仅作参考，不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问不视而不见，按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>

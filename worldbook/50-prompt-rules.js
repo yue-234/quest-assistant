@@ -161,12 +161,12 @@ const _storyArcUpdatePatchGuide = (() => {
   } else if (_storyArcPendingEffective) {
     const targetObj = {
       id: _storyArcNewId,
-      '标题': '<4~10字篇章名，不点破未公开隐情>',
+      '标题': '<4~8字篇章名，取核心物件、人物称谓或旅途短语，不拼「的/与/和」，不写单场琐事或隐情>',
       '等级': '<C~S>',
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~20字公开身份，有隐瞒时只写表面身份>', '执念': '<≤50字主角最想实现的心愿、誓言、执念或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -177,7 +177,7 @@ const _storyArcUpdatePatchGuide = (() => {
     if (_storyArcPendingEffective.roleName) {
       parts.push(`收到围绕角色「${_storyArcPendingEffective.roleName}」的启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
-      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : `（原型「${_storyArcPickArchetype.tag}」）`}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     }
   } else if (_storyArcOmenEffective) {
     const om = _storyArcOmen;
@@ -188,7 +188,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': om.location || _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~20字公开身份，有隐瞒时只写表面身份>', '执念': '<≤50字主角最想实现的心愿、誓言、执念或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿或暗中顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -200,7 +200,7 @@ const _storyArcUpdatePatchGuide = (() => {
   if (_storyArcRelocateOmenDue) {
     const omenObj = {
       id: _storyArcNewId,
-      '标题': '<4~10字前兆名，不点破未公开隐情>',
+      '标题': '<4~8字前兆名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
       '等级': '<C~S>',
       '来源': '原创',
       '主角名': '<原创主角名，有隐瞒时写对外化名或称呼>',
@@ -211,7 +211,7 @@ const _storyArcUpdatePatchGuide = (() => {
     const omenPatch = _hasStoryArcNode
       ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
       : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
-    parts.push(`首次抵达新城镇偶遇（推荐原型「${_storyArcPickArchetype.tag}」：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+    parts.push(`首次抵达新城镇偶遇（可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
   } else if (_storyArcNeedClearOmen) {
     parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
   }

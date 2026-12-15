@@ -187,10 +187,10 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     const expanded = ui.storyExpanded !== false;
     const statusLabel = act.pendingWrap
       ? '待自然收束'
-      : (act.away ? '分道中' : (act.climax ? '终局高潮' : '同行中'));
+      : (act.away ? '分道中' : (act.climax ? '终局高潮' : ''));
     const statusCls = act.pendingWrap
       ? 'is-wrap'
-      : (act.climax ? 'is-climax' : (act.away ? 'is-away' : 'is-sync'));
+      : (act.climax ? 'is-climax' : (act.away ? 'is-away' : ''));
 
     const header = el(
       'div',
@@ -200,7 +200,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级`),
           el('span', 'qh-story-title', act.title),
           el('span', 'qh-story-stage-pill', act.stage),
-          el('span', `qh-story-status-pill ${statusCls}`, statusLabel),
+          statusLabel ? el('span', `qh-story-status-pill ${statusCls}`, statusLabel) : null,
         ]),
         el('span', 'qh-story-chevron', expanded ? '收起 ▲' : '展开 ▼'),
       ],
