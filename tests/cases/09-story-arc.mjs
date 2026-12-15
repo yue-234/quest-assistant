@@ -576,6 +576,9 @@ test('剧情篇章事件链礼让收口：暂停待开启立项、折叠进行�
     eventHooks: { ext_arc: { active: false, title: '长夜钟声' } },
   });
   assert.match(afterYieldOut, /剧情篇章启幕/);
+  assert.match(afterYieldOut, /贴合传统西幻与日式奇幻冒险语境/);
+  assert.match(afterYieldOut, /避开学者研究、工匠测绘与蒸汽机械类设定/);
+  assert.doesNotMatch(afterYieldOut, /远征开拓|学术执念|失控造物/, '原创原型不得回流学术或工匠造物词');
 
   // 非礼让期超过 +6 仍正常过期清理
   const nonYieldPlan = computeStoryArcMaintenance(pendingStat, { chatCount: 20 });

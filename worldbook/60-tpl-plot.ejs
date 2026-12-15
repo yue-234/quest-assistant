@@ -47,7 +47,7 @@ _%>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>

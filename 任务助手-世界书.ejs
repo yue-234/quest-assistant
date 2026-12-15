@@ -1079,13 +1079,13 @@ const _qbRegionChanged = !_sameRegion(_region, _qbRegionKey, _qbRegionName);
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '旧序承重', desc: '边缘继承者直面家族或领地困局，在逃避、接管权力与打破旧制之间抉择' },
-  { tag: '微末破局', desc: '出身底层的工匠、学徒或无名者立志出头，在既得利益打压、妥协与冒险反击间寻求破局' },
-  { tag: '破信追真', desc: '体制内执法人、学者或教士追查异常触及体系腐朽，在信仰崩塌后重写立场' },
-  { tag: '灾厄负身', desc: '背负失控造物、诅咒或危险异变的当事人，在自毁、封印、逃亡与掌控间挣扎' },
-  { tag: '孤军守土', desc: '边疆守军、流亡首领或孤城执事面对多方夹击，在妥协、牺牲与死战间求生' },
-  { tag: '灰途枭雄', desc: '底层混混、流放者或地下掮客借乱局崛起，在立规自保与彻底铁血间异化' },
-  { tag: '远征开拓', desc: '背负遗愿或学术执念的开拓者组建远征，在未知险境、同行私心与代价间蜕变' },
+  { tag: '旧序承重', desc: '落魄骑士、边缘贵族继承人或没落魔法世家后裔直面家族旧誓与领地倾轧，在逃避、接过佩剑与打破陈旧家规间抉择' },
+  { tag: '微末破局', desc: '底层佣兵、无名剑士、流浪吟游诗人或初出茅庐的冒险者凭胆识闯荡险境，在强权压迫、现实妥协与孤身突围间闯出自己的道路' },
+  { tag: '破信追真', desc: '圣堂骑士、教会神官、王国骑士团成员或结界守望者追查异端与失踪案时撞破上层隐秘，在盲从旧誓与重写信念间抉择' },
+  { tag: '灾厄负身', desc: '身负古龙余焰、魔族血脉、失控咒印或古老神明契约的逃亡者，在追猎、力量反噬与驯服宿命间挣扎求生' },
+  { tag: '孤军守土', desc: '边境要塞指挥官、流亡骑士团长、边境游侠或守关圣职者面对魔潮逼近与多方夹击，在割舍、死守与孤注一掷突围间抉择' },
+  { tag: '灰途枭雄', desc: '流放暗杀者、自由海盗、地下赏金首领或背叛旧主的黑袍法师借乱局崛起，在重情守诺与彻底冷酷间蜕变或异化' },
+  { tag: '秘境寻踪', desc: '追寻失落圣遗物、远古龙裔秘境、精灵古林遗迹或故人遗愿的冒险队长、流浪剑士或游侠，在未知奇境、古老试炼与人心考验间蜕变' },
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -2900,6 +2900,7 @@ const _storyArcRewardClause = _qbRewardScale === 'generous'
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
+const _storyArcOrigToneRule = '贴合传统西幻与日式奇幻冒险语境，如剑与魔法、骑士圣堂、精灵古林、魔兽咒印与古代遗迹，主角职业与性格应与 <user> 形成明显反差、避免雷同，未指定题材倾向时避开学者研究、工匠测绘与蒸汽机械类设定';
 const _storyArcStagePaceMap = {
   '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步共识，同时显露背后的关键阻力，不提前揭示全部隐情',
   '变局': '主角原有方案受阻，面临现实损耗、内部动摇或阵营抉择压力，并在僵局中留出一条需要付出代价的可行出路，避免反复停滞',
@@ -2994,7 +2995,7 @@ const _storyArcUpdatePatchGuide = (() => {
     const omenPatch = _hasStoryArcNode
       ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
       : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
-    parts.push(`首次抵达新城镇偶遇（推荐原型「${_storyArcPickArchetype.tag}」：${_storyArcPickArchetype.desc}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
+    parts.push(`首次抵达新城镇偶遇（推荐原型「${_storyArcPickArchetype.tag}」：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}）：写入轻量前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案）`);
   } else if (_storyArcNeedClearOmen) {
     parts.push(`清理未锁定旧前兆：执行 \`${_storyArcClearOmenPatch}\``);
   }
@@ -3836,7 +3837,7 @@ _%>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
@@ -4035,7 +4036,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
