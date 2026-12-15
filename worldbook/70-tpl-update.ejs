@@ -46,7 +46,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或竞争，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
@@ -268,7 +268,7 @@ _%>
     '标题': '<4~10字，承接原案余震的篇章名>',
     '等级': '<B或A>',
     '来源': '原创',
-    '主角名': '（原案中 <user> 接触过的委托人、证人、学徒或幸存者姓名）',
+    '主角名': '（原案中 <user> 接触过的委托人、证人、同行者或幸存者姓名）',
     '地点': _dueLead.region || _region.name || '<当前区域>',
     '引子': '<40~75字，写明该熟人因原案遗留裂痕卷入新变故与当下可打听切入点>',
     '锁定': false,
@@ -277,7 +277,7 @@ _%>
     ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: _asOmenObj })
     : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': _asOmenObj } });
 _%>
-<%- _ind %>    因果引爆（熟人升格剧情前兆）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处异常供 <user> 自行决定是否追查（不强迫当场介入），<% } %>将原案中 <user> 曾接触过的熟人（委托人、证人、学徒或幸存者）升格为剧情篇章前兆，写入 `<%- _asOmenPatch %>`（不写入 `/任务列表` 与 `列表`，一阶段已兑现奖励保留不倒扣），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
+<%- _ind %>    因果引爆（熟人升格剧情前兆）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处异常供 <user> 自行决定是否追查（不强迫当场介入），<% } %>将原案中 <user> 曾接触过的熟人（委托人、证人、同行者或幸存者）升格为剧情篇章前兆，写入 `<%- _asOmenPatch %>`（不写入 `/任务列表` 与 `列表`，一阶段已兑现奖励保留不倒扣），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
 <% } else { _%>
 <%- _ind %>    因果引爆（高阶本地主线二段）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 自行决定是否追查（不安排路人或店主强行上前招揽委托，<user> 明确处于休整或无意深入时只简短带过、不强迫当场接取），<% } %>按「剧情追加」向任务情报板 `列表` 追加 1 条 B~A 级高阶追查或补救任务，保持未接取、不写入 `/任务列表`（类别固定为 `本地主线`、3 栏、<%- _dueLead.kind %><% if (_dueLead.kind === '假象余震') { %>，新条目的 `真相` 开头标注 `【假象余震二段】`<% } %><% if (_dueLeadDiaryIdx >= 0) { %>，新标题保留与「<%- _dueLead.title %>」的关联词以便结案续写原日记，二段标题可放宽到 12 字<% } %>），一阶段已兑现奖励保留不倒扣（本条二段追查彻底完结后不再继续留种或向上串联），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
 <% } _%>

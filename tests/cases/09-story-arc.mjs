@@ -576,9 +576,9 @@ test('剧情篇章事件链礼让收口：暂停待开启立项、折叠进行�
     eventHooks: { ext_arc: { active: false, title: '长夜钟声' } },
   });
   assert.match(afterYieldOut, /剧情篇章启幕/);
-  assert.match(afterYieldOut, /贴合传统西幻与日式奇幻冒险语境/);
-  assert.match(afterYieldOut, /避开学者研究、工匠测绘与蒸汽机械类设定/);
-  assert.doesNotMatch(afterYieldOut, /远征开拓|学术执念|失控造物/, '原创原型不得回流学术或工匠造物词');
+  assert.match(afterYieldOut, /按指定倾向在当地西幻风土中展开/, '手填题材倾向时应走短尾分支');
+  assert.doesNotMatch(afterYieldOut, /参考原型「/, '手填题材倾向时不得再强拼随机原型');
+  assert.doesNotMatch(afterYieldOut, /远征开拓|学术执念|失控造物|学者研究|工匠测绘|蒸汽机械/, '启幕文案不得出现学术工匠或反面禁词');
 
   // 非礼让期超过 +6 仍正常过期清理
   const nonYieldPlan = computeStoryArcMaintenance(pendingStat, { chatCount: 20 });
@@ -975,4 +975,47 @@ test('renderStoryBanner DOM 回归：ghost-ink 按钮样式、防剧透零泄漏
     ui.storyExpanded = prevExpanded;
     globalThis.document = prevDoc;
   }
+});
+
+test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻锚定，且双条目 PRNG 跨楼层稳定一致', () => {
+  const mkChat = (n) => new Array(n).fill({ is_user: false, mes: '推进' });
+  const stat = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-6月-5日',
+        余波: { 星辉城: ['[绿]【市集兴旺】一切如常'] },
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '南门旧账', 方式: '调查', 引导: '酒馆', 地点: '星辉城', 摘要: '核查旧账。', 预期收益: ['100金币', '商会推荐信', '旧徽章'], 更新日: '复兴纪元488年-6月-5日' },
+        ],
+        剧情: {
+          待开启: { 角色名: '', 题材倾向: '', 消息数: 10 },
+        },
+      },
+    },
+  };
+
+  // 1) 无题材倾向：plot 与 all 模式均注入参考原型与纯正面西幻质感锚定，不含反面禁词、学术工匠词及已清理古风词
+  const plotAt12 = renderEjs(stat, { source: plotSrc, chat: mkChat(12) });
+  const allAt12 = renderEjs(stat, { source: ejsSource, chat: mkChat(12) });
+  assertCleanOutput(allAt12, 'story-arc-orig-all');
+  assert.match(plotAt12, /参考原型「([^」]+)」：/, '无题材倾向时 plot 应输出随机西幻原型');
+  assert.match(plotAt12, /保持传统西幻与日式奇幻冒险质感/, '应注入纯正面西幻冒险锚定');
+  assert.match(allAt12, /保持传统西幻与日式奇幻冒险质感/, 'all 模式应同步注入纯正面西幻冒险锚定');
+  assert.doesNotMatch(
+    plotAt12,
+    /避开学者研究|工匠测绘|蒸汽机械|远征开拓|学术执念|失控造物|宗族|贵族千金|尘世|部族少主|比武夺魁|暗夜旧账|较劲|打法/,
+    '不得出现反面粉红大象禁词、学术工匠词或已清理古风口语词',
+  );
+
+  // 2) 双条目 PRNG 稳定性：待开启.消息数 固定为 10 时，chat 分别为 12（plot）与 13（update）应抽出完全一致的原型标签
+  const updAt13 = renderEjs(stat, { source: updateSrc, chat: mkChat(13) });
+  assertCleanOutput(updAt13, 'story-arc-orig-upd');
+  const plotTag = (plotAt12.match(/参考原型「([^」]+)」/) || [])[1];
+  const updTag = (updAt13.match(/原型「([^」]+)」/) || [])[1];
+  assert.ok(plotTag, 'plot 侧应抽出有效原型标签');
+  assert.equal(updTag, plotTag, 'plot（楼层12）与 update（楼层13）锚定 pending.msgCount 后应抽出同一原型');
 });

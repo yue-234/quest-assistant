@@ -1,13 +1,16 @@
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '旧序承重', desc: '落魄骑士、边缘贵族继承人或没落魔法世家后裔直面家族旧誓与领地倾轧，在逃避、接过佩剑与打破陈旧家规间抉择' },
-  { tag: '微末破局', desc: '底层佣兵、无名剑士、流浪吟游诗人或初出茅庐的冒险者凭胆识闯荡险境，在强权压迫、现实妥协与孤身突围间闯出自己的道路' },
-  { tag: '破信追真', desc: '圣堂骑士、教会神官、王国骑士团成员或结界守望者追查异端与失踪案时撞破上层隐秘，在盲从旧誓与重写信念间抉择' },
-  { tag: '灾厄负身', desc: '身负古龙余焰、魔族血脉、失控咒印或古老神明契约的逃亡者，在追猎、力量反噬与驯服宿命间挣扎求生' },
-  { tag: '孤军守土', desc: '边境要塞指挥官、流亡骑士团长、边境游侠或守关圣职者面对魔潮逼近与多方夹击，在割舍、死守与孤注一掷突围间抉择' },
-  { tag: '灰途枭雄', desc: '流放暗杀者、自由海盗、地下赏金首领或背叛旧主的黑袍法师借乱局崛起，在重情守诺与彻底冷酷间蜕变或异化' },
-  { tag: '秘境寻踪', desc: '追寻失落圣遗物、远古龙裔秘境、精灵古林遗迹或故人遗愿的冒险队长、流浪剑士或游侠，在未知奇境、古老试炼与人心考验间蜕变' },
+  { tag: '王道试炼', desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
+  { tag: '奇遇同行', desc: '带着神秘信物、迷途魔宠，或被会说话的物灵与古怪诅咒缠上的旅人或诗人，卷入一场轻快奇幻旅途并收获羁绊' },
+  { tag: '隐姓出逃', desc: '悄悄溜出高墙或家族领地的年轻贵族、候补圣职或落难信使，在躲避追兵、乌龙波折与见识世间冷暖的同行中真正独立' },
+  { tag: '异族初行', desc: '初次远行的精灵、兽耳族、翼民、龙裔或诗灵以独特视角看待外界，在风俗碰撞、突发风波与同行守护间找到去处' },
+  { tag: '秘境寻踪', desc: '追寻失落圣遗物、精灵古林遗迹或古代神龛的流浪施法者、弓手或寻宝猎人，在未知险境、古老谜题与信任间破局' },
+  { tag: '家徽风波', desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武竞技、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
+  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂修女或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
+  { tag: '旧部重甲', desc: '挂剑多年的老骑士、旧佣兵团旗手或退役将领，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
+  { tag: '铁笼破枷', desc: '身陷捕奴队、黑市拍卖或角斗场的兽族斗士、异族战俘或落难剑士，在搏杀、赎身与逃亡中夺回自由与尊严' },
+  { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -181,8 +184,11 @@ const _storyArcNewId = (() => {
   }
   return `arc_${((_msgCount * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
+const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
+  ? _storyArcPending.msgCount
+  : _msgCount;
 const _storyArcPickArchetype = (() => {
-  const rng = _makeRng(`story_arch|${_day}|${_msgCount}|${_region.key || _region.name || 'world'}`);
+  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
   return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
 })();
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');

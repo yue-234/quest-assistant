@@ -115,12 +115,12 @@ const _storyArcRewardClause = _qbRewardScale === 'generous'
   : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值';
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
-  : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
-const _storyArcOrigToneRule = '贴合传统西幻与日式奇幻冒险语境，如剑与魔法、骑士圣堂、精灵古林、魔兽咒印与古代遗迹，主角职业与性格应与 <user> 形成明显反差、避免雷同，未指定题材倾向时避开学者研究、工匠测绘与蒸汽机械类设定';
+  : '原创命运主角按当地风土自由塑造，命运走向随经历与 <user> 的影响自然分流（圆梦成长、并肩挚友、现实妥协、反英雄或分道都可以）；终局以区域或世界词条记录后续格局变化');
+const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，主角凭武艺、魔法、信仰、血脉或身份立足，性格与专长刻意错开 <user> 形成互补或竞争，由具体奇遇、赌约、比试或突发风波直接切入场面';
 const _storyArcStagePaceMap = {
-  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步共识，同时显露背后的关键阻力，不提前揭示全部隐情',
-  '变局': '主角原有方案受阻，面临现实损耗、内部动摇或阵营抉择压力，并在僵局中留出一条需要付出代价的可行出路，避免反复停滞',
-  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出承担后果的最终抉择，核心矛盾落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
+  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步默契，同时显露前方关键阻力或悬念，不提前揭示全部隐情',
+  '变局': '主角原有方案受阻，面临意外变故、强敌压境或信念动摇，逼出新的破局思路或关键抉择，避免反复停滞',
+  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出最终抉择并迎来蜕变、圆梦或归宿，核心风波落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
 };
 const _storyArcStagePaceHint = (_storyArcEffectiveActive && !_storyArcEffectiveActive.pendingWrap)
   ? (_storyArcStagePaceMap[_storyArcEffectiveActive.stage] || '')
@@ -141,13 +141,13 @@ const _storyArcUpdatePatchGuide = (() => {
   if (_storyArcEffectiveActive) {
     const sa = _storyArcEffectiveActive;
     if (sa.pendingWrap) {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局>', '结案日': _day };
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局，附后续去向>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
       parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}`);
     } else {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格>', '结案日': _day };
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格与后续去向>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
@@ -166,8 +166,8 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
-      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字主角最想实现的心愿、誓言或执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
       '待收束': false,
@@ -188,8 +188,8 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': om.location || _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名>', '来源': om.source, '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
-      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '主角': { '姓名': om.heroName || '<主角名>', '来源': om.source, '身份': '<15~30字公开身份>', '执念': '<≤50字主角最想实现的心愿、誓言或执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
       '待收束': false,

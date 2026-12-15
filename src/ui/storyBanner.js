@@ -64,7 +64,7 @@ function buildLauncherDrawer(sa, bond) {
     type: 'text',
     maxlength: '40',
     value: ui.storyThemeDraft || '',
-    placeholder: '可选题材或基调（如边疆守防、商路暗战，≤40字）',
+    placeholder: '可选题材或基调（如王道试炼、秘境奇遇、家徽风波，≤40字）',
   }, {
     input: (ev) => { ui.storyThemeDraft = ev.target.value; },
   });

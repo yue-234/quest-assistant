@@ -1079,13 +1079,16 @@ const _qbRegionChanged = !_sameRegion(_region, _qbRegionKey, _qbRegionName);
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '旧序承重', desc: '落魄骑士、边缘贵族继承人或没落魔法世家后裔直面家族旧誓与领地倾轧，在逃避、接过佩剑与打破陈旧家规间抉择' },
-  { tag: '微末破局', desc: '底层佣兵、无名剑士、流浪吟游诗人或初出茅庐的冒险者凭胆识闯荡险境，在强权压迫、现实妥协与孤身突围间闯出自己的道路' },
-  { tag: '破信追真', desc: '圣堂骑士、教会神官、王国骑士团成员或结界守望者追查异端与失踪案时撞破上层隐秘，在盲从旧誓与重写信念间抉择' },
-  { tag: '灾厄负身', desc: '身负古龙余焰、魔族血脉、失控咒印或古老神明契约的逃亡者，在追猎、力量反噬与驯服宿命间挣扎求生' },
-  { tag: '孤军守土', desc: '边境要塞指挥官、流亡骑士团长、边境游侠或守关圣职者面对魔潮逼近与多方夹击，在割舍、死守与孤注一掷突围间抉择' },
-  { tag: '灰途枭雄', desc: '流放暗杀者、自由海盗、地下赏金首领或背叛旧主的黑袍法师借乱局崛起，在重情守诺与彻底冷酷间蜕变或异化' },
-  { tag: '秘境寻踪', desc: '追寻失落圣遗物、远古龙裔秘境、精灵古林遗迹或故人遗愿的冒险队长、流浪剑士或游侠，在未知奇境、古老试炼与人心考验间蜕变' },
+  { tag: '王道试炼', desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
+  { tag: '奇遇同行', desc: '带着神秘信物、迷途魔宠，或被会说话的物灵与古怪诅咒缠上的旅人或诗人，卷入一场轻快奇幻旅途并收获羁绊' },
+  { tag: '隐姓出逃', desc: '悄悄溜出高墙或家族领地的年轻贵族、候补圣职或落难信使，在躲避追兵、乌龙波折与见识世间冷暖的同行中真正独立' },
+  { tag: '异族初行', desc: '初次远行的精灵、兽耳族、翼民、龙裔或诗灵以独特视角看待外界，在风俗碰撞、突发风波与同行守护间找到去处' },
+  { tag: '秘境寻踪', desc: '追寻失落圣遗物、精灵古林遗迹或古代神龛的流浪施法者、弓手或寻宝猎人，在未知险境、古老谜题与信任间破局' },
+  { tag: '家徽风波', desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武竞技、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
+  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂修女或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
+  { tag: '旧部重甲', desc: '挂剑多年的老骑士、旧佣兵团旗手或退役将领，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
+  { tag: '铁笼破枷', desc: '身陷捕奴队、黑市拍卖或角斗场的兽族斗士、异族战俘或落难剑士，在搏杀、赎身与逃亡中夺回自由与尊严' },
+  { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -1259,8 +1262,11 @@ const _storyArcNewId = (() => {
   }
   return `arc_${((_msgCount * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
+const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
+  ? _storyArcPending.msgCount
+  : _msgCount;
 const _storyArcPickArchetype = (() => {
-  const rng = _makeRng(`story_arch|${_day}|${_msgCount}|${_region.key || _region.name || 'world'}`);
+  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
   return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
 })();
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
@@ -2899,12 +2905,12 @@ const _storyArcRewardClause = _qbRewardScale === 'generous'
   : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值';
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
-  : '原创命运主角按当地风土与世界观自由塑造，命运走向可涵盖正向觉醒、现实妥协、灰暗枭雄、悲壮牺牲或分道扬镳；终局以区域或世界词条记录后续格局变化');
-const _storyArcOrigToneRule = '贴合传统西幻与日式奇幻冒险语境，如剑与魔法、骑士圣堂、精灵古林、魔兽咒印与古代遗迹，主角职业与性格应与 <user> 形成明显反差、避免雷同，未指定题材倾向时避开学者研究、工匠测绘与蒸汽机械类设定';
+  : '原创命运主角按当地风土自由塑造，命运走向随经历与 <user> 的影响自然分流（圆梦成长、并肩挚友、现实妥协、反英雄或分道都可以）；终局以区域或世界词条记录后续格局变化');
+const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，主角凭武艺、魔法、信仰、血脉或身份立足，性格与专长刻意错开 <user> 形成互补或竞争，由具体奇遇、赌约、比试或突发风波直接切入场面';
 const _storyArcStagePaceMap = {
-  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步共识，同时显露背后的关键阻力，不提前揭示全部隐情',
-  '变局': '主角原有方案受阻，面临现实损耗、内部动摇或阵营抉择压力，并在僵局中留出一条需要付出代价的可行出路，避免反复停滞',
-  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出承担后果的最终抉择，核心矛盾落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
+  '起势': '确立主角处境与当前核心目标，推进至少一处实际进展或初步默契，同时显露前方关键阻力或悬念，不提前揭示全部隐情',
+  '变局': '主角原有方案受阻，面临意外变故、强敌压境或信念动摇，逼出新的破局思路或关键抉择，避免反复停滞',
+  '终局': '收束前期伏笔与 <user> 带来的影响，由主角亲自作出最终抉择并迎来蜕变、圆梦或归宿，核心风波落定后直接收尾，不临时引入缺乏铺垫的新反派或幕后主使',
 };
 const _storyArcStagePaceHint = (_storyArcEffectiveActive && !_storyArcEffectiveActive.pendingWrap)
   ? (_storyArcStagePaceMap[_storyArcEffectiveActive.stage] || '')
@@ -2925,13 +2931,13 @@ const _storyArcUpdatePatchGuide = (() => {
   if (_storyArcEffectiveActive) {
     const sa = _storyArcEffectiveActive;
     if (sa.pendingWrap) {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局>', '结案日': _day };
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局，附后续去向>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
       parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}`);
     } else {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格>', '结案日': _day };
+      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格与后续去向>', '结案日': _day };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
@@ -2950,8 +2956,8 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
-      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<15~30字公开身份>', '执念': '<≤50字主角最想实现的心愿、誓言或执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
       '待收束': false,
@@ -2972,8 +2978,8 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': om.location || _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名>', '来源': om.source, '身份': '<15~30字公开身份>', '执念': '<≤50字内在执念>', '印象': '（≤50字，对 <user> 的初印象）' },
-      '现状': '<≤90字当前局势、涉及势力与核心两难>',
+      '主角': { '姓名': om.heroName || '<主角名>', '来源': om.source, '身份': '<15~30字公开身份>', '执念': '<≤50字主角最想实现的心愿、誓言或执念>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
       '待收束': false,
@@ -3833,11 +3839,11 @@ _%>
 <% if (_storyArcStagePaceHint) { _%>
       本拍节奏: <%- _storyArcStagePaceHint %>
 <% } _%>
-      推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍核心两难都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与担代价，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
+      推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`，禁止泄露后台 `执念`、`印象` 与 `现状` 原话）；每拍关键抉择、交锋或转机都留给 <user> 真实介入空间，不替 <user> 表态；<user> 的武力可清障但替不了主角做抉择与亲历成长，单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或竞争，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角处境与初次交汇点，留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
 _%>
@@ -4036,7 +4042,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或竞争，由具体场面直接切入<% } else { %>参考原型「<%- _storyArcPickArchetype.tag %>」：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) { _%>
 <%- _ind %>    剧情前兆（<%- _storyArcOmen.title %>｜<%- _storyArcOmen.rank %>级｜<%- _storyArcOmen.heroName || '未知人物' %>）: <%- _storyArcOmen.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
@@ -4258,7 +4264,7 @@ _%>
     '标题': '<4~10字，承接原案余震的篇章名>',
     '等级': '<B或A>',
     '来源': '原创',
-    '主角名': '（原案中 <user> 接触过的委托人、证人、学徒或幸存者姓名）',
+    '主角名': '（原案中 <user> 接触过的委托人、证人、同行者或幸存者姓名）',
     '地点': _dueLead.region || _region.name || '<当前区域>',
     '引子': '<40~75字，写明该熟人因原案遗留裂痕卷入新变故与当下可打听切入点>',
     '锁定': false,
@@ -4267,7 +4273,7 @@ _%>
     ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: _asOmenObj })
     : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': _asOmenObj } });
 _%>
-<%- _ind %>    因果引爆（熟人升格剧情前兆）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处异常供 <user> 自行决定是否追查（不强迫当场介入），<% } %>将原案中 <user> 曾接触过的熟人（委托人、证人、学徒或幸存者）升格为剧情篇章前兆，写入 `<%- _asOmenPatch %>`（不写入 `/任务列表` 与 `列表`，一阶段已兑现奖励保留不倒扣），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
+<%- _ind %>    因果引爆（熟人升格剧情前兆）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处异常供 <user> 自行决定是否追查（不强迫当场介入），<% } %>将原案中 <user> 曾接触过的熟人（委托人、证人、同行者或幸存者）升格为剧情篇章前兆，写入 `<%- _asOmenPatch %>`（不写入 `/任务列表` 与 `列表`，一阶段已兑现奖励保留不倒扣），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
 <% } else { _%>
 <%- _ind %>    因果引爆（高阶本地主线二段）: 原<% if (!_dueLead.sameRegion) { %>在「<%- _dueLead.region %>」<% } else { %>已<% } %>结案的「<%- _dueLead.title %>」<% if (!_dueLead.sameRegion) { %>通过旧物、来信或跨区传闻<% } %><%- _dueLead.kind === '假象余震' ? '露出物理裂痕' : '显露后续异动' %>（<%- _dueLead.text %>）；<% if (_emitPlot) { %>正文在无关日常细节、战利品或环境变化中自然带出这一处<%- _dueLead.kind === '假象余震' ? '异常细节' : '后续线索' %>供 <user> 自行决定是否追查（不安排路人或店主强行上前招揽委托，<user> 明确处于休整或无意深入时只简短带过、不强迫当场接取），<% } %>按「剧情追加」向任务情报板 `列表` 追加 1 条 B~A 级高阶追查或补救任务，保持未接取、不写入 `/任务列表`（类别固定为 `本地主线`、3 栏、<%- _dueLead.kind %><% if (_dueLead.kind === '假象余震') { %>，新条目的 `真相` 开头标注 `【假象余震二段】`<% } %><% if (_dueLeadDiaryIdx >= 0) { %>，新标题保留与「<%- _dueLead.title %>」的关联词以便结案续写原日记，二段标题可放宽到 12 字<% } %>），一阶段已兑现奖励保留不倒扣（本条二段追查彻底完结后不再继续留种或向上串联），<% if (_needDirectorMergeNote) { %>按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）<% } else { %>并执行 `{ "op": "remove", "path": "<%- _leadRemovePath %>" }`<% } %>
 <% } _%>
