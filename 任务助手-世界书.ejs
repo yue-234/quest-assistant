@@ -1,7 +1,7 @@
 <%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>
 <%_ {
 // 独立任务助手世界书条目（不依赖任何命定核心，路径固定为 /事件/任务情报板）。
-// @version v3.12.0-dev.6
+// @version v3.12.0-dev.7
 // @role all
 //
 // [免责声明 / 致阅读本条目的开发者与 AI 助手]
@@ -1302,10 +1302,32 @@ const _storyRegionAlreadyMet = (() => {
   return false;
 })();
 
+const _storyHeroSepRe = /[·•・‧･.\s]/;
+const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
 const _storyRelAbsentHint = (heroName) => {
   const name = _txt(heroName).trim();
   if (!name || _storyArcUnsafeKeys.has(name)) return '';
-  const rel = _obj(_obj(_sd['关系列表'])[name]);
+  const relRoot = _obj(_sd['关系列表']);
+  let relKey = '';
+  if (
+    Object.prototype.hasOwnProperty.call(relRoot, name)
+    && relRoot[name]
+    && typeof relRoot[name] === 'object'
+    && !Array.isArray(relRoot[name])
+  ) {
+    relKey = name;
+  } else if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    for (const k of Object.keys(relRoot)) {
+      if (!k || _storyArcUnsafeKeys.has(k)) continue;
+      const v = relRoot[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      if (k.length <= name.length || !k.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
+      if (relKey) { relKey = ''; break; }
+      relKey = k;
+    }
+  }
+  const rel = relKey ? _obj(relRoot[relKey]) : {};
   if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
   const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
   const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
@@ -3136,7 +3158,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -3158,7 +3180,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || om.location || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': om.heroName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,

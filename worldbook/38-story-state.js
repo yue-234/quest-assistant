@@ -210,10 +210,32 @@ const _storyRegionAlreadyMet = (() => {
   return false;
 })();
 
+const _storyHeroSepRe = /[·•・‧･.\s]/;
+const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
 const _storyRelAbsentHint = (heroName) => {
   const name = _txt(heroName).trim();
   if (!name || _storyArcUnsafeKeys.has(name)) return '';
-  const rel = _obj(_obj(_sd['关系列表'])[name]);
+  const relRoot = _obj(_sd['关系列表']);
+  let relKey = '';
+  if (
+    Object.prototype.hasOwnProperty.call(relRoot, name)
+    && relRoot[name]
+    && typeof relRoot[name] === 'object'
+    && !Array.isArray(relRoot[name])
+  ) {
+    relKey = name;
+  } else if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    for (const k of Object.keys(relRoot)) {
+      if (!k || _storyArcUnsafeKeys.has(k)) continue;
+      const v = relRoot[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      if (k.length <= name.length || !k.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
+      if (relKey) { relKey = ''; break; }
+      relKey = k;
+    }
+  }
+  const rel = relKey ? _obj(relRoot[relKey]) : {};
   if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
   const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
   const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);

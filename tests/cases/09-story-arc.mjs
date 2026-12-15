@@ -2020,4 +2020,62 @@ test('剧情篇章纯前端兜底：>=2字唯一简称前缀匹配在场与头�
   presetClosedStat.事件.任务情报板.剧情.已完结[0].结案消息数 = 18;
   const preservePlan = computeStoryArcMaintenance(presetClosedStat, { prevStat, chatCount: 42 });
   assert.equal(preservePlan.nextStory.已完结[0].结案消息数, 18, '已有有效 结案消息数 时不得覆盖');
+
+  // 5) 世界书源头联动：立项姓名占位符兼顾对齐 /关系列表 与化名防剧透；_storyRelAbsentHint 同口径唯一简称兜底
+  const origPendUpd = renderEjs(
+    {
+      世界: { 地点: '红叶镇', 时间: '复兴纪元488年-1月-5日' },
+      事件: { 任务情报板: { 区域键: '红叶镇', 区域: '红叶镇', 更新日: '复兴纪元488年-1月-5日', 剧情: { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } } } },
+    },
+    { source: updateSrc, chat: [{ is_user: true, mes: '逛逛' }] },
+  );
+  assert.match(origPendUpd, /无隐瞒时同 \/关系列表 键名，有隐瞒时写对外化名或称呼/, '原创待开启立项应提示无隐瞒对齐关系列表键名且保留化名防剧透');
+
+  const mkWokenBrushStat = (heroName, relMap) => ({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-5日' },
+    关系列表: relMap,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-5日',
+        剧情: {
+          前兆: {
+            id: 'omen_alias_wb',
+            形态: '擦肩',
+            标题: '西境旧剑客',
+            等级: 'C',
+            来源: '原创',
+            主角名: heroName,
+            称呼: '短发女护卫',
+            地点: '红叶镇',
+            引子: '酒馆签下见证字据后各奔东西',
+            消息数: 2,
+            续接消息数: 4,
+          },
+        },
+      },
+    },
+  });
+  const wbAliasHit = renderEjs(
+    mkWokenBrushStat('薇诺娜', { '薇诺娜·诺兰': { 在场: false, 着装: '旧皮甲与细剑', 背景故事: '常年护送西线商队的独行剑手' } }),
+    { source: plotSrc, chat: [{ is_user: true, mes: '去打听她' }, { is_user: false, mes: '好' }, { is_user: true, mes: '继续' }] },
+  );
+  assert.match(wbAliasHit, /旧皮甲与细剑/, '世界书 _storyRelAbsentHint 应支持 >=2 字唯一简称兜底回喂离场着装');
+  assert.match(wbAliasHit, /常年护送西线商队的独行剑手/, '世界书 _storyRelAbsentHint 应支持 >=2 字唯一简称兜底回喂离场背景');
+
+  const wbAliasDup = renderEjs(
+    mkWokenBrushStat('薇诺娜', {
+      '薇诺娜·诺兰': { 在场: false, 着装: '旧皮甲与细剑', 背景故事: '西线商队护卫' },
+      '薇诺娜·卡兰': { 在场: false, 着装: '灰色斗篷', 背景故事: '北境旅人' },
+    }),
+    { source: plotSrc, chat: [{ is_user: true, mes: '去打听她' }, { is_user: false, mes: '好' }, { is_user: true, mes: '继续' }] },
+  );
+  assert.doesNotMatch(wbAliasDup, /旧皮甲与细剑|灰色斗篷/, '世界书 _storyRelAbsentHint 遇重名多命中时严禁猜测串人');
+
+  const wbAliasHidden = renderEjs(
+    mkWokenBrushStat('薇诺娜', { '薇诺娜·诺兰': { 在场: false, _隐藏: true, 着装: '旧皮甲与细剑', 背景故事: '秘密身份' } }),
+    { source: plotSrc, chat: [{ is_user: true, mes: '去打听她' }, { is_user: false, mes: '好' }, { is_user: true, mes: '继续' }] },
+  );
+  assert.doesNotMatch(wbAliasHidden, /旧皮甲与细剑|秘密身份/, '世界书 _storyRelAbsentHint 不得泄露 _隐藏 角色档案');
 });
