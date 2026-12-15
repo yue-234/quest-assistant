@@ -50,13 +50,16 @@ _%>
     剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
+  const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
+    ? `${_so.alias}｜档案名：${_so.heroName}`
+    : (_so.alias || _so.heroName || '路人');
 _%>
 <% if (_storyArcOmenJustMet) { _%>
-    刚擦肩过客（<%- _so.title %>｜<%- _so.heroName || _so.alias || '路人' %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 `/任务列表`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回
+    刚擦肩过客（<%- _so.title %>｜<%- _soRoleLabel %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 `/任务列表`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回
 <% } else if (_storyArcOmenWoken) {
   const _absHint = _storyRelAbsentHint(_so.heroName);
 _%>
-    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（`起势`→`变局`→`终局`，不写入 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _soRoleLabel %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（`起势`→`变局`→`终局`，不写入 `/任务列表`），留给 <user> 介入空间，不在同轮结案
 <% } else { _%>
     剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
 <% } _%>

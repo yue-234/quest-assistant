@@ -393,7 +393,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
   if (sa.omen) {
     const om = sa.omen;
     const isBrush = om.kind === '擦肩';
-    const metaParts = [isBrush ? (om.alias || om.heroName) : om.heroName, om.location].filter(Boolean).join(' · ');
+    const metaParts = [isBrush ? om.alias : om.heroName, om.location].filter(Boolean).join(' · ');
     const actions = [];
     if (isBrush) {
       actions.push(

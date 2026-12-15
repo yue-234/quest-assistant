@@ -99,9 +99,13 @@ export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
   if (!title && !hook) return null;
   const kind = safeStr(r['形态']).trim();
   const alias = safeStr(r['称呼']).trim();
-  const clues = Array.isArray(r['特征词'])
-    ? r['特征词'].map((x) => safeStr(x).trim()).filter((x) => x.length >= 2 && x.length <= 6).slice(0, 4)
-    : [];
+  const rawClues = Array.isArray(r['特征词'])
+    ? r['特征词']
+    : (safeStr(r['特征词']).trim() ? safeStr(r['特征词']).trim().split(/[、,，/\s]+/) : []);
+  const clues = rawClues
+    .map((x) => safeStr(x).trim())
+    .filter((x) => x.length >= 2 && x.length <= 6)
+    .slice(0, 4);
   const rawMsg = safeStr(r['消息数']).trim();
   const msgCount = rawMsg !== '' && Number.isFinite(Number(rawMsg)) ? Math.floor(Number(rawMsg)) : null;
   const rawWake = safeStr(r['续接消息数']).trim();
@@ -114,7 +118,7 @@ export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
   const wakeActive = Boolean(wakeMsgCount !== null && !wakeExpired);
   return {
     id: safeStr(r['id'] || r['编号']).trim(),
-    title: title || (heroName ? `${heroName}的传闻` : '未知前兆'),
+    title: title || (kind === '擦肩' ? (alias || '旅途偶遇') : (heroName ? `${heroName}的传闻` : '未知前兆')),
     rank: safeStr(r['等级']).trim() || 'B',
     source: normalizeStorySource(r['来源']),
     kind,
@@ -243,12 +247,11 @@ export function buildStoryRoleInquiryDraft(roleName) {
   return `向旁人打听关于${name}的近况与动向。`;
 }
 
-/** 构造擦肩过客的无名安全打听句（优先公开称呼，避免提前泄露未公开真名）。 */
+/** 构造擦肩过客的无名安全打听句（严禁回退未公开真名）。 */
 export function buildStoryOmenWakeDraft(omen) {
   if (!omen) return '';
   if (omen.kind !== '擦肩') return buildStoryOmenEngageDraft(omen);
-  const target = safeStr(omen.alias).trim() || safeStr(omen.heroName).trim() || safeStr(omen.title).trim();
-  if (!target) return '';
+  const target = safeStr(omen.alias).trim() || '那位过客';
   const loc = safeStr(omen.location).trim();
   return loc
     ? `去打听一下先前在${loc}遇见的${target}的下落。`
@@ -517,13 +520,17 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
-  // 4.5 维护擦肩前兆的 已偶遇区 记录与 续接消息数 礼让顺延/过期清理
+  // 4.5 维护擦肩前兆的 已偶遇区 记录、缺失 消息数 回填与 续接消息数 礼让顺延/过期清理
   const yieldingNow = isStoryArcYielding(stat, { eventHooks });
   const curOmenParsed = Object.prototype.hasOwnProperty.call(nextStory, '前兆')
     ? parseStoryArcOmen(nextStory['前兆'], { chatCount: curCount })
     : null;
-  if (curOmenParsed && curOmenParsed.kind === '擦肩' && curOmenParsed.location && !settledThisTick) {
-    if (pushVisitedStoryRegion(nextStory, curOmenParsed.location)) {
+  if (curOmenParsed && curOmenParsed.kind === '擦肩' && !settledThisTick) {
+    if (curOmenParsed.location && pushVisitedStoryRegion(nextStory, curOmenParsed.location)) {
+      storyChanged = true;
+    }
+    if (curOmenParsed.msgCount === null && curCount !== null) {
+      nextStory['前兆'] = { ...obj(nextStory['前兆']), 消息数: curCount };
       storyChanged = true;
     }
   }

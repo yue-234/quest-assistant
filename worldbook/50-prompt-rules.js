@@ -55,6 +55,7 @@ const _storyArcOmenJustMet = Boolean(
 const _storySeekRe = /(找|寻|打听|问起|下落|踪迹|追查)/;
 const _storyArcOmenChatWoken = Boolean(
   _storyArcOmen
+  && _storyArcOmen.kind === '擦肩'
   && _lastUserMsgRaw
   && (
     (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
@@ -115,7 +116,7 @@ const _storyBlockedLocRe = /(卧室|客房|套房|房间|浴室|书房|寝室|�
 const _storyBlockedLoc = Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
 const _storyUrgentInMsg = Boolean(
   _lastUserMsgRaw
-  && /(战斗|攻击|动手|砍|刺|杀|逃跑|追杀|潜行|偷袭|暗杀|潜入|急救|包扎|审讯|拷问|睡觉|入睡|就寝|冥想|修炼|整理背包)/.test(_lastUserMsgRaw),
+  && /(战斗|攻击|动手|打斗|交手|砍杀|刺杀|搏杀|厮杀|拔剑|拔刀|逃跑|追杀|躲避|潜行|偷袭|暗杀|潜入|急救|包扎|疗伤|审讯|拷问|睡觉|入睡|就寝|冥想|修炼|整理背包)/.test(_lastUserMsgRaw),
 );
 const _storyCanReplaceOmen = !_storyArcOmen || (
   _storyArcOmen.kind === '擦肩'

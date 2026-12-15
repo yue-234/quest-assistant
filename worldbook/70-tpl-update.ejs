@@ -49,13 +49,16 @@ _%>
 <%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) {
   const _so = _storyArcOmen;
+  const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
+    ? `${_so.alias}｜档案名：${_so.heroName}`
+    : (_so.alias || _so.heroName || '路人');
 _%>
 <% if (_storyArcOmenJustMet) { _%>
-<%- _ind %>    刚擦肩过客（<%- _so.title %>｜<%- _so.heroName || _so.alias || '路人' %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入三拍剧情篇章（不写 `/任务列表`）；如果 <user> 离开或未搭理，自然错身断开，不尾随、不二次撞见，也不在行动选项中强行拉回
+<%- _ind %>    刚擦肩过客（<%- _so.title %>｜<%- _soRoleLabel %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入三拍剧情篇章（不写 `/任务列表`）；如果 <user> 离开或未搭理，自然错身断开，不尾随、不二次撞见，也不在行动选项中强行拉回
 <% } else if (_storyArcOmenWoken) {
   const _absHint = _storyRelAbsentHint(_so.heroName);
 _%>
-<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || _so.alias || '路人' %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
+<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _soRoleLabel %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
 <% } else { _%>
 <%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>

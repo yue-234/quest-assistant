@@ -433,10 +433,14 @@ export function wakeStoryOmenRequest(
   if (existingActive) {
     return { error: `当前正在进行剧情篇章「${existingActive.title}」，请先收束后再开启下一篇` };
   }
-  const omen = parseStoryArcOmen(curStory['前兆']);
+  const progCount = progressChatCount(chat, chatCount, progressCount);
+  const curCountNum = progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))
+    ? Math.floor(Number(progCount))
+    : null;
+  const omen = parseStoryArcOmen(curStory['前兆'], { chatCount: curCountNum });
   if (!omen) return { error: '当前没有可开启的剧情前兆' };
   const label = omen.kind === '擦肩'
-    ? (omen.alias || omen.title)
+    ? (omen.alias || omen.title || '该过客')
     : (omen.heroName || omen.title);
   if (cancel) {
     if (!Object.prototype.hasOwnProperty.call(obj(curStory['前兆']), '续接消息数')) {
@@ -451,10 +455,14 @@ export function wakeStoryOmenRequest(
     writeCleanStoryArc(board, storyObj);
     return { stat: next, done: `已取消「${label}」的待重逢预约` };
   }
-  const progCount = progressChatCount(chat, chatCount, progressCount);
-  const curCountNum = progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))
-    ? Math.floor(Number(progCount))
-    : null;
+  const yielding = isStoryArcYielding(stat, { eventHooks });
+  if (omen.wakeMsgCount !== null && (omen.wakeActive || yielding)) {
+    return { error: `「${label}」已在待重逢预约中，无需重复预约` };
+  }
+  const existingPend = parseStoryArcPending(curStory['待开启'], { chatCount: curCountNum });
+  if (existingPend && (!existingPend.expired || yielding)) {
+    return { error: '当前启幕台已有待开启预约，请先取消预约后再开启该过客篇章' };
+  }
   if (omen.heroName) {
     const conflict = checkStoryHeroConflict(stat, omen.heroName, { curCountNum, eventHooks });
     if (conflict) return { error: conflict };

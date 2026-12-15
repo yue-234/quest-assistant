@@ -137,9 +137,13 @@ const _storyArcOmen = (() => {
   const location = _txt(r['地点']).trim();
   const kind = _txt(r['形态']).trim();
   const alias = _txt(r['称呼']).trim();
-  const clues = Array.isArray(r['特征词'])
-    ? r['特征词'].map((x) => _txt(x).trim()).filter((x) => x.length >= 2 && x.length <= 6).slice(0, 4)
-    : [];
+  const rawClues = Array.isArray(r['特征词'])
+    ? r['特征词']
+    : (_txt(r['特征词']).trim() ? _txt(r['特征词']).trim().split(/[、,，/\s]+/) : []);
+  const clues = rawClues
+    .map((x) => _txt(x).trim())
+    .filter((x) => x.length >= 2 && x.length <= 6)
+    .slice(0, 4);
   const msgRaw = _txt(r['消息数']).trim();
   const msgCount = msgRaw !== '' && Number.isFinite(Number(msgRaw)) ? Math.floor(Number(msgRaw)) : null;
   const wakeRaw = _txt(r['续接消息数']).trim();
@@ -180,7 +184,7 @@ const _storyRegionAlreadyMet = (() => {
   let scanned = 0;
   for (let i = startIdx; i >= 0 && scanned < 50; i -= 1) {
     const m = _chatList[i];
-    if (!m || typeof m !== 'object') continue;
+    if (!m || typeof m !== 'object' || m.is_system) continue;
     const v = m.variables && typeof m.variables === 'object' ? m.variables[m.swipe_id ?? 0] : null;
     const hs = (v && typeof v === 'object' ? v.stat_data : null) || (m.stat && typeof m.stat === 'object' ? m.stat : null);
     if (!hs || typeof hs !== 'object') continue;

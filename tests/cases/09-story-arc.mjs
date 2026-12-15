@@ -1141,6 +1141,21 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   assert.doesNotMatch(turnNUpd, /以上都没有变动（含本轮刚跨城）时跳过写入任务情报板/);
   assertCleanOutput(turnNUpd, 'brush-turnN-upd');
   assertCleanOutput(turnNAll, 'brush-turnN-all');
+  assert.match(turnNAll, /旅途擦肩（原创过客）:/, 'all 模式应正向包含旅途擦肩剧情引导');
+  assert.match(turnNAll, /写入轻量擦肩前兆/, 'all 模式应正向包含擦肩前兆写入说明');
+  assert.equal(
+    (turnNAll.match(/"path":"\/事件\/任务情报板\/剧情"/g) || []).length,
+    1,
+    'all 模式无 剧情 节点时应恰好输出 1 次父键 insert 路径',
+  );
+
+  // 集市日常词（砍价 / 杀价 / 刺绣）不得被紧急动作黑名单误伤
+  const bargainAllowed = renderEjs(hitStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '和布匹摊主砍价看看那块刺绣披肩' }],
+    chatId: 'save_alpha',
+  });
+  assert.match(bargainAllowed, /旅途擦肩（原创过客）:/, '「砍价/刺绣」等日常词不得被战斗词误伤拦截');
 
   // 异族聚落非酒馆场所（无酒馆/旅馆/集市白名单字眼，且发言无吃喝休闲关键词）同样可命中 35% 旅途擦肩
   let elfHitLoc = '';
@@ -1281,7 +1296,7 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const nPlus1Chat = [...mkAlternatingChat(11, '日常'), { is_user: true, is_system: false, mes: '站起来靠近那个人' }];
   const nPlus1Plot = renderEjs(brushStat, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
   const nPlus1Upd = renderEjs(brushStat, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
-  assert.match(nPlus1Plot, /刚擦肩过客（灰兜帽与半张车票｜泽露特｜/);
+  assert.match(nPlus1Plot, /刚擦肩过客（灰兜帽与半张车票｜灰绒兜帽少女｜档案名：泽露特｜/);
   assert.match(nPlus1Plot, /自然错身断开，不尾随、不安排二次撞见/);
   assert.match(nPlus1Upd, /未介入时保持前兆不变/);
 
@@ -1321,10 +1336,16 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const seekChat = [...silentChat.slice(0, -1), { is_user: true, is_system: false, mes: '去打听那个戴兜帽的女孩的下落' }];
   const seekPlot = renderEjs(brushStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
   const seekUpd = renderEjs(brushStat, { source: updateSrc, chat: seekChat, chatId: 'save_alpha' });
-  assert.match(seekPlot, /重逢启幕（灰兜帽与半张车票｜C级｜泽露特｜初遇：/);
+  assert.match(seekPlot, /重逢启幕（灰兜帽与半张车票｜C级｜灰绒兜帽少女｜档案名：泽露特｜初遇：/);
   assert.match(seekPlot, /后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：着装：外披一件连帽灰绒旅行斗篷.*背景：生于帝国中部领主庄园/);
   assert.match(seekUpd, /擦肩前兆「灰兜帽与半张车票」已被唤醒并顺接启幕/);
   assert.doesNotMatch(seekUpd, /未介入时保持前兆不变/, '唤醒态 update 应使用直立语气');
+
+  // 弱模型容错：特征词写成顿号分隔字符串时仍能正常组合唤醒
+  const strCluesStat = JSON.parse(JSON.stringify(brushStat));
+  strCluesStat.事件.任务情报板.剧情.前兆.特征词 = '兜帽、车票，艾瑟嘉德';
+  const strCluesPlot = renderEjs(strCluesStat, { source: plotSrc, chat: seekChat, chatId: 'save_alpha' });
+  assert.match(strCluesPlot, /重逢启幕（灰兜帽与半张车票/, '弱模型将特征词写成字符串时也应正常拆分并唤醒');
 
   // _隐藏 === true 或 在场 === true 时不补喂离场档案
   const hiddenRelStat = JSON.parse(JSON.stringify(brushStat));
@@ -1369,11 +1390,14 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   assert.match(cdReadyPlot, /旅途擦肩（原创过客）:/, '满 10 回合（20 条消息）跨区 CD 后，新区域应允许触发并懒替换未锁定擦肩前兆');
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
-  // 捕获新增擦肩前兆写入 已偶遇区
-  const freshBrushStat = mkBaseTownStat('白石城', { 前兆: { ...brushOmen, 地点: '白石城' } });
+  // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount
+  const missingMsgOmen = { ...brushOmen, 地点: '白石城' };
+  delete missingMsgOmen.消息数;
+  const freshBrushStat = mkBaseTownStat('白石城', { 前兆: missingMsgOmen });
   const capPlan = computeStoryArcMaintenance(freshBrushStat, { chatCount: 12 });
   assert.equal(capPlan.storyChanged, true);
   assert.deepEqual(capPlan.nextStory.已偶遇区, ['白石城']);
+  assert.equal(capPlan.nextStory.前兆.消息数, 12, '弱模型漏写擦肩前兆 消息数 时前端维护应自动回填以保活热窗口与 10 回合 CD');
 
   // 礼让期保活 wakeActive & 顺延 续接消息数；非礼让期超 +6 仅删 续接消息数 保留前兆
   const yieldingWakeStat = JSON.parse(JSON.stringify(wakeRes.stat));
@@ -1429,7 +1453,21 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   assert.equal(otherStart.stat.事件.任务情报板.剧情.待开启.角色名, '艾琳');
   assert.equal(otherStart.stat.事件.任务情报板.剧情.前兆.续接消息数, undefined, '预约其他角色时应顺手清除旧 前兆.续接消息数');
 
-  // DOM 回归：旅途擦肩卡片不泄露未公开真名，唤醒态展示 待重逢 与 取消待重逢
+  // 存在未过期 待开启 时，wakeStoryOmenRequest 应报错拦截而非静默丢弃；已 wakeActive 时重复预约应拦截防无限续期
+  const wakeBlockedByPending = wakeStoryOmenRequest(otherStart.stat, { chatCount: 15 });
+  assert.match(wakeBlockedByPending.error || '', /待开启预约/, '存在未过期启幕台预约时不得静默删除');
+  const dupWake = wakeStoryOmenRequest(wakeRes.stat, { chatCount: 12 });
+  assert.match(dupWake.error || '', /已在待重逢预约中/, '已处于待重逢预约时不得重复重置续接窗口');
+
+  // 缺 称呼 时，前端解析、打听句与横幅卡片严禁回退暴露未公开真名
+  const noAliasBrushStat = JSON.parse(JSON.stringify(brushStat));
+  noAliasBrushStat.事件.任务情报板.剧情.前兆.称呼 = '';
+  noAliasBrushStat.事件.任务情报板.剧情.前兆.标题 = '';
+  const noAliasState = readStoryArcState(noAliasBrushStat, { chatCount: 14 });
+  assert.equal(noAliasState.omen.title, '旅途偶遇', '缺称呼与标题的擦肩前兆不得拼出 真名的传闻');
+  assert.doesNotMatch(buildStoryOmenWakeDraft(noAliasState.omen), /泽露特/, '缺称呼的擦肩打听句不得回退真名');
+
+  // DOM 回归：旅途擦肩卡片不泄露未公开真名（含缺称呼兜底），唤醒态展示 待重逢 与 取消待重逢
   const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
   const doc = createMiniDom();
   doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
@@ -1442,6 +1480,10 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     assert.match(brushHtml, /灰绒兜帽少女/);
     assert.doesNotMatch(brushHtml, /泽露特/, '擦肩前兆卡片有公开称呼时不得提前泄露未公开真名');
     assert.match(brushHtml, /开启篇章/);
+
+    const noAliasCardState = readState(noAliasBrushStat, { chatCount: 14 }).questBoard;
+    const noAliasHtml = renderStoryBanner(noAliasCardState.storyArc, { bond: noAliasCardState.bond }).innerHTML || '';
+    assert.doesNotMatch(noAliasHtml, /泽露特/, '擦肩前兆缺少称呼时卡片也不得回退泄露未公开真名');
 
     const wokenCardState = readState(wakeRes.stat, { chatCount: 11 }).questBoard;
     const wokenHtml = renderStoryBanner(wokenCardState.storyArc, { bond: wokenCardState.bond }).innerHTML || '';
