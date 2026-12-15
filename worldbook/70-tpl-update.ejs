@@ -46,7 +46,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) {
   const _so = _storyArcOmen;
   const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
@@ -63,7 +63,7 @@ _%>
 <%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
 <% } else if (_emitPlot && _storyArcEncounterDue) { _%>
-<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
+<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
 <%- _ind %>    线索标注: <%- _clueHighlightRule %>

@@ -128,12 +128,7 @@ const _storyCanReplaceOmen = !_storyArcOmen || (
   && !_storyArcOmenWoken
   && (_storyArcOmen.msgCount === null || _curTurnBase >= _storyArcOmen.msgCount + _storyEncounterCooldownMsgs)
 );
-const _storySaveSalt = _txt(
-  (_stCtx && (_stCtx.chatId || _stCtx.name1))
-  || _lastVisitDay
-  || _qb['更新日']
-  || '',
-).trim();
+// _storySaveSalt 已前移至 38-story-state.js 供故事原型与 35% 偶遇抽签共用
 const _storyTownHit = _makeRng(
   `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
 )() < _storyNewTownOmenChance;

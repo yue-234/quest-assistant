@@ -1,7 +1,7 @@
 <%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>
 <%_ {
 // 独立任务助手世界书条目（不依赖任何命定核心，路径固定为 /事件/任务情报板）。
-// @version v3.12.0-dev.3
+// @version v3.12.0-dev.4
 // @role all
 //
 // [免责声明 / 致阅读本条目的开发者与 AI 助手]
@@ -1093,16 +1093,40 @@ const _qbRegionChanged = !_sameRegion(_region, _qbRegionKey, _qbRegionName);
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '王道试炼', desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
+  { tag: '王道试炼', ageGroups: ['teen', 'youth', 'adult'], desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
   { tag: '奇遇同行', desc: '带着神秘信物、迷途魔宠，或被会说话的物灵与古怪诅咒缠上的旅人或诗人，撞进一场轻快奇幻旅途并收获羁绊' },
-  { tag: '隐姓出逃', desc: '悄悄溜出高墙或逃避联姻的贵族小姐、候补圣职或落难信使，在躲避追兵、闹出笑话与见识世间冷暖的同行中真正独立' },
+  { tag: '隐姓出逃', ageGroups: ['teen', 'youth', 'adult'], desc: '悄悄离家或藏起真实身份的候补圣职、落难信使或逃避联姻的贵族后裔，在躲避追兵、闹出笑话与见识世间冷暖的同行中真正独立' },
   { tag: '异族初行', desc: '初次远行的精灵、兽耳族、翼民、龙裔或诗灵以独特视角看待外界，在风俗碰撞、突发风波与同行守护间找到去处' },
   { tag: '秘境寻踪', desc: '追寻失落圣遗物、精灵古林遗迹或古代神龛的流浪施法者、弓手或寻宝猎人，在未知险境、古老谜题与信任间破局' },
-  { tag: '家徽风波', desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武大会、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
-  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂修女或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
-  { tag: '旧部重甲', desc: '挂剑多年的老骑士、旧佣兵团旗手或退隐老兵，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
+  { tag: '家徽风波', ageGroups: ['teen', 'youth', 'adult'], desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武大会、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
+  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂教士或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
+  { tag: '旧部重甲', ageGroups: ['adult', 'vet'], desc: '挂剑多年的老骑士、旧佣兵团旗手或退隐老兵，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
   { tag: '铁笼破枷', desc: '身陷捕奴队、黑市拍卖或角斗场的兽族斗士、异族战俘或落难剑士，在搏杀、赎身与逃亡中夺回自由与尊严' },
   { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
+];
+const _storyArcPersonas = [
+  { group: 'teen', label: '初出茅庐的半大少年' },
+  { group: 'teen', label: '胆大机灵的半大少女' },
+  { group: 'youth', label: '意气风发的青年男性' },
+  { group: 'youth', label: '爽利干练的青年女性' },
+  { group: 'adult', label: '沉稳务实的成年男性' },
+  { group: 'adult', label: '利落果断的成年女性' },
+  { group: 'vet', label: '饱经风霜的中年男性' },
+  { group: 'vet', label: '气场沉稳的中年女性' },
+];
+const _storyArcQuirks = [
+  '嘴硬爱逞强却总被细节出卖',
+  '精打细算爱砍价但关键时刻很讲义气',
+  '方向感很差却偏偏不肯承认迷路',
+  '习惯随手在皮面手札里记账或涂画见闻',
+  '对吃食酒水很挑剔却意外好打交道',
+  '说话直来直去、见了荒唐事总忍不住当面调侃',
+  '表面懒散怕麻烦、遇上正事却异常较真',
+  '喜欢跟陌生人打小赌或切磋较劲',
+  '总把随身旧物件擦拭修补得一尘不染',
+  '爱逞口舌之快却意外心软护短',
+  '警惕心重、落座前总要先看清出口与退路',
+  '对各地奇闻怪谈着迷、动不动就追着打听',
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -1342,13 +1366,37 @@ const _storyArcNewId = (() => {
   }
   return `arc_${((_curTurnBase * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
+const _storySaveSalt = _txt(
+  (_stCtx && (_stCtx.chatId || _stCtx.name1))
+  || _lastVisitDay
+  || _qb['更新日']
+  || '',
+).trim();
+const _storySwipeOffset = (() => {
+  if (_lastNonSysIsAssistant !== true) return 0;
+  for (let i = _chatList.length - 1; i >= 0; i -= 1) {
+    const m = _chatList[i];
+    if (!m || typeof m !== 'object' || m.is_system) continue;
+    return Array.isArray(m.swipes) ? m.swipes.length : 0;
+  }
+  return 0;
+})();
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
   : _curTurnBase;
-const _storyArcPickArchetype = (() => {
-  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
-  return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
+const _storyArcPickRoll = (() => {
+  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}|${_storySaveSalt}`);
+  const archIdx = (Math.floor(rng() * _storyArcArchetypes.length) + _storySwipeOffset) % _storyArcArchetypes.length;
+  const archetype = _storyArcArchetypes[archIdx] || _storyArcArchetypes[0];
+  const personaPool = archetype.ageGroups
+    ? _storyArcPersonas.filter((p) => archetype.ageGroups.includes(p.group))
+    : _storyArcPersonas;
+  const persona = personaPool[(Math.floor(rng() * personaPool.length) + _storySwipeOffset) % personaPool.length] || _storyArcPersonas[0];
+  const quirk = _storyArcQuirks[(Math.floor(rng() * _storyArcQuirks.length) + _storySwipeOffset * 5) % _storyArcQuirks.length] || _storyArcQuirks[0];
+  return { archetype, profile: `${persona.label}，${quirk}，种族与出身贴合当地风土` };
 })();
+const _storyArcPickArchetype = _storyArcPickRoll.archetype;
+const _storyArcPickProfile = _storyArcPickRoll.profile;
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');
@@ -2998,12 +3046,7 @@ const _storyCanReplaceOmen = !_storyArcOmen || (
   && !_storyArcOmenWoken
   && (_storyArcOmen.msgCount === null || _curTurnBase >= _storyArcOmen.msgCount + _storyEncounterCooldownMsgs)
 );
-const _storySaveSalt = _txt(
-  (_stCtx && (_stCtx.chatId || _stCtx.name1))
-  || _lastVisitDay
-  || _qb['更新日']
-  || '',
-).trim();
+// _storySaveSalt 已前移至 38-story-state.js 供故事原型与 35% 偶遇抽签共用
 const _storyTownHit = _makeRng(
   `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
 )() < _storyNewTownOmenChance;
@@ -4004,7 +4047,7 @@ _%>
 <% } else if (_storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
+    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else { %>在当前区域以原创命运主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`，<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %><% } %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
 <% } else if (_storyArcOmenEffective) {
   const _so = _storyArcOmen;
   const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
@@ -4021,7 +4064,7 @@ _%>
     剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
 <% } _%>
 <% } else if (_storyArcEncounterDue) { _%>
-    旅途擦肩（原创过客）: 当前处于当地日常或旅途间隙，顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 `/任务列表`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本的日常或旅途动向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情
+    旅途擦肩（原创过客）: 当前处于当地日常或旅途间隙，顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %>）。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 `/任务列表`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本的日常或旅途动向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情
 <% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>
@@ -4216,7 +4259,7 @@ _%>
 <% } else if (_emitPlot && _storyArcPendingEffective) {
   const _sp = _storyArcPendingEffective;
 _%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
+<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创命运主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else { %>以原创主角自然启幕三拍成长弧光（<% if (_sp.theme) { %>按指定倾向在当地西幻风土中展开，主角性格与专长刻意错开 <user> 形成互补或较劲，由具体场面直接切入<% } else { %>可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %><% } %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
 <% } else if (_emitPlot && _storyArcOmenEffective) {
   const _so = _storyArcOmen;
   const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
@@ -4233,7 +4276,7 @@ _%>
 <%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
 <% } _%>
 <% } else if (_emitPlot && _storyArcEncounterDue) { _%>
-<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
+<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创命运主角擦肩（可参考方向：<%- _storyArcPickArchetype.desc %>；人物轮廓：<%- _storyArcPickProfile %>；<%- _storyArcOrigToneRule %>）；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
 <%- _ind %>    线索标注: <%- _clueHighlightRule %>

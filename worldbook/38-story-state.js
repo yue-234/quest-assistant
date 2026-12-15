@@ -1,16 +1,40 @@
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '王道试炼', desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
+  { tag: '王道试炼', ageGroups: ['teen', 'youth', 'adult'], desc: '年轻剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
   { tag: '奇遇同行', desc: '带着神秘信物、迷途魔宠，或被会说话的物灵与古怪诅咒缠上的旅人或诗人，撞进一场轻快奇幻旅途并收获羁绊' },
-  { tag: '隐姓出逃', desc: '悄悄溜出高墙或逃避联姻的贵族小姐、候补圣职或落难信使，在躲避追兵、闹出笑话与见识世间冷暖的同行中真正独立' },
+  { tag: '隐姓出逃', ageGroups: ['teen', 'youth', 'adult'], desc: '悄悄离家或藏起真实身份的候补圣职、落难信使或逃避联姻的贵族后裔，在躲避追兵、闹出笑话与见识世间冷暖的同行中真正独立' },
   { tag: '异族初行', desc: '初次远行的精灵、兽耳族、翼民、龙裔或诗灵以独特视角看待外界，在风俗碰撞、突发风波与同行守护间找到去处' },
   { tag: '秘境寻踪', desc: '追寻失落圣遗物、精灵古林遗迹或古代神龛的流浪施法者、弓手或寻宝猎人，在未知险境、古老谜题与信任间破局' },
-  { tag: '家徽风波', desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武大会、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
-  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂修女或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
-  { tag: '旧部重甲', desc: '挂剑多年的老骑士、旧佣兵团旗手或退隐老兵，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
+  { tag: '家徽风波', ageGroups: ['teen', 'youth', 'adult'], desc: '骄傲爱惹事的领主后裔、部族继承人或骑士侍从，卷入比武大会、领地宿怨或家门危机，在酒馆闹剧与扛起责任间蜕变' },
+  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂教士或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
+  { tag: '旧部重甲', ageGroups: ['adult', 'vet'], desc: '挂剑多年的老骑士、旧佣兵团旗手或退隐老兵，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间打完最后一战' },
   { tag: '铁笼破枷', desc: '身陷捕奴队、黑市拍卖或角斗场的兽族斗士、异族战俘或落难剑士，在搏杀、赎身与逃亡中夺回自由与尊严' },
   { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
+];
+const _storyArcPersonas = [
+  { group: 'teen', label: '初出茅庐的半大少年' },
+  { group: 'teen', label: '胆大机灵的半大少女' },
+  { group: 'youth', label: '意气风发的青年男性' },
+  { group: 'youth', label: '爽利干练的青年女性' },
+  { group: 'adult', label: '沉稳务实的成年男性' },
+  { group: 'adult', label: '利落果断的成年女性' },
+  { group: 'vet', label: '饱经风霜的中年男性' },
+  { group: 'vet', label: '气场沉稳的中年女性' },
+];
+const _storyArcQuirks = [
+  '嘴硬爱逞强却总被细节出卖',
+  '精打细算爱砍价但关键时刻很讲义气',
+  '方向感很差却偏偏不肯承认迷路',
+  '习惯随手在皮面手札里记账或涂画见闻',
+  '对吃食酒水很挑剔却意外好打交道',
+  '说话直来直去、见了荒唐事总忍不住当面调侃',
+  '表面懒散怕麻烦、遇上正事却异常较真',
+  '喜欢跟陌生人打小赌或切磋较劲',
+  '总把随身旧物件擦拭修补得一尘不染',
+  '爱逞口舌之快却意外心软护短',
+  '警惕心重、落座前总要先看清出口与退路',
+  '对各地奇闻怪谈着迷、动不动就追着打听',
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -250,13 +274,37 @@ const _storyArcNewId = (() => {
   }
   return `arc_${((_curTurnBase * 2654435761) >>> 0).toString(16).slice(0, 4).padStart(4, '0')}`;
 })();
+const _storySaveSalt = _txt(
+  (_stCtx && (_stCtx.chatId || _stCtx.name1))
+  || _lastVisitDay
+  || _qb['更新日']
+  || '',
+).trim();
+const _storySwipeOffset = (() => {
+  if (_lastNonSysIsAssistant !== true) return 0;
+  for (let i = _chatList.length - 1; i >= 0; i -= 1) {
+    const m = _chatList[i];
+    if (!m || typeof m !== 'object' || m.is_system) continue;
+    return Array.isArray(m.swipes) ? m.swipes.length : 0;
+  }
+  return 0;
+})();
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
   : _curTurnBase;
-const _storyArcPickArchetype = (() => {
-  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}`);
-  return _storyArcArchetypes[Math.floor(rng() * _storyArcArchetypes.length)] || _storyArcArchetypes[0];
+const _storyArcPickRoll = (() => {
+  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}|${_storySaveSalt}`);
+  const archIdx = (Math.floor(rng() * _storyArcArchetypes.length) + _storySwipeOffset) % _storyArcArchetypes.length;
+  const archetype = _storyArcArchetypes[archIdx] || _storyArcArchetypes[0];
+  const personaPool = archetype.ageGroups
+    ? _storyArcPersonas.filter((p) => archetype.ageGroups.includes(p.group))
+    : _storyArcPersonas;
+  const persona = personaPool[(Math.floor(rng() * personaPool.length) + _storySwipeOffset) % personaPool.length] || _storyArcPersonas[0];
+  const quirk = _storyArcQuirks[(Math.floor(rng() * _storyArcQuirks.length) + _storySwipeOffset * 5) % _storyArcQuirks.length] || _storyArcQuirks[0];
+  return { archetype, profile: `${persona.label}，${quirk}，种族与出身贴合当地风土` };
 })();
+const _storyArcPickArchetype = _storyArcPickRoll.archetype;
+const _storyArcPickProfile = _storyArcPickRoll.profile;
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');

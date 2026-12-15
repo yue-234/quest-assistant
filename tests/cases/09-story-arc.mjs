@@ -1465,6 +1465,52 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const asStage2Upd = renderEjs(asStage2Stat, { source: updateSrc, chat: [{ is_user: true, mes: '结案交付' }] });
   assert.doesNotMatch(asStage2Upd, /留种Patch|待引爆/, '【假象余震二段】即使误带余震引信也不得再次输出留种 Patch');
 
+  // 附记 3 补测：原创去复读（存档盐独立、尾楼 swipes.length 0->9 轮遍 10 原型且不改 35% 命中、旧部重甲年龄过滤与双轴轮廓语体）
+  const seenDirs = new Set();
+  const seenProfiles = new Set();
+  for (let sw = 0; sw < 10; sw += 1) {
+    const swipeChat = sw === 0
+      ? [{ is_user: true, is_system: false, mes: '进酒馆点碗肉汤' }]
+      : [
+          { is_user: true, is_system: false, mes: '进酒馆点碗肉汤' },
+          { is_user: false, is_system: false, mes: `第${sw}页`, swipes: new Array(sw).fill('页') },
+        ];
+    const p = renderEjs(hitStat, {
+      source: plotSrc,
+      chat: swipeChat,
+      chatId: 'save_alpha',
+      generateType: sw === 0 ? '' : 'swipe',
+    });
+    assert.match(p, /旅途擦肩（原创过客）:/, `第 ${sw} 次右滑不应改变 35% 擦肩命中判定`);
+    const dm = p.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
+    assert.ok(dm, `第 ${sw} 次右滑应同时输出可参考方向与人物轮廓`);
+    const [, dirText, profileText] = dm;
+    seenDirs.add(dirText);
+    seenProfiles.add(profileText);
+    assert.match(profileText, /种族与出身贴合当地风土/, '人物轮廓应注明贴合当地风土而不硬随机种族');
+    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐/, '不得含已清理黑话或旧硬锁词');
+    if (dirText.includes('挂剑多年的老骑士')) {
+      assert.doesNotMatch(profileText, /半大少年|半大少女|青年男性|青年女性/, '旧部重甲不得拼出少年或青年轮廓');
+    }
+    if (dirText.includes('悄悄离家或藏起真实身份') || dirText.includes('年轻剑士、见习骑士') || dirText.includes('骄傲爱惹事的领主后裔')) {
+      assert.doesNotMatch(profileText, /中年男性|中年女性/, '年轻系原型不得拼出中年轮廓');
+    }
+    if (dirText.includes('追踪变异魔兽')) {
+      assert.match(dirText, /圣堂教士/, '民俗狩魔应保留圣堂教士称谓');
+    }
+  }
+  assert.equal(seenDirs.size, 10, '连续 10 次右滑（swipes.length 0..9）应轮遍全部 10 个原创原型不重复');
+  assert.ok(seenProfiles.size >= 8, `连续 10 次右滑人物轮廓应充分轮换（当前 ${seenProfiles.size}）`);
+
+  const saltDirs = new Set();
+  for (let k = 1; k <= 12; k += 1) {
+    const pendOnlyStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
+    const p = renderEjs(pendOnlyStat, { source: plotSrc, chat: [{ is_user: true, mes: '逛逛' }], chatId: `diff_save_${k}` });
+    const m = p.match(/可参考方向：([^；]+)；/);
+    if (m) saltDirs.add(m[1]);
+  }
+  assert.ok(saltDirs.size >= 3, `不同 chatId 存档盐在同一天同城镇应抽出多个不同原型（当前 ${saltDirs.size}）`);
+
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
   // 捕获新增擦肩前兆写入 已偶遇区，并在弱模型漏写 消息数 时自动回填 curCount
   const missingMsgOmen = { ...brushOmen, 地点: '白石城' };
