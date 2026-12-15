@@ -666,7 +666,7 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
   });
 
   const expectedByStage = [
-    ['起势', /本拍节奏: 确立主角处境与当前核心目标/, /；本拍节奏：确立主角处境与当前核心目标/],
+    ['起势', /本拍节奏: 确立主角眼前处境与明面动向/, /；本拍节奏：确立主角眼前处境与明面动向/],
     ['变局', /本拍节奏: 主角原有方案受阻/, /；本拍节奏：主角原有方案受阻/],
     ['终局', /本拍节奏: 收束前期伏笔与 <user> 带来的影响/, /；本拍节奏：收束前期伏笔与 <user> 带来的影响/],
   ];
@@ -678,6 +678,10 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
     const uOut = renderEjs(st, { source: updateSrc });
     assert.match(pOut, plotRe, `plot 模式 ${stage} 应注入对应节奏提示`);
     assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
+    assert.match(pOut, /各角色按知情范围与当场可见言行反应/, `plot 模式 ${stage} 应包含知情与可见言行认知边界`);
+    assert.match(pOut, /不替 <user> 察觉或表态/, `plot 模式 ${stage} 应禁止代写 <user> 察觉或表态`);
+    assert.match(aOut, /各角色按知情范围与可见言行反应/, `all 模式 ${stage} 应包含知情与可见言行认知边界`);
+    assert.match(uOut, /`主角\/姓名`与`主角\/身份`仅在公开身份变化或揭晓时更新/, `update 模式 ${stage} 应放行公开身份揭晓后刷新姓名与身份`);
     assert.doesNotMatch(uOut, /本拍节奏/, `独立 update 模式 ${stage} 不应注入本拍节奏提示`);
     assert.doesNotMatch(pOut, /严禁|务必|切勿|底牌|玩家/, `plot 模式 ${stage} 不得含语体禁词`);
     assert.doesNotMatch(uOut, /严禁|务必|切勿|底牌|玩家/, `update 模式 ${stage} 不得含语体禁词`);
@@ -1004,7 +1008,9 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   assertCleanOutput(allAt12, 'story-arc-orig-all');
   assert.match(plotAt12, /参考原型「([^」]+)」：/, '无题材倾向时 plot 应输出随机西幻原型');
   assert.match(plotAt12, /保持传统西幻与日式奇幻冒险质感/, '应注入纯正面西幻冒险锚定');
+  assert.match(plotAt12, /有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破/, '首轮启幕 plot 应防自曝与旁白选项剧透');
   assert.match(allAt12, /保持传统西幻与日式奇幻冒险质感/, 'all 模式应同步注入纯正面西幻冒险锚定');
+  assert.match(allAt12, /有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破/, '首轮启幕 all 应同步防自曝与旁白选项剧透');
   assert.doesNotMatch(
     plotAt12,
     /避开学者研究|工匠测绘|蒸汽机械|远征开拓|学术执念|失控造物|宗族|贵族千金|尘世|部族少主|比武夺魁|暗夜旧账|打法/,
@@ -1014,6 +1020,9 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   // 2) 双条目 PRNG 稳定性：待开启.消息数 固定为 10 时，chat 分别为 12（plot）与 13（update）应抽出完全一致的原型标签
   const updAt13 = renderEjs(stat, { source: updateSrc, chat: mkChat(13) });
   assertCleanOutput(updAt13, 'story-arc-orig-upd');
+  assert.match(updAt13, /不点破未公开隐情/, 'update 立项标题占位词应约束不点破隐情');
+  assert.match(updAt13, /有隐瞒时写对外化名或称呼/, 'update 立项姓名占位词应支持对外化名');
+  assert.match(updAt13, /6~20字公开身份，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
   const plotTag = (plotAt12.match(/参考原型「([^」]+)」/) || [])[1];
   const updTag = (updAt13.match(/原型「([^」]+)」/) || [])[1];
   assert.ok(plotTag, 'plot 侧应抽出有效原型标签');
