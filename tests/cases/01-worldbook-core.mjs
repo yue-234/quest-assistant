@@ -385,12 +385,12 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐附 0~1 个 `\[4字词条\]`/);
+  assert.match(out, /开头写定所选骨架标签 `【4字骨架】` 并按下方推荐附 1 个 `\[4字词条\]`/);
   assert.doesNotMatch(out, /本轮剧情推荐：/);
-  assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
+  assert.match(out, /本轮本地主线推荐：/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /起始本区｜仅限时骨架\/词条或急件设时限/);
-  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），附 0~1 个微词条/);
+  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），附 1 个微词条/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
   assert.doesNotMatch(out, /本区与世界现有/);
@@ -1088,22 +1088,22 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
 
-  // 3) 预计算轮盘（21 骨架全量专职服务本地主线）：15 组采样绝不抽空、恰为 1 纯骨架 + 1 单微词条且无互斥组合
+  // 3) 预计算轮盘（21 骨架全量专职服务本地主线）：15 组采样绝不抽空、统一为 2 组 1 骨架 + 1 微词条且无互斥组合
   for (let d = 1; d <= 15; d += 1) {
     const out = renderEjs({
       世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
       事件: {},
     }, { source: updateSrc });
     const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
-    const [, localPart = ''] = line.split('本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    const [, localPart = ''] = line.split('本轮本地主线推荐：');
     assert.ok(localPart.length > 0 && !line.includes('本轮剧情推荐：'));
     const localClean = localPart.split('（如果推荐组合')[0];
     const localCombos = localClean.split(/；(?=【)/);
     assert.equal(localCombos.length, 2, '本地主线应提供 2 组推荐');
     const pureCount = localCombos.filter((c) => c.includes('纯骨架，不附加微词条')).length;
     const microCount = localCombos.filter((c) => c.includes('＋[')).length;
-    assert.equal(pureCount, 1, '本地主线推荐应恰好 1 组纯骨架（0 微词条）');
-    assert.equal(microCount, 1, '本地主线推荐应恰好 1 组带 1 个微词条');
+    assert.equal(pureCount, 0, '本地主线推荐常规场景应为 0 组纯骨架');
+    assert.equal(microCount, 2, '本地主线推荐应全部 2 组各带 1 个微词条');
     assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
     assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
     assert.match(out, /D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸/);
@@ -1683,7 +1683,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     }, { source: updSrc });
     const recLine = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
     assert.ok(recLine, '建板输出必须包含骨架与词条推荐行');
-    const [, localRaw = ''] = recLine.split('本轮本地主线推荐（一半单微词条、一半纯骨架）：');
+    const [, localRaw = ''] = recLine.split('本轮本地主线推荐：');
     const localPart = localRaw.split('（如果推荐组合')[0] || '';
     if (localPart.includes('【断后掩护】')) sawRearLocal = true;
     const combos = localPart.split(/；(?=【)/).filter(Boolean);
@@ -2309,7 +2309,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   let mysteryTabooHits = 0;
   const extractLocalCombos = (out) => {
     const line = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
-    const m = line.match(/本轮本地主线推荐（一半单微词条、一半纯骨架）：([\s\S]*?)（推荐骨架为中立结构/);
+    const m = line.match(/本轮本地主线推荐：([\s\S]*?)（推荐骨架为中立结构/);
     if (!m) return [];
     return m[1].split(/；(?=【)/).filter(Boolean).map((seg) => {
       const skMatch = seg.match(/【([^】]+)】/);
@@ -2329,7 +2329,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     }
   }
   assert.ok(localComboCount >= 40, `24 轮本地主线应产出足够推荐组合（当前 ${localComboCount}）`);
-  assert.equal(localMicroCount, 24, `24 轮本地主线应每轮恰好 1 组带微词条（当前 ${localMicroCount}）`);
+  assert.equal(localMicroCount, localComboCount, `24 轮本地主线应全部组合均带 1 个微词条（当前 ${localMicroCount}/${localComboCount}）`);
 
   // 战斗偏好下验证 [控制损失] (span) 可被抽中
   const combatPref = serializeQuestGenPrefs({
@@ -2391,7 +2391,23 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     },
   }, { source: updSrc });
   assert.doesNotMatch(legacyV1EjsOut, /委托风格偏好:/, '世界书遇到不带版本 2 的旧生成偏好时不应输出自定义偏好规则');
-  assert.equal(extractLocalCombos(legacyV1EjsOut).filter((c) => c.micros.length === 1).length, 1, '世界书忽略旧版全禁偏好后应正常按默认抽出 1 组微词条推荐');
+  assert.equal(extractLocalCombos(legacyV1EjsOut).filter((c) => c.micros.length === 1).length, 2, '世界书忽略旧版全禁偏好后应正常按默认抽出 2 组微词条推荐');
+
+  // 1.7) 版本 2 全禁微词条触发纯骨架兜底时，L156/L161 同步退让不与「纯骨架，不附加微词条」自相矛盾
+  const allBannedMicroOut = renderEjs({
+    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-10月-19日-12:00' },
+    事件: {
+      任务情报板: {
+        生成偏好: {
+          版本: 2,
+          禁用微词条: MICRO_CATALOG.map((m) => m.tag),
+        },
+      },
+    },
+  }, { source: updSrc });
+  assert.match(allBannedMicroOut, /纯骨架，不附加微词条/);
+  assert.match(allBannedMicroOut, /并按下方推荐附 `\[4字词条\]`（推荐标明纯骨架时不附）/);
+  assert.match(allBannedMicroOut, /按下方推荐附微词条（标明纯骨架时不附）/);
 
   // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 阶段 ≥ 2 + 兼容 ≥ 4
   for (const preset of PREF_PRESETS) {

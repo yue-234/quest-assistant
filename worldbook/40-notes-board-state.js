@@ -1061,15 +1061,15 @@ const _pickMicrosForSkeleton = (
   return m2 ? [m1, m2] : [m1];
 };
 const _genTakenMicros = new Set();
-const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
 const _localRecCombos = _qbNeedGen
   ? _pickSkeletonsForScope(() => true, 2, _genRng, {
     preferFilter: _qbWildRescan ? (sk) => !_wildTownSkeletons.has(sk.tag) : null,
-  }).map((sk, idx) => ({
+  }).map((sk) => ({
     sk,
-    micros: _localMicroQuota[idx] > 0 ? _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false) : [],
+    micros: _pickMicrosForSkeleton(sk, 1, _genRng, false, _genTakenMicros, false),
   }))
   : [];
+const _localHasPureFallback = _localRecCombos.some((c) => !c.micros.length);
 const _hasBoardAftershock = _qbNeedGen && _qbShownItems.some(
   (it) => (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
     && !_hasAftershockSecondTag(it.truth)
@@ -1093,8 +1093,7 @@ const _aftershockHostCombo = _allowAftershockSlot
       : _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng, { bypassPrefs: true });
     if (!chosen.length) return null;
     const sk = chosen[0];
-    const wantMicro = _genRng() < 0.5 ? 1 : 0;
-    return { sk, micros: wantMicro ? _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) : [] };
+    return { sk, micros: _pickMicrosForSkeleton(sk, 1, _genRng, true, new Set(), false) };
   })()
   : null;
 const _privateMicroChannelMap = {

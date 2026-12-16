@@ -1382,7 +1382,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const townOnlyTags = [...townOnlyRec.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
   assert.equal(townOnlyTags.length, 2, '仅剩城内向骨架时仍应抽满 2 个推荐骨架');
   assert.ok(
-    townOnlyTags.every((t) => ['打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨'].includes(t)),
+    townOnlyTags.every((t) => ['打造试制', '工程修筑', '重振产业', '阵营调停', '骗局反制', '违约追讨', '旧案重查'].includes(t)),
     `绝不可越权复活玩家禁用的战斗/探索/采集骨架，实际抽出：${townOnlyTags.join('、')}`,
   );
 
