@@ -1,0 +1,671 @@
+// 委托板顶部常驻「剧情篇章」专属横幅、防剧透卷宗与启幕台。
+
+import { el } from '../panelViews.js';
+import {
+  STORY_ARC_STAGES,
+  buildStoryOmenEngageDraft,
+  buildStoryRoleInquiryDraft,
+} from '../storyArc.js';
+import {
+  startStoryArcRequest,
+  wakeStoryOmenRequest,
+  cancelStoryArcRequest,
+  toggleStoryOmenLock,
+  dismissStoryOmen,
+  requestStoryArcWrap,
+  removeActiveStoryArc,
+} from '../actions.js';
+import { effectiveChatCount, progressChatCount } from '../state.js';
+import * as host from '../host.js';
+import {
+  ps,
+  ui,
+  render,
+  toast,
+  run,
+  chatArray,
+  currentEventHooks,
+  jumpToDiary,
+} from './panelStore.js';
+
+const AVATAR_CACHE_TTL_MS = 8000;
+const storyAvatarCache = new Map();
+const storyAvatarInFlight = new Map();
+let lastAvatarCacheEpoch = -1;
+
+function findAvatarImg(avatarEl) {
+  if (!avatarEl) return null;
+  if (typeof avatarEl.querySelector === 'function') {
+    return avatarEl.querySelector('.qh-story-hero-avatar-img');
+  }
+  if (Array.isArray(avatarEl.children)) {
+    return avatarEl.children.find((c) => c?.classList?.contains?.('qh-story-hero-avatar-img')) || null;
+  }
+  return null;
+}
+
+function applyAvatarImg(avatarEl, url) {
+  if (!avatarEl) return;
+  const existing = findAvatarImg(avatarEl);
+  if (!url) {
+    avatarEl.classList?.remove('has-img');
+    existing?.remove?.();
+    return;
+  }
+  if (existing) {
+    if (existing.getAttribute?.('src') !== url) {
+      existing.setAttribute?.('src', url);
+    }
+    avatarEl.classList?.add('has-img');
+    return;
+  }
+  const img = el('img', 'qh-story-hero-avatar-img', '', { src: url, alt: '', loading: 'lazy' });
+  img.addEventListener?.('error', () => {
+    avatarEl.classList?.remove('has-img');
+    img.remove?.();
+  });
+  avatarEl.classList?.add('has-img');
+  avatarEl.append(img);
+}
+
+function hydratePartnerAvatar(avatarEl, heroName) {
+  const name = String(heroName || '').trim();
+  if (!avatarEl || !name) return;
+  const reqEpoch = ps.chatEpoch;
+  if (lastAvatarCacheEpoch !== reqEpoch) {
+    storyAvatarCache.clear();
+    storyAvatarInFlight.clear();
+    lastAvatarCacheEpoch = reqEpoch;
+  }
+  const scopeKey = typeof host.readAvatarScopeKey === 'function' ? host.readAvatarScopeKey() : '';
+  const chatId = typeof host.readChatId === 'function' ? host.readChatId() : '';
+  const cacheKey = `${reqEpoch}::${scopeKey}::${chatId}::${name}`;
+  const now = Date.now();
+  const cached = storyAvatarCache.get(cacheKey);
+  if (cached && now - cached.at < AVATAR_CACHE_TTL_MS) {
+    if (cached.url) applyAvatarImg(avatarEl, cached.url);
+    return;
+  }
+  const syncUrl = typeof host.readChatPartnerAvatarUrl === 'function'
+    ? host.readChatPartnerAvatarUrl(name)
+    : '';
+  if (syncUrl) {
+    applyAvatarImg(avatarEl, syncUrl);
+  }
+  if (typeof host.readPartnerAvatarUrl !== 'function') return;
+  let pending = storyAvatarInFlight.get(cacheKey);
+  if (!pending) {
+    pending = Promise.resolve(host.readPartnerAvatarUrl(name))
+      .then((url) => {
+        const safeUrl = url || '';
+        if (reqEpoch === ps.chatEpoch) {
+          storyAvatarCache.set(cacheKey, { url: safeUrl, at: Date.now() });
+        }
+        return safeUrl;
+      })
+      .finally(() => {
+        if (storyAvatarInFlight.get(cacheKey) === pending) {
+          storyAvatarInFlight.delete(cacheKey);
+        }
+      });
+    storyAvatarInFlight.set(cacheKey, pending);
+  }
+  void pending.then((url) => {
+    if (reqEpoch !== ps.chatEpoch || avatarEl.isConnected === false) return;
+    applyAvatarImg(avatarEl, url);
+  }).catch(() => {});
+}
+
+async function pushStoryDraftToInput(sentence, okMsg) {
+  if (!sentence) return;
+  if (ui.insertedPiece) {
+    host.undoAppend(ui.insertedPiece);
+    ui.insertedPiece = '';
+  }
+  const res = await host.appendInput(sentence);
+  if (res.mode === 'appended') {
+    ui.insertedPiece = res.insertedPiece;
+    toast(okMsg || '已填入输入框（未自动发送）', 'ok');
+  } else if (res.mode === 'clipboard') {
+    ui.insertedPiece = '';
+    toast('当前输入框不可直接写入，已复制到剪贴板', 'ok');
+  } else {
+    ui.insertedPiece = '';
+    toast('未能写入输入框，请手动输入打听内容', 'err');
+  }
+}
+
+function buildLauncherDrawer(sa, bond) {
+  const blockedSet = new Set(sa.blockedCharacters || []);
+  const activeBondChar = bond && bond.active ? bond.active.character : '';
+  const pendingBondChar = bond && bond.pendingStart ? bond.pendingStart.character : '';
+  const relList = (sa.relationNames || []).slice(0, 14);
+
+  const roleInput = el('input', 'qh-story-input qh-story-role-input', null, {
+    type: 'text',
+    maxlength: '24',
+    value: ui.storyRoleDraft || '',
+    placeholder: '留空生成原创主角，或输入世界书角色名',
+  }, {
+    input: (ev) => { ui.storyRoleDraft = ev.target.value; },
+  });
+
+  const themeInput = el('input', 'qh-story-input qh-story-theme-input', null, {
+    type: 'text',
+    maxlength: '40',
+    value: ui.storyThemeDraft || '',
+    placeholder: '可选题材或基调（如王道试炼、秘境奇遇、家徽风波，≤40字）',
+  }, {
+    input: (ev) => { ui.storyThemeDraft = ev.target.value; },
+  });
+
+  const relRow = relList.length > 0
+    ? el('div', 'qh-story-rel-picks', [
+        el('span', 'qh-story-rel-label', '快捷点选已有角色：'),
+        ...relList.map((name) => {
+          const disabled = blockedSet.has(name) || activeBondChar === name || pendingBondChar === name;
+          const selected = (ui.storyRoleDraft || '').trim() === name;
+          return el(
+            'button',
+            'qh-story-rel-chip' + (selected ? ' is-selected' : '') + (disabled ? ' is-disabled' : ''),
+            name,
+            {
+              type: 'button',
+              disabled,
+              title: disabled ? '该角色当前正处于羁绊线或活跃事件链中' : `以「${name}」作为本篇主角`,
+            },
+            {
+              click: () => {
+                ui.storyRoleDraft = selected ? '' : name;
+                render();
+              },
+            },
+          );
+        }),
+      ])
+    : null;
+
+  const submitBtn = el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--teal',
+    '预约启幕',
+    { type: 'button' },
+    {
+      click: async () => {
+        const roleName = String(ui.storyRoleDraft || '').trim();
+        const theme = String(ui.storyThemeDraft || '').trim();
+        let draftOut = '';
+        let succeeded = false;
+        await run(
+          roleName ? `已预约围绕「${roleName}」开启剧情篇章` : '已预约开启新剧情篇章',
+          (s) => {
+            const liveChat = chatArray();
+            const res = startStoryArcRequest(s, {
+              roleName,
+              theme,
+              chat: liveChat,
+              chatCount: effectiveChatCount(liveChat),
+              progressCount: progressChatCount(liveChat),
+              eventHooks: currentEventHooks(),
+            });
+            if (res && res.draftText) draftOut = res.draftText;
+            return res;
+          },
+          {
+            redraw: false,
+            after: () => {
+              succeeded = true;
+              ui.storyLauncherOpen = false;
+              ui.storyRoleDraft = '';
+              ui.storyThemeDraft = '';
+            },
+          },
+        );
+        if (succeeded && draftOut) {
+          await pushStoryDraftToInput(draftOut, '已预约并填入打听引子，发送后可触发角色世界书设定');
+        }
+      },
+    },
+  );
+
+  const cancelBtn = el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--paper',
+    '收起',
+    { type: 'button' },
+    {
+      click: () => {
+        ui.storyLauncherOpen = false;
+        render();
+      },
+    },
+  );
+
+  return el('div', 'qh-story-launcher', [
+    el('div', 'qh-story-launcher-title', '启幕台 · 预约新剧情篇章'),
+    el('div', 'qh-story-launcher-tip', '剧情篇章围绕另一位核心人物的成长线展开（起势 → 变局 → 终局）；留空将在当前区域生成原创主角，也可指定世界书已有角色。'),
+    relRow,
+    el('div', 'qh-story-form-grid', [roleInput, themeInput]),
+    el('div', 'qh-story-launcher-actions', [submitBtn, cancelBtn]),
+  ]);
+}
+
+function buildCompletedDrawer(completed) {
+  if (!completed.length || !ui.storyHistoryOpen) return null;
+  return el('div', 'qh-story-history', [
+    el('div', 'qh-story-history-title', `已完结篇章（${completed.length}）`),
+    ...completed.slice().reverse().map((item) => el('div', 'qh-story-history-row', [
+      el('div', 'qh-story-history-head', [
+        el('span', 'qh-story-history-name', item.title),
+        item.hero ? el('span', 'qh-story-history-hero', `主角：${item.hero}`) : null,
+        item.date ? el('span', 'qh-story-history-date', item.date) : null,
+      ]),
+      item.ending ? el('div', 'qh-story-history-ending', item.ending) : null,
+    ])),
+  ]);
+}
+
+/** 渲染委托板顶部常驻「剧情篇章」横幅、防剧透卷宗与启幕台。 */
+export function renderStoryBanner(storyArc, { bond = null, compact = false } = {}) {
+  const sa = storyArc || { active: null, omen: null, pending: null, completed: [], relationNames: [], blockedCharacters: [] };
+  const completed = Array.isArray(sa.completed) ? sa.completed : [];
+  const stateCls = sa.active
+    ? ' is-active'
+    : (sa.pending ? ' is-pending' : (sa.omen ? ' is-omen' : ' is-idle'));
+  const wrap = el('section', 'qh-story-banner' + stateCls + (compact ? ' is-compact' : ''));
+
+  // 状态 1：进行中史诗篇章
+  if (sa.active) {
+    const act = sa.active;
+    const expanded = ui.storyExpanded !== false;
+    const statusLabel = act.pendingWrap
+      ? '待中断'
+      : (act.away ? '分道中' : (act.climax ? '终局高潮' : ''));
+    const statusCls = act.pendingWrap
+      ? 'is-wrap'
+      : (act.climax ? 'is-climax' : (act.away ? 'is-away' : ''));
+
+    const stageDots = el(
+      'span',
+      'qh-story-stage-dots',
+      STORY_ARC_STAGES.map((st, idx) => {
+        const cls = idx < act.stageIndex ? 'is-done' : (idx === act.stageIndex ? 'is-cur' : 'is-next');
+        return el('span', `qh-story-stage-dot ${cls}`, '', { title: st });
+      }),
+      { 'aria-hidden': 'true' },
+    );
+
+    const header = el(
+      'div',
+      'qh-story-head is-clickable',
+      [
+        el('div', 'qh-story-head-main', [
+          el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级`),
+          el('span', 'qh-story-title', act.title),
+          statusLabel ? el('span', `qh-story-status-pill ${statusCls}`, statusLabel) : null,
+        ]),
+        el('div', 'qh-story-head-right', [
+          el('span', 'qh-story-stage-pill', [stageDots, el('span', '', act.stage)]),
+          el('span', 'qh-story-chevron', expanded ? '收起 ▲' : '展开 ▼'),
+        ]),
+      ],
+      { role: 'button', tabindex: '0', 'aria-expanded': expanded ? 'true' : 'false' },
+      {
+        click: () => {
+          ui.storyExpanded = !expanded;
+          render();
+        },
+        keydown: (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            ui.storyExpanded = !expanded;
+            render();
+          }
+        },
+      },
+    );
+    wrap.append(header);
+
+    if (expanded) {
+      const avatarChar = String(act.hero.name || '').trim().slice(0, 1) || '主';
+      const avatarEl = el('span', 'qh-story-hero-avatar', [
+        el('span', 'qh-story-hero-avatar-char', avatarChar),
+      ], { 'aria-hidden': 'true' });
+      hydratePartnerAvatar(avatarEl, act.hero.avatarKey || act.hero.name);
+      const metaRows = [];
+      if (act.location) {
+        metaRows.push(
+          el('div', 'qh-story-meta-row', [
+            el('span', 'qh-story-meta-label', '动向'),
+            el('span', 'qh-story-meta-val', act.location),
+          ]),
+        );
+      }
+      if (act.updatedDay) {
+        metaRows.push(
+          el('div', 'qh-story-meta-row', [
+            el('span', 'qh-story-meta-label', '更新'),
+            el('span', 'qh-story-meta-val', act.updatedDay),
+          ]),
+        );
+      }
+
+      const heroRow = el('div', 'qh-story-hero', [
+        avatarEl,
+        el('div', 'qh-story-hero-body', [
+          el('div', 'qh-story-hero-main', [
+            el('span', 'qh-story-hero-name', act.hero.name),
+            el('span', 'qh-story-hero-source', act.hero.source),
+            act.hero.present ? el('span', 'qh-story-hero-present', '在场') : null,
+          ]),
+          act.hero.identity ? el('div', 'qh-story-hero-id', act.hero.identity) : null,
+        ]),
+      ]);
+      const metaNode = metaRows.length > 0 ? el('div', 'qh-story-meta-list', metaRows) : null;
+
+      const recapsNode = act.recaps.length > 0
+        ? el('div', 'qh-story-recaps', act.recaps.map((line) => el('div', 'qh-story-recap-item', line)))
+        : null;
+
+      const actions = [];
+      if (act.diaryIndex >= 0) {
+        actions.push(
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '查看日记',
+            { type: 'button' },
+            { click: () => jumpToDiary(act.diaryIndex) },
+          ),
+        );
+      }
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm ' + (act.pendingWrap ? 'qh-btn--teal' : 'qh-btn--paper'),
+          act.pendingWrap ? '取消中断' : '中断任务',
+          {
+            type: 'button',
+            title: act.pendingWrap
+              ? '取消下一回合中断并收尾当前篇章'
+              : '下一回合由剧情体面写出分道或淡出并结束本篇章',
+          },
+          {
+            click: () => run(
+              act.pendingWrap ? '已取消中断任务预约' : '已预约下一回合中断任务',
+              (s) => requestStoryArcWrap(s, { cancel: act.pendingWrap }),
+              { redraw: false },
+            ),
+          },
+        ),
+      );
+      if (ui.confirmRemoveStoryArc) {
+        actions.push(
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--danger',
+            '确认删除任务',
+            { type: 'button' },
+            {
+              click: () => {
+                ui.confirmRemoveStoryArc = false;
+                void run('已删除当前剧情篇章', (s) => removeActiveStoryArc(s), { redraw: false });
+              },
+            },
+          ),
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--paper',
+            '取消',
+            { type: 'button' },
+            {
+              click: () => {
+                ui.confirmRemoveStoryArc = false;
+                render();
+              },
+            },
+          ),
+        );
+      } else {
+        actions.push(
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--ghost-ink',
+            '删除任务',
+            { type: 'button', title: '立即彻底删除当前篇章（不占回合、不记入往期）' },
+            {
+              click: () => {
+                ui.confirmRemoveStoryArc = true;
+                render();
+              },
+            },
+          ),
+        );
+      }
+      if (completed.length > 0) {
+        actions.push(
+          el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--ghost-ink',
+            ui.storyHistoryOpen ? '收起往期' : `往期 ${completed.length} 篇`,
+            { type: 'button' },
+            {
+              click: () => {
+                ui.storyHistoryOpen = !ui.storyHistoryOpen;
+                render();
+              },
+            },
+          ),
+        );
+      }
+
+      wrap.append(
+        el('div', 'qh-story-dossier', [
+          heroRow,
+          metaNode,
+          recapsNode,
+          el('div', 'qh-story-actions', actions),
+        ]),
+      );
+      const hist = buildCompletedDrawer(completed);
+      if (hist) wrap.append(hist);
+    }
+    return wrap;
+  }
+
+  // 状态 2：待开启预约
+  if (sa.pending) {
+    const pend = sa.pending;
+    const inRel = Boolean(pend.roleName && (sa.relationNames || []).includes(pend.roleName));
+    const desc = pend.roleName
+      ? `已预约围绕「${pend.roleName}」启幕${pend.theme ? `（倾向：${pend.theme}）` : ''}`
+      : `已预约在当前区域开启新剧情篇章${pend.theme ? `（倾向：${pend.theme}）` : ''}`;
+    const actions = [];
+    if (pend.roleName && !inRel) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--teal',
+          '填入打听引子',
+          { type: 'button', title: '填入含角色名的打听句，便于酒馆加载该角色的世界书设定' },
+          { click: () => { void pushStoryDraftToInput(buildStoryRoleInquiryDraft(pend.roleName)); } },
+        ),
+      );
+    }
+    actions.push(
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--paper',
+        '取消预约',
+        { type: 'button' },
+        { click: () => run('已取消剧情篇章预约', (s) => cancelStoryArcRequest(s), { redraw: false }) },
+      ),
+    );
+    wrap.append(
+      el('div', 'qh-story-pending', [
+        el('div', 'qh-story-head-main', [
+          el('span', 'qh-story-kicker', '剧情篇章 · 待启幕'),
+          el('span', 'qh-story-pending-desc', desc),
+        ]),
+        el('div', 'qh-story-actions', actions),
+      ]),
+    );
+    return wrap;
+  }
+
+  // 状态 3：存在轻量前兆（含旅途擦肩过客）
+  if (sa.omen) {
+    const om = sa.omen;
+    const isBrush = om.kind === '擦肩';
+    const metaParts = [isBrush ? om.alias : om.heroName, om.location].filter(Boolean).join(' · ');
+    const actions = [];
+    if (isBrush) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm ' + (om.wakeActive ? 'qh-btn--paper' : 'qh-btn--teal'),
+          om.wakeActive ? '取消待重逢' : '开启篇章',
+          {
+            type: 'button',
+            title: om.wakeActive
+              ? '取消下一回合重逢启幕预约'
+              : '预约下一回合与该过客重逢并正式开启剧情篇章',
+          },
+          {
+            click: async () => {
+              let draftOut = '';
+              let succeeded = false;
+              await run(
+                om.wakeActive ? '已取消待重逢预约' : '已预约重逢启幕',
+                (s) => {
+                  const liveChat = chatArray();
+                  const res = wakeStoryOmenRequest(s, {
+                    cancel: om.wakeActive,
+                    chat: liveChat,
+                    chatCount: effectiveChatCount(liveChat),
+                    progressCount: progressChatCount(liveChat),
+                    eventHooks: currentEventHooks(),
+                  });
+                  if (res && res.draftText) draftOut = res.draftText;
+                  return res;
+                },
+                {
+                  redraw: false,
+                  after: () => { succeeded = true; },
+                },
+              );
+              if (succeeded && !om.wakeActive && draftOut) {
+                await pushStoryDraftToInput(draftOut, '已预约重逢并填入打听引子（未自动发送）');
+              }
+            },
+          },
+        ),
+      );
+    }
+    actions.push(
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--paper' + (om.locked ? ' is-intent-on' : ''),
+        om.locked ? '★ 已锁定' : '☆ 锁定',
+        {
+          type: 'button',
+          title: isBrush
+            ? '锁定后跨城遇新过客时不会被替换'
+            : '锁定后跨区迁入或重扫不会清除此剧情前兆',
+        },
+        { click: () => run(om.locked ? '已取消锁定剧情前兆' : '已锁定剧情前兆', (s) => toggleStoryOmenLock(s), { redraw: false }) },
+      ),
+    );
+    if (!isBrush) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--teal',
+          '填入切入引子',
+          { type: 'button', title: '往输入框填入一条打听风声的引子句' },
+          { click: () => { void pushStoryDraftToInput(buildStoryOmenEngageDraft(om)); } },
+        ),
+      );
+    }
+    actions.push(
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--paper',
+        ui.storyLauncherOpen ? '收起启幕台' : '自定义启幕',
+        { type: 'button' },
+        {
+          click: () => {
+            ui.storyLauncherOpen = !ui.storyLauncherOpen;
+            render();
+          },
+        },
+      ),
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost-ink',
+        isBrush ? '略过' : '略过前兆',
+        { type: 'button', title: isBrush ? '略过该擦肩过客，不再在当前城镇重复触发' : '清除当前剧情前兆，不再提示' },
+        { click: () => run(isBrush ? '已略过该擦肩过客' : '已略过当前剧情前兆', (s) => dismissStoryOmen(s), { redraw: false }) },
+      ),
+    );
+    wrap.append(
+      el('div', 'qh-story-omen', [
+        el('div', 'qh-story-head-main', [
+          el('span', 'qh-story-kicker', `${isBrush ? '旅途擦肩' : '剧情前兆'} · ${om.rank}级`),
+          el('span', 'qh-story-title', om.title),
+          isBrush && om.wakeActive ? el('span', 'qh-story-stage-pill', '待重逢') : null,
+          metaParts ? el('span', 'qh-story-omen-meta', metaParts) : null,
+        ]),
+        om.hook ? el('div', 'qh-story-omen-hook', om.hook) : null,
+        el('div', 'qh-story-actions', actions),
+      ]),
+    );
+    if (ui.storyLauncherOpen) wrap.append(buildLauncherDrawer(sa, bond));
+    return wrap;
+  }
+
+  // 状态 4：空闲精简一行横幅
+  const idleActions = [
+    el(
+      'button',
+      'qh-btn qh-btn--sm qh-btn--teal',
+      ui.storyLauncherOpen ? '收起启幕台' : '开启新篇章',
+      { type: 'button' },
+      {
+        click: () => {
+          ui.storyLauncherOpen = !ui.storyLauncherOpen;
+          render();
+        },
+      },
+    ),
+  ];
+  if (completed.length > 0) {
+    idleActions.push(
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--ghost-ink',
+        ui.storyHistoryOpen ? '收起往期' : `往期 ${completed.length} 篇`,
+        { type: 'button' },
+        {
+          click: () => {
+            ui.storyHistoryOpen = !ui.storyHistoryOpen;
+            render();
+          },
+        },
+      ),
+    );
+  }
+  wrap.append(
+    el('div', 'qh-story-idle', [
+      el('div', 'qh-story-head-main', [
+        el('span', 'qh-story-kicker', '剧情篇章'),
+        el('span', 'qh-story-idle-tip', '围绕其他关键人物展开的长线篇章 · 旅途偶遇、旧案熟人再会或主动预约开启'),
+      ]),
+      el('div', 'qh-story-actions', idleActions),
+    ]),
+  );
+  if (ui.storyLauncherOpen) wrap.append(buildLauncherDrawer(sa, bond));
+  const hist = buildCompletedDrawer(completed);
+  if (hist) wrap.append(hist);
+  return wrap;
+}

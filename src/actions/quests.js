@@ -2,6 +2,7 @@
 
 import { DATA } from '../data.js';
 import { parseActiveBondTask, readBondNode } from '../bond.js';
+import { isStoryArcTitle } from '../storyArc.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, rescanFresh, lastNonSystemIsAssistant,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
@@ -224,6 +225,11 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
   const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
   if (activeBond && activeBond.title && targetTitleCandidates.some((cand) => isTitleMatch(activeBond.title, cand))) {
     return { error: '角色羁绊任务请在「羁绊任务」页中止' };
+  }
+
+  // 硬守卫 4：排除新版剧情篇章（须走委托板顶部「剧情篇章」收束/移除入口）
+  if (targetTitleCandidates.some((cand) => isStoryArcTitle(stat, cand))) {
+    return { error: '剧情篇章请在委托板顶部的「剧情篇章」中收束或移除' };
   }
 
   const next = draft(stat);

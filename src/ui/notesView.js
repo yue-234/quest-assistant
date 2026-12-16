@@ -2,8 +2,6 @@
 
 import {
   MIN_ENABLED_MICROS,
-  MIN_ENABLED_PERFORMANCE_MICROS,
-  MIN_ENABLED_TACTICAL_MICROS,
 } from '../questPrefs.js';
 import { el, createPaperclipSvg } from './domPrimitives.js';
 
@@ -341,7 +339,7 @@ export function renderPrefsResetModal({ onConfirm } = {}) {
           el(
             'div',
             'qh-prefs-reset-point',
-            `微词条现已划分为「演出」与「博弈」两类，剧情任务优先采用 1 演出 + 1 博弈搭配，最低保留调整为总计 ≥ ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}）。`,
+            `主轴骨架与微词条现仅用于本地主线，微词条划分为「演出」与「博弈」两类，最低保留总计 ≥ ${MIN_ENABLED_MICROS} 个（剧情篇章改按人物成长线独立展开）。`,
           ),
           el(
             'div',

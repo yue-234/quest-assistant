@@ -335,6 +335,9 @@ export function syncVersionControls() {
           compatActionRef = wbTarget;
           actionLabel = `切至 ${wbTarget}`;
         }
+      } else if (wbCheck.status === 'matched' && !releaseSummary.hasWorldbookUpdate) {
+        // 正在运行与世界书完全匹配的测试版/未发版构建且远端无更新世界书时，不误报「建议升级到更旧正式版」
+        showCompatRow = false;
       } else {
         wbCompatEl.textContent = releaseSummary.latestWorldbookVersion
           ? `暂无更高兼容前端（建议升级世界书至 ${releaseSummary.latestWorldbookVersion}）`

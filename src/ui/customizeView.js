@@ -7,8 +7,6 @@ import {
   MICRO_ROLES,
   MICRO_ROLE_LABELS,
   MIN_ENABLED_MICROS,
-  MIN_ENABLED_PERFORMANCE_MICROS,
-  MIN_ENABLED_TACTICAL_MICROS,
   SKELETON_CATALOG,
   MICRO_CATALOG,
   PREF_PRESETS,
@@ -548,7 +546,7 @@ export function renderQuestCustomizeView({
           el('div', 'qh-sheet-kicker', 'MAIN SKELETONS · 主轴骨架'),
           el('span', 'qh-cust-count-badge' + (skeletonWarn ? ' is-warn' : ''), `已启用 ${enabledSkCount}/${SKELETON_CATALOG.length}`),
         ]),
-        el('div', 'qh-cust-subhead', '关闭某大类时整组骨架停用；点击单个停用骨架可单独恢复并重新启用该大类。'),
+        el('div', 'qh-cust-subhead', '仅用于本地主线（剧情篇章按人物成长线独立展开，不套用此列表）。关闭某大类时整组骨架停用；点击单个停用骨架可单独恢复并重新启用该大类。'),
       ]),
       ...PREF_GROUPS.map((g) => {
         const groupOff = prefs.groups[g.key] === PREF_GROUP_MODES.OFF;
@@ -560,13 +558,11 @@ export function renderQuestCustomizeView({
           ]),
           el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((sk) => {
             const enabled = !groupOff && !disabledSkSet.has(sk.tag);
-            const scopeTag = sk.scope === 'both' ? '全' : (sk.scope === 'story' ? '剧情' : '本地');
             return el(
               'button',
               'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off') + (groupOff ? ' is-group-off' : ''),
               [
                 el('span', 'qh-cust-tag-name', sk.tag),
-                el('span', 'qh-cust-tag-scope', scopeTag),
               ],
               {
                 type: 'button',
@@ -588,17 +584,17 @@ export function renderQuestCustomizeView({
             el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
             el(
               'span',
-              'qh-cust-count-badge is-role-perf' + (enabledPerfCount < MIN_ENABLED_PERFORMANCE_MICROS ? ' is-warn' : ''),
+              'qh-cust-count-badge is-role-perf',
               `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`,
             ),
             el(
               'span',
-              'qh-cust-count-badge is-role-tact' + (enabledTactCount < MIN_ENABLED_TACTICAL_MICROS ? ' is-warn' : ''),
+              'qh-cust-count-badge is-role-tact',
               `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`,
             ),
           ]),
         ]),
-        el('div', 'qh-cust-subhead', `与大类关闭解耦，可任意单选并混搭；剧情任务优先 1 演出 + 1 博弈搭配，至少保留 ${MIN_ENABLED_MICROS} 个（演出 ≥ ${MIN_ENABLED_PERFORMANCE_MICROS}、博弈 ≥ ${MIN_ENABLED_TACTICAL_MICROS}）。`),
+        el('div', 'qh-cust-subhead', `仅用于本地主线，不受上方大类开关限制，可任意单选并混搭；至少保留 ${MIN_ENABLED_MICROS} 个并覆盖至少 2 个阶段。`),
       ]),
       ...MICRO_DISPLAY_GROUPS.map((mg) => {
         const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;

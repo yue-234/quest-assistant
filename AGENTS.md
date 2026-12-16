@@ -17,6 +17,7 @@
   - 阶段性修改**不要擅自升版本号、打 Git Tag 或按正式发版流程对外发布新版包**。
   - 仅在 lili 明确确认进入打包或发版阶段时，再按 [打包与发版注意事项](docs/release-guide.md) 统一升级版本号、运行 `node build.mjs` 生成产物、跑全量 `node --test test.mjs` 并打 Tag 推送。
   - **版本号约定**：**更新了世界书**时升次版本（MINOR，如 `v2.0.3` → `v2.1.0`，`SCRIPT_VERSION` / `WORLDBOOK_VERSION` / [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 同步更新）；**仅更新前端**（未改世界书）时升修订号（PATCH，如 `v2.0.3` → `v2.0.4`，`WORLDBOOK_VERSION` 保持不变）。
+  - **测试版标记约定**：在 `dev` 分支产出供酒馆实测的测试包时，使用下一目标版本号加递增测试后缀（如 `v3.12.0-dev.1` → `v3.12.0-dev.2`，同步更新 `SCRIPT_VERSION` / `WORLDBOOK_VERSION` / `@version`），由 `build.mjs` 自动生成带测试标记的独立交付文件、脚本名、测试 UUID 与世界书条目名（测试期不修改 `README.md` / `使用说明.md`）；正式合入 `main` 发版时再移除 `-dev.N` 后缀定格正式版本号。
   - 日常开发不直接手工修补构建生成物及 [任务助手-世界书.ejs](任务助手-世界书.ejs) 整编产物；修改 `worldbook/` 或 `src/` 后仍须运行 `node build.mjs` 同步生成构建产物，并通过 `node --test test.mjs` 确认逻辑与产物一致性正确。
 - **世界书交付命名约定**：`build.mjs` 会按当前 `WORLDBOOK_VERSION` 动态生成 `命定任务助手世界书v*.json`（如 `命定任务助手世界书v3.11.0.json`），并在生成前自动清理旧版 `⭐导入这个-命定任务助手世界书.json` 及历史 `命定任务助手世界书v*.json`；仅在正式发版且版本变更时同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与本文档。
 - **日志与提交**：

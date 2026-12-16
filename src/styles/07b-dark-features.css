@@ -955,3 +955,158 @@
   background: rgba(45, 38, 30, 0.78);
   border-color: rgba(214, 178, 122, 0.16);
 }
+
+
+/* 暗色主题：剧情篇章淡紫渐变名片与终局日记附注 */
+.qh[data-theme="dark"] .qh-story-banner {
+  border-color: rgba(201, 157, 86, 0.3);
+  background: linear-gradient(135deg, rgba(40, 35, 29, 0.96), rgba(31, 27, 23, 0.94));
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-active,
+.qh[data-theme="dark"] .qh-story-banner.is-pending {
+  border-color: rgba(176, 134, 224, 0.36);
+  background: linear-gradient(
+    135deg,
+    rgba(154, 104, 218, 0.28) 0%,
+    rgba(114, 76, 164, 0.15) 52%,
+    rgba(56, 38, 76, 0.06) 100%
+  );
+  box-shadow: 0 3px 12px rgba(10, 6, 18, 0.3), inset 0 1px 0 rgba(226, 200, 255, 0.1);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-active::before,
+.qh[data-theme="dark"] .qh-story-banner.is-pending::before {
+  background: linear-gradient(180deg, rgba(196, 152, 246, 0.88) 0%, rgba(148, 104, 204, 0.28) 100%);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-omen {
+  border-color: rgba(164, 126, 208, 0.28);
+  background: linear-gradient(
+    135deg,
+    rgba(148, 104, 204, 0.18) 0%,
+    rgba(104, 72, 148, 0.09) 56%,
+    rgba(44, 34, 60, 0.03) 100%
+  );
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-omen::before {
+  background: linear-gradient(180deg, rgba(176, 134, 224, 0.78) 0%, rgba(132, 96, 178, 0.22) 100%);
+}
+
+.qh[data-theme="dark"] .qh-story-kicker {
+  color: #f0c987;
+  background: rgba(226, 164, 76, 0.16);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-active .qh-story-kicker,
+.qh[data-theme="dark"] .qh-story-banner.is-pending .qh-story-kicker {
+  color: #fdfaff;
+  background: linear-gradient(135deg, #7c4db0, #9a6bc9);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-omen .qh-story-kicker {
+  color: #dec2fb;
+  background: rgba(168, 122, 224, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-active .qh-story-title,
+.qh[data-theme="dark"] .qh-story-banner.is-omen .qh-story-title,
+.qh[data-theme="dark"] .qh-story-hero-name {
+  color: #f3eafc;
+}
+
+.qh[data-theme="dark"] .qh-story-stage-pill {
+  color: #dec2fb;
+  border-color: rgba(176, 134, 224, 0.42);
+  background: rgba(146, 100, 204, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-story-stage-dot {
+  border-color: rgba(206, 174, 244, 0.5);
+}
+
+.qh[data-theme="dark"] .qh-story-stage-dot.is-done {
+  border-color: #c298f0;
+  background: rgba(194, 152, 240, 0.55);
+}
+
+.qh[data-theme="dark"] .qh-story-stage-dot.is-cur {
+  border-color: #e2c8ff;
+  background: #d2adfc;
+  box-shadow: 0 0 0 2px rgba(196, 152, 246, 0.26);
+}
+
+.qh[data-theme="dark"] .qh-story-banner.is-active .qh-story-chevron,
+.qh[data-theme="dark"] .qh-story-banner.is-omen .qh-story-omen-meta,
+.qh[data-theme="dark"] .qh-story-banner.is-pending .qh-story-pending-desc {
+  color: #b7a2cc;
+}
+
+.qh[data-theme="dark"] .qh-story-dossier {
+  border-top-color: rgba(176, 134, 224, 0.26);
+}
+
+.qh[data-theme="dark"] .qh-story-hero-avatar {
+  color: #ebd6ff;
+  background: linear-gradient(135deg, rgba(112, 74, 156, 0.55), rgba(74, 48, 108, 0.65));
+  border-color: rgba(188, 148, 236, 0.42);
+}
+
+.qh[data-theme="dark"] .qh-story-hero-source {
+  color: #d9baf9;
+  background: rgba(164, 118, 218, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-story-hero-present {
+  color: #89dfb2;
+  background: rgba(74, 168, 120, 0.2);
+}
+
+.qh[data-theme="dark"] .qh-story-hero-id,
+.qh[data-theme="dark"] .qh-story-meta-val,
+.qh[data-theme="dark"] .qh-story-recap-item {
+  color: #d6c7e6;
+}
+
+.qh[data-theme="dark"] .qh-story-meta-label {
+  color: #ad97c4;
+}
+
+.qh[data-theme="dark"] .qh-story-recap-item {
+  border-left-color: rgba(176, 134, 224, 0.5);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-away {
+  color: #f2c678;
+  background: rgba(226, 164, 76, 0.18);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-climax,
+.qh[data-theme="dark"] .qh-story-status-pill.is-wrap {
+  color: #f4a498;
+  background: rgba(212, 86, 74, 0.2);
+}
+
+.qh[data-theme="dark"] .qh-story-history-row,
+.qh[data-theme="dark"] .qh-story-rel-chip,
+.qh[data-theme="dark"] .qh-story-input {
+  border-color: rgba(201, 157, 86, 0.24);
+  background: var(--qh-paper-card);
+  color: var(--qh-ink);
+}
+
+.qh[data-theme="dark"] .qh-story-rel-chip.is-selected {
+  color: #8ce0e6;
+  border-color: rgba(87, 184, 191, 0.5);
+  background: rgba(30, 58, 60, 0.85);
+}
+
+.qh[data-theme="dark"] .qh-diary-epilogue-note {
+  border-left-color: rgba(226, 164, 76, 0.6);
+  background: rgba(226, 164, 76, 0.1);
+}
+
+.qh[data-theme="dark"] .qh-diary-epilogue-label {
+  color: #f0c987;
+}

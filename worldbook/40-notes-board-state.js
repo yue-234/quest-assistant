@@ -583,7 +583,7 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
-const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '事件链配置', '正文线索高亮', '奖励尺度'];
+const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '剧情', '事件链配置', '正文线索高亮', '奖励尺度'];
 const _preservedSkipSet = new Set([..._qbBaseKeys, '待重扫', ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : [])]);
 const _existingPreservedKeys = _hasQb
   ? [
@@ -675,7 +675,7 @@ const _isMainEventFormalTask = (t) => {
   return !!(_mainEventNormTitle && nt && nt === _mainEventNormTitle);
 };
 const _qbHasFormalOnlyActive = _formalTasks.some(
-  (t) => (!t.status || !_isClosedTaskStatus(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t)
+  (t) => (!t.status || !_isClosedTaskStatus(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t) && !_isStoryArcTitle(t.key)
 );
 const _qbHasEventChainActive = _qbItems.some(
   (it) => it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
@@ -714,7 +714,7 @@ const _qbNeedRevisitAftermathRule = _qbMode === 'relocate' && _localAftermathSho
 const _qbHasLocked = _qbItems.some((it) => it.intent);
 const _qbHasAnyAccepted = _qbItems.some((it) => it.accepted) || _qbHasFormalOnlyActive;
 const _qbHasAcceptedStory = _qbItems.some((it) => it.accepted && !it.isEventChain && it.category === '剧情任务');
-const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory;
+const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory && !_storyArcActive && !_storyArcPending;
 const _hasActiveBondInBoard = (() => {
   if (!_hasQb || !_qb['羁绊'] || typeof _qb['羁绊'] !== 'object' || Array.isArray(_qb['羁绊'])) return false;
   const bd = _qb['羁绊'];
@@ -732,7 +732,7 @@ const _hasActiveBondInBoard = (() => {
   return true;
 })();
 const _dueLead = (() => {
-  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || _hasActiveBondInBoard || !_rawLeads.length) return null;
+  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || _hasActiveBondInBoard || _storyArcClimax || !_rawLeads.length) return null;
   for (let i = 0; i < _rawLeads.length; i += 1) {
     const ld = _obj(_rawLeads[i]);
     const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();
@@ -1061,17 +1061,9 @@ const _pickMicrosForSkeleton = (
   return m2 ? [m1, m2] : [m1];
 };
 const _genTakenMicros = new Set();
-const _storyRecCombos = (_qbNeedGen && !_qbWildRescan)
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'local', 2, _genRng, { minMicros: 1 }).map((sk) => ({
-    sk,
-    micros: _pickMicrosForSkeleton(sk, 2, _genRng, false, _genTakenMicros, true, true),
-  }))
-  : [];
-const _storyPickedGroups = new Set(_storyRecCombos.map((c) => c.sk.group));
 const _localMicroQuota = _qbNeedGen ? (_genRng() < 0.5 ? [1, 0] : [0, 1]) : [];
 const _localRecCombos = _qbNeedGen
-  ? _pickSkeletonsForScope((sk) => sk.scope !== 'story', 2, _genRng, {
-    otherScopeGroups: _storyPickedGroups,
+  ? _pickSkeletonsForScope(() => true, 2, _genRng, {
     preferFilter: _qbWildRescan ? (sk) => !_wildTownSkeletons.has(sk.tag) : null,
   }).map((sk, idx) => ({
     sk,

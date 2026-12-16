@@ -70,7 +70,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "正面强攻",
     "group": "combat",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -83,7 +82,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "悬赏狩猎",
     "group": "combat",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -96,7 +94,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "围点打援",
     "group": "combat",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -112,7 +109,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "断后掩护",
     "group": "combat",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": false,
     "channel": "public",
@@ -132,7 +128,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "斩首行动",
     "group": "combat",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "private",
@@ -150,7 +145,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "珍稀采集",
     "group": "craft",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -167,7 +161,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "打造试制",
     "group": "craft",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -181,7 +174,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "工程修筑",
     "group": "craft",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -196,7 +188,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "活体驯养",
     "group": "craft",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -213,7 +204,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "重振产业",
     "group": "craft",
-    "scope": "story",
     "mystery": false,
     "aftershockHost": false,
     "channel": "either",
@@ -231,7 +221,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "灾变探索",
     "group": "explore",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -250,7 +239,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "护送突围",
     "group": "explore",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -268,7 +256,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "异常处置",
     "group": "explore",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": true,
     "channel": "field",
@@ -283,7 +270,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "多方竞速",
     "group": "explore",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -304,7 +290,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "协同守防",
     "group": "explore",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": true,
     "channel": "public",
@@ -322,7 +307,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "悬疑反转",
     "group": "mystery",
-    "scope": "both",
     "mystery": true,
     "aftershockHost": false,
     "channel": "clue",
@@ -343,7 +327,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "骗局反制",
     "group": "mystery",
-    "scope": "local",
     "mystery": true,
     "aftershockHost": false,
     "channel": "private",
@@ -365,7 +348,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "违约追讨",
     "group": "mystery",
-    "scope": "local",
     "mystery": false,
     "aftershockHost": false,
     "channel": "either",
@@ -385,7 +367,6 @@ export const SKELETON_CATALOG = [
   {
     "tag": "拼图寻踪",
     "group": "mystery",
-    "scope": "story",
     "mystery": false,
     "aftershockHost": false,
     "channel": "clue",
@@ -400,12 +381,11 @@ export const SKELETON_CATALOG = [
       "成品验收",
       "现场调试"
     ],
-    "summary": "跨地核验旧物与失踪记录，拼合完整链条"
+    "summary": "多点核验本区与近郊旧物及失踪记录，拼合完整链条"
   },
   {
     "tag": "旧案重查",
     "group": "mystery",
-    "scope": "story",
     "mystery": true,
     "aftershockHost": false,
     "channel": "clue",
@@ -422,12 +402,11 @@ export const SKELETON_CATALOG = [
       "成品验收",
       "现场调试"
     ],
-    "summary": "重查既定旧案或通缉，跨地取证推翻原有裁决"
+    "summary": "重查本区既定旧案或通缉，取证推翻原有裁决"
   },
   {
     "tag": "阵营调停",
     "group": "mystery",
-    "scope": "both",
     "mystery": false,
     "aftershockHost": false,
     "channel": "private",

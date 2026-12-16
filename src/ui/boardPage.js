@@ -31,6 +31,7 @@ import {
   buildCardPriorityBadges,
 } from './boardActions.js';
 import { buildFocusAndRescanControls, renderQuestDossier } from './boardDossier.js';
+import { renderStoryBanner } from './storyBanner.js';
 import { formatQuestDeadline, defaultNoteActionKind, renderNotesStickyBar } from '../panelViews.js';
 import { effectiveChatCount, progressChatCount } from '../state.js';
 import { REWARD_DISPLAY_MODES } from '../rewardDisplay.js';
@@ -69,6 +70,9 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
     }
   }
 
+  if (qb.counts.story === 0 && ui.questCategory === '剧情任务') {
+    ui.questCategory = '全部';
+  }
   const activeCategory = ['全部', '剧情任务', '本地主线', '支线任务'].includes(ui.questCategory)
     ? ui.questCategory
     : '全部';
@@ -92,6 +96,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   }
 
   const regionBlock = buildFocusAndRescanControls(state, qb, regionDisplay);
+  const storyBannerNode = renderStoryBanner(qb.storyArc, { bond: qb.bond, compact });
   const notices = [];
   if (qb.rescanInFlight) {
     notices.push(
@@ -102,7 +107,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
       renderNoteCallout(
         qb.rescanPendingWildExplore
           ? '野外区域机遇探索已预约（免费）：下一回合将生成当前野外区域的无雇主机遇与线索，已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消探索预约」撤销）。'
-          : '地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的委托（含未接取剧情任务），已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。',
+          : '地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的本地委托与未锁定剧情前兆，已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。',
       ),
     );
   } else if (qb.wildFrozen) {
@@ -133,9 +138,12 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   }
 
   const filterBar = el('div', 'qh-quest-filter');
+  const storyCatLabel = qb.counts.storyOnlyEventChains
+    ? `事件链 ${qb.counts.story}`
+    : `剧情 ${qb.counts.story}`;
   const catOptions = [
     { value: '全部', text: `全部 ${qb.counts.total}` },
-    { value: '剧情任务', text: `剧情 ${qb.counts.story}` },
+    ...(qb.counts.story > 0 ? [{ value: '剧情任务', text: storyCatLabel }] : []),
     { value: '本地主线', text: `主线 ${qb.counts.local}` },
     { value: '支线任务', text: `支线 ${qb.counts.side}` },
   ];
@@ -194,7 +202,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
           : (qb.wildFreeExplore
             ? '当前位于野外冒险区，默认暂缓自动建板；抵达城镇/营地后自动建立情报板，或点击上方「探索本区机遇（免费）」立即探索本地机遇。'
             : `当前位于野外冒险区，默认暂缓自动补板；抵达城镇/营地后自动刷新，${rescanTip}`))
-        : `推进下一回合后，手记会根据当前位置与剧情自动收录剧情任务、本地主线与支线委托；${rescanTip}`);
+        : `推进下一回合后，手记会根据当前位置与剧情自动收录本地主线与支线委托；${rescanTip}`);
     return el('div', 'qh-parchment-empty', [
       el('div', 'qh-parchment-empty-seal', '委'),
       el('div', 'qh-parchment-empty-title', emptyTitle),
@@ -386,6 +394,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
 
     return el('div', 'qh-mobile-scroll qh-pocket-board', [
       regionBlock,
+      storyBannerNode,
       ...notices,
       filterBar,
       receiptsNode,
@@ -537,6 +546,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
 
   const leftPage = el('section', 'qh-page-sheet qh-page-left', [
     regionBlock,
+    storyBannerNode,
     ...notices,
     filterBar,
     receiptsNode,

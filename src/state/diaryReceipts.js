@@ -242,7 +242,8 @@ function parseDiaryEntries(rawDiary) {
     const date = normalizeDay(rawDate) || rawDate;
     const outcome = text(r['结局'] ?? r['终局'] ?? r.outcome).trim();
     const mood = text(r['心情'] ?? r['情绪'] ?? r.mood).trim();
-    const note = text(r['角注'] ?? r['附注'] ?? r['备注'] ?? r.note).trim();
+    const note = text(r['角注'] ?? r['备注'] ?? r.note).trim();
+    const epilogue = text(r['附注'] ?? r['告别'] ?? r.epilogue).trim();
     const companions = parseDiaryCompanions(r['同行'] ?? r['同行者'] ?? r['同行同伴'] ?? r.companions);
     const companionNote = parseDiaryCompanionNote(r['同伴批注'] ?? r['同伴留字'] ?? r['同行批注'] ?? r.companionNote);
     const rawBondNote = r['角色附记'] ?? r.bondNote;
@@ -283,6 +284,7 @@ function parseDiaryEntries(rawDiary) {
           tag: text(s['标签'] ?? s['类型'] ?? s.tag).trim(),
           mood: text(s['心情'] ?? s['情绪'] ?? s.mood).trim(),
           body: sb,
+          epilogue: text(s['附注'] ?? s['告别'] ?? s.epilogue).trim(),
         };
       })
       .filter(Boolean);
@@ -298,7 +300,8 @@ function parseDiaryEntries(rawDiary) {
       outcome,
       mood,
       body,
-      note,
+      note: note || (!epilogue ? '' : (category === '剧情任务' ? '' : epilogue)),
+      epilogue: category === '剧情任务' ? epilogue : '',
       companions,
       companionNote,
       bondNote,

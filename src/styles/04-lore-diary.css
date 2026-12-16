@@ -1062,3 +1062,30 @@
   color: #5c4f42;
   border-color: rgba(110, 96, 82, 0.42);
 }
+
+
+/* 剧情篇章终局日记主角附注（告别/独白彩蛋） */
+.qh-diary-epilogue-note {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border-left: 3px solid rgba(188, 134, 52, 0.62);
+  background: rgba(188, 134, 52, 0.08);
+}
+
+.qh-diary-epilogue-label {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #8b5614;
+  margin-bottom: 2px;
+}
+
+.qh-diary-epilogue-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--qh-ink);
+  font-style: italic;
+}

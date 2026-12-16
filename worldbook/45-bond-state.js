@@ -154,7 +154,7 @@ const _bondPendingStart = (() => {
 
 // 仅在间章期且无主线事件、无进行中/待开启羁绊时，从当前在场角色中挑选最贴合的 1 位抛出轻引子
 const _bondInterludeCue = (() => {
-  if (!_interludeActive || _eventYieldActive || _bondActive || _bondPendingStart || _isSkipRescanGen) return null;
+  if (!_interludeActive || _eventYieldActive || _bondActive || _bondPendingStart || _storyArcActive || _storyArcPending || _isSkipRescanGen) return null;
   const candidates = [];
   for (const rel of _bondPresentList) {
     if (_bondDisabledSet.has(rel.name)) continue;

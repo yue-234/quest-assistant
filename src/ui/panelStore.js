@@ -99,6 +99,12 @@ export const ui = {
   bondRewardItemEnabled: true,
   bondRewardSkillEnabled: true,
   bondRewardMenuOpen: false,
+  storyExpanded: true,
+  storyLauncherOpen: false,
+  storyHistoryOpen: false,
+  storyRoleDraft: '',
+  storyThemeDraft: '',
+  confirmRemoveStoryArc: false,
 };
 
 export function currentBondRewardPrefs() {

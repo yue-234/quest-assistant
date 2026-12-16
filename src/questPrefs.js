@@ -175,7 +175,7 @@ export function serializeQuestGenPrefs(prefs) {
 }
 
 /**
- * 校验偏好合法性（骨架与微词条分开检查：骨架看主类与跨城/本地可用数；微词条独立于主类开关，总数 ≥ 10 且演出 ≥ 5、博弈 ≥ 5，且跨城剧情至少能配出 1 对演出 + 博弈）。
+ * 校验偏好合法性（21 骨架 × 23 微词条专职服务本地主线：骨架至少保留 2 个风格大类与 2 个可用骨架；微词条独立于主类开关，总数 ≥ 10、覆盖 ≥ 2 阶段且至少 4 个可搭配当前启用骨架）。
  * 返回 { ok: true } 或 { ok: false, error: string }。
  */
 export function validateQuestGenPrefs(prefs) {
@@ -194,16 +194,11 @@ export function validateQuestGenPrefs(prefs) {
   const enabledSkeletons = SKELETON_CATALOG.filter(
     (sk) => norm.groups[sk.group] !== PREF_GROUP_MODES.OFF && !disabledSk.has(sk.tag),
   );
-  const storySkeletons = enabledSkeletons.filter((sk) => sk.scope !== 'local');
-  const localSkeletons = enabledSkeletons.filter((sk) => sk.scope !== 'story');
-  if (storySkeletons.length < 2) {
-    return { ok: false, error: `主轴骨架校验未通过：跨城剧情可用骨架不足 2 个（当前 ${storySkeletons.length} 个），请多保留至少 1 个跨城兼容骨架` };
-  }
-  if (localSkeletons.length < 2) {
-    return { ok: false, error: `主轴骨架校验未通过：本地主线可用骨架不足 2 个（当前 ${localSkeletons.length} 个），请多保留至少 1 个本地兼容骨架` };
+  if (enabledSkeletons.length < 2) {
+    return { ok: false, error: `主轴骨架校验未通过：本地主线可用骨架不足 2 个（当前 ${enabledSkeletons.length} 个），请多保留至少 1 个骨架` };
   }
 
-  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10 且演出 ≥ 5、博弈 ≥ 5
+  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10 且覆盖 ≥ 2 阶段
   const enabledMicros = MICRO_CATALOG.filter((m) => !disabledMc.has(m.tag));
   const roleCounts = countEnabledMicroRoles(norm);
   if (roleCounts.total < MIN_ENABLED_MICROS) {
@@ -212,41 +207,17 @@ export function validateQuestGenPrefs(prefs) {
       error: `微词条校验未通过：正交微词条至少保留 ${MIN_ENABLED_MICROS} 个（当前 ${roleCounts.total} 个，演出 ${roleCounts.performance} / 博弈 ${roleCounts.tactical}）`,
     };
   }
-  if (roleCounts.performance < MIN_ENABLED_PERFORMANCE_MICROS) {
-    return {
-      ok: false,
-      error: `微词条校验未通过：演出型微词条至少保留 ${MIN_ENABLED_PERFORMANCE_MICROS} 个（当前仅剩 ${roleCounts.performance} 个），以保证剧情任务 1 演出 + 1 博弈搭配`,
-    };
-  }
-  if (roleCounts.tactical < MIN_ENABLED_TACTICAL_MICROS) {
-    return {
-      ok: false,
-      error: `微词条校验未通过：博弈型微词条至少保留 ${MIN_ENABLED_TACTICAL_MICROS} 个（当前仅剩 ${roleCounts.tactical} 个），以保证剧情任务 1 演出 + 1 博弈搭配`,
-    };
-  }
   const enabledPhases = new Set(enabledMicros.map((m) => m.phase));
   if (enabledPhases.size < 2) {
     return { ok: false, error: '微词条校验未通过：已启用的微词条至少需要覆盖 2 个不同阶段（前期 / 全程 / 后期）' };
   }
 
-  // 防死胡同检查：至少 4 个微词条可挂入当前骨架，且跨城剧情骨架至少能合法配出 1 对「1 演出 + 1 博弈」（互不 mutex 且兼容骨架）
+  // 防死胡同检查：至少 4 个微词条可挂入当前启用骨架
   const usableMicros = enabledMicros.filter((m) => enabledSkeletons.some((sk) => !sk.incompatMicros.includes(m.tag)));
   if (usableMicros.length < 4) {
     return {
       ok: false,
       error: `微词条校验未通过：能实际搭配当前主轴骨架的微词条不足 4 个（当前 ${usableMicros.length} 个），请多保留兼容微词条`,
-    };
-  }
-  const hasStoryPair = storySkeletons.some((sk) => {
-    const compat = enabledMicros.filter((m) => !sk.incompatMicros.includes(m.tag));
-    return compat.some((m1, i) => compat.slice(i + 1).some(
-      (m2) => m1.role !== m2.role && !m1.mutex.includes(m2.tag) && !m2.mutex.includes(m1.tag),
-    ));
-  });
-  if (!hasStoryPair) {
-    return {
-      ok: false,
-      error: '微词条校验未通过：当前启用的微词条无法为跨城剧情骨架凑出 1 对互不冲突的「演出 + 博弈」组合，请多放开至少 1 个兼容词条',
     };
   }
 

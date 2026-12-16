@@ -13,6 +13,7 @@ import {
   isDirectProvinceChild, formalEntriesOf,
   normalizeNoteStatus, stableQuestNoteId,
 } from '../state.js';
+import { isStoryArcTitle } from '../storyArc.js';
 import {
   obj,
   text,
@@ -470,6 +471,7 @@ function findAiRemovedClosedEntries(stat, current = {}) {
   for (const pf of prevFormalList) {
     if (!pf || !pf.key) continue;
     if (isClosedTaskStatus(pf.status)) continue;
+    if (isStoryArcTitle(stat, pf.key) || (prevStat && isStoryArcTitle(prevStat, pf.key))) continue;
     const onPrevBoard = prevEntries.some((e) => e.title && matchFormalTask([pf], e.title));
     const onCurBoard = curEntries.some((e) => e.title && matchFormalTask([pf], e.title));
     if (onPrevBoard || onCurBoard) continue;

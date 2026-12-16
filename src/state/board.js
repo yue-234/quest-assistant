@@ -9,6 +9,7 @@ import {
   summarizeQuestGenPrefs,
 } from '../questPrefs.js';
 import { readBondState } from '../bond.js';
+import { isStoryArcTitle, readStoryArcState } from '../storyArc.js';
 import { isEventChainHidden } from '../hiddenChains.js';
 import {
   obj,
@@ -339,9 +340,9 @@ export function questBoardState(stat, current = {}) {
     })
     .filter(Boolean);
 
-  // 自动聚合未上墙的原版 /任务列表 进行中任务（只读展示）
+  // 自动聚合未上墙的原版 /任务列表 进行中任务（只读展示；排除模型手滑写入的新版剧情篇章）
   const formalOnlyItems = formalList
-    .filter((f) => !matchedFormalKeys.has(f.key) && !isClosedTaskStatus(f.status))
+    .filter((f) => !matchedFormalKeys.has(f.key) && !isClosedTaskStatus(f.status) && !isStoryArcTitle(stat, f.key))
     .map((f) => {
       const hintText = `${f.detail} ${f.key}`;
       const category = hintText.includes('剧情')
@@ -676,14 +677,23 @@ export function questBoardState(stat, current = {}) {
     }
   }
 
-  const progressSignature = items
+  const storyArc = readStoryArcState(stat, {
+    chatCount: current?.progressCount ?? current?.chatCount ?? null,
+    eventHooks: current?.eventHooks,
+    diaryEntries,
+  });
+  const baseProgressSignature = items
     .filter((x) => x.progress)
     .map((x) => `${x.id}|${x.accepted ? 'formal' : x.updatedDay}|${x.progress}`)
     .join(';;');
+  const progressSignature = [baseProgressSignature, storyArc.progressToken].filter(Boolean).join(';;');
 
+  const storyItems = items.filter((x) => x.category === '剧情任务');
+  const storyEventChainCount = storyItems.filter((x) => x.isEventChain).length;
   const counts = {
     total: items.length,
-    story: items.filter((x) => x.category === '剧情任务').length,
+    story: storyItems.length,
+    storyOnlyEventChains: storyItems.length > 0 && storyItems.length === storyEventChainCount,
     local: items.filter((x) => x.category === '本地主线').length,
     side: items.filter((x) => x.category === '支线任务').length,
     accepted: items.filter((x) => x.accepted).length,
@@ -739,6 +749,7 @@ export function questBoardState(stat, current = {}) {
     hasLegacyPrefs,
     genPrefsSummary,
     bond,
+    storyArc,
     progressSignature,
     intents,
     ignored,

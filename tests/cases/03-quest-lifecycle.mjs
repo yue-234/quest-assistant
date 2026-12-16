@@ -1265,7 +1265,7 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assertCleanOutput(genOut, 'gen-focus-skeleton');
   assert.equal((genOut.match(/\*\*[^*]+\*\*/g) || []).length, 1);
   assert.match(genOut, /关注方向（经营魔药铺）:/);
-  assert.match(genOut, /作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的剧情任务、本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）/);
+  assert.match(genOut, /作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）/);
   assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
   assert.match(genOut, /已有控制键「关注方向」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(genOut, /已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
@@ -1371,9 +1371,9 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   const dueSwipeOut = renderEjs(dueStat, { chat: chat5, lastUserMessageId: 4, generateType: 'swipe', source: updateSrc });
   assert.equal((duePlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
   assert.match(duePlotOut, /异常细节: 原已结案的「守门人风波」在无关日常细节、战利品或环境变化中露出物理裂痕/);
-  assert.match(dueUpdateOut, /因果引爆: 原已结案的「守门人风波」露出物理裂痕.*类别固定为 `剧情任务`（6 栏）.*【假象余震二段】.*remove.*"path": "\/事件\/任务情报板\/导演状态"/);
-  assert.doesNotMatch(dueUpdateOut, /类别按影响范围定为|本地主线`（3 栏）或 `剧情任务`/);
-  assert.doesNotMatch(dueSwipeOut, /因果引爆:/);
+  assert.match(dueUpdateOut, /因果引爆（熟人升格剧情前兆）: 原已结案的「守门人风波」露出物理裂痕.*将原案中 <user> 曾接触过的熟人.*升格为剧情篇章前兆.*\/事件\/任务情报板\/剧情.*remove.*"path": "\/事件\/任务情报板\/导演状态"/);
+  assert.doesNotMatch(dueUpdateOut, /类别按影响范围定为/);
+  assert.doesNotMatch(dueSwipeOut, /因果引爆/);
 
   // 语体红线终检
   assert.doesNotMatch(
@@ -1619,12 +1619,11 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   assert.match(multiLeadUpdateOut, /多条符合留种条件的带引信任务同轮结案时合并写入同一个 `待引爆` 数组/);
   assert.match(multiLeadUpdateOut, /只要同轮包含一阶段 `假象余震` 圆满留种，`余震冷却` 统一设为 `4`/);
   assert.match(multiLeadUpdateOut, /非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）/);
-  assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」追加追查任务并清理引信/);
+  assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信/);
   assert.doesNotMatch(multiLeadUpdateOut, /没有变动（含本轮刚跨城）时跳过写入任务情报板/);
-  assert.match(multiLeadUpdateOut, /因果引爆: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
-  assert.match(multiLeadUpdateOut, /类别固定为 `剧情任务`（6 栏）/);
+  assert.match(multiLeadUpdateOut, /因果引爆（熟人升格剧情前兆）: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
   assert.doesNotMatch(multiLeadUpdateOut, /类别按影响范围定为/);
-  assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信（不与同轮留种或降冷却产生父子路径冲突）/);
+  assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信/);
 
   // 同轮 relocate 不得引爆旧引信
   const relocateLeadOut = renderEjs({
@@ -2147,7 +2146,7 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4 });
-  assert.match(causalDueAll, /因果引爆:.*显露后续异动（水手持有南境通行牌）.*后续线索/);
+  assert.match(causalDueAll, /因果引爆（高阶本地主线二段）:.*显露后续异动（水手持有南境通行牌）/);
   assert.doesNotMatch(causalDueAll, /露出物理裂痕/);
   assert.match(causalDueAll, /同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch/);
   assert.doesNotMatch(causalDueAll, /拿满核心奖励|属 `OTHER SPECIFIC REQUIREMENTS`|改写替换|另含多地脉络|全额发齐/);
@@ -2199,7 +2198,7 @@ test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束'
   assert.match(initUpdateOut, /不复述待生成任务摘要/);
   assert.match(initUpdateOut, /"余波": \{ "雾晶港": \[ "\[绿\/黄\/红\]【短标签】\.\.\." \] \}, "列表": \[ \.\.\. \]/);
   assert.match(initUpdateOut, /本轮先写出本区 `余波` 词条，再从中展开任务），再按当地风土与局势原创；新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
-  assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 1 条剧情任务 \+ 1~2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 1~2 条本地主线 \+ 2~3 条支线任务/);
 
   // 2) _allowAftershockSlot === true（冷却归零、无活跃引信、无在板余震）时：双向封堵非兼容骨架与鉴伪/善后/保护词条，且支持 5 个正面宿主
   assert.match(initUpdateOut, /如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条/);
@@ -3750,7 +3749,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.doesNotMatch(afterAll, /间章静默:/);
   assert.match(afterAll, /补足空缺/, '出间章后应恢复补足空缺');
   assert.doesNotMatch(afterAll, /需要铺垫新委托传闻时/, '同轮已有因果引爆时应静音 refill 的新委托传闻');
-  assert.match(afterAll, /因果引爆:[\s\S]*不安排路人或店主强行上前招揽委托[\s\S]*本条二段追查彻底完结后不再继续留种或向上串联/);
+  assert.match(afterAll, /因果引爆（高阶本地主线二段）:[\s\S]*不强迫当场接取[\s\S]*一阶段已兑现奖励保留不倒扣/);
 
   // 4) 活跃剧情轮验证小队协作、防拖延收束、及时兑现与休整保护文案
   const activeStoryStat = {

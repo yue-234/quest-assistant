@@ -875,7 +875,7 @@ export function evaluateSettingsUpdateNotice({ wbCheck, releaseSummary, meta = {
   const loadedRef = normalizeScriptRef(meta.loadedRef);
   const scriptVer = normalizeScriptRef(meta.scriptVersion);
   const defaultRef = normalizeScriptRef(meta.defaultRef);
-  const isDevChannel = /-dev$/i.test(loadedRef) || /-dev$/i.test(scriptVer) || defaultRef === 'dev';
+  const isDevChannel = /-dev(?:\.\d+)?$/i.test(loadedRef) || /-dev(?:\.\d+)?$/i.test(scriptVer) || defaultRef === 'dev';
 
   if (wbCheck?.mismatch) {
     return {
