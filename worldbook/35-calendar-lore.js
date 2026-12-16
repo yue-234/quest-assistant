@@ -220,7 +220,12 @@ const _formalProgressOf = (f) => _txt(f['进展'] || f['行动记录'] || f['最
 const _formalTasks = Object.entries(_obj(_sd['任务列表']))
   .map(([k, v]) => {
     const f = _obj(v);
-    return { key: _txt(k).trim(), status: _txt(f['状态']).trim(), progress: _formalProgressOf(f) };
+    return {
+      key: _txt(k).trim(),
+      status: _txt(f['状态']).trim(),
+      progress: _formalProgressOf(f),
+      deadline: _txt(f['时限'] || f['截止日期'] || f['截止时间']).trim(),
+    };
   })
   .filter((t) => !!t.key);
 const _stripTaskTitle = (s) => _qa.stripTaskTitleWith(s, _stripBackendTags);
@@ -244,7 +249,12 @@ const _lastTaskActivityOrd = (id, title, rawKey, aliases, curProgress, curClaime
     const hList = Object.entries(hm)
       .map(([k, v]) => {
         const f = _obj(v);
-        return { key: _txt(k).trim(), status: _txt(f['状态']).trim(), progress: _formalProgressOf(f) };
+        return {
+      key: _txt(k).trim(),
+      status: _txt(f['状态']).trim(),
+      progress: _formalProgressOf(f),
+      deadline: _txt(f['时限'] || f['截止日期'] || f['截止时间']).trim(),
+    };
       })
       .filter((t) => !!t.key);
     const hf = _matchFormalIn(hList, title);

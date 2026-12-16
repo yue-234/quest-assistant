@@ -618,11 +618,44 @@ test('前端自动聚合未上墙的原版 /任务列表 进行中任务（去�
     classifyRewardSlot('星辰结晶 ×3', { slot: 2, category: formalStory.category, rank: formalStory.rank, totalSlots: 2, fromFormalOnly: true }).tier,
     'epic',
   );
-  // 原版任务标题含「剧情」结案后绝不误触 6 轮间章冷却
+  // 原版任务标题含「剧情」结案走途径 B（captureAiRemovedReceipts）：必须真实捕获回执且绝不误触 6 轮间章冷却
   const closedFormalStat = JSON.parse(JSON.stringify(stat));
   closedFormalStat['任务列表']['星辉遗迹的呼唤']['状态'] = '已完成';
-  const afterCloseFormal = sweepClosedQuests(closedFormalStat, stat, { currentChatCount: 30 }).stat;
-  assert.equal(afterCloseFormal['事件']['任务情报板']?.['导演']?.['间章至消息数'], undefined, '原版任务结案不得误触 6 轮间章冷却');
+  const capFormalRes = captureAiRemovedReceipts(closedFormalStat, { prevStat: stat, chatCount: 30 });
+  const formalReceipts = capFormalRes.stat['事件']['任务情报板']?.['待阅回执'] || [];
+  const formalStoryRec = formalReceipts.find((r) => r.id === 'formal:星辉遗迹的呼唤');
+  assert.ok(formalStoryRec, '原版任务结案应经 captureAiRemovedReceipts 真实捕获待阅回执');
+  assert.equal(formalStoryRec['类别'], '支线任务', '原版任务落盘回执应保持底层支线任务兜底');
+  assert.equal(capFormalRes.stat['事件']['任务情报板']?.['导演状态']?.['间章至消息数'], undefined, '原版任务结案不得误触 6 轮间章冷却');
+
+  // 板上原生【事件链】条目（常规 ID + 字母等级）结案回执须保留 事件链: true，解析后保持 isEventChainReceipt === true
+  const nativeChainPrev = {
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-6月-12日' },
+    任务列表: { 失落灯塔: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        列表: [
+          {
+            id: 'EC-T',
+            类别: '支线任务',
+            等级: 'B',
+            标题: '【事件链】失落灯塔',
+            预期收益: ['灯塔核心 ×1', '未知矿石 ×2'],
+          },
+        ],
+      },
+    },
+  };
+  const nativeChainCur = JSON.parse(JSON.stringify(nativeChainPrev));
+  nativeChainCur['任务列表']['失落灯塔']['状态'] = '已完成';
+  nativeChainCur['事件']['任务情报板']['列表'] = [];
+  const nativeChainCap = captureAiRemovedReceipts(nativeChainCur, { prevStat: nativeChainPrev, chatCount: 32 }).stat;
+  const rawNativeRec = (nativeChainCap['事件']['任务情报板']['待阅回执'] || []).find((r) => r.id === 'EC-T');
+  assert.ok(rawNativeRec && rawNativeRec['事件链'] === true, '原生板上事件链结案回执须写入 事件链: true 标记');
+  const parsedNativeRec = questBoardState(nativeChainCap).receipts.find((r) => r.id === 'EC-T');
+  assert.equal(parsedNativeRec?.isEventChainReceipt, true, '原生板上事件链回执解析后须保持 isEventChainReceipt === true');
 
   assert.equal(qb.items.some((x) => x.title === '已完成的旧委托'), false);
   assert.equal(qb.items.some((x) => x.title === '已失败的护送'), false);

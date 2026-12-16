@@ -221,10 +221,13 @@ const _qbItems = _qbRawList
     const hasStagedRace = !!(raceStageInfo && (stagedLost.length > 0 || stagedRumors.length > 0 || stagedFailClose));
 
     // 未接取任务状态冻结：全面取消跨区直接恶化，普通剧情与【多方竞速】均按真实未推进搁置天数与时限联动判定
-    const _rawDeadlineText = _txt(r['时限']).replace(/[\u200b-\u200d\ufeff]/g, '').trim();
-    const deadlineRaw = /^(?:无|不限|无期限|无限期|无时限|长期|长期有效|暂无|永久|常驻|待定|未定|视情况|无截止|不设限|none|n\/a|null|undefined|[-—–~～/\\·•]+)$/i.test(_rawDeadlineText)
-      ? ''
-      : _rawDeadlineText;
+    const _cleanDeadlineText = (rawVal) => {
+      const cleaned = _txt(rawVal).replace(/[\u200b-\u200d\ufeff]/g, '').replace(/[\r\n]+/g, ' ').trim();
+      return /^(?:无|不限|无期限|无限期|无时限|长期|长期有效|暂无|永久|常驻|待定|未定|视情况|无截止|不设限|none|n\/a|null|undefined|[-—–~～/\\·•]+)$/i.test(cleaned)
+        ? ''
+        : cleaned;
+    };
+    const deadlineRaw = _cleanDeadlineText(formal && formal.deadline) || _cleanDeadlineText(r['时限']);
     const deadlineOrd = _parseUntilOrd(deadlineRaw);
     const daysLeft = deadlineOrd !== null && _curDayOrd !== null ? (deadlineOrd - _curDayOrd) : null;
     const deadlinePassed = daysLeft !== null && daysLeft < 0;

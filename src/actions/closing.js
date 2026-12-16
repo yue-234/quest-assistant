@@ -220,6 +220,7 @@ function buildReceiptRecord({
     标题: cleanTitle,
     类别: category,
     等级: rank,
+    ...(isEventChainEntry ? { 事件链: true } : {}),
     终局: outcomeLabel,
     原因: reason,
     结案日: closedDay,

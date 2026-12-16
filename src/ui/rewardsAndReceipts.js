@@ -198,7 +198,7 @@ export function renderQuestRewardsBox(
         rank: item.rank,
         totalSlots: rewardItems.length,
         rewardScale,
-        fromFormalOnly: Boolean(item.fromFormalOnly),
+        fromFormalOnly: Boolean(item.fromFormalOnly || item.isEventChain),
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -235,7 +235,7 @@ export function renderQuestRewardsBox(
         rank: item.rank,
         totalSlots: rewardItems.length,
         rewardScale,
-        fromFormalOnly: Boolean(item.fromFormalOnly),
+        fromFormalOnly: Boolean(item.fromFormalOnly || item.isEventChain),
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -283,7 +283,7 @@ export function renderQuestRewardsBox(
             rank: item.rank,
             totalSlots: rewardItems.length,
             rewardScale,
-            fromFormalOnly: Boolean(item.fromFormalOnly),
+            fromFormalOnly: Boolean(item.fromFormalOnly || item.isEventChain),
           })
         : null;
       const tierCls = perfectTierInfo ? ` is-tier-${perfectTierInfo.tier}` : '';

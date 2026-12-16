@@ -380,7 +380,9 @@ function parseReceipts(rawReceipts, diaryEntries) {
       })
       .filter(Boolean);
     const isFormalId = id.startsWith('formal:');
-    const isEventChainReceipt = rank === '事件链'
+    const isEventChainReceipt = r['事件链'] === true
+      || r.isEventChain === true
+      || rank === '事件链'
       || id.startsWith('event-chain:')
       || id.startsWith('event-hook:')
       || /[【\[]\s*事件链\s*[】\]]/.test(title);

@@ -2409,7 +2409,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   assert.match(allBannedMicroOut, /并按下方推荐附 `\[4字词条\]`（推荐标明纯骨架时不附）/);
   assert.match(allBannedMicroOut, /按下方推荐附微词条（标明纯骨架时不附）/);
 
-  // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 阶段 ≥ 2 + 兼容 ≥ 4
+  // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 兼容 ≥ 4
   for (const preset of PREF_PRESETS) {
     const rc = countEnabledMicroRoles(preset.prefs);
     assert.ok(rc.total >= 10, `内置预设 [${preset.key}] 须满足微词条总数 ≥ 10`);

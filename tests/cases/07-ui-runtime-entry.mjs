@@ -530,7 +530,7 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     const renderEditAndClickSlot1 = () => {
       const curItem = questBoardState(editStat).items[0];
       const box = renderQuestRewardsBox(curItem, {
-        rewardDisplayMode: REWARD_DISPLAY_MODES.PLAIN,
+        rewardDisplayMode: REWARD_DISPLAY_MODES.DETAIL,
         questEditRewards: true,
         onCycleSlot: (qid, slotNo, title) => {
           editStat = cycleQuestRewardState(editStat, qid, slotNo, title).stat;
@@ -553,14 +553,37 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.match(b3.textContent, /该栏已失效/);
     assert.equal(Object.keys(editStat['事件']['任务情报板']['已失效'] || {}).length, 0);
 
-    // 1d) 3 栏本地主线盘活顶部「★ 圆满奖励」横幅（盲盒不切 is-cols-2、明文不生成空 .is-plain-base）；其余情况不渲染横幅
+    // 1d) 3 栏本地主线盘活顶部「★ 圆满奖励」横幅（盲盒不切 is-cols-2、明文真实走 is-plain 分支且无空 .is-plain-base）；其余情况不渲染横幅
     const local3Item = { ...storyItem, category: '本地主线', rewardItems: storyItem.rewardItems.slice(0, 3) };
     const local3Mystery = renderQuestRewardsBox(local3Item, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
-    assert.equal(walk(local3Mystery, (n) => hasCls(n, 'qh-reward-pyramid')).length, 1, '3 栏本地主线盲盒应渲染顶部圆满横幅');
+    assert.equal(walk(local3Mystery, (n) => hasCls(n, 'qh-reward-pyramid') && hasCls(n, 'is-mystery')).length, 1, '3 栏本地主线盲盒应渲染顶部圆满横幅');
     assert.equal(walk(local3Mystery, (n) => hasCls(n, 'is-cols-5') || hasCls(n, 'is-cols-2')).length, 0, '3 栏本地主线盲盒下排 2 格沿用默认网格，不切 is-cols-5 或 is-cols-2');
-    const local3Plain = renderQuestRewardsBox(local3Item, { rewardDisplayMode: REWARD_DISPLAY_MODES.PLAIN });
-    assert.equal(walk(local3Plain, (n) => hasCls(n, 'qh-reward-pyramid')).length, 1, '3 栏本地主线明文应渲染顶部圆满横幅');
+    const local3Plain = renderQuestRewardsBox(local3Item, { rewardDisplayMode: REWARD_DISPLAY_MODES.DETAIL });
+    assert.equal(walk(local3Plain, (n) => hasCls(n, 'qh-reward-pyramid') && hasCls(n, 'is-plain')).length, 1, '3 栏本地主线明文应真实进入 is-plain 分支');
+    assert.equal(walk(local3Plain, (n) => hasCls(n, 'qh-reward-perfect-chip')).length, 1, '3 栏本地主线明文应渲染 1 枚顶部圆满奖励芯片');
+    const local3Mid = walk(local3Plain, (n) => hasCls(n, 'is-plain-mid'));
+    assert.equal(local3Mid.length, 1, '3 栏本地主线明文应渲染 .is-plain-mid 行');
+    assert.equal(walk(local3Mid[0], (n) => hasCls(n, 'qh-quest-reward-chip')).length, 2, '3 栏本地主线明文 .is-plain-mid 应恰好含 2 枚芯片');
     assert.equal(walk(local3Plain, (n) => hasCls(n, 'is-plain-base')).length, 0, '3 栏本地主线明文不得渲染空 .is-plain-base DOM');
+
+    // 原生板上事件链（isEventChain: true, fromFormalOnly: false, category: 支线任务, rank: A）详单盲盒第 2 栏按 A 级史诗不按支线降档
+    const nativeChainMystery = renderQuestRewardsBox(
+      {
+        ...storyItem,
+        category: '支线任务',
+        rank: 'A',
+        isEventChain: true,
+        fromFormalOnly: false,
+        rewardItems: [
+          { slot: 1, text: '未知晶核 ×1', claimed: false, lost: false },
+          { slot: 2, text: '未知碎片 ×2', claimed: false, lost: false },
+        ],
+      },
+      { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY },
+    );
+    const nativeChainSlots = walk(nativeChainMystery, (n) => hasCls(n, 'qh-mystery-slot'));
+    assert.equal(nativeChainSlots.length, 2);
+    assert.equal(nativeChainSlots[1].getAttribute('data-tier'), 'epic', '原生事件链详单盲盒第 2 栏不得按支线降档');
 
     const nonPyramidCases = [
       { ...storyItem, rewardItems: Array.from({ length: 10 }, (_, i) => ({ slot: i + 1, text: `老栏 ${i + 1}`, claimed: false, lost: false })) },
@@ -1365,6 +1388,31 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?直接省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
     assert.match(wbSrc, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/, '已接取后应统一只更新 /任务列表 既有字段，不双写任务情报板');
     assert.match(wbSrc, /｜已接取:<%- it\.formalTaskName %><% if \(it\.deadline\) \{ %>｜时限:<%- it\.deadline %><% \} %>/, 'update 侧已接取紧凑行应按需回喂时限（无时限 +0 字符）');
+    // 运行态校验：update 侧紧凑行按需回喂时限、占位词不回喂、/任务列表 新时限优先覆盖情报板旧时限
+    const updRoleSrc = wbSrc.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
+    const updDeadlineOut = renderEjs({
+      世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-10日' },
+      任务列表: {
+        商路护送: { 状态: '进行中', 时限: '复兴纪元488年-4月-22日' },
+        城郊巡查: { 状态: '进行中' },
+      },
+      事件: {
+        任务情报板: {
+          区域键: '风语港',
+          区域: '风语港',
+          更新日: '复兴纪元488年-4月-10日',
+          列表: [
+            { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '商路护送', 时限: '复兴纪元488年-4月-12日', 预期收益: ['1', '2', '3'] },
+            { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '城郊巡查', 时限: '无期限', 预期收益: ['1', '2'] },
+            { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '杂务一', 预期收益: ['1', '2'] },
+            { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '杂务二', 预期收益: ['1', '2'] },
+            { id: 'q5', 类别: '支线任务', 等级: 'D', 标题: '杂务三', 预期收益: ['1', '2'] },
+          ],
+        },
+      },
+    }, { source: updRoleSrc });
+    assert.match(updDeadlineOut, /\[q1｜本地主线｜C级｜已接取:商路护送｜时限:复兴纪元488年-4月-22日\]/, '/任务列表 刷新时限应覆盖情报板旧时限并回喂至 update 紧凑行');
+    assert.match(updDeadlineOut, /\[q2｜支线任务｜D级｜已接取:城郊巡查\]/, '占位词时限不得回喂至 update 紧凑行');
     assert.match(wbSrc, /支线任务（[^）]*默认不设时限｜/, '支线任务须默认不设时限');
     assert.doesNotMatch(wbSrc, /支线任务（[^）]*数小时~7 天/, '支线任务不得再强制要求数小时~7 天时限');
 
@@ -2281,10 +2329,32 @@ test('事件链隐藏与普通委托放弃真实 DOM 交互：PC双页选态落�
   assert.ok(fabEl, '应挂载外部悬浮导航入口');
   assert.match(fabEl.querySelector('.qh-fab-drawer')?.textContent || '', /裂月的选择/, '隐藏前外部悬浮抽屉应包含带笔记的事件链');
 
-  // 1) 首条默认选中事件链「裂月的选择」：验证 PC 左栏点击切换右页、取消残留 .enter 动画与笔记角标直达
+  // 1) 首条默认选中事件链「裂月的选择」：验证纯展示分桶胶囊/汇总/排序/徽章，及 PC 左栏点击切换右页、取消残留 .enter 动画与笔记角标直达
+  const filterPills = Array.from(pDoc.querySelectorAll('.qh-quest-pill')).map((n) => n.textContent.trim());
+  assert.deepEqual(filterPills, ['全部 3', '事件链 1', '主线 1', '支线 0'], '筛选栏应独立展示事件链胶囊且不开第 5 个原版胶囊');
+  assert.match(pDoc.querySelector('.qh-region-foot')?.textContent || '', /事件链 1 · 原版 1 · 主线 1 · 支线 0/, '头部汇总应准确列出事件链与原版任务计数防算术穿帮');
   assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择');
   const pcRows = pDoc.querySelectorAll('.qh-index-item');
   assert.equal(pcRows.length, 3, 'PC 左栏应渲染全部 3 条任务卡片');
+  assert.deepEqual(
+    Array.from(pcRows).map((r) => r.querySelector('.qh-index-title')?.textContent?.trim()),
+    ['裂月的选择', '港口查账', '巡逻护送'],
+    '排序顺序应为 事件链 → 本地主线 → 原版任务',
+  );
+  assert.deepEqual(
+    Array.from(pcRows[0].querySelectorAll('.qh-qbadge'))
+      .filter((n) => n.classList.contains('qh-qbadge--chain') || n.classList.contains('qh-qbadge--cat'))
+      .map((n) => n.textContent.trim()),
+    ['事件链'],
+    '事件链卡片应只贴单枚 [事件链] 徽章，不叠加类别徽章',
+  );
+  assert.deepEqual(
+    Array.from(pcRows[2].querySelectorAll('.qh-qbadge'))
+      .filter((n) => n.classList.contains('qh-qbadge--sync') || n.classList.contains('qh-qbadge--cat') || n.classList.contains('qh-qbadge--rank'))
+      .map((n) => n.textContent.trim()),
+    ['原版任务'],
+    '等级为「原版」的原版任务卡片应只贴单枚青色 [原版任务] 徽章',
+  );
   assert.ok(pcRows[0].classList.contains('is-selected') && pcRows[0].getAttribute('aria-current') === 'true');
   const roomNode = pDoc.querySelector('.qh-room');
   assert.ok(roomNode, '应挂载 .qh-room 容器');

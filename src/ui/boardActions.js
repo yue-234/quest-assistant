@@ -278,7 +278,7 @@ export function renderHiddenChainsDrawer(hiddenList = []) {
     body.append(headRow);
     const ul = el('div', 'qh-hidden-chains-list');
     hiddenList.forEach((item) => {
-      const subText = item.eventStage || item.location || item.category || '';
+      const subText = item.eventStage || item.location || '';
       ul.append(
         el('div', 'qh-hidden-chains-row', [
           el('div', 'qh-hidden-chains-info', [
