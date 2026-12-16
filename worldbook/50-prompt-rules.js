@@ -358,7 +358,7 @@ const _sideCoverText = (_qbStance === 'underworld' || _qbFocus)
     : _sideBaseCoverText);
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
-  : (_hasMysteryActive ? '单城推进并含 1 次偏差或取舍' : '按所选骨架单城收束');
+  : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : '按所选骨架收束');
 const _evolveStopTail = '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以还有未发栏位、仍有后续或增设多重钥匙封印为由强行续段或追加同类委托';
 const _evolveRuleLine = (_hasMysteryActive
   ? `按 <user> 介入顺序依据各方诉求与 \`真相\` 实时演化（提前查证、站队或改变原有局势都会真实改写后续反应${_qbHasStoryActive ? '与跨地态势' : ''}）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解时不草率完结，不合并多条主线一战收尾`
@@ -503,8 +503,8 @@ const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <
 const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联`;
 const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
 const _rhythmRule = _qbHasStoryActive
-  ? `已接取的剧情任务跨城多线推进并错开骨架（跨区不触发恶化，连续未推进满 ${_storyAdvanceDays} 天对手或局势自行演进 1 步，有明确时限且剩余超过 14 天时放宽到 10 天，未过时限不直接判彻底失败；跨地进入新阶段时可动态刷新该条 \`时限\` 与 \`地点\`）；本地主线限本区${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救；支线限本区单点闭环直接推进，不设反转`
-  : `本地主线限本区${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救${_qbHasSideActive ? '；支线限本区单点闭环直接推进，不设反转' : ''}`;
+  ? `已接取的剧情任务跨城多线推进并错开骨架（跨区不触发恶化，连续未推进满 ${_storyAdvanceDays} 天对手或局势自行演进 1 步，有明确时限且剩余超过 14 天时放宽到 10 天，未过时限不直接判彻底失败；跨地进入新阶段时可动态刷新该条 \`时限\` 与 \`地点\`）；本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救；支线限本区单点闭环直接推进，不设反转`
+  : `本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救${_qbHasSideActive ? '；支线限本区单点闭环直接推进，不设反转' : ''}`;
 const _willEmitAdvLostPatch = (it) => {
   const adv = it.advanceLoss;
   if (!adv || adv.failClose || !adv.nextLost || !adv.nextLost.length) return false;

@@ -389,7 +389,8 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.doesNotMatch(out, /本轮剧情推荐：/);
   assert.match(out, /本轮本地主线推荐（一半单微词条、一半纯骨架）：/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
-  assert.match(out, /单城局部矛盾与中篇事件，附 0~1 个微词条/);
+  assert.match(out, /起始本区｜仅限时骨架\/词条或急件设时限/);
+  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），附 0~1 个微词条/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
   assert.doesNotMatch(out, /本区与世界现有/);
@@ -1281,7 +1282,7 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.match(activePlot, /跨城多方动态博弈/);
   assert.match(activePlot, /动态刷新/);
   assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
-  assert.match(activeUpd, /仅 `剧情任务` 跨地进入新阶段更新 `地点`，或 `剧情任务`\/`本地主线` 进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
+  assert.match(activeUpd, /仅 `剧情任务`\/`本地主线` 跨地进入新阶段更新 `地点`，或进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
   assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
   assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
   assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
@@ -1911,17 +1912,16 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   const sidePlusChainUpd = renderEjs(sidePlusChainStat, { source: updSrc });
   assert.match(sidePlusChainUpd, /完结移出: 任务圆满完结/);
 
-  // 3) 纯本地主线推进（无历史笔记、无历史日记）：跳过剧情跨城/5天/10天/+1档，笔记走首轮无改判/单支新建路径，日记省略续写Patch，完整档词条
+  // 3) 纯本地主线推进（无历史笔记、无历史日记）：允许自然延伸至邻镇或相邻区域并跨地更新地点，但仍跳过旧剧情5天/10天/+1档，笔记走首轮无改判/单支新建路径，日记省略续写Patch，完整档词条
   const localStat = makeStat({ 任务列表: { 旧磨坊的夜半钟声: { 状态: '进行中' } } });
   localStat.事件.任务情报板.笔记 = { other_old: { c1: { 来源: '旧人', 标签: '旧线索', 状态: '备忘', 内容: '旧记录' } } };
   const localPlot = renderEjs(localStat, { source: plotSrc });
   const localUpd = renderEjs(localStat, { source: updSrc });
   assert.equal(countBold(localPlot), 0);
   assert.equal(countBold(localUpd), 1);
-  assert.match(localPlot, /节奏: 本地主线限本区/);
+  assert.match(localPlot, /节奏: 本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），/);
   assert.doesNotMatch(localPlot, /已接取的剧情任务跨城多线推进|放宽到 10 天|动态刷新该条 `时限` 与 `地点`|第 1 栏核心品质可\+1 档/);
-  assert.match(localUpd, /仅 `本地主线` 进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
-  assert.doesNotMatch(localUpd, /跨地进入新阶段更新 `地点`/);
+  assert.match(localUpd, /仅 `本地主线` 跨地进入新阶段更新 `地点`，或进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
   assert.match(localUpd, /折损与失效: 本地主线（1 核心 \/ 2 中坚 \/ 3 基础）/);
   assert.doesNotMatch(localUpd, /剧情 1 核心 \/ 2~3 中坚|剧情外另行设法追回/);
   assert.match(localUpd, /本轮新建笔记用 `insert \/事件\/任务情报板\/笔记\/<笔记键>` 写入 `\{ "c1": \{ \.\.\. \} \}`/);

@@ -1668,7 +1668,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   }, { chat: Array.from({ length: 6 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 5, source: plotSrc });
   assert.doesNotMatch(stage2PlotOut, /假象余震二段|关注方向（过期单次关注）/);
   assert.match(stage2PlotOut, /【悬疑反转】/);
-  assert.match(stage2PlotOut, /推进并含 1 次偏差或取舍/);
+  assert.match(stage2PlotOut, /推进中含 1 次偏差或取舍/);
 
   // 过期 once 关注方向在 update 生成模板中也不再透出
   const expOnceUpdate = renderEjs({
