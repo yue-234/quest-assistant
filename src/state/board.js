@@ -25,6 +25,7 @@ import {
   isWildRegion,
   isIsolatedLoc,
   normalizeQuestCategory,
+  questDisplayGroup,
   QUEST_CATEGORY_ORDER,
   classifyQuestChannel,
   normalizeQuestWay,
@@ -344,10 +345,7 @@ export function questBoardState(stat, current = {}) {
   const formalOnlyItems = formalList
     .filter((f) => !matchedFormalKeys.has(f.key) && !isClosedTaskStatus(f.status) && !isStoryArcTitle(stat, f.key))
     .map((f) => {
-      const hintText = `${f.detail} ${f.key}`;
-      const category = hintText.includes('剧情')
-        ? '剧情任务'
-        : (hintText.includes('主线') ? '本地主线' : '支线任务');
+      const category = '支线任务';
       const rank = extractFormalQuestRank(f, '原版');
       const rawRewards = normalizeQuestRewards(f.reward);
       const rewardItems = rawRewards.map((rawRw, rwIdx) => {
@@ -651,11 +649,16 @@ export function questBoardState(stat, current = {}) {
     }
   }
 
+  const displaySortOrder = (it) => {
+    if (it.isEventChain) return 0;
+    if (it.fromFormalOnly) return 2.5;
+    const base = QUEST_CATEGORY_ORDER[it.category];
+    return Number.isFinite(base) ? base + 1 : 9;
+  };
   const allItems = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].sort((a, b) => {
-    if (a.isEventChain !== b.isEventChain) return a.isEventChain ? -1 : 1;
-    const ca = QUEST_CATEGORY_ORDER[a.category] ?? 9;
-    const cb = QUEST_CATEGORY_ORDER[b.category] ?? 9;
-    if (ca !== cb) return ca - cb;
+    const da = displaySortOrder(a);
+    const db = displaySortOrder(b);
+    if (da !== db) return da - db;
     if (a.accepted !== b.accepted) return a.accepted ? -1 : 1;
     if (a.intent !== b.intent) return a.intent ? -1 : 1;
     return 0;
@@ -688,14 +691,26 @@ export function questBoardState(stat, current = {}) {
     .join(';;');
   const progressSignature = [baseProgressSignature, storyArc.progressToken].filter(Boolean).join(';;');
 
-  const storyItems = items.filter((x) => x.category === '剧情任务');
-  const storyEventChainCount = storyItems.filter((x) => x.isEventChain).length;
+  let eventChainCount = 0;
+  let formalCount = 0;
+  let storyCount = 0;
+  let localCount = 0;
+  let sideCount = 0;
+  for (let i = 0; i < items.length; i += 1) {
+    const grp = questDisplayGroup(items[i]);
+    if (grp === '事件链') eventChainCount += 1;
+    else if (grp === '原版任务') formalCount += 1;
+    else if (grp === '剧情任务') storyCount += 1;
+    else if (grp === '本地主线') localCount += 1;
+    else sideCount += 1;
+  }
   const counts = {
     total: items.length,
-    story: storyItems.length,
-    storyOnlyEventChains: storyItems.length > 0 && storyItems.length === storyEventChainCount,
-    local: items.filter((x) => x.category === '本地主线').length,
-    side: items.filter((x) => x.category === '支线任务').length,
+    eventChain: eventChainCount,
+    formal: formalCount,
+    story: storyCount,
+    local: localCount,
+    side: sideCount,
     accepted: items.filter((x) => x.accepted).length,
     editableAccepted: items.filter((x) => x.accepted && !x.fromFormalOnly && !x.isEventChain).length,
     intent: items.filter((x) => x.intent && !x.accepted).length,

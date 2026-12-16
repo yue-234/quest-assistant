@@ -32,7 +32,7 @@ import {
   pruneBoardMapKeys,
 } from './director.js';
 
-/** 切换某条任务情报的「锁定任务」状态（防换区与重扫清除；限时委托到期仍自动清除）。 */
+/** 切换某条任务情报的「锁定任务」状态（防换区与重扫清除）。 */
 export function toggleQuestIntent(stat, questId, questTitle = '') {
   const id = text(questId).trim();
   const title = text(questTitle).trim();
@@ -52,7 +52,7 @@ export function toggleQuestIntent(stat, questId, questTitle = '') {
     return { stat: next, done: `已取消锁定「${shownTitle}」` };
   }
   board['意向'] = [...current, id || title];
-  return { stat: next, done: `已锁定「${shownTitle}」，换区或重扫不清除（限时委托到期仍会清除）` };
+  return { stat: next, done: `已锁定「${shownTitle}」，换区或重扫不清除` };
 }
 
 /** 划掉不感兴趣的任务情报，下一回合自动补入新任务。 */

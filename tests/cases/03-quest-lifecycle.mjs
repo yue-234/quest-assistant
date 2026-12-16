@@ -587,7 +587,7 @@ test('前端自动聚合未上墙的原版 /任务列表 进行中任务（去�
   assert.ok(formalStory);
   assert.equal(formalStory.fromFormalOnly, true);
   assert.equal(formalStory.accepted, true);
-  assert.equal(formalStory.category, '剧情任务');
+  assert.equal(formalStory.category, '支线任务', '原版任务底层统一保持支线任务兜底，不靠关键词猜成剧情任务');
   assert.equal(formalStory.rank, 'A');
   assert.equal(formalStory.way, '剧情触发');
   assert.equal(formalStory.guideLabel, '任务目标');
@@ -597,13 +597,32 @@ test('前端自动聚合未上墙的原版 /任务列表 进行中任务（去�
 
   const formalLocal = qb.items.find((x) => x.id === 'formal:镇长失踪之谜');
   assert.ok(formalLocal);
-  assert.equal(formalLocal.category, '本地主线');
+  assert.equal(formalLocal.fromFormalOnly, true);
+  assert.equal(formalLocal.category, '支线任务');
   assert.equal(formalLocal.rank, 'B');
 
   const formalSide = qb.items.find((x) => x.id === 'formal:帮铁匠送铁锤');
   assert.ok(formalSide);
+  assert.equal(formalSide.fromFormalOnly, true);
   assert.equal(formalSide.category, '支线任务');
   assert.equal(formalSide.rank, '原版');
+  assert.equal(qb.counts.formal, 3, '纯展示分桶应准确统计 3 条原版任务');
+  assert.equal(qb.counts.story, 1, '仅板上老 6 栏剧情任务计入 story，不被原版任务污染');
+  assert.equal(
+    qb.counts.eventChain + qb.counts.formal + qb.counts.story + qb.counts.local + qb.counts.side,
+    qb.counts.total,
+    '纯展示分桶各分项之和必须恒等于 total',
+  );
+  // 原版任务盲盒品质按原版等级直显不按支线降档
+  assert.equal(
+    classifyRewardSlot('星辰结晶 ×3', { slot: 2, category: formalStory.category, rank: formalStory.rank, totalSlots: 2, fromFormalOnly: true }).tier,
+    'epic',
+  );
+  // 原版任务标题含「剧情」结案后绝不误触 6 轮间章冷却
+  const closedFormalStat = JSON.parse(JSON.stringify(stat));
+  closedFormalStat['任务列表']['星辉遗迹的呼唤']['状态'] = '已完成';
+  const afterCloseFormal = sweepClosedQuests(closedFormalStat, stat, { currentChatCount: 30 }).stat;
+  assert.equal(afterCloseFormal['事件']['任务情报板']?.['导演']?.['间章至消息数'], undefined, '原版任务结案不得误触 6 轮间章冷却');
 
   assert.equal(qb.items.some((x) => x.title === '已完成的旧委托'), false);
   assert.equal(qb.items.some((x) => x.title === '已失败的护送'), false);

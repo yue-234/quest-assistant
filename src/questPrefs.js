@@ -198,7 +198,7 @@ export function validateQuestGenPrefs(prefs) {
     return { ok: false, error: `主轴骨架校验未通过：本地主线可用骨架不足 2 个（当前 ${enabledSkeletons.length} 个），请多保留至少 1 个骨架` };
   }
 
-  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10 且覆盖 ≥ 2 阶段
+  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10
   const enabledMicros = MICRO_CATALOG.filter((m) => !disabledMc.has(m.tag));
   const roleCounts = countEnabledMicroRoles(norm);
   if (roleCounts.total < MIN_ENABLED_MICROS) {
@@ -206,10 +206,6 @@ export function validateQuestGenPrefs(prefs) {
       ok: false,
       error: `微词条校验未通过：正交微词条至少保留 ${MIN_ENABLED_MICROS} 个（当前 ${roleCounts.total} 个，演出 ${roleCounts.performance} / 博弈 ${roleCounts.tactical}）`,
     };
-  }
-  const enabledPhases = new Set(enabledMicros.map((m) => m.phase));
-  if (enabledPhases.size < 2) {
-    return { ok: false, error: '微词条校验未通过：已启用的微词条至少需要覆盖 2 个不同阶段（前期 / 全程 / 后期）' };
   }
 
   // 防死胡同检查：至少 4 个微词条可挂入当前启用骨架

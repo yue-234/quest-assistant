@@ -485,10 +485,7 @@ function findAiRemovedClosedEntries(stat, current = {}) {
       || r.id === synthId
     ));
     if (alreadyCaptured) continue;
-    const hintText = `${pf.detail || ''} ${pf.key}`;
-    const synthCategory = hintText.includes('剧情')
-      ? '剧情任务'
-      : (hintText.includes('主线') ? '本地主线' : '支线任务');
+    const synthCategory = '支线任务';
     const synthRank = extractFormalQuestRank(curFormal, '') || extractFormalQuestRank(pf, '原版');
     matched.push({
       entry: {

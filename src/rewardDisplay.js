@@ -107,12 +107,22 @@ function tierAtOffset(baseIdx, offset) {
   return TIER_LADDER[idx];
 }
 
-function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0, rewardScale = REWARD_SCALES.STANDARD) {
+function inferTierFromRankAndSlot(
+  rank,
+  category,
+  slot,
+  totalSlots = 0,
+  rewardScale = REWARD_SCALES.STANDARD,
+  fromFormalOnly = false,
+) {
   const r = String(rank ?? '').trim().toUpperCase();
   const cat = String(category ?? '').trim();
   const s = Number(slot);
   const tot = Number(totalSlots) || 0;
   const baseIdx = Object.prototype.hasOwnProperty.call(RANK_BASE_IDX, r) ? RANK_BASE_IDX[r] : 0;
+  if (fromFormalOnly) {
+    return tierAtOffset(baseIdx, 0);
+  }
   if (cat === '支线任务') {
     const cappedIdx = Math.min(2, baseIdx);
     return s <= 1 ? tierAtOffset(cappedIdx, 0) : tierAtOffset(cappedIdx, -1);
@@ -151,7 +161,17 @@ function inferTierFromRankAndSlot(rank, category, slot, totalSlots = 0, rewardSc
  * 优先识别带「级」的显式品级前缀，避免括号补充说明或道具名字里的品质词误判。
  * 返回 { tier, label, fullLabel }。
  */
-export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = '', totalSlots = 0, rewardScale = REWARD_SCALES.STANDARD } = {}) {
+export function classifyRewardSlot(
+  rawText,
+  {
+    slot = 0,
+    category = '',
+    rank = '',
+    totalSlots = 0,
+    rewardScale = REWARD_SCALES.STANDARD,
+    fromFormalOnly = false,
+  } = {},
+) {
   const text = cleanRewardDisplayText(rawText);
 
   // 1) 显式品级标签（带「级」或开头定级），避免受后文括号或物品名称影响
@@ -188,7 +208,7 @@ export function classifyRewardSlot(rawText, { slot = 0, category = '', rank = ''
     return { tier: 'common', label: '普通', fullLabel: '普通品质' };
   }
 
-  const inferred = inferTierFromRankAndSlot(rank, category, slot, totalSlots, rewardScale);
+  const inferred = inferTierFromRankAndSlot(rank, category, slot, totalSlots, rewardScale, fromFormalOnly);
   return {
     tier: inferred.tier,
     label: inferred.label,

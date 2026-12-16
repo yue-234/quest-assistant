@@ -594,7 +594,7 @@ export function renderQuestCustomizeView({
             ),
           ]),
         ]),
-        el('div', 'qh-cust-subhead', `仅用于本地主线，不受上方大类开关限制，可任意单选并混搭；至少保留 ${MIN_ENABLED_MICROS} 个并覆盖至少 2 个阶段。`),
+        el('div', 'qh-cust-subhead', `仅用于本地主线，不受上方大类开关限制，可任意单选并混搭；至少保留 ${MIN_ENABLED_MICROS} 个。`),
       ]),
       ...MICRO_DISPLAY_GROUPS.map((mg) => {
         const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
@@ -803,7 +803,7 @@ export function renderQuestCustomizeView({
           'button',
           'qh-btn qh-btn--seal qh-cust-rescan-btn',
           label,
-          { type: 'button', title: '自动保存当前关注方向草稿，并预约下轮免费重扫未接取且未锁定情报（含未接取剧情）' },
+          { type: 'button', title: '自动保存当前关注方向草稿，并预约下轮免费重扫未接取且未锁定情报' },
           { click: () => onRescanFromCustomize?.(focusInput.value, curFocusMode) },
         );
         syncCustRescanBtnLabel = (val) => {
@@ -825,7 +825,7 @@ export function renderQuestCustomizeView({
         'button',
         'qh-btn qh-btn--seal qh-cust-rescan-btn',
         label,
-        { type: 'button', title: `自动保存当前关注方向草稿，并消耗 ${rescanState.rescanFp} FP 重扫未接取且未锁定情报（含未接取剧情）` },
+        { type: 'button', title: `自动保存当前关注方向草稿，并消耗 ${rescanState.rescanFp} FP 重扫未接取且未锁定情报` },
         { click: () => onRescanFromCustomize?.(focusInput.value, curFocusMode) },
       );
       syncCustRescanBtnLabel = (val) => {
@@ -854,8 +854,8 @@ export function renderQuestCustomizeView({
               : (rescanState.wildFreeExplore
                 ? '首次探索当前野外区免 FP 且不占每日次数；点击后会顺手保存上方关注方向草稿，已接取与 ★ 锁定保留。'
                 : (rescanState.rescanPending
-                  ? '已预约下轮重扫：将刷新所有未接取且未锁定委托（含未接取剧情），已接取与 ★ 锁定保留。'
-                  : '直接重扫会顺手保存上方关注方向草稿，并刷新所有未接取且未锁定委托（含未接取剧情）；想保留请先点 ★ 锁定。')),
+                  ? '已预约下轮重扫：将刷新所有未接取且未锁定委托，已接取与 ★ 锁定保留。'
+                  : '直接重扫会顺手保存上方关注方向草稿，并刷新所有未接取且未锁定委托；想保留请先点 ★ 锁定。')),
           ),
         ]),
         rescanBtn,

@@ -143,6 +143,18 @@ export function normalizeQuestCategory(raw) {
   return '支线任务';
 }
 
+/** 纯展示分桶：事件链 > 原版任务 > 底层三枚举（不改动持久化 category）。 */
+export function questDisplayGroup(item) {
+  if (item && typeof item === 'object') {
+    if (item.isEventChain) return '事件链';
+    if (item.fromFormalOnly) return '原版任务';
+    return normalizeQuestCategory(item.category);
+  }
+  const s = text(item).trim();
+  if (s === '事件链' || s === '原版任务') return s;
+  return normalizeQuestCategory(s);
+}
+
 const QUEST_WAY_RULES = [
   { re: /悬赏|讨伐|通缉|清剿|狩猎/, way: '悬赏讨伐', wayKind: 'contact', guideLabel: '悬赏指引' },
   { re: /危机|救援|救助|救人|突围|解围|逃亡|追杀|护送/, way: '危机介入', wayKind: 'crisis', guideLabel: '切入指引' },

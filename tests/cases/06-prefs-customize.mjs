@@ -372,7 +372,7 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
   };
   assert.equal(validateQuestGenPrefs(decoupledTenMicros).ok, true, '关闭生产与悬疑大类后，独立勾选满 5 演 + 5 博跨阶段兼容微词条应可通过');
 
-  // 仅保留 1 阶段词条（当前 23 词条单阶段最多 8 条，已被新底线 ≥10 提前拦截；enabledPhases < 2 分支保留作未来扩池防御兜底）
+  // 仅保留 1 阶段词条（当前 23 词条单阶段最多 8 条，直接由底线 ≥10 拦截）
   const noPhaseSplit = {
     groups: { combat: 'normal', craft: 'normal', explore: 'off', mystery: 'off' },
     disabledMicros: MICRO_CATALOG.filter((m) => m.phase !== 'span').map((m) => m.tag),

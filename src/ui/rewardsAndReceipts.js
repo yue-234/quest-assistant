@@ -40,10 +40,14 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
     const hasDiary = typeof r.diaryIndex === 'number' && r.diaryIndex >= 0;
 
     const card = el('article', `qh-receipt-card ${meta.cls}${!r.read ? ' is-unread' : ''}`);
+    const receiptCatLabel = r.isEventChainReceipt
+      ? '事件链'
+      : (r.isFormalId ? '原版任务' : r.category);
+    const showReceiptRank = Boolean(r.rank && r.rank !== '事件链' && r.rank !== '原版');
     const top = el('div', 'qh-receipt-top', [
       el('span', `qh-wax-stamp ${meta.cls}`, `${meta.glyph} ${meta.label}`),
-      r.category ? el('span', 'qh-receipt-tag', r.category) : null,
-      r.rank ? el('span', 'qh-receipt-tag', formatQuestRankLabel(r.rank, { spaced: true })) : null,
+      receiptCatLabel ? el('span', 'qh-receipt-tag', receiptCatLabel) : null,
+      showReceiptRank ? el('span', 'qh-receipt-tag', formatQuestRankLabel(r.rank, { spaced: true })) : null,
       r.closedDay ? el('span', 'qh-receipt-day', r.closedDay) : null,
     ]);
     card.append(top);
@@ -69,6 +73,7 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
             rank: r.rank,
             totalSlots: rewards.length,
             rewardScale,
+            fromFormalOnly: Boolean(r.isFormalId || r.isEventChainReceipt),
           });
           const lostSuffix = r.outcome === 'degraded' ? '已错失' : '未获得';
           displayTxt = isLost ? `${info.fullLabel}（${lostSuffix}）` : `${info.fullLabel} ?`;
@@ -180,7 +185,10 @@ export function renderQuestRewardsBox(
   }
 
   if (rewardItems.length > 0) {
-    const isStoryPyramid = item.category === '剧情任务' && rewardItems.length === 6 && !item.fromFormalOnly;
+    const hasPerfectBanner = !item.fromFormalOnly
+      && !item.isEventChain
+      && ((item.category === '剧情任务' && rewardItems.length === 6)
+        || (item.category === '本地主线' && rewardItems.length === 3));
     const renderMysterySlot = (rw, revealedList) => {
       const isClaimed = !!rw.claimed;
       const isLost = !isClaimed && !!rw.lost;
@@ -190,6 +198,7 @@ export function renderQuestRewardsBox(
         rank: item.rank,
         totalSlots: rewardItems.length,
         rewardScale,
+        fromFormalOnly: Boolean(item.fromFormalOnly),
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -226,6 +235,7 @@ export function renderQuestRewardsBox(
         rank: item.rank,
         totalSlots: rewardItems.length,
         rewardScale,
+        fromFormalOnly: Boolean(item.fromFormalOnly),
       });
       const cleanTxt = cleanRewardDisplayText(rw.text) || `收益 ${rw.slot || ''}`;
       const stateCls = isClaimed ? ' is-claimed' : (isLost ? ' is-lost' : ' is-open');
@@ -273,6 +283,7 @@ export function renderQuestRewardsBox(
             rank: item.rank,
             totalSlots: rewardItems.length,
             rewardScale,
+            fromFormalOnly: Boolean(item.fromFormalOnly),
           })
         : null;
       const tierCls = perfectTierInfo ? ` is-tier-${perfectTierInfo.tier}` : '';
@@ -321,11 +332,14 @@ export function renderQuestRewardsBox(
 
     if (useMystery) {
       const revealedList = [];
-      if (isStoryPyramid) {
-        // 顶部通栏圆满奖励 + 下方固定 5 列单排信封（PC 5 列等宽，手机自动 3 列等宽排 3+2）
+      if (hasPerfectBanner) {
+        // 顶部通栏圆满奖励 + 下方信封（6 栏保持 5 列等宽，3 栏下方 2 格沿用默认网格不拉伸）
+        const lowerCls = rewardItems.length === 6
+          ? 'qh-quest-reward-grid is-mystery is-cols-5'
+          : 'qh-quest-reward-grid is-mystery';
         const pyramid = el('div', 'qh-reward-pyramid is-mystery', [
           renderPerfectMysteryBanner(rewardItems[0], revealedList),
-          el('div', 'qh-quest-reward-grid is-mystery is-cols-5', rewardItems.slice(1).map((rw) => renderMysterySlot(rw, revealedList))),
+          el('div', lowerCls, rewardItems.slice(1).map((rw) => renderMysterySlot(rw, revealedList))),
         ]);
         rewardBox.append(pyramid);
       } else {
@@ -353,12 +367,17 @@ export function renderQuestRewardsBox(
         ]);
         rewardBox.append(revBox);
       }
-    } else if (isStoryPyramid) {
-      const pyramid = el('div', 'qh-reward-pyramid is-plain', [
+    } else if (hasPerfectBanner) {
+      const plainRows = [
         renderPlainChip(rewardItems[0], true),
         el('div', 'qh-quest-reward-grid is-plain-mid', rewardItems.slice(1, 3).map((rw) => renderPlainChip(rw, false))),
-        el('div', 'qh-quest-reward-grid is-plain-base', rewardItems.slice(3, 6).map((rw) => renderPlainChip(rw, false))),
-      ]);
+      ];
+      if (rewardItems.length > 3) {
+        plainRows.push(
+          el('div', 'qh-quest-reward-grid is-plain-base', rewardItems.slice(3, 6).map((rw) => renderPlainChip(rw, false))),
+        );
+      }
+      const pyramid = el('div', 'qh-reward-pyramid is-plain', plainRows);
       rewardBox.append(pyramid);
     } else {
       const chips = el('div', 'qh-quest-reward-grid');

@@ -340,7 +340,7 @@ export function renderCardQuickActions(item, key, siblingItems = null) {
       item.intent ? '★' : '☆',
       {
         type: 'button',
-        title: item.intent ? '取消锁定' : '锁定委托（防换区或重扫清除；限时委托到期仍会清除）',
+        title: item.intent ? '取消锁定' : '锁定委托（换区或重扫不清除）',
         'aria-label': item.intent ? '取消锁定' : '锁定委托',
       },
       {
@@ -373,9 +373,13 @@ export function renderCardQuickActions(item, key, siblingItems = null) {
 
 /** 按优先级筛选任务卡片左上角标签（最多 5 枚；已接取「进行中」已挪至右上角专属角标，笔记优先级高于已锁定 ★ 防截断未读红点）。 */
 export function buildCardPriorityBadges(item, catCls, unreadNoteCnt = 0, { onOpenNotes = null } = {}) {
-  const badges = [el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category)];
-  if (item.isEventChain) badges.push(el('span', 'qh-qbadge qh-qbadge--chain', '事件链'));
-  if (item.rank && item.rank !== '事件链') {
+  const leadBadge = item.isEventChain
+    ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链')
+    : (item.fromFormalOnly
+      ? el('span', 'qh-qbadge qh-qbadge--sync', '原版任务')
+      : el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category));
+  const badges = [leadBadge];
+  if (item.rank && item.rank !== '事件链' && item.rank !== '原版') {
     badges.push(el('span', 'qh-qbadge qh-qbadge--rank', formatQuestRankLabel(item.rank)));
   }
   if (item.progress) badges.push(el('span', 'qh-qbadge qh-qbadge--progress', '变动'));

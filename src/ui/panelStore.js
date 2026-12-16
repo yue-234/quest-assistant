@@ -1,7 +1,7 @@
 // 面板共享状态存储、宿主数据读取及通用写回封装。
 
 import { DATA } from '../data.js';
-import { effectiveChatCount, progressChatCount, CORE_NAME, SPEAKER } from '../state.js';
+import { effectiveChatCount, progressChatCount, CORE_NAME, SPEAKER, questDisplayGroup } from '../state.js';
 import { BOND_MIN_AFFECTION_DEFAULT, normalizeBondViewMode, readBondLockEnabled, readBondMinAffection } from '../bond.js';
 import { commit, generating } from '../commit.js';
 import * as host from '../host.js';
@@ -397,9 +397,10 @@ export function buildQuestDraft(item) {
   return `根据手头的地区情报，我前往打听并接取「${title}」${guide}。`;
 }
 
-export function questCatClass(category) {
-  if (category === '剧情任务') return 'is-story';
-  if (category === '本地主线') return 'is-local';
+export function questCatClass(itemOrCategory) {
+  const grp = questDisplayGroup(itemOrCategory);
+  if (grp === '事件链' || grp === '原版任务' || grp === '剧情任务') return 'is-story';
+  if (grp === '本地主线') return 'is-local';
   return 'is-side';
 }
 

@@ -620,8 +620,8 @@ test('剧情篇章事件链礼让收口：暂停待开启立项、折叠进行�
   assert.equal(nonYieldPlan.nextStory, null, '非礼让期超 +6 仍应清理过期 待开启');
 });
 
-test('委托板胶囊命名防撞：纯事件链显示事件链 N，含老档剧情任务仍显示剧情 N', () => {
-  // 场景 A：仅存在原版主线事件链或 qa_event_hooks（默认 category: 剧情任务，无旧版 6 栏剧情任务）
+test('委托板纯展示分桶互斥计数：事件链独立归入 eventChain（不污染 story/local），老档 6 栏剧情归入 story', () => {
+  // 场景 A：存在原版主线事件链 + qa_event_hooks（含自定义 category: 本地主线，验证绝不双重计数）
   const onlyChainsStat = {
     世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-6月-5日' },
     任务列表: {},
@@ -641,10 +641,18 @@ test('委托板胶囊命名防撞：纯事件链显示事件链 N，含老档剧
     },
   };
   const qbChainsOnly = readState(onlyChainsStat, {
-    eventHooks: { ext_1: { active: true, title: '斯芬克斯的谜题', stage: '第一问' } },
+    eventHooks: {
+      ext_1: { active: true, title: '斯芬克斯的谜题', stage: '第一问' },
+      ext_local: { active: true, title: '自定义主线事件链', category: '本地主线', stage: '初段' },
+    },
   }).questBoard;
-  assert.equal(qbChainsOnly.counts.story, 2);
-  assert.equal(qbChainsOnly.counts.storyOnlyEventChains, true, '全为事件链时应标记 storyOnlyEventChains = true');
+  assert.equal(qbChainsOnly.counts.eventChain, 3, '全部事件链（含自定义 category）须统一归入 eventChain');
+  assert.equal(qbChainsOnly.counts.story, 0, '无老档非事件链剧情任务时 story 须为 0');
+  assert.equal(qbChainsOnly.counts.local, 1, '自定义 category 为本地主线的事件链不得重复计入 local');
+  assert.equal(
+    qbChainsOnly.counts.eventChain + qbChainsOnly.counts.formal + qbChainsOnly.counts.story + qbChainsOnly.counts.local + qbChainsOnly.counts.side,
+    qbChainsOnly.counts.total,
+  );
 
   // 场景 B：混入老档遗留的 6 栏剧情任务（非事件链）
   const mixedStat = JSON.parse(JSON.stringify(onlyChainsStat));
@@ -662,8 +670,12 @@ test('委托板胶囊命名防撞：纯事件链显示事件链 N，含老档剧
   const qbMixed = readState(mixedStat, {
     eventHooks: { ext_1: { active: true, title: '斯芬克斯的谜题', stage: '第一问' } },
   }).questBoard;
-  assert.equal(qbMixed.counts.story, 3);
-  assert.equal(qbMixed.counts.storyOnlyEventChains, false, '存在老档非事件链剧情任务时应保持显示剧情 N');
+  assert.equal(qbMixed.counts.eventChain, 2);
+  assert.equal(qbMixed.counts.story, 1, '仅老档非事件链剧情任务计入 story，与 eventChain 彻底互斥');
+  assert.equal(
+    qbMixed.counts.eventChain + qbMixed.counts.formal + qbMixed.counts.story + qbMixed.counts.local + qbMixed.counts.side,
+    qbMixed.counts.total,
+  );
 });
 
 test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，update/礼让/待收束/空闲严格零注入', () => {

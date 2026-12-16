@@ -401,7 +401,9 @@ function parseDirectorInterludeUntil(director) {
 }
 
 function entriesContainStoryQuest(entries) {
-  return Array.isArray(entries) && entries.some((item) => normalizeQuestCategory(obj(item?.entry)['类别']) === '剧情任务');
+  return Array.isArray(entries) && entries.some((item) => (
+    !item?.fromFormalOnly && normalizeQuestCategory(obj(item?.entry)['类别']) === '剧情任务'
+  ));
 }
 
 function deferLeadPastInterlude(lead, curCount, interludeUntil) {

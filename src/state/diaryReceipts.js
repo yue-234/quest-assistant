@@ -379,10 +379,13 @@ function parseReceipts(rawReceipts, diaryEntries) {
         return { slot, text: cleanRewardText(rwText) || rwText, state, claimed, lost };
       })
       .filter(Boolean);
+    const isFormalId = id.startsWith('formal:');
+    const isEventChainReceipt = rank === '事件链'
+      || id.startsWith('event-chain:')
+      || id.startsWith('event-hook:')
+      || /[【\[]\s*事件链\s*[】\]]/.test(title);
     // 读时兜底：兼容旧存档已落盘的 'open' 终局回执（纯内存归一化，不改写 stat_data）
     if (rewards.length > 0) {
-      const isFormalId = id.startsWith('formal:');
-      const isEventChainReceipt = rank === '事件链' || /[【\[]\s*事件链\s*[】\]]/.test(title);
       if (
         outcome === 'degraded'
         && !isFormalId
@@ -428,6 +431,8 @@ function parseReceipts(rawReceipts, diaryEntries) {
       read,
       readMsgCount,
       diaryIndex,
+      isFormalId,
+      isEventChainReceipt,
     });
   }
   return out;

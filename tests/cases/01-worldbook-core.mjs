@@ -427,7 +427,7 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assert.match(out, /波折节拍:/);
   assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
   assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
-  assert.match(out, /动态刷新该条 `时限` 与 `地点`/);
+  assert.match(out, /跨地进入新阶段时在 `\/任务列表` 既有字段中动态刷新目标与时限说明/);
   assert.match(out, /终局按达成度结算第 1 栏核心奖励并按 `真相` 承接后果或取舍/);
   assert.match(out, /不临时引入缺乏铺垫的反派或万能解法/);
   assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
@@ -481,7 +481,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
   assert.match(initOut, /总值与来源红线：/);
   assert.match(initOut, /低阶红线与分栏（原版写实）：/);
-  assert.match(initOut, /剧情任务（6 栏：1 核心 \/ 2~3 中坚 \/ 4~6 基础）与本地主线（3 栏：1 核心 \/ 2 中坚 \/ 3 基础）都按核心原等级、中坚降 1 档、基础降 2 档/);
+  assert.match(initOut, /本地主线（3 栏：1 核心 \/ 2 中坚 \/ 3 基础）按核心原等级、中坚降 1 档、基础降 2 档/);
   assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶，全等级禁用武器、防具与饰品）/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
@@ -489,7 +489,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
   assert.match(initOut, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
-  assert.match(initOut, /仅 S 级剧情任务可出现六层神话与七层成神对手/);
+  assert.match(initOut, /仅 S 级剧情线可出现六层神话与七层成神对手/);
   assert.match(initOut, /任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
   const initPlotOut = renderEjs(initStat, { source: buildWorldbookJson(ejsSource, WORLDBOOK_VERSION).entries['0'].content });
   assert.match(initPlotOut, /层级匹配:[\s\S]*任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
@@ -1282,17 +1282,17 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   assert.match(activePlot, /跨城多方动态博弈/);
   assert.match(activePlot, /动态刷新/);
   assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
-  assert.match(activeUpd, /仅 `剧情任务`\/`本地主线` 跨地进入新阶段更新 `地点`，或进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
+  assert.match(activeUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
   assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
   assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
   assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
 
-  // 3) 前端源码契约：仅 6 栏剧情任务渲染 1+2+3 金字塔与「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
+  // 3) 前端源码契约：6 栏剧情任务与 3 栏本地主线均渲染「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
   const panelJsSrc = readPanelSources();
   const panelViewsSrc = readPanelSources();
   const panelCssSrc = readPanelCss();
   assert.match(panelJsSrc, /renderQuestRewardsBox/);
-  assert.match(panelViewsSrc, /const isStoryPyramid = item\.category === '剧情任务' && rewardItems\.length === 6 && !item\.fromFormalOnly;/);
+  assert.match(panelViewsSrc, /const hasPerfectBanner = !item\.fromFormalOnly[\s\S]*item\.category === '本地主线' && rewardItems\.length === 3/);
   assert.match(panelViewsSrc, /qh-reward-perfect-banner/);
   assert.match(panelViewsSrc, /★ 圆满奖励/);
   assert.match(panelViewsSrc, /qh-reward-pyramid is-mystery/);
@@ -1666,7 +1666,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'D', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
   assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
   assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
-  assert.match(freshInitOut, /剧情与本地主线优先占用，满 2 条后其余任务省略该键/);
+  assert.match(freshInitOut, /本地主线优先占用，满 2 条后其余任务省略该键/);
   assert.match(freshInitOut, /活动范围限当前驻地及近郊，不跨往其他城镇/);
 
   // 4) 骨架/微词条同步与按 combo 切分强断言：21 骨架全量归入本地主线（无 scope）、灾变探索与击倒头目互斥
@@ -1921,7 +1921,7 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   assert.equal(countBold(localUpd), 1);
   assert.match(localPlot, /节奏: 本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），/);
   assert.doesNotMatch(localPlot, /已接取的剧情任务跨城多线推进|放宽到 10 天|动态刷新该条 `时限` 与 `地点`|第 1 栏核心品质可\+1 档/);
-  assert.match(localUpd, /仅 `本地主线` 跨地进入新阶段更新 `地点`，或进入跨日明确截止节点补写或刷新 `时限` 时，按已有键 `replace`、缺失键 `insert` 同步更新；沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
+  assert.match(localUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
   assert.match(localUpd, /折损与失效: 本地主线（1 核心 \/ 2 中坚 \/ 3 基础）/);
   assert.doesNotMatch(localUpd, /剧情 1 核心 \/ 2~3 中坚|剧情外另行设法追回/);
   assert.match(localUpd, /本轮新建笔记用 `insert \/事件\/任务情报板\/笔记\/<笔记键>` 写入 `\{ "c1": \{ \.\.\. \} \}`/);
@@ -2843,7 +2843,7 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   assert.match(localPlot, /但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场/);
   assert.match(localPlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程/);
   assert.match(localPlot, /仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>\.\.\.<\/u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点/);
-  assert.match(localUpd, /沿用 `YYYY年-M月-D日` 绝对日期，不写小时倒计时/);
+  assert.match(localUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
   assert.doesNotMatch(localPlot, /多方动态博弈|跨地态势|直接介入暗线|不可逆代价取舍|各方隐秘动机与真实意图/);
 
   // 2) 跨城【悬疑反转】剧情任务：仍保留跨城多方动态博弈与跨地态势
@@ -3304,13 +3304,13 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
   assertCleanOutput(initStd, 'reward-scale-init-std');
   assert.match(initStd, /原版写实/);
   assert.match(initStd, /总值与来源红线/);
-  assert.match(initStd, /货币至多占 1 栏且不放在剧情或本地主线第 1 栏/);
+  assert.match(initStd, /货币至多占 1 栏且不放在本地主线第 1 栏/);
   assert.match(initStd, /常规调停、跑腿与清剿以货币为主/);
   assert.match(initStd, /公会仅代发委托人出资/);
-  assert.match(initStd, /单人 C 级禁用饰品（仅满足上述来源的 C 级剧情第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备）；仅团队 C 级剧情或本地主线满足上述来源时第 1 栏可放至多 1 件同阶实用工具或轻量饰品/);
+  assert.match(initStd, /单人 C 级禁用饰品（满足上述来源时，单人 C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件同阶实用工具或轻量饰品）/);
   assert.match(initStd, /全等级禁用武器、防具与饰品/);
   assert.match(initStd, /团队总赏金 X（个人份额 Y）/);
-  assert.doesNotMatch(initStd, /丰厚越级|可\+1 档|最高神话|整单/);
+  assert.doesNotMatch(initStd, /丰厚越级|可\+1 档|最高神话|整单|剧情任务（6 栏/);
 
   const initGen = renderEjs({
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
@@ -3318,11 +3318,11 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
   }, { source: updTpl });
   assertCleanOutput(initGen, 'reward-scale-init-gen');
   assert.match(initGen, /丰厚越级/);
-  assert.match(initGen, /圆满第 1 栏可\+1 档/);
-  assert.match(initGen, /最高神话/);
-  assert.match(initGen, /货币至多占 1 栏且不放在剧情或本地主线第 1 栏/);
+  assert.match(initGen, /C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具/);
+  assert.match(initGen, /团队 C 级本地主线第 1 栏可放至多 1 件饰品或同阶实用工具/);
+  assert.match(initGen, /货币至多占 1 栏且不放在本地主线第 1 栏/);
   assert.match(initGen, /公会仅代发委托人出资/);
-  assert.doesNotMatch(initGen, /原版写实/);
+  assert.doesNotMatch(initGen, /原版写实|剧情任务（6 栏/);
 
   // 2) 全新未建板首轮 init 安全回退 localStorage；既有存档严格单源不读 localStorage
   const prevStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

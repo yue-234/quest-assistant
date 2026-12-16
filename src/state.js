@@ -33,6 +33,7 @@ export {
   extractFormalQuestRank,
   formatQuestRankLabel,
   normalizeQuestCategory,
+  questDisplayGroup,
   classifyQuestChannel,
   lastNonSystemIsAssistant,
   effectiveChatCount,

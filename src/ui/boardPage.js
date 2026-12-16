@@ -7,7 +7,7 @@ import {
   createWaxSealSvg,
   renderReceiptsStrip,
 } from '../panelViews.js';
-import { formatQuestRankLabel } from '../state.js';
+import { formatQuestRankLabel, questDisplayGroup } from '../state.js';
 import { dismissReceipt, toggleQuestIntent } from '../actions.js';
 import { readNotesSeen, countUnreadNotes } from '../notesSeen.js';
 import * as host from '../host.js';
@@ -70,15 +70,18 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
     }
   }
 
-  if (qb.counts.story === 0 && ui.questCategory === '剧情任务') {
+  if (
+    (qb.counts.eventChain === 0 && ui.questCategory === '事件链')
+    || (qb.counts.story === 0 && ui.questCategory === '剧情任务')
+  ) {
     ui.questCategory = '全部';
   }
-  const activeCategory = ['全部', '剧情任务', '本地主线', '支线任务'].includes(ui.questCategory)
+  const activeCategory = ['全部', '事件链', '剧情任务', '本地主线', '支线任务'].includes(ui.questCategory)
     ? ui.questCategory
     : '全部';
   const filtered = activeCategory === '全部'
     ? qb.items
-    : qb.items.filter((it) => it.category === activeCategory);
+    : qb.items.filter((it) => questDisplayGroup(it) === activeCategory);
 
   // 校验选中项
   let selectedItem = filtered.find((it) => questKeyOf(it) === ui.selectedQuestKey) || null;
@@ -138,12 +141,10 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   }
 
   const filterBar = el('div', 'qh-quest-filter');
-  const storyCatLabel = qb.counts.storyOnlyEventChains
-    ? `事件链 ${qb.counts.story}`
-    : `剧情 ${qb.counts.story}`;
   const catOptions = [
     { value: '全部', text: `全部 ${qb.counts.total}` },
-    ...(qb.counts.story > 0 ? [{ value: '剧情任务', text: storyCatLabel }] : []),
+    ...(qb.counts.eventChain > 0 ? [{ value: '事件链', text: `事件链 ${qb.counts.eventChain}` }] : []),
+    ...(qb.counts.story > 0 ? [{ value: '剧情任务', text: `剧情 ${qb.counts.story}` }] : []),
     { value: '本地主线', text: `主线 ${qb.counts.local}` },
     { value: '支线任务', text: `支线 ${qb.counts.side}` },
   ];
@@ -260,7 +261,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
             'button',
             'qh-btn qh-btn--sm qh-btn--paper' + (mobileDetailItem.intent ? ' is-intent-on' : ''),
             mobileDetailItem.intent ? '★ 已锁定' : '☆ 锁定',
-            { type: 'button', title: '锁定后不会被换区或重扫刷掉；若为限时委托，到期仍会自动清除' },
+            { type: 'button', title: '锁定后换区或重扫不清除' },
             {
               click: () => run(
                 mobileDetailItem.intent ? '已取消锁定' : '已锁定任务',
@@ -323,7 +324,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
     } else {
       filtered.forEach((item) => {
         const key = questKeyOf(item);
-        const catCls = questCatClass(item.category);
+        const catCls = questCatClass(item);
         const notesKey = item.notesKey || item.stableNoteId || item.id || '';
         const unreadNoteCnt = item.noteCount > 0 ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;
         const card = el(
@@ -489,7 +490,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   } else {
     filtered.forEach((item) => {
       const key = questKeyOf(item);
-      const catCls = questCatClass(item.category);
+      const catCls = questCatClass(item);
       const isSelected = selectedItem && questKeyOf(selectedItem) === key;
       const notesKey = item.notesKey || item.stableNoteId || item.id || '';
       const unreadNoteCnt = item.noteCount > 0 ? countUnreadNotes(seenSnapshot, notesKey, item.notes) : 0;

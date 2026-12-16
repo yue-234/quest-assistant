@@ -118,11 +118,14 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   ]);
 
   const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
-  const storyPart = qb.counts.story > 0
-    ? `${qb.counts.storyOnlyEventChains ? '事件链' : '剧情'} ${qb.counts.story} · `
-    : '';
+  const summaryParts = [];
+  if (qb.counts.eventChain > 0) summaryParts.push(`事件链 ${qb.counts.eventChain}`);
+  if (qb.counts.formal > 0) summaryParts.push(`原版 ${qb.counts.formal}`);
+  if (qb.counts.story > 0) summaryParts.push(`剧情 ${qb.counts.story}`);
+  summaryParts.push(`主线 ${qb.counts.local}`);
+  summaryParts.push(`支线 ${qb.counts.side}`);
   const footText = qb.counts.total > 0
-    ? `共 ${qb.counts.total} 份（${storyPart}主线 ${qb.counts.local} · 支线 ${qb.counts.side}）· 锁定 ${qb.counts.intent}${acceptedBit}`
+    ? `共 ${qb.counts.total} 份（${summaryParts.join(' · ')}）· 锁定 ${qb.counts.intent}${acceptedBit}`
     : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
   regionInfo.append(el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText));
   regionTop.append(regionInfo);
@@ -206,7 +209,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
           'button',
           'qh-btn qh-btn--seal',
           '重扫 · 每日 1 次',
-          { type: 'button', title: '每日免费重扫 1 次未接取且未锁定情报（含未接取剧情）' },
+          { type: 'button', title: '每日免费重扫 1 次未接取且未锁定情报' },
           { click: () => triggerRescan(true) },
         ),
       );
@@ -219,7 +222,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
         'button',
         'qh-btn qh-btn--seal',
         `重扫 · ${qb.rescanFp} FP`,
-        { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未接取且未锁定情报（含未接取剧情）` },
+        { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未接取且未锁定情报` },
         { click: () => triggerRescan(false) },
       ),
     );
@@ -231,7 +234,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
 }
 
 export function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, siblingItems = null, onSubTabChange = null, onBackToList = null } = {}) {
-  const catCls = questCatClass(item.category);
+  const catCls = questCatClass(item);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
   const qKey = questKeyOf(item);
   const notesList = Array.isArray(item.notes) ? item.notes : [];
@@ -253,15 +256,18 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
   const detailFooter = el('div', 'qh-dossier-footer');
 
   // 顶部徽章与地点/时限纸条
+  const leadBadge = item.isEventChain
+    ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链')
+    : (item.fromFormalOnly
+      ? el('span', 'qh-qbadge qh-qbadge--sync', '原版任务')
+      : el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category));
   const badges = el('div', 'qh-quest-badges', [
-    el('span', `qh-qbadge qh-qbadge--cat ${catCls}`, item.category),
-    item.isEventChain ? el('span', 'qh-qbadge qh-qbadge--chain', '事件链') : null,
-    item.rank && item.rank !== '事件链'
+    leadBadge,
+    item.rank && item.rank !== '事件链' && item.rank !== '原版'
       ? el('span', 'qh-qbadge qh-qbadge--rank', formatQuestRankLabel(item.rank, { spaced: true }))
       : null,
     el('span', 'qh-qbadge qh-qbadge--way', item.way || '委托接取'),
   ]);
-  if (item.fromFormalOnly && !item.isEventChain) badges.append(el('span', 'qh-qbadge qh-qbadge--sync', '剧情同步'));
   if (item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--accepted', '进行中'));
   if (item.progress) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', '局势变动'));
   if (item.intent && !item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--intent', '★ 已锁定'));
@@ -529,7 +535,7 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
               'button',
               'qh-btn qh-btn--sm qh-btn--paper qh-btn--quest-lock' + (item.intent ? ' is-intent-on' : ''),
               item.intent ? '★ 取消锁定' : '☆ 锁定委托',
-              { type: 'button', title: '锁定后不会被换区或重扫刷掉；若为限时委托，到期仍会自动清除' },
+              { type: 'button', title: '锁定后换区或重扫不清除' },
               {
                 click: () => {
                   ui.confirmIgnoreQuest = '';

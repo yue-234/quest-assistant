@@ -553,18 +553,27 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.match(b3.textContent, /该栏已失效/);
     assert.equal(Object.keys(editStat['事件']['任务情报板']['已失效'] || {}).length, 0);
 
-    // 1d) 隔离回归：10 栏/5 栏/空收益/fromFormalOnly 6 栏/本地主线 3 栏/支线 2 栏均不渲染金字塔
+    // 1d) 3 栏本地主线盘活顶部「★ 圆满奖励」横幅（盲盒不切 is-cols-2、明文不生成空 .is-plain-base）；其余情况不渲染横幅
+    const local3Item = { ...storyItem, category: '本地主线', rewardItems: storyItem.rewardItems.slice(0, 3) };
+    const local3Mystery = renderQuestRewardsBox(local3Item, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
+    assert.equal(walk(local3Mystery, (n) => hasCls(n, 'qh-reward-pyramid')).length, 1, '3 栏本地主线盲盒应渲染顶部圆满横幅');
+    assert.equal(walk(local3Mystery, (n) => hasCls(n, 'is-cols-5') || hasCls(n, 'is-cols-2')).length, 0, '3 栏本地主线盲盒下排 2 格沿用默认网格，不切 is-cols-5 或 is-cols-2');
+    const local3Plain = renderQuestRewardsBox(local3Item, { rewardDisplayMode: REWARD_DISPLAY_MODES.PLAIN });
+    assert.equal(walk(local3Plain, (n) => hasCls(n, 'qh-reward-pyramid')).length, 1, '3 栏本地主线明文应渲染顶部圆满横幅');
+    assert.equal(walk(local3Plain, (n) => hasCls(n, 'is-plain-base')).length, 0, '3 栏本地主线明文不得渲染空 .is-plain-base DOM');
+
     const nonPyramidCases = [
       { ...storyItem, rewardItems: Array.from({ length: 10 }, (_, i) => ({ slot: i + 1, text: `老栏 ${i + 1}`, claimed: false, lost: false })) },
       { ...storyItem, rewardItems: storyItem.rewardItems.slice(0, 5) },
       { ...storyItem, rewardItems: [], rewards: [] },
       { ...storyItem, fromFormalOnly: true },
-      { ...storyItem, category: '本地主线', rewardItems: storyItem.rewardItems.slice(0, 3) },
+      { ...local3Item, isEventChain: true },
+      { ...local3Item, fromFormalOnly: true },
       { ...storyItem, category: '支线任务', rewardItems: storyItem.rewardItems.slice(0, 2) },
     ];
     for (const c of nonPyramidCases) {
       const box = renderQuestRewardsBox(c, { rewardDisplayMode: REWARD_DISPLAY_MODES.MYSTERY });
-      assert.equal(walk(box, (n) => hasCls(n, 'qh-reward-pyramid')).length, 0, `${c.category}/${c.rewardItems.length}/formal=${c.fromFormalOnly} 不得渲染金字塔`);
+      assert.equal(walk(box, (n) => hasCls(n, 'qh-reward-pyramid')).length, 0, `${c.category}/${c.rewardItems.length}/formal=${c.fromFormalOnly}/chain=${!!c.isEventChain} 不得渲染金字塔`);
     }
 
     // 2) 回执与日记「普通完成 / 有憾 / 普通放弃」渲染链路
@@ -592,6 +601,33 @@ test('前端代码审查全回归：1+2+3 金字塔真实 DOM/点击交互、普
     assert.equal(walk(diaryEl0, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-degraded')).length, 1);
     const diaryEl1 = renderDiaryView(receiptState, { selectedIndex: 1 });
     assert.equal(walk(diaryEl1, (n) => hasCls(n, 'qh-wax-stamp') && hasCls(n, 'is-abandoned')).length, 1, '「普通放弃」应优先判为 is-abandoned');
+
+    // 2a) 原版任务与事件链回执纯展示标签防重复（不改持久化 category；杜绝 [原版任务][原版] / [事件链][事件链]，盲盒不按支线降档）
+    const formalChainReceiptState = questBoardState({
+      事件: {
+        任务情报板: {
+          区域键: '灰港',
+          待阅回执: [
+            { id: 'formal:帮铁匠送铁锤', 标题: '帮铁匠送铁锤', 类别: '支线任务', 等级: '原版', 终局: '已完成', 收益: [] },
+            { id: 'formal:星辉遗迹的呼唤', 标题: '星辉遗迹的呼唤', 类别: '支线任务', 等级: 'A', 终局: '已失败', 收益结算: [{ 栏号: 1, 文本: '星辰核心 ×1', 状态: 'lost' }, { 栏号: 2, 文本: '未知星石 ×2', 状态: 'lost' }] },
+            { id: 'event-hook:lunar_choice', 标题: '裂月的选择', 类别: '本地主线', 等级: '事件链', 终局: '已完成', 收益: [] },
+          ],
+        },
+      },
+    });
+    assert.equal(formalChainReceiptState.receipts[0].isFormalId, true);
+    assert.equal(formalChainReceiptState.receipts[2].isEventChainReceipt, true);
+    const fcStripEl = renderReceiptsStrip(formalChainReceiptState.receipts, { mysteryRewards: true });
+    const fcCards = walk(fcStripEl, (n) => hasCls(n, 'qh-receipt-card'));
+    assert.equal(fcCards.length, 3);
+    const card0Tags = walk(fcCards[0], (n) => hasCls(n, 'qh-receipt-tag')).map((n) => n.textContent);
+    assert.deepEqual(card0Tags, ['原版任务'], '等级为「原版」的原版任务回执不得重复渲染 [原版]');
+    const card1Tags = walk(fcCards[1], (n) => hasCls(n, 'qh-receipt-tag')).map((n) => n.textContent);
+    assert.deepEqual(card1Tags, ['原版任务', 'A 级']);
+    const card1Rewards = walk(fcCards[1], (n) => hasCls(n, 'qh-receipt-rw')).map((n) => n.textContent);
+    assert.ok(card1Rewards[1]?.includes('史诗品质'), `原版 A 级任务第 2 栏盲盒不得按支线降档，实际：${card1Rewards[1]}`);
+    const card2Tags = walk(fcCards[2], (n) => hasCls(n, 'qh-receipt-tag')).map((n) => n.textContent);
+    assert.deepEqual(card2Tags, ['事件链'], 'event-hook 事件链回执应统一展示「事件链」且不重复贴等级标签');
 
     // 2b) 待阅结案回执盲盒模式渲染：已完成全明文无问号；折损结案失落栏显「已错失」；已失败/已放弃未领栏显「未获得」且中途已领保留明文
     const mysteryReceiptState = questBoardState({
@@ -1327,7 +1363,8 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(wbSrc, /\{[^{}]*tag:\s*['"]旧案重查['"][^{}]*deadlinePolicy:\s*['"]none['"]/, '旧案重查骨架须标为 none 默认无时限');
     assert.match(wbSrc, /const _recDeadlineHint = \(c\) => \{[\s\S]*?'｜限时'/, 'EJS 推荐组合应为必限时骨架/择时取舍内联附带「｜限时」标记');
     assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?直接省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
-    assert.match(wbSrc, /按已有键 `replace`、缺失键 `insert` 同步更新/, '中途补写/刷新时限须区分缺失键 insert 与已有键 replace');
+    assert.match(wbSrc, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/, '已接取后应统一只更新 /任务列表 既有字段，不双写任务情报板');
+    assert.match(wbSrc, /｜已接取:<%- it\.formalTaskName %><% if \(it\.deadline\) \{ %>｜时限:<%- it\.deadline %><% \} %>/, 'update 侧已接取紧凑行应按需回喂时限（无时限 +0 字符）');
     assert.match(wbSrc, /支线任务（[^）]*默认不设时限｜/, '支线任务须默认不设时限');
     assert.doesNotMatch(wbSrc, /支线任务（[^）]*数小时~7 天/, '支线任务不得再强制要求数小时~7 天时限');
 
