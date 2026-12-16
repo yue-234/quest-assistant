@@ -965,12 +965,7 @@ const _lastTaskActivityOrd = (id, title, rawKey, aliases, curProgress, curClaime
     const hList = Object.entries(hm)
       .map(([k, v]) => {
         const f = _obj(v);
-        return {
-      key: _txt(k).trim(),
-      status: _txt(f['状态']).trim(),
-      progress: _formalProgressOf(f),
-      deadline: _txt(f['时限'] || f['截止日期'] || f['截止时间']).trim(),
-    };
+        return { key: _txt(k).trim(), status: _txt(f['状态']).trim(), progress: _formalProgressOf(f) };
       })
       .filter((t) => !!t.key);
     const hf = _matchFormalIn(hList, title);
