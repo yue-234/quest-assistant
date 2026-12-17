@@ -3525,6 +3525,20 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
     },
   }, { source: plotTpl });
   assert.match(bondRelPlot, /7层→上限神话/, '世界书羁绊侧也须识别 7 层级上限神话');
+  const bondDefaultNpcPlot = renderEjs({
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    关系列表: { 普通路人: { 好感度: 50, 在场: true, 等级: 1, 生命层级: '' } },
+    事件: {
+      任务情报板: {
+        区域键: '诺瓦·瓦伦蒂亚城',
+        区域: '诺瓦·瓦伦蒂亚城',
+        列表: [],
+        羁绊: { 进行中: { 角色: '普通路人', 档位: 50, 类型: '破冰', 标题: '街角偶遇', 阶段: '启幕' } },
+      },
+    },
+  }, { source: plotTpl });
+  assert.match(bondDefaultNpcPlot, /上限稀有/, '世界书羁绊侧对缺省生命层级 NPC 不得用等级:1 降档为普通');
+  assert.doesNotMatch(bondDefaultNpcPlot, /1层→上限普通/);
 
   // 3) 建板 5 档分层（1~7 层与 0 层）与常规城镇 / 野外轻模式门控
   const t1Out = renderEjs({
@@ -3599,6 +3613,7 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
       世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
       事件: { 冒险者扩展: { 冒险者等级: rawRank, 团队系统: { 模式: '个人' } } },
     }, { source: updTpl });
+    assert.match(advUnregOut, /生成规格/, `冒险者等级="${rawRank}" 须真实命中建板态`);
     assert.doesNotMatch(advUnregOut, /冒险者公会档案参考:/, `冒险者等级="${rawRank}" 不得输出档案参考压低等级`);
 
     const huntUnregOut = renderEjs({
@@ -3606,6 +3621,7 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
       世界: { 地点: '兽族联盟-风语草原-风信子城', 时间: '复兴纪元488年-6月-24日-12:00' },
       事件: { 狩猎行会: { 猎手阶位: rawRank, 团队系统: { 模式: '个人' } } },
     }, { source: updTpl });
+    assert.match(huntUnregOut, /生成规格/, `猎手阶位="${rawRank}" 须真实命中建板态`);
     assert.doesNotMatch(huntUnregOut, /狩猎行会档案参考:/, `猎手阶位="${rawRank}" 不得输出档案参考压低等级`);
   }
 
