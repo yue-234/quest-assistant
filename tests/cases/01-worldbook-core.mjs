@@ -3761,7 +3761,7 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
     世界: { 地点: '无尽树海', 时间: '复兴纪元488年-6月-24日-12:00' },
     事件: { 任务情报板: { 待重扫: { 消息数: '2', 进度: '2', 野外免费探索: true } } },
   }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
-  assert.match(wildSparkOut, /题材破框: 新建机遇中至少 2 条脱离当前推进中的剧情[\s\S]*（本轮参考切面：「[^」]+」、「[^」]+」）/);
+  assert.match(wildSparkOut, /题材破框: 新建机遇中至少 2 条脱离当前推进中的剧情[\s\S]*（本轮参考切面：「[^」]+」、「[^」]+」；可分配给任意主线或支线，不必强行搭配骨架）/);
   assert.doesNotMatch(wildSparkOut, /不生成守城维稳类委托/, '野外轻模式绝不得出现守城维稳类委托');
 
   const focusSparkOut = renderEjs({

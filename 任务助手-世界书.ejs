@@ -2546,20 +2546,21 @@ const _genSparks = (_needGenRoll && !_qbFocus)
   : [];
 const _genSparkLine = (_needGenRoll && !_qbFocus)
   ? (() => {
+    const splitNote = '；可分配给任意主线或支线，不必强行搭配骨架';
     if (_qbWildRescan) {
       const tail = _genSparks.length
-        ? `（本轮参考切面：${_genSparks.map((s) => `「${s.text}」`).join('、')}）`
+        ? `（本轮参考切面：${_genSparks.map((s) => `「${s.text}」`).join('、')}${splitNote}）`
         : '';
       return `新建机遇中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当前野外生态与奇幻环境独立构思${tail}`;
     }
     if (_qbStance === 'underworld') {
       const tail = _genSparks.length
-        ? `（本轮参考切面：非公开或主动机会向${_genSparks.map((s) => `「${s.text}」`).join('、')}）`
+        ? `（本轮参考切面：非公开或主动机会向${_genSparks.map((s) => `「${s.text}」`).join('、')}${splitNote}）`
         : '';
       return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
     }
     const tail = _genSparks.length
-      ? `（本轮参考切面：${_genSparks.map((s) => `${s.ch === 'public' ? '公开告示向' : '非公开传闻或私托向'}「${s.text}」`).join('、')}）`
+      ? `（本轮参考切面：${_genSparks.map((s) => `${s.ch === 'public' ? '公开告示向' : '非公开传闻或私托向'}「${s.text}」`).join('、')}${splitNote}）`
       : '';
     return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
   })()
