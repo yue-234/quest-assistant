@@ -7,3 +7,4 @@ import './tests/cases/06-prefs-customize.mjs';
 import './tests/cases/07-ui-runtime-entry.mjs';
 import './tests/cases/08-build-updater-contract.mjs';
 import './tests/cases/09-story-arc.mjs';
+import './tests/cases/10-story-role-scan.mjs';

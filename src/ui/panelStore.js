@@ -104,6 +104,7 @@ export const ui = {
   storyHistoryOpen: false,
   storyRoleDraft: '',
   storyThemeDraft: '',
+  storyRoleScan: null,
   confirmRemoveStoryArc: false,
 };
 
@@ -155,6 +156,24 @@ export const cancelOpen = () => ps._cancelOpenFn?.();
 export const syncVersionControls = () => ps._syncVersionControlsFn?.();
 export const refreshWorldbookStatus = () => ps._refreshWorldbookStatusFn?.();
 export const refreshLatestTag = (opts) => ps._refreshLatestTagFn?.(opts);
+
+export async function syncStoryRoleScan(opts = {}) {
+  const fn = ps.app?.onStoryRoleScanSync;
+  if (typeof fn !== 'function') return null;
+  const reqEpoch = ps.chatEpoch;
+  try {
+    const res = await fn(opts);
+    if (reqEpoch !== ps.chatEpoch) return null;
+    if (res && typeof res === 'object') {
+      const clean = { ...res };
+      delete clean.failed;
+      ui.storyRoleScan = clean;
+    }
+    return res || null;
+  } catch {
+    return null;
+  }
+}
 
 export function clearReceiptRetry() {
   clearTimeout(ps.receiptRetryTimer);

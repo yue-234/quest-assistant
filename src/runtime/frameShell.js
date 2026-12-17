@@ -152,6 +152,9 @@ export function createFrameShell(rt) {
         );
       };
       panel.onUnreadSync = () => rt.syncEntryUnread();
+      panel.onStoryRoleScanSync = (opts) => rt.storyRoleScan?.sync?.(opts);
+      panel.getStoryRoleScanStatus = () => rt.storyRoleScan?.getStatus?.() || null;
+      panel.syncStoryRoleScanStatus?.(rt.storyRoleScan?.getStatus?.() || null);
       panel.getScriptMeta = rt.getScriptMeta;
       panel.scanHostScript = rt.scanHostScript;
       panel.persistHostScript = rt.persistHostScript;

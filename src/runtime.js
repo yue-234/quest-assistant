@@ -24,6 +24,7 @@ import { createEntrySync } from './runtime/entrySync.js';
 import { createFrameShell } from './runtime/frameShell.js';
 import { createMaintenanceLoop } from './runtime/maintenanceLoop.js';
 import { bindRuntimeEvents } from './runtime/mvuGuard.js';
+import { createStoryRoleScanController } from './runtime/storyRoleScan.js';
 
 let api = null;
 
@@ -80,6 +81,7 @@ export function start() {
   let maintenance = null;
   let frameShell = null;
   let entrySync = null;
+  let storyRoleScan = null;
 
   const stop = ({ preserveOfflineFlag = false } = {}) => {
     if (rt.stopped) return;
@@ -87,6 +89,7 @@ export function start() {
     rt.panelOpened = false;
     rt.pendingSelfBoot = null;
     rt.pendingBondClamp = null;
+    storyRoleScan?.clear();
     maintenance?.cancelTimer();
     clearEvents();
     clearTimeout(rt.pendingBootTimer);
@@ -144,10 +147,13 @@ export function start() {
   maintenance = createMaintenanceLoop(rt);
   rt.maintenance = maintenance;
   rt.entrySync = entrySync;
+  storyRoleScan = createStoryRoleScanController(rt);
+  rt.storyRoleScan = storyRoleScan;
 
   syncClueHighlightStyle(doc, rt.clueHighlightEnabled, clueStyleOwner);
   rt.mountActiveEntry(rt.entryMode);
   rt.syncEntryUnread();
+  void storyRoleScan.sync();
   frameShell.bindViewportAndTheme();
   clearEvents = bindRuntimeEvents(rt);
   try {
@@ -217,6 +223,7 @@ export function start() {
       return rt.rewardScale;
     },
     getScriptMeta: rt.getScriptMeta,
+    syncStoryRoleScan: (opts) => storyRoleScan.sync(opts),
   };
   win.QuestHelperApp = surface;
   api = surface;

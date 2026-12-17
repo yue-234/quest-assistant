@@ -1043,6 +1043,24 @@
   color: #b7a2cc;
 }
 
+.qh[data-theme="dark"] .qh-story-scan-note {
+  color: #cfb9e6;
+  background: rgba(164, 118, 218, 0.14);
+  border-color: rgba(164, 118, 218, 0.28);
+}
+
+.qh[data-theme="dark"] .qh-story-scan-note.is-ok {
+  color: #89dfb2;
+  background: rgba(74, 168, 120, 0.16);
+  border-color: rgba(74, 168, 120, 0.3);
+}
+
+.qh[data-theme="dark"] .qh-story-scan-note.is-warn {
+  color: #f3a698;
+  background: rgba(212, 92, 74, 0.18);
+  border-color: rgba(212, 92, 74, 0.34);
+}
+
 .qh[data-theme="dark"] .qh-story-dossier {
   border-top-color: rgba(176, 134, 224, 0.26);
 }

@@ -70,6 +70,7 @@ export function bindRuntimeEvents(rt) {
     entrySync.resetForChat();
     lastMvuBeforeCache = null;
     rt.pendingBondClamp = null;
+    rt.storyRoleScan?.clear?.();
     try {
       rt.frame?.contentWindow?.questHelperPanel?.resetForChatChange?.();
     } catch {
@@ -77,6 +78,7 @@ export function bindRuntimeEvents(rt) {
     }
     rt.close();
     rt.syncEntryUnread();
+    void rt.storyRoleScan?.sync?.();
     try {
       if (!generating() && maintenance.hasAnyPendingMaintenance()) {
         maintenance.schedulePassAfter(800);
@@ -90,6 +92,7 @@ export function bindRuntimeEvents(rt) {
     maintenance.resetOnPassive();
     if (clearSettle) clearReplySettle();
     rt.syncEntryUnread();
+    void rt.storyRoleScan?.sync?.();
     rt.refreshOpenPanel(clearSettle ? { forceResetReceiptAttempt: true } : undefined);
     // 删改楼层后补检全部待清理项，存在时短延迟执行维护
     try {
@@ -105,13 +108,22 @@ export function bindRuntimeEvents(rt) {
     maintenance.resetOnPassive();
     clearReplySettle();
     rt.syncEntryUnread();
+    void rt.storyRoleScan?.sync?.();
     rt.refreshOpenPanel({ forceResetReceiptAttempt: true });
     if (!generating()) {
       maintenance.schedulePassAfter(800);
     }
   };
 
+  listen(
+    stEvents && stEvents.GENERATION_AFTER_COMMANDS ? stEvents.GENERATION_AFTER_COMMANDS : 'generation_after_commands',
+    () => {
+      rt.storyRoleScan?.syncBeforeGeneration?.();
+    },
+  );
+
   listen(stEvents && stEvents.MESSAGE_RECEIVED ? stEvents.MESSAGE_RECEIVED : 'message_received', () => {
+    void rt.storyRoleScan?.sync?.();
     if (rt.applyPendingSelfBoot()) return;
     maintenance.scheduleMaintenance(false);
   });
@@ -176,6 +188,7 @@ export function bindRuntimeEvents(rt) {
     } catch (err) {
       if (typeof console !== 'undefined') console.warn?.('[任务助手] MVU VARIABLE_UPDATE_ENDED 羁绊守护降级：', err);
     }
+    void rt.storyRoleScan?.sync?.({ stat: data && typeof data === 'object' ? data.stat_data || null : null });
     maintenance.scheduleMaintenance(true);
   });
 

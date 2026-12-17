@@ -431,11 +431,11 @@ export function writeStorage(key, value) {
   }
 }
 
-/** 读取当前激活世界书（角色绑定 / 聊天绑定 / 全局启用）中任务助手条目的版本信息。 */
-export async function readActiveWorldbookInfo() {
+/** 收集当前绑定与启用的世界书条目列表（角色绑定 / 聊天绑定 / 全局启用 / 角色人设绑定）。 */
+export async function readActiveWorldbookEntries() {
   const getWorldbook = helper('getWorldbook') || helper('getLorebookEntries');
   if (!getWorldbook) {
-    return { supported: false, found: false, enabled: false, version: '', title: '', bookName: '' };
+    return { supported: false, bookEntriesList: [] };
   }
 
   const names = [];
@@ -468,7 +468,7 @@ export async function readActiveWorldbookInfo() {
   });
 
   if (names.length === 0) {
-    return { supported: true, found: false, enabled: false, version: '', title: '', bookName: '' };
+    return { supported: true, bookEntriesList: [] };
   }
 
   const bookEntriesList = [];
@@ -482,7 +482,63 @@ export async function readActiveWorldbookInfo() {
       // 单本世界书读取失败时跳过，继续检查其余绑定书目
     }
   }
+  return { supported: true, bookEntriesList };
+}
+
+/** 读取当前激活世界书（角色绑定 / 聊天绑定 / 全局启用）中任务助手条目的版本信息。 */
+export async function readActiveWorldbookInfo() {
+  const { supported, bookEntriesList } = await readActiveWorldbookEntries();
+  if (!supported) {
+    return { supported: false, found: false, enabled: false, version: '', title: '', bookName: '' };
+  }
+  if (bookEntriesList.length === 0) {
+    return { supported: true, found: false, enabled: false, version: '', title: '', bookName: '' };
+  }
   return inspectWorldbookEntries(bookEntriesList);
+}
+
+/** 检测宿主酒馆助手是否同时支持隐形提示词注入与撤销（injectPrompts + uninjectPrompts）。 */
+export function hasPromptInjectionSupport() {
+  return typeof helper('injectPrompts') === 'function'
+    && typeof helper('uninjectPrompts') === 'function';
+}
+
+/** 注入仅参与世界书绿灯扫描、不发给模型的隐形提示词（position: 'none', should_scan: true）。 */
+export function injectScanPrompt(id, content) {
+  const cleanId = String(id ?? '').trim();
+  const text = String(content ?? '').trim();
+  if (!cleanId || !text) return false;
+  const injectFn = helper('injectPrompts');
+  if (typeof injectFn !== 'function') return false;
+  const uninjectFn = helper('uninjectPrompts');
+  if (typeof uninjectFn === 'function') {
+    trySafe(() => uninjectFn([cleanId]));
+  }
+  return trySafe(() => {
+    injectFn([
+      {
+        id: cleanId,
+        position: 'none',
+        depth: 0,
+        role: 'system',
+        content: text,
+        should_scan: true,
+      },
+    ]);
+    return true;
+  }, false);
+}
+
+/** 撤销指定 id 的隐形扫描注入。 */
+export function uninjectScanPrompt(id) {
+  const cleanId = String(id ?? '').trim();
+  if (!cleanId) return false;
+  const uninjectFn = helper('uninjectPrompts');
+  if (typeof uninjectFn !== 'function') return false;
+  return trySafe(() => {
+    uninjectFn([cleanId]);
+    return true;
+  }, false);
 }
 
 export function readLastFloor() {

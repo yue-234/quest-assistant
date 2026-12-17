@@ -448,6 +448,7 @@ const app = {
     ui.storyHistoryOpen = false;
     ui.storyRoleDraft = '';
     ui.storyThemeDraft = '';
+    ui.storyRoleScan = null;
     ui.bondRewardMenuOpen = false;
     ui.boardSubPage = '';
     ui.prefsDraft = null;
@@ -506,6 +507,22 @@ const app = {
       render();
     }
     return ui.rewardScale;
+  },
+
+  syncStoryRoleScanStatus(nextStatus) {
+    const prev = ui.storyRoleScan;
+    const prevSig = prev
+      ? `${prev.supported ? 1 : 0}|${prev.status}|${prev.roleName}|${prev.bookName}|${prev.entryName}|${prev.scanText}`
+      : '';
+    const cleanNext = nextStatus && typeof nextStatus === 'object' ? { ...nextStatus } : null;
+    const nextSig = cleanNext
+      ? `${cleanNext.supported ? 1 : 0}|${cleanNext.status}|${cleanNext.roleName}|${cleanNext.bookName}|${cleanNext.entryName}|${cleanNext.scanText}`
+      : '';
+    ui.storyRoleScan = cleanNext;
+    if (prevSig !== nextSig && ps.root && ps.root.classList.contains('qh-open') && ui.activeTab === 'board') {
+      render({ skipInputRestore: true });
+    }
+    return ui.storyRoleScan;
   },
 };
 

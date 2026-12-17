@@ -818,6 +818,29 @@
   color: #5c4670;
 }
 
+.qh-story-scan-note {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #5c4670;
+  background: rgba(123, 76, 168, 0.08);
+  border: 1px solid rgba(123, 76, 168, 0.2);
+}
+
+.qh-story-scan-note.is-ok {
+  color: #206346;
+  background: rgba(45, 138, 96, 0.1);
+  border-color: rgba(45, 138, 96, 0.24);
+}
+
+.qh-story-scan-note.is-warn {
+  color: #8f3a2b;
+  background: rgba(186, 72, 52, 0.1);
+  border-color: rgba(186, 72, 52, 0.26);
+}
+
 .qh-story-omen-hook {
   margin-top: 7px;
   font-size: 13px;

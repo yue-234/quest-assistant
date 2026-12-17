@@ -26,6 +26,7 @@ import {
   chatArray,
   currentEventHooks,
   jumpToDiary,
+  syncStoryRoleScan,
 } from './panelStore.js';
 
 const AVATAR_CACHE_TTL_MS = 8000;
@@ -135,6 +136,37 @@ async function pushStoryDraftToInput(sentence, okMsg) {
   }
 }
 
+function buildRecheckScanBtn(roleName) {
+  return el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--teal',
+    '重新检测',
+    { type: 'button', title: '重新读取当前世界书状态，检测该角色条目是否已启用' },
+    {
+      click: async () => {
+        const reqEpoch = ps.chatEpoch;
+        const res = await syncStoryRoleScan({ refreshWorldbook: true });
+        if (reqEpoch !== ps.chatEpoch) return;
+        if (!res || res.failed) {
+          toast('重新检测失败，请稍后重试', 'err');
+        } else if (!res.supported) {
+          toast('当前环境不支持自动世界书扫描，可使用填入打听引子', 'err');
+        } else if (res.roleName && res.roleName !== roleName) {
+          render({ skipInputRestore: true });
+          return;
+        } else if (res.status === 'active' || res.status === 'constant') {
+          toast(`已检测到「${res.entryName || roleName}」已启用并自动激活扫描`, 'ok');
+        } else if (res.status === 'disabled') {
+          toast(`「${res.entryName || roleName}」仍处于未启用状态`, 'err');
+        } else {
+          toast('已刷新世界书扫描状态', 'ok');
+        }
+        render({ skipInputRestore: true });
+      },
+    },
+  );
+}
+
 function buildLauncherDrawer(sa, bond) {
   const blockedSet = new Set(sa.blockedCharacters || []);
   const activeBondChar = bond && bond.active ? bond.active.character : '';
@@ -221,8 +253,23 @@ function buildLauncherDrawer(sa, bond) {
             },
           },
         );
-        if (succeeded && draftOut) {
-          await pushStoryDraftToInput(draftOut, '已预约并填入打听引子，发送后可触发角色世界书设定');
+        const reqEpoch = ps.chatEpoch;
+        if (succeeded) {
+          const scanRes = roleName ? await syncStoryRoleScan({ refreshWorldbook: true }) : await syncStoryRoleScan();
+          if (reqEpoch !== ps.chatEpoch) return;
+          if (roleName && scanRes && scanRes.supported) {
+            if (scanRes.roleName !== roleName) return;
+            if (scanRes.status === 'active' || scanRes.status === 'constant') {
+              toast(`已预约围绕「${roleName}」启幕，并已自动激活世界书扫描`, 'ok');
+            } else if (scanRes.status === 'disabled') {
+              const loc = scanRes.bookName ? `世界书「${scanRes.bookName}」中` : '世界书中';
+              toast(`已预约「${roleName}」，但${loc}的「${scanRes.entryName || roleName}」当前未启用，请先开启`, 'err');
+            } else if (scanRes.status === 'not_found' || scanRes.status === 'fallback') {
+              toast(`已预约「${roleName}」并挂载角色名扫描；若需特定关键词触发，可点「填入打听引子」`, 'ok');
+            }
+          } else if (draftOut && (!scanRes || (scanRes.status === 'unsupported' && scanRes.roleName === roleName))) {
+            await pushStoryDraftToInput(draftOut, '已预约并填入打听引子，发送后可触发角色世界书设定');
+          }
         }
       },
     },
@@ -394,7 +441,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
             click: () => run(
               act.pendingWrap ? '已取消中断任务预约' : '已预约下一回合中断任务',
               (s) => requestStoryArcWrap(s, { cancel: act.pendingWrap }),
-              { redraw: false },
+              { redraw: false, after: () => { void syncStoryRoleScan(); } },
             ),
           },
         ),
@@ -409,7 +456,10 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
             {
               click: () => {
                 ui.confirmRemoveStoryArc = false;
-                void run('已删除当前剧情篇章', (s) => removeActiveStoryArc(s), { redraw: false });
+                void run('已删除当前剧情篇章', (s) => removeActiveStoryArc(s), {
+                  redraw: false,
+                  after: () => { void syncStoryRoleScan(); },
+                });
               },
             },
           ),
@@ -459,10 +509,33 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         );
       }
 
+      const actScan = ui.storyRoleScan && ui.storyRoleScan.roleName === act.hero.name
+        ? ui.storyRoleScan
+        : null;
+      const actScanDisabled = Boolean(
+        !act.away
+        && !act.pendingWrap
+        && act.hero.source === '世界书'
+        && actScan
+        && actScan.supported
+        && actScan.status === 'disabled',
+      );
+      if (actScanDisabled) {
+        actions.unshift(buildRecheckScanBtn(act.hero.name));
+      }
+      const actScanWarn = actScanDisabled
+        ? el(
+          'div',
+          'qh-story-scan-note is-warn',
+          `世界书${actScan.bookName ? `「${actScan.bookName}」` : ''}中的「${actScan.entryName || act.hero.name}」当前未启用，开启后可点击「重新检测」。`,
+        )
+        : null;
+
       wrap.append(
         el('div', 'qh-story-dossier', [
           heroRow,
           metaNode,
+          actScanWarn,
           recapsNode,
           el('div', 'qh-story-actions', actions),
         ]),
@@ -480,12 +553,44 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     const desc = pend.roleName
       ? `已预约围绕「${pend.roleName}」启幕${pend.theme ? `（倾向：${pend.theme}）` : ''}`
       : `已预约在当前区域开启新剧情篇章${pend.theme ? `（倾向：${pend.theme}）` : ''}`;
+    const scan = pend.roleName && ui.storyRoleScan && ui.storyRoleScan.roleName === pend.roleName
+      ? ui.storyRoleScan
+      : null;
+    const scanAutoActive = Boolean(scan && scan.supported && (scan.status === 'active' || scan.status === 'constant'));
+    const scanDisabled = Boolean(scan && scan.supported && scan.status === 'disabled');
+    let scanNoteNode = null;
+    if (pend.roleName && scan && scan.supported) {
+      if (scanAutoActive) {
+        const label = scan.entryName || pend.roleName;
+        scanNoteNode = el(
+          'div',
+          'qh-story-scan-note is-ok',
+          `已自动激活世界书角色扫描（${label}），直接发送即可按剧情篇章规则启幕。`,
+        );
+      } else if (scanDisabled) {
+        const loc = scan.bookName ? `「${scan.bookName}」` : '';
+        scanNoteNode = el(
+          'div',
+          'qh-story-scan-note is-warn',
+          `世界书${loc}中的「${scan.entryName || pend.roleName}」当前未启用，请先在酒馆世界书开启后点击「重新检测」。`,
+        );
+      } else if (scan.status === 'not_found' || scan.status === 'fallback') {
+        scanNoteNode = el(
+          'div',
+          'qh-story-scan-note',
+          `已挂载「${pend.roleName}」隐形关键词扫描；若该角色依赖其他触发词，可在对话中提及或填入打听引子。`,
+        );
+      }
+    }
     const actions = [];
+    if (scanDisabled) {
+      actions.push(buildRecheckScanBtn(pend.roleName));
+    }
     if (pend.roleName && !inRel) {
       actions.push(
         el(
           'button',
-          'qh-btn qh-btn--sm qh-btn--teal',
+          'qh-btn qh-btn--sm ' + (scanAutoActive || scanDisabled ? 'qh-btn--paper' : 'qh-btn--teal'),
           '填入打听引子',
           { type: 'button', title: '填入含角色名的打听句，便于酒馆加载该角色的世界书设定' },
           { click: () => { void pushStoryDraftToInput(buildStoryRoleInquiryDraft(pend.roleName)); } },
@@ -498,7 +603,12 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         'qh-btn qh-btn--sm qh-btn--paper',
         '取消预约',
         { type: 'button' },
-        { click: () => run('已取消剧情篇章预约', (s) => cancelStoryArcRequest(s), { redraw: false }) },
+        {
+          click: () => run('已取消剧情篇章预约', (s) => cancelStoryArcRequest(s), {
+            redraw: false,
+            after: () => { void syncStoryRoleScan(); },
+          }),
+        },
       ),
     );
     wrap.append(
@@ -507,6 +617,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el('span', 'qh-story-kicker', '剧情篇章 · 待启幕'),
           el('span', 'qh-story-pending-desc', desc),
         ]),
+        scanNoteNode,
         el('div', 'qh-story-actions', actions),
       ]),
     );
@@ -551,7 +662,10 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
                 },
                 {
                   redraw: false,
-                  after: () => { succeeded = true; },
+                  after: () => {
+                    succeeded = true;
+                    void syncStoryRoleScan();
+                  },
                 },
               );
               if (succeeded && !om.wakeActive && draftOut) {
@@ -605,7 +719,12 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         'qh-btn qh-btn--sm qh-btn--ghost-ink',
         isBrush ? '略过' : '略过前兆',
         { type: 'button', title: isBrush ? '略过该擦肩过客，不再在当前城镇重复触发' : '清除当前剧情前兆，不再提示' },
-        { click: () => run(isBrush ? '已略过该擦肩过客' : '已略过当前剧情前兆', (s) => dismissStoryOmen(s), { redraw: false }) },
+        {
+          click: () => run(isBrush ? '已略过该擦肩过客' : '已略过当前剧情前兆', (s) => dismissStoryOmen(s), {
+            redraw: false,
+            after: () => { void syncStoryRoleScan(); },
+          }),
+        },
       ),
     );
     wrap.append(

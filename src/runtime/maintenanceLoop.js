@@ -255,6 +255,7 @@ export function createMaintenanceLoop(rt) {
       }
       if (maintPersisted || clampedPersisted) {
         rt.syncEntryUnread(null, { allowBubble: bubbleAllowed });
+        void rt.storyRoleScan?.sync?.();
         rt.refreshOpenPanel();
       }
       bgCooldownUntil = Date.now() + 1552;
