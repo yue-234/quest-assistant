@@ -195,6 +195,57 @@ test('inspectStoryRoleWorldbook：精准匹配原版绿灯/蓝灯/禁用/正则 
   assert.equal(rSib2.status, 'disabled', '注释提及的已启用条目不得压倒精确命中的禁用条目');
   assert.equal(rSib2.scanText, '');
   assert.match(rSib2.entryName, /奥希莉雅/);
+
+  // 11) 二审回归：玩家关闭原版高分条目并在自定义世界书启用同名替代条目（无方括号绿灯 / 无标签绿灯 / 蓝灯常驻）时，不得被原版禁用条目反杀
+  const baseDisabledBook = {
+    bookName: '命定之诗',
+    entries: [
+      {
+        name: '[DLC][角色][乌雅娅]乌雅娅(k1nn-血族真祖)',
+        enabled: false,
+        strategy: {
+          type: 'selective',
+          keys: ['乌雅娅', '红死病'],
+          keys_secondary: { logic: 'and_any', keys: ['乌雅娅', '银帆城'] },
+        },
+      },
+    ],
+  };
+
+  const altGreenBooks = [
+    baseDisabledBook,
+    {
+      bookName: '自定义角色书',
+      entries: [
+        {
+          name: '乌雅娅',
+          enabled: true,
+          strategy: { type: 'selective', keys: ['乌雅娅'], keys_secondary: { logic: 'and_any', keys: [] } },
+        },
+      ],
+    },
+  ];
+  const rAltGreen = inspectStoryRoleWorldbook('乌雅娅', altGreenBooks);
+  assert.equal(rAltGreen.status, 'active', '直接命中本体的自定义启用绿灯替代条目不得被原版高分禁用条目反杀');
+  assert.equal(rAltGreen.bookName, '自定义角色书');
+  assert.equal(rAltGreen.scanText, '乌雅娅');
+
+  const altConstantBooks = [
+    baseDisabledBook,
+    {
+      bookName: '自定义角色书',
+      entries: [
+        {
+          name: '[DLC][角色][乌雅娅]乌雅娅',
+          enabled: true,
+          strategy: { type: 'constant', keys: [], keys_secondary: { logic: 'and_any', keys: [] } },
+        },
+      ],
+    },
+  ];
+  const rAltConst = inspectStoryRoleWorldbook('乌雅娅', altConstantBooks);
+  assert.equal(rAltConst.status, 'constant', '直接命中本体的蓝灯常驻替代条目不得被原版禁用条目反杀');
+  assert.equal(rAltConst.bookName, '自定义角色书');
 });
 
 test('hasPromptInjectionSupport：必须同时具备 injectPrompts 与 uninjectPrompts 才判定支持', () => {
@@ -566,6 +617,36 @@ test('createStoryRoleScanController：同步兜底、TTL 过期重读、cacheFre
   assert.equal(injected.length, injBeforeRecheckFail, 'disabled 态重检同步抛错不得逃逸或抢先注入');
   assert.equal(throwRes.status, 'disabled');
   assert.equal(throwRes.failed, true);
+
+  // 10) 二审回归：disabled 角色手动重检在途期间，同角色普通 sync（TTL内）与过期后 syncBeforeGeneration 均不得截断重检或抢先注入
+  const recheckResolvers = [];
+  rt.host.readActiveWorldbookEntries = () => new Promise((r) => { recheckResolvers.push(r); });
+  const pRecheck1 = ctrl.sync({ refreshWorldbook: true });
+  const rRecheck1 = await (async () => { await Promise.resolve(); return recheckResolvers.shift(); })();
+
+  // 10a) TTL 内普通 sync() 触发：不得递增 syncSeq 作废 pRecheck1，且不得注入
+  const injDuringRecheck = injected.length;
+  await ctrl.sync();
+  assert.equal(injected.length, injDuringRecheck, '手动重检在途期间同角色普通 sync 不得抢先注入');
+
+  // 10b) 推进超过 30s TTL 后生成前 syncBeforeGeneration() 触发：仍不得删除 disabled 缓存或抢先注入
+  fakeNow += 31_000;
+  ctrl.syncBeforeGeneration();
+  assert.equal(injected.length, injDuringRecheck, '手动重检在途期间即使缓存过 TTL，syncBeforeGeneration 也不得抢先注入');
+
+  // 10c) 在途重检回包确认已启用：必须顺利落地（未被 10a/10b 截断）
+  rRecheck1({
+    supported: true,
+    bookEntriesList: [
+      {
+        bookName: '命定之诗',
+        entries: [{ name: '[DLC][角色]乌雅娅', enabled: true, strategy: { type: 'selective', keys: ['乌雅娅'], keys_secondary: { logic: 'and_any', keys: ['乌雅娅'] } } }],
+      },
+    ],
+  });
+  const finalRecheck = await pRecheck1;
+  assert.equal(finalRecheck.status, 'active', '在途手动重检回包不得被同角色并发 sync 截断');
+  assert.equal(injected[injected.length - 1].text, '乌雅娅');
 });
 
 test('renderStoryBanner DOM 与交互：互斥元素缺席、重新检测成败提示、切聊天防污染与进行中禁用重检入口', async () => {
@@ -663,6 +744,23 @@ test('renderStoryBanner DOM 与交互：互斥元素缺席、重新检测成败�
     assert.match(toastEl.textContent, /重新检测失败/);
     assert.match(toastEl.className, /err/);
 
+    // 2a-2) 二审回归：点击「重新检测」期间预约被取消/删除回落 idle（roleName === ''），应静默重绘且不误弹绿色成功 toast
+    ps.app = {
+      onStoryRoleScanSync: async () => ({
+        supported: true,
+        status: 'idle',
+        roleName: '',
+        mode: '',
+        scanText: '',
+        bookName: '',
+        entryName: '',
+      }),
+    };
+    toastEl.textContent = '';
+    toastEl.className = 'qh-toast';
+    await clickRecheck();
+    assert.equal(toastEl.textContent, '', '目标回落 idle（roleName 为空）时不得误弹刷新成功 toast');
+
     // 2c) 一审回归：syncStoryRoleScan 异步等待期间切换聊天（chatEpoch 变化），陈旧回包不得覆写新聊天 ui.storyRoleScan
     let lateResolve = null;
     ps.app = {
@@ -737,34 +835,82 @@ test('renderStoryBanner DOM 与交互：互斥元素缺席、重新检测成败�
     const actRecheckBtns = findNodes(actNode, (n) => n.tagName === 'BUTTON' && (n.innerHTML || '').includes('重新检测'));
     assert.equal(actRecheckBtns.length, 1, '进行中世界书主角禁用态应提供「重新检测」入口');
 
-    // 4) 一审回归：已唤醒世界书擦肩前兆渲染「略过」按钮存在且带有点击监听
-    const omenState = readState(
-      {
-        世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
-        事件: {
-          任务情报板: {
-            剧情: {
-              前兆: {
-                id: 'arc_om_wb',
-                标题: '银帆茶铺',
-                等级: 'B',
-                形态: '擦肩',
-                来源: '世界书',
-                主角名: '乌雅娅',
-                称呼: '绯瞳小姐',
-                地点: '银帆城',
-                引子: '茶铺一瞥。',
-                续接消息数: 2,
-              },
+    // 4) 二审回归：点击已唤醒世界书擦肩前兆的「略过」按钮，端到端执行 dismissStoryOmen 并真正触发 onStoryRoleScanSync
+    const omenStatRaw = {
+      主角: {},
+      世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        任务情报板: {
+          区域键: '风车镇',
+          区域: '风车镇',
+          剧情: {
+            前兆: {
+              id: 'arc_om_wb',
+              标题: '银帆茶铺',
+              等级: 'B',
+              形态: '擦肩',
+              来源: '世界书',
+              主角名: '乌雅娅',
+              称呼: '绯瞳小姐',
+              地点: '银帆城',
+              引子: '茶铺一瞥。',
+              续接消息数: 2,
             },
           },
         },
       },
-      { chatCount: 3 },
-    );
+    };
+    const omenState = readState(omenStatRaw, { chatCount: 3 });
     const omenNode = renderStoryBanner(omenState.questBoard.storyArc, { bond: omenState.questBoard.bond });
     const dismissBtns = findNodes(omenNode, (n) => n.tagName === 'BUTTON' && (n.innerHTML || '').includes('略过'));
     assert.equal(dismissBtns.length, 1, '擦肩前兆应渲染唯一「略过」按钮');
+
+    let dismissSyncCalls = 0;
+    const prevTh = globalThis.TavernHelper;
+    const prevSt = globalThis.SillyTavern;
+    const prevMvu = globalThis.Mvu;
+    const fakeVars = { stat_data: structuredClone(omenStatRaw) };
+    globalThis.SillyTavern = {
+      getContext: () => ({
+        chatId: 'chat_omen',
+        chat: [{ is_user: true, swipe_id: 0 }, { is_user: false, swipe_id: 0 }],
+        saveChat: async () => {},
+      }),
+    };
+    globalThis.TavernHelper = {
+      getLastMessageId: () => 1,
+      getVariables: () => fakeVars,
+      replaceVariables: async (nextVars) => {
+        fakeVars.stat_data = nextVars.stat_data;
+      },
+    };
+    globalThis.Mvu = {
+      getMvuData: () => fakeVars,
+      replaceMvuData: async (nextVars) => {
+        fakeVars.stat_data = nextVars.stat_data;
+      },
+    };
+    ps.app = {
+      onStoryRoleScanSync: async () => {
+        dismissSyncCalls += 1;
+        return { supported: true, status: 'idle', roleName: '' };
+      },
+    };
+    try {
+      const dismissFns = dismissBtns[0]._listeners?.get('click') || [];
+      assert.ok(dismissFns.length > 0, '「略过」按钮必须绑定点击回调');
+      for (const fn of dismissFns) await fn();
+      await Promise.resolve();
+      assert.equal(dismissSyncCalls, 1, '点击略过已唤醒世界书擦肩前兆必须触发 onStoryRoleScanSync 撤回旧扫描');
+      assert.equal(fakeVars.stat_data.事件.任务情报板.剧情.前兆, undefined, '前兆节点应已被正式清除');
+    } finally {
+      if (prevTh === undefined) delete globalThis.TavernHelper;
+      else globalThis.TavernHelper = prevTh;
+      if (prevSt === undefined) delete globalThis.SillyTavern;
+      else globalThis.SillyTavern = prevSt;
+      if (prevMvu === undefined) delete globalThis.Mvu;
+      else globalThis.Mvu = prevMvu;
+    }
   } finally {
     ui.storyRoleScan = prevScan;
     ps.app = prevApp;

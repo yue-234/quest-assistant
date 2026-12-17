@@ -277,6 +277,46 @@ function buildSelectiveScanText(entry, roleName) {
   return chosen.join(' ');
 }
 
+/** 判定条目是否直接匹配目标角色本体（区分本体替代条目 vs 仅同姓分段或标题注释弱提及）。 */
+function isDirectRoleMatch(entry, roleName) {
+  if (!entry || !roleName) return false;
+  const { full, parts } = extractRoleVariants(roleName);
+  const fullL = normLower(full);
+  const nameL = normLower(entry.name);
+  if (!fullL) return false;
+
+  const titleHasFull = Boolean(nameL && nameL.includes(fullL));
+  if (entry.strategyType === 'constant') {
+    return titleHasFull;
+  }
+
+  let hasExactOrRegexFullKey = false;
+  let hasRoleSpecificSubKey = false;
+  for (const pk of entry.keys) {
+    if (pk.isRegex) {
+      if (keyMatchesText(pk, full)) {
+        hasExactOrRegexFullKey = true;
+        break;
+      }
+      continue;
+    }
+    const k = pk.text;
+    const kL = normLower(k);
+    if (!kL) continue;
+    if (kL === fullL) {
+      hasExactOrRegexFullKey = true;
+      break;
+    }
+    // 例如角色名「天原绘璃奈」，主词为专一简称「绘璃奈」；但排除仅靠同姓（非首段名）弱匹配的情况
+    if (fullL.includes(kL) && k.length >= 2 && isSpecificKey(k)) {
+      const isOnlyLaterSurnamePart = parts.length >= 2 && parts.slice(1).some((p) => normLower(p) === kL);
+      if (!isOnlyLaterSurnamePart) hasRoleSpecificSubKey = true;
+    }
+  }
+
+  return hasExactOrRegexFullKey || (titleHasFull && hasRoleSpecificSubKey);
+}
+
 /**
  * 在当前绑定的世界书条目列表中定位指定角色条目，并产出隐形扫描结论。
  * 返回 status：
@@ -311,7 +351,13 @@ export function inspectStoryRoleWorldbook(roleName, bookEntriesList = []) {
     }
   }
 
-  if (bestDisabled && (!bestEnabled || bestDisabled.score >= bestEnabled.score + 20)) {
+  if (
+    bestDisabled
+    && (
+      !bestEnabled
+      || (!isDirectRoleMatch(bestEnabled.entry, cleanRole) && bestDisabled.score >= bestEnabled.score + 20)
+    )
+  ) {
     return {
       status: 'disabled',
       roleName: cleanRole,

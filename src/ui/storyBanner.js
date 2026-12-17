@@ -151,7 +151,7 @@ function buildRecheckScanBtn(roleName) {
           toast('重新检测失败，请稍后重试', 'err');
         } else if (!res.supported) {
           toast('当前环境不支持自动世界书扫描，可使用填入打听引子', 'err');
-        } else if (res.roleName && res.roleName !== roleName) {
+        } else if (res.roleName !== roleName) {
           render({ skipInputRestore: true });
           return;
         } else if (res.status === 'active' || res.status === 'constant') {

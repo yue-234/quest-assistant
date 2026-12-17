@@ -27,6 +27,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
   const cache = new Map();
   let syncSeq = 0;
   let inFlightKey = '';
+  let inFlightRefreshKey = '';
   let activeInjectedText = '';
   let lastStatus = makeIdleStatus(Boolean(host.hasPromptInjectionSupport?.()));
 
@@ -54,6 +55,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
   const clear = ({ resetCache = true } = {}) => {
     syncSeq += 1;
     inFlightKey = '';
+    inFlightRefreshKey = '';
     if (resetCache) cache.clear();
     const ok = Boolean(host.uninjectScanPrompt?.(STORY_ROLE_SCAN_INJECT_ID));
     if (ok) activeInjectedText = '';
@@ -87,6 +89,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
     if (!target) {
       syncSeq += 1;
       inFlightKey = '';
+      inFlightRefreshKey = '';
       applyInject('');
       lastStatus = makeIdleStatus(supported);
       notifyPanel(lastStatus);
@@ -96,6 +99,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
     if (!supported) {
       syncSeq += 1;
       inFlightKey = '';
+      inFlightRefreshKey = '';
       applyInject('');
       lastStatus = {
         supported: false,
@@ -117,9 +121,12 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
     const cacheFresh = Boolean(cached && curNow - cached.at < WORLDBOOK_SCAN_CACHE_TTL_MS);
 
     if (cacheFresh) {
-      // 新同步命中有效缓存，立即作废此前任何在途异步请求，防止旧回包覆盖
-      syncSeq += 1;
-      inFlightKey = '';
+      // 若同角色正在执行手动重检，不递增 syncSeq，避免截断在途重检回包
+      if (inFlightRefreshKey !== cacheKey) {
+        syncSeq += 1;
+        inFlightKey = '';
+        inFlightRefreshKey = '';
+      }
       const res = cached.result;
       if (res.status === 'disabled') {
         applyInject('');
@@ -132,11 +139,12 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
     }
 
     // 缓存已过期时清除陈旧 disabled 项，避免用户刚启用条目后仍被过期缓存阻断；
-    // 但手动 refreshWorldbook 重检已知 disabled 条目时，绝不抢先兜底注入，直到读盘确认启用
+    // 但手动 refreshWorldbook 重检（含同角色重检在途期间的并发同步）已知 disabled 条目时，绝不抢先兜底注入
     const prevEntry = cache.get(cacheKey) || null;
     const prevCached = prevEntry?.result || null;
-    const keepDisabledDuringRecheck = Boolean(refreshWorldbook && prevCached?.status === 'disabled');
-    if (cached && !cacheFresh && prevCached?.status === 'disabled') {
+    const isSameRecheckInFlight = inFlightRefreshKey === cacheKey;
+    const keepDisabledDuringRecheck = Boolean((refreshWorldbook || isSameRecheckInFlight) && prevCached?.status === 'disabled');
+    if (cached && !cacheFresh && prevCached?.status === 'disabled' && !isSameRecheckInFlight) {
       cache.delete(cacheKey);
     }
 
@@ -163,6 +171,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
       if (inFlightKey && inFlightKey !== cacheKey) {
         syncSeq += 1;
         inFlightKey = '';
+        inFlightRefreshKey = '';
       }
       notifyPanel(lastStatus);
       return Promise.resolve(lastStatus);
@@ -170,11 +179,13 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
 
     const mySeq = ++syncSeq;
     inFlightKey = cacheKey;
+    inFlightRefreshKey = refreshWorldbook ? cacheKey : '';
     return Promise.resolve()
       .then(() => host.readActiveWorldbookEntries())
       .then((wb) => {
         if (rt.stopped || mySeq !== syncSeq) return lastStatus;
         inFlightKey = '';
+        inFlightRefreshKey = '';
         let inspected;
         if (wb && wb.supported) {
           inspected = inspectStoryRoleWorldbook(target.roleName, wb.bookEntriesList);
@@ -200,6 +211,7 @@ export function createStoryRoleScanController(rt, { now = () => Date.now() } = {
       .catch(() => {
         if (rt.stopped || mySeq !== syncSeq) return lastStatus;
         inFlightKey = '';
+        inFlightRefreshKey = '';
         notifyPanel(lastStatus);
         return refreshWorldbook ? { ...lastStatus, failed: true } : lastStatus;
       });
