@@ -247,3 +247,42 @@ export function buildWorldbookMicroDefs() {
     };
   });
 }
+
+// 30 条去标立场感知题材破框种子（仅注入世界书，不进入前端面板包）
+export const QUEST_TOWN_SEEDS = [
+  // 公开告示向（10 条）
+  { text: '习性刁钻的城外奇异猎物', ch: 'public', group: 'combat' },
+  { text: '挑剔名厨重金求购的稀有魔物食材', ch: 'public', group: 'craft' },
+  { text: '城郊公开竞技赛与优胜赏金', ch: 'public', group: 'combat' },
+  { text: '孤僻工匠悬赏征求的罕见原料', ch: 'public', group: 'craft' },
+  { text: '多支队伍争抢的高额公开悬赏', ch: 'public', group: 'combat' },
+  { text: '让当地束手无策的荒诞魔物滋扰', ch: 'public', group: 'combat', stance: 'order' },
+  { text: '寻访失传古老法术的公开悬赏', ch: 'public', group: 'explore' },
+  { text: '跨越数十年的旧物寻回委托', ch: 'public', group: 'common', stance: 'order' },
+  { text: '走失在郊野的珍稀驯养魔宠', ch: 'public', group: 'craft' },
+  { text: '冒名顶替者的通缉与城外追捕', ch: 'public', group: 'mystery' },
+  // 非公开传闻/私托向（10 条）
+  { text: '惹出麻烦的陌生过客私下出资善后', ch: 'private', group: 'common', stance: 'order' },
+  { text: '异族访客私下托办的传统仪式事务', ch: 'private', group: 'common', stance: 'order' },
+  { text: '城外两方地下势力争抢的走私货物', ch: 'private', group: 'combat', stance: 'underworld' },
+  { text: '神秘酒客设下的黎明前重金赌约', ch: 'private', group: 'explore' },
+  { text: '不收金币只以物易物的过境行商', ch: 'private', group: 'common' },
+  { text: '频发异常的古旧魔法器物', ch: 'private', group: 'explore' },
+  { text: '性情孤僻的城郊非人邻居', ch: 'private', group: 'common' },
+  { text: '当地居民反复出现的同一梦境', ch: 'private', group: 'mystery' },
+  { text: '私下流传的城外失落秘藏残图', ch: 'private', group: 'explore' },
+  { text: '条款苛刻的离奇遗嘱风波', ch: 'private', group: 'mystery' },
+];
+
+export const QUEST_WILD_SEEDS = [
+  { text: '会模仿人声引诱旅人的荒野魔兽', group: 'combat' },
+  { text: '特定天象才显形的半埋古迹', group: 'explore' },
+  { text: '为争夺成熟魔果激战的两群魔物', group: 'combat' },
+  { text: '翻覆在荒野、散落稀有货物的无主商车', group: 'common' },
+  { text: '行为反常的失控古代魔导造物', group: 'combat' },
+  { text: '荒野隐居者遗留的奇特小屋与笔记', group: 'common' },
+  { text: '藏着冷门魔法手记的废弃高塔', group: 'explore' },
+  { text: '险地出产的罕见魔物食材', group: 'craft' },
+  { text: '留有未知符文与遗物的无主营地', group: 'explore' },
+  { text: '稀有魔物迁徙遗落的完整蜕壳', group: 'craft' },
+];

@@ -295,17 +295,15 @@ const _storyArcUpdatePatchGuide = (() => {
 
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前呈现对应约定、迹象、破绽或现场状况后再判定结案；多人协作时，常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担';
 const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往现场时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证或揭开 `幕后真相`；没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证。<user> 未明示前往时不代写跨地点转场；只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现；但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工。如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相`、`机制门槛` 与未兑现 `[□]` 或已错失 `[✕]` 非货币项，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案';
-const _twistBeatDefault = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按 \`预期收益\` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：${_qbHasStoryActive ? '剧情任务围绕跨城多方动态博弈' : '围绕各方立场与线索'}自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问、求助旁人或由同行伙伴分担处理），存在隐情时不由单方 NPC 初次接触就直接说破；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并按 \`真相\` 承接后果或取舍；不临时引入缺乏铺垫的反派或万能解法`;
+const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按 \`预期收益\` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏：${_qbHasStoryActive ? '剧情任务围绕跨城多方动态博弈' : '围绕任务目标与各方立场'}自然推进，不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾（含直接追问、求助旁人或由同行伙伴分担处理）；初段先发后排基础或中坚报酬并埋下可回收细节，终局按达成度结算第 1 栏核心奖励并按 \`真相\` 承接后果或取舍；不临时引入缺乏铺垫的反派或万能解法`;
 const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按 \`预期收益\` 累计已结算份额（已兑现与已失效合计，高价值在前、基础在后）正面推进，按公开委托目标与实情解决事态并结算对应奖励，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法`;
 const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
 const _twistBeatLine = _activeSkeletons.length > 0
   ? (_activeHasMysterySk
     ? `当前主线围绕${_qbHasStoryActive ? '跨城多方动态博弈' : '各方立场与线索'}自然演化（不预设固定线性步骤或唯一解法，允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，存在隐情时不由单方 NPC 初次接触就直接说破）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`
     : `当前主线围绕既定目标推进（${_qbHasStoryActive ? '剧情任务按跨城局势演化，' : ''}不预设固定线性步骤或唯一解法，允许 <user> 凭借实力、协作或策略解决矛盾，含直接追问、求助旁人或由同行伙伴分担处理）；按 \`预期收益\` 累计已结算份额控制节奏；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`)
-  : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatDefault);
-const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery)
-  || _hasLegacyNonAftershock
-  || _twistBeatLine === _twistBeatDefault;
+  : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatNeutral);
+const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery);
 const _allowedAftershockHosts = _skeletonDefs.filter((sk) => sk.aftershockHost && _isSkeletonAllowed(sk));
 const _aftershockHostTagsText = (_allowedAftershockHosts.length ? _allowedAftershockHosts : _skeletonDefs.filter((sk) => sk.aftershockHost))
   .map((sk) => `【${sk.tag}】`).join('/');
@@ -351,20 +349,26 @@ const _sideExploreText = (_prefGroupModes.explore === 'off' || !_hasAllowedSkInG
 const _sideBaseCoverText = _sideFocusKinds.length >= 2
   ? `均衡涵盖${_sideFocusKinds.slice(0, -1).join('、')}与${_sideFocusKinds[_sideFocusKinds.length - 1]}`
   : `以${_sideFocusKinds[0]}为主`;
-const _sideCoverText = (_qbStance === 'underworld' || _qbFocus)
-  ? `优先贴合上方立场视角、关注方向与 <user> 专长（可按需取材自${_sideFocusKinds.join('、')}，不必凑齐全部品类）`
-  : (_qbStance === 'auto'
-    ? `${_sideBaseCoverText}（如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类）`
-    : _sideBaseCoverText);
+const _sideCoverText = !_hasCustomGenPrefs
+  ? (_qbFocus
+    ? '优先贴合上方立场视角、关注方向与 <user> 专长自由发挥（不堆砌同类采集或跑腿）'
+    : '不限品类，结合上方立场视角、当地风土与独立切面自由取材（不堆砌同类采集或跑腿）')
+  : ((_qbStance === 'underworld' || _qbFocus)
+    ? `优先贴合上方立场视角、关注方向与 <user> 专长（可按需取材自${_sideFocusKinds.join('、')}，不必凑齐全部品类）`
+    : (_qbStance === 'auto'
+      ? `${_sideBaseCoverText}（如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类）`
+      : _sideBaseCoverText));
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
-  : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : '按所选骨架收束');
+  : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : (_activeSkeletons.length > 0 ? '按所选骨架收束' : '按任务目标与实情收束'));
 const _evolveStopTail = '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以还有未发栏位、仍有后续或增设多重钥匙封印为由强行续段或追加同类委托';
 const _evolveRuleLine = (_hasMysteryActive
   ? `按 <user> 介入顺序依据各方诉求与 \`真相\` 实时演化（提前查证、站队或改变原有局势都会真实改写后续反应${_qbHasStoryActive ? '与跨地态势' : ''}）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解时不草率完结，不合并多条主线一战收尾`
   : (_twistBeatLine === _twistBeatPositive
-    ? '按 <user> 介入顺序围绕公开目标与实情正面演化；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解，线索与途径转入遗物、备选路径或第三方，改走高代价替代路径；既定目标未落实时不草率完结，不合并多条主线一战收尾'
-    : '按 <user> 介入顺序围绕各方诉求、所选骨架与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实时不草率完结，不合并多条主线一战收尾'))
+    ? '按 <user> 介入顺序围绕公开目标与实情正面演化；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，线索与途径转入遗物、备选路径或第三方，改走高代价替代路径；既定目标未落实时不草率完结，不合并多条主线一战收尾'
+    : (_activeSkeletons.length > 0
+      ? '按 <user> 介入顺序围绕各方诉求、所选骨架与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实时不草率完结，不合并多条主线一战收尾'
+      : '按 <user> 介入顺序围绕各方诉求、既定目标与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实时不草率完结，不合并多条主线一战收尾')))
   + _evolveStopTail;
 const _showDirectorStateMeta = _hasDirector
   && (_aftershockCooldown > 0 || _validLeadCount > 0 || _interludeActive)
@@ -514,8 +518,14 @@ const _playerTierClause = _playerLifeTier > 0
 const _highTierChannelTail = (!_qbWildRescan && (_playerLifeTier === 0 || _playerLifeTier >= 4))
   ? '；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出'
   : '';
+const _antiLowFewShotTail = (_qbShownItems.length > 0 || (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'refill')))
+  ? '；新任务等级与报酬按上述规则独立选档，不受板上保留项或近期接取过的低级、低价旧任务影响'
+  : '';
 const _genRankGuideRule = (_emitUpdate && _qbNeedGen)
-  ? `按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级${_playerTierClause}${_highTierChannelTail}`
+  ? `按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级${_playerTierClause}${_highTierChannelTail}${_antiLowFewShotTail}`
+  : '';
+const _sideHighTierAnchor = (_playerLifeTier >= 3)
+  ? '在当地上限内优先 C~B 级，避免连续生成 D 级低价委托，'
   : '';
 const _ind = '';
 const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
@@ -1100,7 +1110,10 @@ const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length
       : `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`))
   : '';
 const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile && _advDlcProfile.registered)
-  ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
+  ? (() => {
+    const rankUnit = _advDlcProfile.kind === 'hunt' ? '阶位' : '等级';
+    return `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}）：通过${_advDlcProfile.orgName}新建公开委托的等级与个人或团队规模贴合当前${rankUnit}；如果 <user> 实际实力高于所登记${rankUnit}，这类低阶公开委托至多保留 1 条，其余本地主线与高阶任务通过势力直接委托、私下托付、异象或主动探索按 <user> 真实实力与当地上限独立定档；不修改该档案变量`;
+  })()
   : '';
 const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.enabled);
 const _showClueHighlightRule = Boolean(

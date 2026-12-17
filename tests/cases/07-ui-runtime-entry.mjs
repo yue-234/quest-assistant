@@ -1426,7 +1426,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
       });
       const recLineMatch = genOut.match(/骨架与词条:([^\n]+)/);
       assert.ok(recLineMatch, 'init 生成轮应输出骨架与词条推荐行');
-      const recLine = recLineMatch[1].replace(/（如果推荐组合[\s\S]*$/, '');
+      const recLine = recLineMatch[1].replace(/（推荐骨架为中立结构[\s\S]*$/, '');
       const sections = recLine.split(/｜本轮本地主线推荐[^：]*：/);
       const combos = sections.flatMap((sec) => sec.replace(/^[\s\S]*?本轮剧情推荐：/, '').split(/；(?=【)/).map((s) => s.trim()).filter(Boolean));
       for (const combo of combos) {

@@ -6,3 +6,5 @@ const _oldSkeletonAliases = _qa.OLD_SKELETON_ALIASES;
 const _oldMicroAliases = _qa.OLD_MICRO_ALIASES;
 const _resolveSkeletonTag = _qa.resolveSkeletonTag;
 const _resolveMicroTag = _qa.resolveMicroTag;
+const _townSparkDefs = _qa.QUEST_TOWN_SEEDS;
+const _wildSparkDefs = _qa.QUEST_WILD_SEEDS;

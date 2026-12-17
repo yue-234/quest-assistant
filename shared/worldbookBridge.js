@@ -30,6 +30,8 @@ export {
 export {
   buildWorldbookSkeletonDefs,
   buildWorldbookMicroDefs,
+  QUEST_TOWN_SEEDS,
+  QUEST_WILD_SEEDS,
 } from './skeletonPrompts.js';
 export {
   CLAIMED_MARK_RE,
@@ -48,6 +50,7 @@ export {
   effectiveChatCount,
   progressChatCount,
   rescanFresh,
+  isRescanRerollRetry,
 } from './chatCount.js';
 export {
   DIARY_CORE_STOP_RE,

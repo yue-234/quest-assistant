@@ -156,3 +156,48 @@ export function rescanInFlight(pending, current = {}) {
   }
   return false;
 }
+
+/** 判定当前是否为重扫结果楼的右滑 Swipe 或未弹出尾楼 Regenerate 重试（步进 +1 或 +2，且末条 AI 前紧邻玩家发言）。 */
+export function isRescanRerollRetry(pending, current = {}) {
+  if (!pending || typeof pending !== 'object' || Array.isArray(pending) || !Object.keys(pending).length) {
+    return false;
+  }
+  const atProg = toFiniteNum(pending['进度'] ?? pending.progress);
+  const atCount = toFiniteNum(pending['消息数'] ?? pending.messageCount);
+  const atFloor = toFiniteNum(pending['楼层'] ?? pending.floor);
+  if (atProg === null && atCount === null && atFloor === null) return false;
+  if (!Array.isArray(current.chat) || !current.chat.length) return false;
+
+  let lastAiIdx = -1;
+  let prevVisIsUser = false;
+  for (let i = current.chat.length - 1; i >= 0; i -= 1) {
+    const m = current.chat[i];
+    if (!m || m.is_system) continue;
+    if (lastAiIdx < 0) {
+      if (m.is_user !== false) return false;
+      lastAiIdx = i;
+    } else {
+      prevVisIsUser = m.is_user === true;
+      break;
+    }
+  }
+  if (lastAiIdx < 0 || !prevVisIsUser) return false;
+
+  if (atProg !== null) {
+    const nowProg = toFiniteNum(progressChatCount(current.chat, null, current.progressCount));
+    if (nowProg === null) return false;
+    const d = nowProg - atProg;
+    return d === 1 || d === 2;
+  }
+  if (atCount !== null) {
+    const nowCount = toFiniteNum(effectiveChatCount(current.chat, current.chatCount));
+    if (nowCount === null) return false;
+    const d = nowCount - atCount;
+    return d === 1 || d === 2;
+  }
+  if (atFloor !== null) {
+    const d = lastAiIdx - atFloor;
+    return d === 1 || d === 2;
+  }
+  return false;
+}

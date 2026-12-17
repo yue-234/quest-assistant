@@ -806,6 +806,118 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const updateNextOut = renderEjs(extraRescanStat, { chat: extraChat13, lastUserMessageId: 12, source: updateSrc });
   assert.doesNotMatch(updateNextOut, /启动地区情报重扫/);
 
+  // #021 重 R 双闸门回归：重扫结果楼（+2 AI 尾与 +1 User 尾预约）下 swipe 与未 pop regenerate 精准放行，同时严防预约当楼/连续AI/跨轮复活
+  const rerollChat12 = extraChat12.map((m, idx) => ({
+    ...m,
+    is_user: idx % 2 === 0,
+    is_system: false,
+    ...(idx === 11 ? { swipes: ['v1', 'v2'] } : {}),
+  }));
+  const rerollRescanStat = {
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-5月-26日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-5月-26日',
+        待重扫: { 楼层: '9', 消息数: '10', 进度: '10', 花费FP: 100 },
+        关注方向: { 文本: '寻找海底沉船', 模式: 'once', 消息数: '10', 进度: '10' },
+        列表: [{ id: 'q_old', 类别: '支线任务', 等级: 'D', 标题: '旧港口送货', 方式: '委托' }],
+      },
+    },
+  };
+  for (const genType of ['swipe', 'regenerate']) {
+    const retryDelta2 = renderEjs(rerollRescanStat, {
+      chat: rerollChat12,
+      lastUserMessageId: 10,
+      generateType: genType,
+      source: updateSrc,
+    });
+    assert.match(retryDelta2, /启动地区情报重扫/, `delta=2 的 ${genType} 应精准放行重扫结果楼`);
+    assert.match(retryDelta2, /关注方向（寻找海底沉船）:/, `delta=2 的 ${genType} 下伴随重扫的 once 关注方向应保活`);
+  }
+  // 已 pop 尾楼 regenerate（User 尾，delta=1）走 rescanFresh 正常命中
+  const popRegenChat11 = rerollChat12.slice(0, 11);
+  const popRegenOut = renderEjs(rerollRescanStat, {
+    chat: popRegenChat11,
+    lastUserMessageId: 10,
+    generateType: 'regenerate',
+    source: updateSrc,
+  });
+  assert.match(popRegenOut, /启动地区情报重扫/, '已 pop 尾楼 regenerate（User 尾）应走 rescanFresh 命中重扫');
+  // User 尾预约（atProg=11）→ AI 落楼（12，delta=1）下 swipe / 未 pop regenerate 放行
+  const userTailRescanStat = {
+    ...rerollRescanStat,
+    事件: {
+      任务情报板: {
+        ...rerollRescanStat.事件.任务情报板,
+        待重扫: { 楼层: '10', 消息数: '11', 进度: '11', 花费FP: 100 },
+      },
+    },
+  };
+  for (const genType of ['swipe', 'regenerate']) {
+    const retryDelta1 = renderEjs(userTailRescanStat, {
+      chat: rerollChat12,
+      lastUserMessageId: 10,
+      generateType: genType,
+      source: updateSrc,
+    });
+    assert.match(retryDelta1, /启动地区情报重扫/, `User 尾预约 delta=1 的 ${genType} 应放行重扫结果楼`);
+  }
+  // 仅含楼层的老存档经 lastAiIdx 精准命中（lastAiIdx=11, atFloor=9 -> delta=2）
+  const legacyFloorRetryStat = {
+    ...rerollRescanStat,
+    事件: {
+      任务情报板: {
+        ...rerollRescanStat.事件.任务情报板,
+        待重扫: { 楼层: '9' },
+      },
+    },
+  };
+  assert.match(
+    renderEjs(legacyFloorRetryStat, { chat: rerollChat12, lastUserMessageId: 10, generateType: 'swipe', source: updateSrc }),
+    /启动地区情报重扫/,
+    '仅含楼层的老存档在重扫结果楼 swipe 时应命中',
+  );
+  // 预约当楼（delta=0）swipe 仍严防拦截；跨轮（delta=4）绝不复活
+  const sameFloorChat10 = rerollChat12.slice(0, 10);
+  assert.doesNotMatch(
+    renderEjs(rerollRescanStat, { chat: sameFloorChat10, lastUserMessageId: 8, generateType: 'swipe', source: updateSrc }),
+    /启动地区情报重扫/,
+    '预约当楼 delta=0 的 swipe 不得提前消费重扫',
+  );
+  const nextTurnChat14 = [...rerollChat12, { is_user: true, is_system: false, mes: '下轮' }, { is_user: false, is_system: false, mes: '下轮回复' }];
+  assert.doesNotMatch(
+    renderEjs(rerollRescanStat, { chat: nextTurnChat14, lastUserMessageId: 12, generateType: 'swipe', source: updateSrc }),
+    /启动地区情报重扫/,
+    '下一轮 delta>=3 的 swipe 绝不得复活重扫',
+  );
+  assert.doesNotMatch(
+    renderEjs(rerollRescanStat, { chat: nextTurnChat14, lastUserMessageId: 12, generateType: 'swipe', source: updateSrc }),
+    /关注方向（寻找海底沉船）:/,
+    '下一轮 delta>=3 的 once 关注方向应正常过期',
+  );
+  // 无重扫 relocate 场景下独立 once 关注方向右滑/重生成保活
+  const relocateOnceFocusStat = {
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-5月-26日' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-5月-25日',
+        关注方向: { 文本: '寻找失落星盘', 模式: 'once', 消息数: '10', 进度: '10' },
+        列表: [],
+      },
+    },
+  };
+  assert.match(
+    renderEjs(relocateOnceFocusStat, { chat: rerollChat12, lastUserMessageId: 10, generateType: 'swipe', source: updateSrc }),
+    /关注方向（寻找失落星盘）:/,
+    '无重扫 relocate 场景下 once 关注方向在结果楼 swipe 时应保活',
+  );
+
   // 语体红线回归：plot / update / all 输出均不得出现已清理的冗余防备或文言残余
   const allOut = renderEjs(extraRescanStat, { chat: mainTurnChat11, lastUserMessageId: 10 });
   assert.doesNotMatch(

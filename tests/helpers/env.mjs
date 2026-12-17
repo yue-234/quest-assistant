@@ -396,7 +396,7 @@ const builtOfflineScriptJsonPath = path.join(__dirname, builtOfflineScriptJsonNa
 const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 
-function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, source = ejsSource } = {}) {
+function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, qaDeterministicGen = true, source = ejsSource } = {}) {
   const stContext = { chat };
   if (chatId) stContext.chatId = chatId;
   if (name1) stContext.name1 = name1;
@@ -410,6 +410,7 @@ function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessa
     getLocalVar: (k) => (k === 'runtime_geo_compact_data' ? geoData : {}),
     SillyTavern: { getContext: () => stContext },
     lastUserMessageId,
+    qaDeterministicGen,
     ...(typeof destinyImmersiveMode === 'function' ? { destinyImmersiveMode } : {}),
     ...(generateType ? { generateType } : {}),
     ...(Mvu ? { Mvu } : {}),

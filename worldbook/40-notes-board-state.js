@@ -370,6 +370,7 @@ const _qbRescan = _obj(_qb['待重扫']);
 const _genType = typeof generateType === 'string' ? generateType : '';
 const _skipRescanGenTypes = ['swipe', 'continue', 'append', 'appendFinal'];
 const _isSkipRescanGen = _skipRescanGenTypes.includes(_genType);
+const _isRerollGen = _genType === 'swipe' || _genType === 'regenerate';
 const _qbRescanWindowCtx = {
   chat: _chatList,
   chatCount: _shortMsgCount,
@@ -377,7 +378,13 @@ const _qbRescanWindowCtx = {
   floor: _lastId >= 0 ? _lastId : null,
   lastIsAssistant: _lastNonSysIsAssistant,
 };
-const _qbRescanDue = !!(Object.keys(_qbRescan).length && !_isSkipRescanGen && _qa.rescanFresh(_qbRescan, _qbRescanWindowCtx));
+const _qbRescanRerollRetry = Boolean(
+  _isRerollGen && Object.keys(_qbRescan).length && _qa.isRescanRerollRetry(_qbRescan, _qbRescanWindowCtx),
+);
+const _qbRescanDue = Boolean(
+  Object.keys(_qbRescan).length
+  && ((!_isSkipRescanGen && _qa.rescanFresh(_qbRescan, _qbRescanWindowCtx)) || _qbRescanRerollRetry),
+);
 const _qbRescanHasBounds = !!(
   (_txt(_qbRescan['消息数']).trim() && Number.isFinite(Number(_txt(_qbRescan['消息数']).trim())))
   || (_txt(_qbRescan['进度']).trim() && Number.isFinite(Number(_txt(_qbRescan['进度']).trim())))
@@ -392,12 +399,16 @@ const _rawFocusProg = _rawFocusProgStr !== '' && Number.isFinite(Number(_rawFocu
   ? Math.floor(Number(_rawFocusProgStr))
   : null;
 const _qbFocusHasCountOrProg = _rawFocusCount !== null || _rawFocusProg !== null;
+const _focusBoundObj = _qbFocusHasCountOrProg
+  ? { 消息数: _rawFocusCountStr, 进度: _rawFocusProgStr }
+  : (_rawFocusFloor !== null && _lastId >= 0 ? { 楼层: _rawFocusFloorStr } : null);
+const _qbFocusRerollKeep = Boolean(
+  _isRerollGen && _focusBoundObj && _qa.isRescanRerollRetry(_focusBoundObj, _qbRescanWindowCtx),
+);
 const _qbFocusExpired = _rawFocusMode === 'once' && (
-  _qbFocusHasCountOrProg
-    ? !_qa.rescanFresh({ 消息数: _rawFocusCountStr, 进度: _rawFocusProgStr }, _qbRescanWindowCtx)
-    : (_rawFocusFloor !== null && _lastId >= 0
-      ? !_qa.rescanFresh({ 楼层: _rawFocusFloorStr }, _qbRescanWindowCtx)
-      : (_qbRescanHasBounds && !_qbRescanDue))
+  _focusBoundObj
+    ? (!_qa.rescanFresh(_focusBoundObj, _qbRescanWindowCtx) && !_qbFocusRerollKeep)
+    : (_qbRescanHasBounds && !_qbRescanDue)
 );
 const _qbFocus = _qbFocusExpired ? '' : _qbFocusRawText;
 const _consumeEmptyOnceFocusInGen = !!(
@@ -858,24 +869,44 @@ const _hasCustomGenPrefs = _preferGroupKeys.length > 0
   || _offGroupNames.length > 0
   || _disabledSkeletonSet.size > 0
   || _disabledMicroSet.size > 0;
+const _needGenRoll = _emitUpdate && _qbNeedGen;
 const _usedSkeletonTags = new Set();
 const _usedMicroTags = new Set();
-if (_qbNeedGen) {
+const _droppedSkeletonTags = new Set();
+const _droppedMicroTags = new Set();
+const _qbDroppedTitles = [];
+const _collectItemTags = (it, skSet, mcSet) => {
+  if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) {
+    skSet.add('悬疑反转');
+  }
+  for (const sk of _skeletonDefs) {
+    const tagToken = `【${sk.tag}】`;
+    if (it.truth.includes(tagToken)) {
+      skSet.add(sk.tag);
+    }
+  }
+  for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+    if (it.truth.includes(`【${oldTag}】`)) skSet.add(newTag);
+  }
+  for (const mc of (it.microTags || [])) {
+    mcSet.add(mc.tag);
+  }
+};
+if (_needGenRoll) {
   for (const it of _qbShownItems) {
-    if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) {
-      _usedSkeletonTags.add('悬疑反转');
-    }
-    for (const sk of _skeletonDefs) {
-      const tagToken = `【${sk.tag}】`;
-      if (it.truth.includes(tagToken)) {
-        _usedSkeletonTags.add(sk.tag);
+    _collectItemTags(it, _usedSkeletonTags, _usedMicroTags);
+  }
+  if (_qbMode === 'rescan') {
+    const ignoredTitleSet = new Set(_qbIgnored);
+    const seenDropped = new Set();
+    for (const it of _qbItems) {
+      if (_keepInReset(it)) continue;
+      _collectItemTags(it, _droppedSkeletonTags, _droppedMicroTags);
+      const cleanT = _stripBackendTags(it.title) || it.title;
+      if (cleanT && !ignoredTitleSet.has(cleanT) && !seenDropped.has(cleanT) && _qbDroppedTitles.length < 6) {
+        seenDropped.add(cleanT);
+        _qbDroppedTitles.push(cleanT);
       }
-    }
-    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
-      if (it.truth.includes(`【${oldTag}】`)) _usedSkeletonTags.add(newTag);
-    }
-    for (const mc of (it.microTags || [])) {
-      _usedMicroTags.add(mc.tag);
     }
   }
 }
@@ -883,7 +914,19 @@ const _rescanSalt = _qbMode === 'rescan'
   ? ([_qbRescan['进度'], _qbRescan['消息数'], _qbRescan['楼层']].map((v) => _txt(v).trim()).find((s) => s !== '') || String(_msgCount))
   : '';
 const _genSeedTail = _rescanSalt ? `|rescan:${_rescanSalt}` : '';
-const _genRng = _qbNeedGen ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}`) : null;
+const _useDeterministicGen = typeof qaDeterministicGen === 'boolean' && qaDeterministicGen;
+const _genSwipeLen = (() => {
+  for (let i = _chatList.length - 1; i >= 0; i -= 1) {
+    const m = _chatList[i];
+    if (!m || typeof m !== 'object' || m.is_system) continue;
+    return (m.is_user === false && Array.isArray(m.swipes)) ? m.swipes.length : 0;
+  }
+  return 0;
+})();
+const _genEntropy = _useDeterministicGen
+  ? ''
+  : `|sw:${_genSwipeLen}|r:${Math.floor(Math.random() * 0x100000000).toString(36)}|t:${Date.now().toString(36)}`;
+const _genRng = _needGenRoll ? _makeRng(`gen|${_region.key}|${_day}|${_qbItems.length}${_genSeedTail}${_genEntropy}`) : null;
 const _weightedPickOne = (items, weightFn, rng) => {
   if (!items.length) return null;
   if (items.length === 1) return items[0];
@@ -926,6 +969,7 @@ const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, 
         }
         if (!bypassPrefs && otherScopeGroups && otherScopeGroups.has(sk.group)) w *= 0.72;
         if (canDecayUsed && _usedSkeletonTags.has(sk.tag)) w *= 0.25;
+        if (canDecayUsed && _droppedSkeletonTags.has(sk.tag)) w *= 0.12;
         if (picked.length > 0 && pickedGroups.has(sk.group)) {
           const sameFactor = (!bypassPrefs && _prefGroupModes[sk.group] === 'prefer') ? 0.55 : 0.4;
           w *= sameFactor;
@@ -985,10 +1029,10 @@ const _pickMicrosForSkeleton = (
     }
     const affW = affMap[m.group] || 1;
     const synW = synSet.has(m.tag) ? 1.45 : 1;
-    const divW = (_usedMicroTags.has(m.tag) || taken.has(m.tag)) ? 0.2 : 1;
+    const divW = (_usedMicroTags.has(m.tag) || _droppedMicroTags.has(m.tag) || taken.has(m.tag)) ? 0.2 : 1;
     return prefW * affW * synW * divW;
   };
-  const unused1 = legal.filter((m) => !_usedMicroTags.has(m.tag) && !taken.has(m.tag));
+  const unused1 = legal.filter((m) => !_usedMicroTags.has(m.tag) && !_droppedMicroTags.has(m.tag) && !taken.has(m.tag));
   const pool1 = unused1.length
     ? unused1
     : (legal.filter((m) => !taken.has(m.tag)).length ? legal.filter((m) => !taken.has(m.tag)) : legal);
@@ -998,7 +1042,7 @@ const _pickMicrosForSkeleton = (
   return [m1];
 };
 const _genTakenMicros = new Set();
-const _localRecCombos = _qbNeedGen
+const _localRecCombos = _needGenRoll
   ? _pickSkeletonsForScope(() => true, 2, _genRng, {
     preferFilter: _qbWildRescan ? (sk) => !_wildTownSkeletons.has(sk.tag) : null,
   }).map((sk) => ({
@@ -1015,8 +1059,7 @@ const _hasBoardAftershock = _qbNeedGen && _qbShownItems.some(
 const _qbShownLocalCount = _qbShownItems.filter(
   (it) => !it.isEventChain && it.category === '本地主线',
 ).length;
-const _allowAftershockSlot = _emitUpdate
-  && _qbNeedGen
+const _allowAftershockSlot = _needGenRoll
   && !_qbWildRescan
   && _aftershockCooldown <= 0
   && _validLeadCount === 0
@@ -1033,33 +1076,74 @@ const _aftershockHostCombo = _allowAftershockSlot
     return { sk, micros: _pickMicrosForSkeleton(sk, _genRng, true, new Set()) };
   })()
   : null;
-const _privateMicroChannelMap = {
-  隐秘行动: 'private',
-  平衡势力: 'private',
-  舆论掌控: 'private',
-  核实真伪: 'clue',
-};
-const _recChannelHint = (c) => {
-  if (_qbWildRescan) return '';
-  let ch = c.sk.channel || 'public';
-  if (ch === 'public' || ch === 'either') {
-    for (const m of c.micros || []) {
-      if (_privateMicroChannelMap[m.tag]) {
-        ch = _privateMicroChannelMap[m.tag];
-        break;
-      }
+const _isSeedGroupAllowed = (g) => g === 'common' || (_prefGroupModes[g] !== 'off' && _hasAllowedSkInGroup(g));
+const _isSeedStanceAllowed = (st) => !st || _qbStance === 'auto' || st === _qbStance;
+const _genSparks = (_needGenRoll && !_qbFocus)
+  ? (() => {
+    if (_qbWildRescan) {
+      const wildPool = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
+      return _pickFrom(wildPool, 2, _genRng);
     }
-  }
-  if (ch === 'private') return '｜非公开·私下接洽（周旋/调查）';
-  if (ch === 'clue') return '｜非公开·传闻线索（调查/周旋）';
-  if (ch === 'field') return '｜非公开·实地异象（异象/危机）';
-  if (ch === 'either') {
-    if (_qbStance === 'underworld') return '｜黑市接洽或主动机会（周旋/悬赏/探索/危机）';
-    return '｜公开或非公开（委托或周旋/调查）';
-  }
-  if (_qbStance === 'underworld') return '｜黑市/地下或主动机会（悬赏/周旋/探索/危机）';
-  return '｜公开（委托/悬赏）';
-};
+    const groupAllowedTown = _townSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
+    const stanceAllowedTown = groupAllowedTown.filter((s) => _isSeedStanceAllowed(s.stance));
+    if (_qbStance === 'underworld') {
+      const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
+      const picked = _pickFrom(privPool, 2, _genRng);
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const pubFallback = stanceAllowedTown.filter((s) => s.ch === 'public' && !pickedSet.has(s.text));
+        picked.push(..._pickFrom(pubFallback, 2 - picked.length, _genRng));
+      }
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const relaxStancePriv = groupAllowedTown.filter((s) => s.ch === 'private' && !pickedSet.has(s.text));
+        picked.push(..._pickFrom(relaxStancePriv, 2 - picked.length, _genRng));
+      }
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const relaxStanceAny = groupAllowedTown.filter((s) => !pickedSet.has(s.text));
+        picked.push(..._pickFrom(relaxStanceAny, 2 - picked.length, _genRng));
+      }
+      return picked;
+    }
+    const pubPool = stanceAllowedTown.filter((s) => s.ch === 'public');
+    const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
+    const picked = [];
+    if (pubPool.length) picked.push(..._pickFrom(pubPool, 1, _genRng));
+    if (privPool.length) picked.push(..._pickFrom(privPool, 1, _genRng));
+    if (picked.length < 2) {
+      const pickedSet = new Set(picked.map((s) => s.text));
+      const sameStanceRest = stanceAllowedTown.filter((s) => !pickedSet.has(s.text));
+      picked.push(..._pickFrom(sameStanceRest, 2 - picked.length, _genRng));
+    }
+    if (picked.length < 2) {
+      const pickedSet = new Set(picked.map((s) => s.text));
+      const relaxStanceRest = groupAllowedTown.filter((s) => !pickedSet.has(s.text));
+      picked.push(..._pickFrom(relaxStanceRest, 2 - picked.length, _genRng));
+    }
+    return picked;
+  })()
+  : [];
+const _genSparkLine = (_needGenRoll && !_qbFocus)
+  ? (() => {
+    if (_qbWildRescan) {
+      const tail = _genSparks.length
+        ? `（本轮参考切面：${_genSparks.map((s) => `「${s.text}」`).join('、')}）`
+        : '';
+      return `新建机遇中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当前野外生态与奇幻环境独立构思${tail}`;
+    }
+    if (_qbStance === 'underworld') {
+      const tail = _genSparks.length
+        ? `（本轮参考切面：非公开或主动机会向${_genSparks.map((s) => `「${s.text}」`).join('、')}）`
+        : '';
+      return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
+    }
+    const tail = _genSparks.length
+      ? `（本轮参考切面：${_genSparks.map((s) => `${s.ch === 'public' ? '公开告示向' : '非公开传闻或私托向'}「${s.text}」`).join('、')}）`
+      : '';
+    return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
+  })()
+  : '';
 const _recDeadlineHint = (c) => {
   const mustDeadline = c.sk.deadlinePolicy === 'required'
     || (c.micros || []).some((m) => m.tag === '主次取舍');
@@ -1069,7 +1153,7 @@ const _fmtRecCombo = (c) => {
   const mText = c.micros.length
     ? `＋${c.micros.map((m) => `[${m.tag}]（${m.genDesc}）`).join('＋')}`
     : '（纯骨架，不附加微词条）';
-  return `【${c.sk.tag}】${c.sk.genDesc}${mText}${_recChannelHint(c)}${_recDeadlineHint(c)}`;
+  return `【${c.sk.tag}】${c.sk.genDesc}${mText}${_recDeadlineHint(c)}`;
 };
 const _activeSkeletonSet = new Set();
 let _hasPlainAftershock = false;
