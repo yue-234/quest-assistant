@@ -40,6 +40,8 @@ export {
   PRIVATE_UNDERWORLD_CUE_RE,
   stripTaskTitleWith,
   matchFormalTaskWith,
+  LIFE_TIER_QUALITY_MAP,
+  parseLifeTier,
 } from './statusRules.js';
 export {
   lastNonSystemIsAssistant,

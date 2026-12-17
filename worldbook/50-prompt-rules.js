@@ -497,9 +497,29 @@ const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
       : '低阶红线与分栏（原版写实）：D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸；C 级全栏最高优良，禁用武器、防具与装备图纸，单人 C 级禁用饰品（满足上述来源时，单人 C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件同阶实用工具或轻量饰品）。本地主线（3 栏：1 核心 / 2 中坚 / 3 基础）按核心原等级、中坚降 1 档、基础降 2 档（最低普通，S 级最高传说）：核心优先特制消耗品、核心素材、高权重凭证或盟约（仅满足来源与预算时可放至多 1 件成品，B 级起优先降档实用装备、同阶饰品或图纸，全任务成品装备至多 1 件）；中坚写素材、补给或调阅许可；基础写货币或尾款、基础补给、通行凭证、引荐信、折扣券或人情。支线任务（2 栏，D~B 级原等级封顶，全等级禁用武器、防具与饰品）：第 1 栏写货币、同阶素材、消耗品或凭证（B 级讨伐或探索可放至多 1 件优良非攻防实用工具）；第 2 栏降 1 档，最低普通，写基础补给、零散素材、折扣券或人情。')
     + '推进已锁定或已接取任务时按客观节点分批兑现，圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放'
   : '';
+const _playerRankTarget = [
+  '',
+  ' D~C 级',
+  ' C 级',
+  ' C~B 级',
+  ' B~A 级',
+  ' A~S 级或当地高阶',
+  ' A~S 级或当地高阶',
+  ' A~S 级或当地高阶',
+][_playerLifeTier] || '';
+const _lowTownCapBit = (!_qbWildRescan && _playerLifeTier >= 4) ? '，普通低危村镇严守当地上限' : '';
+const _playerTierClause = _playerLifeTier > 0
+  ? `；在上限内贴合 <user> 第 ${_playerLifeTier} 层级实力选档，优先${_playerRankTarget}${_lowTownCapBit}`
+  : '；在上限内贴合 <user> 实力选档';
+const _highTierChannelTail = (!_qbWildRescan && (_playerLifeTier === 0 || _playerLifeTier >= 4))
+  ? '；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出'
+  : '';
+const _genRankGuideRule = (_emitUpdate && _qbNeedGen)
+  ? `按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级${_playerTierClause}${_highTierChannelTail}`
+  : '';
 const _ind = '';
 const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
-const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
+const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级任务可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
 const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联`;
 const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
 const _rhythmRule = _qbHasStoryActive
@@ -984,12 +1004,19 @@ const _huntExtRaw = _evRoot['狩猎行会'];
 const _hasAdvExt = !!(_advExtRaw && typeof _advExtRaw === 'object' && !Array.isArray(_advExtRaw) && Object.keys(_advExtRaw).length > 0);
 const _hasHuntExt = !!(_huntExtRaw && typeof _huntExtRaw === 'object' && !Array.isArray(_huntExtRaw) && Object.keys(_huntExtRaw).length > 0);
 const _inBeastAllianceLoc = /兽族|卡拉什|风语草原|恒风草原|天镜湖|冬帷林海|鹿鸣峡湾|月隐谷原|暴风沙漠|风泣雪原|巡天王庭|风信子|石蒜|龙渊京|巨熊城|狩猎行会/.test(`${_txt(_world['地点'])} ${_region.name}`);
+const _advUnregisteredRankRe = /^(?:未|无|暂无|非|尚未|没有|none\b|n\/a\b|null\b|undefined\b|[-—–/\\·•]+$)/i;
+const _isAdvDlcRegistered = (rawRank) => {
+  const s = _txt(rawRank).trim();
+  return Boolean(s && !_advUnregisteredRankRe.test(s));
+};
 const _advDlcProfile = (() => {
   if (!_hasAdvExt && !_hasHuntExt) return null;
   const useHunt = _hasHuntExt && (_inBeastAllianceLoc || !_hasAdvExt);
   if (useHunt) {
     const h = _obj(_huntExtRaw);
-    const rank = _txt(h['猎手阶位']).trim() || '未登记';
+    const rawRank = _txt(h['猎手阶位']).trim();
+    const registered = _isAdvDlcRegistered(rawRank);
+    const rank = registered ? rawRank : '未登记';
     const team = _obj(h['团队系统']);
     const teamMode = _txt(team['模式']).trim();
     const teamName = _txt(team['团队名']).trim();
@@ -1000,12 +1027,15 @@ const _advDlcProfile = (() => {
       boardTag: '[HuntBoard]',
       rankLabel: '猎手阶位',
       rank,
+      registered,
       hasTeam,
       teamDesc: hasTeam ? `${teamMode}${teamName ? `（${teamName}）` : ''}` : '个人',
     };
   }
   const a = _obj(_advExtRaw);
-  const rank = _txt(a['冒险者等级']).trim() || '未登记';
+  const rawRank = _txt(a['冒险者等级']).trim();
+  const registered = _isAdvDlcRegistered(rawRank);
+  const rank = registered ? rawRank : '未登记';
   const team = _obj(a['团队系统']);
   const teamMode = _txt(team['模式']).trim();
   const teamName = _txt(team['团队名']).trim();
@@ -1016,6 +1046,7 @@ const _advDlcProfile = (() => {
     boardTag: '[GuildBoard]',
     rankLabel: '冒险者等级',
     rank,
+    registered,
     hasTeam,
     teamDesc: hasTeam ? `${teamMode}${teamName ? `（${teamName}）` : ''}` : '个人',
   };
@@ -1068,7 +1099,7 @@ const _advDlcUpdateTurninRule = (_advDlcProfile && _qbAcceptedPublicItems.length
       ? `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬与核心栏位在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`
       : `通过${_advDlcProfile.orgName}接取的任务情报板公开任务，明面报酬在返回验收交割前不提前写入 \`已兑现\`，不改动原有${_advDlcPointName}与履历变量`))
   : '';
-const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile)
+const _advDlcGenProfileRule = (_emitUpdate && _qbNeedGen && !_qbWildRescan && _advDlcProfile && _advDlcProfile.registered)
   ? `只读参考当前档案（${_advDlcProfile.rankLabel}：${_advDlcProfile.rank}；队伍：${_advDlcProfile.teamDesc}${_advDlcProfile.kind === 'hunt' ? '；1~5 阶对应 D~S 级' : ''}），新建公开委托的等级与个人或团队规模贴合当前${_advDlcProfile.kind === 'hunt' ? '阶位' : '等级'}，不超过当地危险度上限，不修改该档案变量`
   : '';
 const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.enabled);

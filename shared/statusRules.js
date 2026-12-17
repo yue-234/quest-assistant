@@ -191,3 +191,59 @@ export function matchFormalTaskWith(formalList, title, stripFn) {
   }
   return null;
 }
+
+export const LIFE_TIER_QUALITY_MAP = Object.freeze({
+  1: '普通',
+  2: '优良',
+  3: '稀有',
+  4: '史诗',
+  5: '传说',
+  6: '神话',
+  7: '神话',
+});
+
+const LIFE_TIER_CN_MAP = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7 };
+const LIFE_TIER_REALM_RULES = [
+  [/神祇|登神(?!长阶)|成神/, 7],
+  [/神话|半神/, 6],
+  [/传说/, 5],
+  [/史诗/, 4],
+  [/精英/, 3],
+  [/中坚/, 2],
+  [/普通/, 1],
+];
+
+/**
+ * 解析生命层级（1~7；无效返回 0）。
+ * 优先级：纯正数 → 显式「第X层/阶」→ 裸单数字 1~7 → 原版境界名 → 锚定单字一~七 → 可选 fallbackLevel（Lv.1~25 换算）。
+ * 显式 [层阶] 锚点前置可避免误吃 "第五层级 (LV.19)" 中的 1；境界名排在锚定单字前可避免误吃汉字数词，且防止简写搭配默认 等级:1 跌回 1 层。
+ */
+export function parseLifeTier(rawTier, fallbackLevel = null) {
+  if (typeof rawTier === 'number' && Number.isFinite(rawTier) && rawTier >= 1) {
+    return Math.min(7, Math.floor(rawTier));
+  }
+  const s = safeStr(rawTier).trim();
+  if (s) {
+    const cnTier = s.match(/第?\s*([一二三四五六七])\s*[层阶]/);
+    if (cnTier) return LIFE_TIER_CN_MAP[cnTier[1]];
+    const numTier = s.match(/第?\s*([1-7])\s*[层阶]/);
+    if (numTier) return Number(numTier[1]);
+    if (/^[1-7]$/.test(s)) return Number(s);
+    for (const [re, tier] of LIFE_TIER_REALM_RULES) {
+      if (re.test(s)) return tier;
+    }
+    if (/^[一二三四五六七]$/.test(s)) return LIFE_TIER_CN_MAP[s];
+  }
+  if (fallbackLevel !== null && fallbackLevel !== undefined && fallbackLevel !== '') {
+    const lvNum = typeof fallbackLevel === 'number'
+      ? fallbackLevel
+      : (() => {
+        const m = safeStr(fallbackLevel).replace(/[,，]/g, '').match(/(-?\d+)/);
+        return m ? Number(m[1]) : NaN;
+      })();
+    if (Number.isFinite(lvNum) && lvNum >= 1) {
+      return Math.min(7, Math.floor((Math.floor(lvNum) - 1) / 4) + 1);
+    }
+  }
+  return 0;
+}

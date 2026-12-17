@@ -2,6 +2,9 @@
 // 严格遵循原版 Zod 白名单约束：所有羁绊进度仅存于 /事件/任务情报板/羁绊，不写入 /关系列表/<角色名>/。
 
 import { DATA } from './data.js';
+import { LIFE_TIER_QUALITY_MAP, parseLifeTier } from '../shared/statusRules.js';
+
+export { parseLifeTier };
 
 export const BOND_LOCK_KEY = 'quest_helper_bond_lock_50_v1';
 export const BOND_REWARD_ITEM_KEY = 'quest_helper_bond_reward_item_v1';
@@ -18,15 +21,6 @@ export const BOND_HARD_JUMP_THRESHOLD = 65;
 export const BOND_CONTRACT_JUMP_THRESHOLD = 70;
 export const BOND_FINAL_THRESHOLD = 100;
 export const BOND_UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-const LIFE_TIER_QUALITY = {
-  1: '普通',
-  2: '优良',
-  3: '稀有',
-  4: '史诗',
-  5: '传说',
-  6: '神话',
-};
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const safeStr = (v) => (typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
@@ -283,23 +277,9 @@ function uniqueCleanNames(rawList) {
   return out;
 }
 
-export function parseLifeTier(raw) {
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    return Math.min(6, Math.max(1, Math.floor(raw)));
-  }
-  const s = safeStr(raw).trim();
-  if (!s) return 0;
-  const numMatch = s.match(/([1-6])/);
-  if (numMatch) return Number(numMatch[1]);
-  const cnMap = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-  const cnMatch = s.match(/([一二三四五六])层?/);
-  if (cnMatch && cnMap[cnMatch[1]]) return cnMap[cnMatch[1]];
-  return 0;
-}
-
 export function qualityCapForLifeTier(tier) {
   const t = parseLifeTier(tier);
-  return LIFE_TIER_QUALITY[t] || '稀有';
+  return LIFE_TIER_QUALITY_MAP[t] || '稀有';
 }
 
 function normalizeBondTier(raw) {
@@ -417,7 +397,7 @@ export function readRelationsList(stat) {
     const contracted = rawChar['命定契约'] === true;
     const relation = safeStr(rawChar['关系']).trim();
     const identity = safeStr(rawChar['职业'] ?? rawChar['身份']).trim();
-    const lifeTier = parseLifeTier(rawChar['生命层级'] ?? rawChar['等级'] ?? rawChar['位阶']);
+    const lifeTier = parseLifeTier(rawChar['生命层级'] || rawChar['位阶']);
     const personality = safeStr(rawChar['性格']).trim();
     const background = safeStr(rawChar['背景故事']).trim();
     out.push({

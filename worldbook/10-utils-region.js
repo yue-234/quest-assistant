@@ -32,6 +32,8 @@ const _lastId = (typeof lastUserMessageId === 'number' && lastUserMessageId >= 0
   : (_chatList.length > 0 ? _chatList.length - 1 : -1);
 
 const _world = _obj(_sd['世界']);
+const _player = _obj(_sd['主角']);
+const _playerLifeTier = _qa.parseLifeTier(_player['生命层级'], _player['等级']);
 
 const _normalizeDay = _qa.normalizeDay;
 const _day = _normalizeDay(_world['时间']);

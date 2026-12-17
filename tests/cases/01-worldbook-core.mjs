@@ -56,6 +56,8 @@ import {
   parseImportedQuestPrefs,
   readStoredQuestPrefs,
 } from '../helpers/env.mjs';
+import { LIFE_TIER_QUALITY_MAP, parseLifeTier } from '../../shared/statusRules.js';
+import { qualityCapForLifeTier, readRelationsList } from '../../src/bond.js';
 
 test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与本地起步提示词', () => {
   const stat = {
@@ -73,8 +75,8 @@ test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与�
   assert.match(out, /不从 `世界` 词条或远方事件衍生远程任务/);
   assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
-  assert.match(out, /生成规格/);
-  assert.match(out, /本地主线（1~2 条，常规城镇 D~C 级为主.*收益 3 栏）/);
+  assert.match(out, /生成规格（品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 第 2 层级实力选档，优先 C 级；下列条数为参考配额，剧情追加不受上限限制）:/);
+  assert.match(out, /本地主线（1~2 条，D~S 级，按上方规则定级，起始本区.*收益 3 栏）/);
   assert.match(out, /常规 `列表` 不新建 `剧情任务`/);
   assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 或「A至B」串联多站跨镇路线.*远程任务/);
 });
@@ -477,8 +479,8 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   };
   const initOut = renderEjs(initStat);
   assertCleanOutput(initOut, 'reward-tier-init');
-  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按区域危险度与世界书等级范围生成，未限定时常规最高为 A 级/);
-  assert.match(initOut, /支线任务（2~3 条，D~B 级，常规城镇以 D~C 级为主，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
+  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 实力选档；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；下列条数为参考配额/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
   assert.match(initOut, /总值与来源红线：/);
   assert.match(initOut, /低阶红线与分栏（原版写实）：/);
   assert.match(initOut, /本地主线（3 栏：1 核心 \/ 2 中坚 \/ 3 基础）按核心原等级、中坚降 1 档、基础降 2 档/);
@@ -489,7 +491,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
   assert.match(initOut, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
-  assert.match(initOut, /仅 S 级剧情线可出现六层神话与七层成神对手/);
+  assert.match(initOut, /仅 S 级任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
   const initPlotOut = renderEjs(initStat, { source: buildWorldbookJson(ejsSource, WORLDBOOK_VERSION).entries['0'].content });
   assert.match(initPlotOut, /层级匹配:[\s\S]*任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
@@ -589,7 +591,7 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(maintainOut, /折损与失效: 剧情任务与本地主线（剧情 1 核心 \/ 2~3 中坚 \/ 4~6 基础，本地主线 1 \/ 2 \/ 3）/);
   assert.match(maintainOut, /已标记 `\[✓\]` 不转为失效/);
   assert.match(maintainOut, /轻度折损划除剧情 2 栏（中坚 1 \+ 基础 1）或本地主线 1 栏（中坚优先）/);
-  assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级剧情线可出现六层神话与七层成神对手，且不提高奖励上限）/);
+  assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级任务可出现六层神话与七层成神对手，且不提高奖励上限）/);
   assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
   assert.match(maintainOut, /任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
@@ -1726,7 +1728,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
   // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线）
-  assert.match(hookMutexOut, /按体量定级（常规最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  assert.match(hookMutexOut, /按体量与当地上限定级（未标上限时最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
   const activeHookOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     任务列表: { 杂务一: { 状态: '进行中' } },
@@ -3466,4 +3468,191 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
     assert.ok(idleUpd.length < 2900, `scale=${scale || 'std'} 空闲 upd 长度 ${idleUpd.length} 须 < 2900`);
     assert.doesNotMatch(idleUpd, /低阶红线与分栏|总值与来源红线/);
   }
+});
+
+test('生命层级解析单一真源、5 档建板定级引导、野外隔离与冒险者 DLC 未登记门控', () => {
+  // 1) parseLifeTier & qualityCapForLifeTier 全边界
+  assert.equal(parseLifeTier('第七层级/登神'), 7);
+  assert.equal(parseLifeTier('第七层级 (神祇)'), 7);
+  assert.equal(parseLifeTier('神祇', 1), 7);
+  assert.equal(parseLifeTier('唯一神祇', 1), 7);
+  assert.equal(parseLifeTier('登神长阶'), 0);
+  assert.equal(parseLifeTier('第四层级 (登神长阶)'), 4);
+  assert.equal(parseLifeTier('三要素史诗'), 4);
+  assert.equal(parseLifeTier('第五层级 (LV.19)'), 5);
+  assert.equal(parseLifeTier('三阶'), 3);
+  assert.equal(parseLifeTier('七'), 7);
+  assert.equal(parseLifeTier('', 'Lv.25'), 7);
+  assert.equal(parseLifeTier('', 5), 2);
+  assert.equal(parseLifeTier('', '-5'), 0);
+  assert.equal(parseLifeTier(0), 0);
+  assert.equal(LIFE_TIER_QUALITY_MAP[7], '神话');
+  assert.equal(qualityCapForLifeTier(7), '神话');
+  assert.equal(qualityCapForLifeTier(0), '稀有');
+
+  // 2) 关系列表 NPC 7 层/LV.19 与默认 { 等级: 1, 生命层级: "" } 回归
+  const rels = readRelationsList({
+    关系列表: {
+      缇娅: { 好感度: 100, 在场: true, 生命层级: '第七层级 (神祇)' },
+      库尔嘎: { 好感度: 50, 在场: true, 生命层级: '第五层级 (LV.19)' },
+      普通路人: { 好感度: 50, 在场: true, 等级: 1, 生命层级: '' },
+    },
+  });
+  const byName = Object.fromEntries(rels.map((r) => [r.name, r]));
+  assert.equal(byName['缇娅'].lifeTier, 7);
+  assert.equal(byName['缇娅'].qualityCap, '神话');
+  assert.equal(byName['库尔嘎'].lifeTier, 5);
+  assert.equal(byName['库尔嘎'].qualityCap, '传说');
+  assert.equal(byName['普通路人'].lifeTier, 0);
+  assert.equal(byName['普通路人'].qualityCap, '稀有');
+
+  const wb = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const updTpl = wb.entries['1'].content;
+  const plotTpl = wb.entries['0'].content;
+  const bondRelPlot = renderEjs({
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    关系列表: {
+      缇娅: { 好感度: 100, 在场: true, 生命层级: '第七层级/登神', 背景故事: '神祇化身。' },
+      普通路人: { 好感度: 50, 在场: true, 等级: 1, 生命层级: '' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '诺瓦·瓦伦蒂亚城',
+        区域: '诺瓦·瓦伦蒂亚城',
+        列表: [],
+        羁绊: { 进行中: { 角色: '缇娅', 档位: 100, 类型: '终章', 标题: '神座余光', 阶段: '启幕' } },
+      },
+    },
+  }, { source: plotTpl });
+  assert.match(bondRelPlot, /7层→上限神话/, '世界书羁绊侧也须识别 7 层级上限神话');
+
+  // 3) 建板 5 档分层（1~7 层与 0 层）与常规城镇 / 野外轻模式门控
+  const t1Out = renderEjs({
+    主角: { 生命层级: '第一层级/普通', 等级: 2 },
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assert.match(t1Out, /在上限内贴合 <user> 第 1 层级实力选档，优先 D~C 级；/);
+  assert.doesNotMatch(t1Out, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时/);
+
+  const t2Out = renderEjs({
+    主角: { 生命层级: '第二层级/中坚', 等级: 5 },
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assert.match(t2Out, /在上限内贴合 <user> 第 2 层级实力选档，优先 C 级；/);
+  assert.doesNotMatch(t2Out, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时/);
+
+  const t3Out = renderEjs({
+    主角: { 生命层级: '第三层级/精英', 等级: 10 },
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assert.match(t3Out, /在上限内贴合 <user> 第 3 层级实力选档，优先 C~B 级；/);
+  assert.doesNotMatch(t3Out, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时/);
+
+  const t4Out = renderEjs({
+    主角: { 生命层级: '第四层级/史诗', 等级: 14 },
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assert.match(t4Out, /在上限内贴合 <user> 第 4 层级实力选档，优先 B~A 级，普通低危村镇严守当地上限；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；/);
+
+  const t7TownOut = renderEjs({
+    主角: { 生命层级: '第七层级/登神', 等级: 25 },
+    世界: { 地点: '瓦伦蒂亚公国-诺瓦·瓦伦蒂亚城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {},
+  }, { source: updTpl });
+  assertCleanOutput(t7TownOut, 'tier7-town-init');
+  assert.match(t7TownOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶，普通低危村镇严守当地上限；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；/);
+  assert.match(t7TownOut, /本地主线（1~2 条，D~S 级，按上方规则定级，起始本区/);
+  assert.match(t7TownOut, /仅 S 级任务可出现六层神话与七层成神对手/);
+  assert.doesNotMatch(t7TownOut, /常规城镇 D~C 级为主|常规城镇以 D~C 级为主|4 层登神及以上/);
+
+  // 野外轻模式：7 层与 0 层均不得注入低危村镇句、公会渠道句或档案参考
+  for (const hero of [{ 生命层级: '第七层级/登神', 等级: 25 }, {}]) {
+    const wildOut = renderEjs({
+      ...(Object.keys(hero).length ? { 主角: hero } : {}),
+      世界: { 地点: '艾尔登大陆-永寂雷林', 时间: '复兴纪元488年-6月-24日-12:00' },
+      事件: {
+        冒险者扩展: { 冒险者等级: 'C', 团队系统: { 模式: '个人' } },
+        任务情报板: {
+          区域键: '诺瓦·瓦伦蒂亚城',
+          区域: '诺瓦·瓦伦蒂亚城',
+          列表: [],
+          待重扫: { 消息数: '0', 野外免费探索: true, 免费重扫: true },
+        },
+      },
+    }, { source: updTpl });
+    assert.match(wildOut, /野外轻模式/);
+    assert.match(wildOut, /`本地主线`（3 栏，D~S 级，按上方规则定级）/);
+    if (hero['等级']) assert.match(wildOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶；/);
+    else assert.match(wildOut, /在上限内贴合 <user> 实力选档；/);
+    assert.doesNotMatch(wildOut, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时|档案参考:/, '野外轻模式严禁污染城镇村镇句、公会渠道句或档案参考');
+  }
+
+  // 4) 冒险者扩展 & 狩猎行会未登记全变体跳过档案参考；已登记低牌高战自然分流
+  const unregVariants = ['', '未登记', '无', '暂无', '未加入公会', '尚未注册', '没有', '非会员', '-', 'N/A', 'none'];
+  for (const rawRank of unregVariants) {
+    const advUnregOut = renderEjs({
+      主角: { 生命层级: '第七层级 (神祇)', 等级: 25 },
+      世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+      事件: { 冒险者扩展: { 冒险者等级: rawRank, 团队系统: { 模式: '个人' } } },
+    }, { source: updTpl });
+    assert.doesNotMatch(advUnregOut, /冒险者公会档案参考:/, `冒险者等级="${rawRank}" 不得输出档案参考压低等级`);
+
+    const huntUnregOut = renderEjs({
+      主角: { 生命层级: '第七层级 (神祇)', 等级: 25 },
+      世界: { 地点: '兽族联盟-风语草原-风信子城', 时间: '复兴纪元488年-6月-24日-12:00' },
+      事件: { 狩猎行会: { 猎手阶位: rawRank, 团队系统: { 模式: '个人' } } },
+    }, { source: updTpl });
+    assert.doesNotMatch(huntUnregOut, /狩猎行会档案参考:/, `猎手阶位="${rawRank}" 不得输出档案参考压低等级`);
+  }
+
+  const lowCardHighTierOut = renderEjs({
+    主角: { 生命层级: '第七层级/登神', 等级: 25 },
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: { 冒险者扩展: { 冒险者等级: 'C', 团队系统: { 模式: '个人' } } },
+  }, { source: updTpl });
+  assert.match(lowCardHighTierOut, /冒险者公会档案参考:[\s\S]*冒险者等级：C[\s\S]*新建公开委托/);
+  assert.match(lowCardHighTierOut, /未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出/);
+
+  // 5) 因果引爆二段（熟人升格前兆与高阶本地主线二段双分支）解除 B~A 封顶，按当地上限放开至 B~S
+  const dueLeadBase = {
+    主角: { 生命层级: '第七层级/登神', 等级: 25 },
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-24日',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'A', 标题: '灯塔异象', 方式: '探索', 预期收益: ['1000Z'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'B', 标题: '潮汐采样', 方式: '探索', 预期收益: ['300Z'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'B', 标题: '码头巡视', 方式: '委托', 预期收益: ['300Z'] },
+        ],
+        导演状态: {
+          余震冷却: 0,
+          待引爆: [{ 标题: '旧港密信', 区域: '雾晶港', 类型: '假象余震', 引信: '封蜡暗纹遇海雾显现异光', 触发后消息数: '1' }],
+        },
+      },
+    },
+  };
+  const dueLeadChat = [{ is_user: true, mes: '继续逛逛港口。' }, { is_user: false, mes: '海风阵阵。' }, { is_user: true, mes: '再去码头看看。' }];
+  const dueLeadOmenOut = renderEjs(dueLeadBase, { source: updTpl, chat: dueLeadChat });
+  assert.match(dueLeadOmenOut, /因果引爆（熟人升格剧情前兆）[\s\S]*"等级":"<B~S>"/);
+
+  const dueLeadLocalOut = renderEjs({
+    ...dueLeadBase,
+    事件: {
+      任务情报板: {
+        ...dueLeadBase.事件.任务情报板,
+        导演状态: {
+          余震冷却: 0,
+          待引爆: [{ 标题: '旧港密信', 区域: '雾晶港', 类型: '因果后续', 引信: '封蜡暗纹遇海雾显现异光', 触发后消息数: '1' }],
+        },
+      },
+    },
+  }, { source: updTpl, chat: dueLeadChat });
+  assert.match(dueLeadLocalOut, /因果引爆（高阶本地主线二段）[\s\S]*按「剧情追加」在当地上限内向任务情报板 `列表` 追加 1 条 B~S 级高阶追查或补救任务/);
 });

@@ -1,15 +1,4 @@
 // 角色羁绊专属任务线（50 突破锁 × 100 终章篇）与冒险日记角色附记在场防 OOC 回喂。
-const _bondLifeQuality = { 1: '普通', 2: '优良', 3: '稀有', 4: '史诗', 5: '传说', 6: '神话' };
-const _parseBondLifeTier = (raw) => {
-  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.min(6, Math.max(1, Math.floor(raw)));
-  const s = _txt(raw).trim();
-  if (!s) return 0;
-  const m = s.match(/([1-6])/);
-  if (m) return Number(m[1]);
-  const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-  const cm = s.match(/([一二三四五六])层?/);
-  return cm && cn[cm[1]] ? cn[cm[1]] : 0;
-};
 const _parseBondTier = (raw) => {
   if (raw === 100 || raw === '100' || /100|终章|归宿/.test(_txt(raw))) return 100;
   if (raw === 50 || raw === '50' || /50|破冰|溯心/.test(_txt(raw))) return 50;
@@ -95,8 +84,8 @@ for (const [rawName, rawVal] of Object.entries(_bondRelRoot)) {
   const affection = Number.isFinite(affNum) ? affNum : _int(rawVal['好感度']);
   const present = rawVal['在场'] === true;
   const contracted = rawVal['命定契约'] === true;
-  const lifeTier = _parseBondLifeTier(rawVal['生命层级'] ?? rawVal['等级'] ?? rawVal['位阶']);
-  const qualityCap = _bondLifeQuality[lifeTier] || '稀有';
+  const lifeTier = _qa.parseLifeTier(rawVal['生命层级'] || rawVal['位阶']);
+  const qualityCap = _qa.LIFE_TIER_QUALITY_MAP[lifeTier] || '稀有';
   const identity = _txt(rawVal['职业'] ?? rawVal['身份']).trim();
   const hasBg = Object.prototype.hasOwnProperty.call(rawVal, '背景故事');
   const rec = { name, affection, present, contracted, lifeTier, qualityCap, identity, hasBg };
