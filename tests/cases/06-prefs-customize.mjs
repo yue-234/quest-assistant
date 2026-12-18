@@ -745,8 +745,10 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
       事件: { 任务情报板: { 生成偏好: serializeQuestGenPrefs(paPreset) } },
     }, { source: updateSrc });
     const paRec = paOut.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
-    if (/\[(核实真伪|平衡势力|舆论掌控|契约漏洞)\]/.test(paRec)) paDisallowedMicrosHits += 1;
+    if (/\[(核实真伪|平衡势力|舆论掌控|契约漏洞|成品验收|现场加工|严守工序|现场调试)\]/.test(paRec)) paDisallowedMicrosHits += 1;
     assert.equal(paRec.includes('【重振产业】'), false, '纯正冒险预设不应抽到【重振产业】');
+    assert.equal(paRec.includes('【打造试制】'), false, '纯正冒险预设不应抽到【打造试制】');
+    assert.equal(paRec.includes('【工程修筑】'), false, '纯正冒险预设不应抽到【工程修筑】');
 
     // 即便手动全开 23 微词条且 mystery=off，推荐引擎自动压低 off 组权重（不乱入大量交涉权谋词条）
     const unprunedOut = renderEjs({
@@ -786,6 +788,29 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
   assert.ok(hmMysterySkCount >= 12, `硬核推理交涉 12 轮共 24 槽内推理骨架应占明显优势（当前 ${hmMysterySkCount}/24）`);
   // 剧情任务实行 1 演出 + 1 博弈后，6 个 mystery 博弈词条每条剧情最多占 1 槽，总占比应保持领先（≥ 38%）
   assert.ok(hmMysteryMicroCount >= Math.floor(hmTotalMicroCount * 0.38), `硬核推理交涉抽出的侦察交涉词条应占比领先（当前 ${hmMysteryMicroCount}/${hmTotalMicroCount}）`);
+
+  // 8) 全部均衡（默认 normal）下悬疑类骨架与微词条权重整体降为 0.25，60 轮采样内命中率显著低于原均衡占比
+  let balMysterySk = 0;
+  let balTotalSk = 0;
+  let balMysteryMc = 0;
+  let balTotalMc = 0;
+  for (let i = 1; i <= 60; i += 1) {
+    const out = renderEjs({
+      世界: { 地点: `均衡抽样城${i}`, 时间: `复兴纪元488年-8月-${((i - 1) % 28) + 1}日-12:00` },
+      事件: {},
+    }, { source: updateSrc });
+    const rec = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
+    const mainRec = (rec.split('本轮本地主线推荐：')[1] || '').split('（推荐骨架为中立结构')[0] || '';
+    const sks = mainRec.match(/【[^】]+】/g) || [];
+    const mcs = mainRec.match(/\[[^\]]+\]/g) || [];
+    balTotalSk += sks.length;
+    balMysterySk += sks.filter((t) => /【(悬疑反转|骗局反制|违约追讨|拼图寻踪|旧案重查|阵营调停)】/.test(t)).length;
+    balTotalMc += mcs.length;
+    balMysteryMc += mcs.filter((t) => /\[(核实真伪|隐秘行动|平衡势力|活捉审问|舆论掌控|契约漏洞)\]/.test(t)).length;
+  }
+  assert.equal(balTotalSk, 120, '60 轮默认均衡采样应稳定输出 120 个本地主线骨架槽');
+  assert.ok(balMysterySk <= 22, `均衡态悬疑骨架降权 0.25 后占比应显著受控（理论约 10%，当前 ${balMysterySk}/${balTotalSk}）`);
+  assert.ok(balMysteryMc <= 18, `均衡态悬疑微词条降权 0.25 后占比应显著受控（理论约 5%~8%，当前 ${balMysteryMc}/${balTotalMc}）`);
 });
 
 test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单页、预设切换、计数角标与底部校验拦截', () => {

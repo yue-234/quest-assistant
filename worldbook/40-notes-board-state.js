@@ -823,7 +823,7 @@ const _prefWeightForGroup = (g) => {
   const mode = _prefGroupModes[g] || 'normal';
   if (mode === 'off') return 0;
   if (mode === 'prefer') return 2.8;
-  return 1;
+  return g === 'mystery' ? 0.25 : 1;
 };
 const _enabledMicroCountByGroup = { combat: 0, craft: 0, explore: 0, mystery: 0, common: 0 };
 for (const _m of _microDefs) {
@@ -1026,6 +1026,7 @@ const _pickMicrosForSkeleton = (
       const gMode = _prefGroupModes[m.group] || 'normal';
       if (gMode === 'prefer') prefW = 2.4;
       else if (gMode === 'off') prefW = (_enabledMicroCountByGroup[m.group] || 0) <= 2 ? 0.45 : 0.15;
+      else if (m.group === 'mystery') prefW = 0.25;
     }
     const affW = affMap[m.group] || 1;
     const synW = synSet.has(m.tag) ? 1.45 : 1;
@@ -1078,48 +1079,63 @@ const _aftershockHostCombo = _allowAftershockSlot
   : null;
 const _isSeedGroupAllowed = (g) => g === 'common' || (_prefGroupModes[g] !== 'off' && _hasAllowedSkInGroup(g));
 const _isSeedStanceAllowed = (st) => !st || _qbStance === 'auto' || st === _qbStance;
+const _pickSparks = (pool, count, rng) => {
+  if (!pool.length || count <= 0) return [];
+  const remaining = pool.slice();
+  const out = [];
+  const needWeight = _prefGroupModes.mystery === 'normal' && remaining.some((s) => s.group === 'mystery');
+  if (!needWeight) return _pickFrom(remaining, count, rng);
+  while (out.length < count && remaining.length > 0) {
+    const item = _weightedPickOne(remaining, (s) => (s.group === 'mystery' ? 0.25 : 1), rng);
+    if (!item) break;
+    out.push(item);
+    const idx = remaining.indexOf(item);
+    if (idx >= 0) remaining.splice(idx, 1);
+  }
+  return out;
+};
 const _genSparks = (_needGenRoll && !_qbFocus)
   ? (() => {
     if (_qbWildRescan) {
       const wildPool = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
-      return _pickFrom(wildPool, 2, _genRng);
+      return _pickSparks(wildPool, 2, _genRng);
     }
     const groupAllowedTown = _townSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
     const stanceAllowedTown = groupAllowedTown.filter((s) => _isSeedStanceAllowed(s.stance));
     if (_qbStance === 'underworld') {
       const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
-      const picked = _pickFrom(privPool, 2, _genRng);
+      const picked = _pickSparks(privPool, 2, _genRng);
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const pubFallback = stanceAllowedTown.filter((s) => s.ch === 'public' && !pickedSet.has(s.text));
-        picked.push(..._pickFrom(pubFallback, 2 - picked.length, _genRng));
+        picked.push(..._pickSparks(pubFallback, 2 - picked.length, _genRng));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const relaxStancePriv = groupAllowedTown.filter((s) => s.ch === 'private' && !pickedSet.has(s.text));
-        picked.push(..._pickFrom(relaxStancePriv, 2 - picked.length, _genRng));
+        picked.push(..._pickSparks(relaxStancePriv, 2 - picked.length, _genRng));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const relaxStanceAny = groupAllowedTown.filter((s) => !pickedSet.has(s.text));
-        picked.push(..._pickFrom(relaxStanceAny, 2 - picked.length, _genRng));
+        picked.push(..._pickSparks(relaxStanceAny, 2 - picked.length, _genRng));
       }
       return picked;
     }
     const pubPool = stanceAllowedTown.filter((s) => s.ch === 'public');
     const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
     const picked = [];
-    if (pubPool.length) picked.push(..._pickFrom(pubPool, 1, _genRng));
-    if (privPool.length) picked.push(..._pickFrom(privPool, 1, _genRng));
+    if (pubPool.length) picked.push(..._pickSparks(pubPool, 1, _genRng));
+    if (privPool.length) picked.push(..._pickSparks(privPool, 1, _genRng));
     if (picked.length < 2) {
       const pickedSet = new Set(picked.map((s) => s.text));
       const sameStanceRest = stanceAllowedTown.filter((s) => !pickedSet.has(s.text));
-      picked.push(..._pickFrom(sameStanceRest, 2 - picked.length, _genRng));
+      picked.push(..._pickSparks(sameStanceRest, 2 - picked.length, _genRng));
     }
     if (picked.length < 2) {
       const pickedSet = new Set(picked.map((s) => s.text));
       const relaxStanceRest = groupAllowedTown.filter((s) => !pickedSet.has(s.text));
-      picked.push(..._pickFrom(relaxStanceRest, 2 - picked.length, _genRng));
+      picked.push(..._pickSparks(relaxStanceRest, 2 - picked.length, _genRng));
     }
     return picked;
   })()

@@ -845,7 +845,7 @@ export const PREF_PRESETS = [
   {
     "key": "pure_adventure",
     "label": "纯正冒险（关阴谋）",
-    "desc": "关闭悬疑交涉主轴与文书权谋词条，保留潜入、审问等冒险动作手法",
+    "desc": "关闭悬疑交涉、工坊建造与生产词条，保留采集驯养及潜入、审问等冒险动作手法",
     "prefs": {
       "groups": {
         "combat": "normal",
@@ -854,13 +854,19 @@ export const PREF_PRESETS = [
         "mystery": "off"
       },
       "disabledSkeletons": [
-        "重振产业"
+        "重振产业",
+        "打造试制",
+        "工程修筑"
       ],
       "disabledMicros": [
         "核实真伪",
         "平衡势力",
         "舆论掌控",
-        "契约漏洞"
+        "契约漏洞",
+        "成品验收",
+        "现场加工",
+        "严守工序",
+        "现场调试"
       ]
     }
   },
