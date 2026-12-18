@@ -2904,8 +2904,8 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   stealthChipBtn.click();
   assert.equal(
     nodeText(custDoc.querySelector('.qh-page-right').querySelector('.qh-cust-count-badge')),
-    '已启用 22/23',
-    '停用 1 枚微词条后右栏计数徽章应同步更新为 22/23',
+    '已启用 14/23',
+    '默认纯正冒险（15/23）停用 1 枚微词条后右栏计数徽章应同步更新为 14/23',
   );
 
   // 关闭动画期（.qh-closing）按下 Escape 不得触发三级页退回重建
@@ -2921,7 +2921,7 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
   assert.equal(custDoc.querySelector('.qh-focus-input').value, '潜入北港黑市', '返回二级页后关注方向输入草稿不得丢失');
   assert.equal(custDoc.querySelectorAll('.qh-focus-mode')[1].classList.contains('is-active'), true, '返回二级页后模式草稿不得丢失');
   assert.match(nodeText(custDoc.querySelector('.qh-cust-topbar-pill')), /风格有未保存调整/, '三级页的风格变更草稿应延续至二级页');
-  assert.match(nodeText(custDoc.querySelector('.qh-cust-detail-entry-sub')), /22\/23 微词条（演出 11 \/ 博弈 11）/, '返回二级页后入口副标题统计应即时反映三级页修改');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-detail-entry-sub')), /14\/23 微词条（演出 9 \/ 博弈 5）/, '返回二级页后入口副标题统计应即时反映三级页修改');
   assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'), '退回二级页后焦点应恢复到词条明细入口按钮');
 
   // 再次进入三级页点「← 返回上一级」并继续按 Escape 退回委托板，验证逐级导航完整闭环

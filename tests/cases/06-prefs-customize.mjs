@@ -749,6 +749,8 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
     assert.equal(paRec.includes('【重振产业】'), false, '纯正冒险预设不应抽到【重振产业】');
     assert.equal(paRec.includes('【打造试制】'), false, '纯正冒险预设不应抽到【打造试制】');
     assert.equal(paRec.includes('【工程修筑】'), false, '纯正冒险预设不应抽到【工程修筑】');
+    assert.match(paOut, /素材采集/, '纯正冒险保留珍稀采集时支线应含素材采集');
+    assert.doesNotMatch(paOut, /工坊打造/, '纯正冒险关闭打造试制/工程修筑/重振产业后支线不应再引导工坊打造');
 
     // 即便手动全开 23 微词条且 mystery=off，推荐引擎自动压低 off 组权重（不乱入大量交涉权谋词条）
     const unprunedOut = renderEjs({
@@ -811,6 +813,14 @@ test('EJS 风格偏好轮盘：战斗生产加权、禁用悬疑防阴谋锚点�
   assert.equal(balTotalSk, 120, '60 轮默认均衡采样应稳定输出 120 个本地主线骨架槽');
   assert.ok(balMysterySk <= 22, `均衡态悬疑骨架降权 0.25 后占比应显著受控（理论约 10%，当前 ${balMysterySk}/${balTotalSk}）`);
   assert.ok(balMysteryMc <= 18, `均衡态悬疑微词条降权 0.25 后占比应显著受控（理论约 5%~8%，当前 ${balMysteryMc}/${balTotalMc}）`);
+
+  // 9) 前端全局存储默认采用「纯正冒险（关阴谋）」，显式保存「全部均衡」后读回全部均衡不反弹
+  const freshStorage = new Map();
+  const readFresh = (k) => freshStorage.get(k) || '';
+  const writeFresh = (k, v) => { freshStorage.set(k, v); };
+  assert.deepEqual(readStoredQuestPrefs(readFresh), paPreset, '未保存过全局偏好时前端默认应返回纯正冒险预设');
+  assert.equal(writeStoredQuestPrefs(writeFresh, defaultQuestGenPrefs()), true, '应允许显式持久化全部均衡偏好');
+  assert.deepEqual(readStoredQuestPrefs(readFresh), defaultQuestGenPrefs(), '玩家主动保存全部均衡后读回不得被弹回纯正冒险');
 });
 
 test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单页、预设切换、计数角标与底部校验拦截', () => {

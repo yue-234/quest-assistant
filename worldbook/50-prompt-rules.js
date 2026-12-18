@@ -342,7 +342,14 @@ const _genPrefRuleText = (() => {
 })();
 const _sideFocusKinds = [];
 if (_prefGroupModes.combat !== 'off' && _hasAllowedSkInGroup('combat')) _sideFocusKinds.push('正面强攻');
-if (_prefGroupModes.craft !== 'off' && _hasAllowedSkInGroup('craft')) _sideFocusKinds.push('素材采集', '工坊打造');
+if (_prefGroupModes.craft !== 'off' && _hasAllowedSkInGroup('craft')) {
+  if (_skeletonDefs.some((sk) => (sk.tag === '珍稀采集' || sk.tag === '活体驯养') && _isSkeletonAllowed(sk))) {
+    _sideFocusKinds.push('素材采集');
+  }
+  if (_skeletonDefs.some((sk) => (sk.tag === '打造试制' || sk.tag === '工程修筑' || sk.tag === '重振产业') && _isSkeletonAllowed(sk))) {
+    _sideFocusKinds.push('工坊打造');
+  }
+}
 if (_prefGroupModes.mystery !== 'off' && _hasAllowedSkInGroup('mystery')) _sideFocusKinds.push('查访交涉');
 _sideFocusKinds.push('日常跑腿');
 const _sideExploreText = (_prefGroupModes.explore === 'off' || !_hasAllowedSkInGroup('explore')) ? '' : '或短途探索';

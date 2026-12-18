@@ -74,6 +74,12 @@ export function defaultQuestGenPrefs() {
   };
 }
 
+/** 前端全局默认风格偏好（未自定义全局偏好时默认采用「纯正冒险（关阴谋）」并自动注入新存档）。 */
+export function defaultStoredQuestPrefs() {
+  const pure = PREF_PRESETS.find((p) => p.key === 'pure_adventure');
+  return pure ? normalizeQuestGenPrefs(pure.prefs) : defaultQuestGenPrefs();
+}
+
 function normGroupMode(raw) {
   const s = String(raw ?? '').trim().toLowerCase();
   if (s === 'off' || s === '关闭' || s === '禁用') return PREF_GROUP_MODES.OFF;
@@ -250,15 +256,15 @@ export function summarizeQuestGenPrefs(prefs) {
 
 export function readStoredQuestPrefs(readStorage) {
   try {
-    if (typeof readStorage !== 'function') return defaultQuestGenPrefs();
+    if (typeof readStorage !== 'function') return defaultStoredQuestPrefs();
     const raw = readStorage(QUEST_PREF_STORAGE_KEY);
-    if (!raw) return defaultQuestGenPrefs();
+    if (!raw) return defaultStoredQuestPrefs();
     const parsed = JSON.parse(raw);
-    if (!hasCurrentGenPrefsVersion(parsed)) return defaultQuestGenPrefs();
+    if (!hasCurrentGenPrefsVersion(parsed)) return defaultStoredQuestPrefs();
     const norm = normalizeQuestGenPrefs(parsed);
-    return validateQuestGenPrefs(norm).ok ? norm : defaultQuestGenPrefs();
+    return validateQuestGenPrefs(norm).ok ? norm : defaultStoredQuestPrefs();
   } catch {
-    return defaultQuestGenPrefs();
+    return defaultStoredQuestPrefs();
   }
 }
 
@@ -267,11 +273,10 @@ export function writeStoredQuestPrefs(writeStorage, prefs) {
     if (typeof writeStorage !== 'function') return false;
     const norm = normalizeQuestGenPrefs(prefs);
     if (!validateQuestGenPrefs(norm).ok) return false;
-    const serialized = serializeQuestGenPrefs(norm);
-    if (!serialized) {
-      writeStorage(QUEST_PREF_STORAGE_KEY, '');
-      return true;
-    }
+    const serialized = serializeQuestGenPrefs(norm) || {
+      版本: QUEST_PREF_VERSION,
+      大类: { ...norm.groups },
+    };
     writeStorage(QUEST_PREF_STORAGE_KEY, JSON.stringify(serialized));
     return true;
   } catch {

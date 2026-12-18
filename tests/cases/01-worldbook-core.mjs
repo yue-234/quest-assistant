@@ -2528,13 +2528,14 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     false,
     '未传 genPrefs 直接重扫老存档时须顺手清掉不带版本 2 的残留旧偏好',
   );
-  // readStoredQuestPrefs 防护：即使存储层残留不带版本 2 的旧串或非法底线数据，也安全回退默认均衡
+  // readStoredQuestPrefs 防护：即使存储层残留不带版本 2 的旧串或非法底线数据，也安全回退前端默认偏好（纯正冒险）
   const dirtyStore = new Map([
     [QUEST_PREF_STORAGE_KEY, JSON.stringify(legacyV1BoardPrefs)],
   ]);
-  assert.equal(isDefaultQuestGenPrefs(readStoredQuestPrefs((k) => dirtyStore.get(k) || '')), true, 'readStoredQuestPrefs 遇到无版本 2 旧存储必须回退默认均衡');
+  const pureAdvExpected = PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs;
+  assert.deepEqual(readStoredQuestPrefs((k) => dirtyStore.get(k) || ''), pureAdvExpected, 'readStoredQuestPrefs 遇到无版本 2 旧存储必须回退默认纯正冒险');
   dirtyStore.set(QUEST_PREF_STORAGE_KEY, JSON.stringify({ 版本: QUEST_PREF_VERSION, 大类: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } }));
-  assert.equal(isDefaultQuestGenPrefs(readStoredQuestPrefs((k) => dirtyStore.get(k) || '')), true, 'readStoredQuestPrefs 遇到未通过新底线的脏存储必须回退默认均衡');
+  assert.deepEqual(readStoredQuestPrefs((k) => dirtyStore.get(k) || ''), pureAdvExpected, 'readStoredQuestPrefs 遇到未通过新底线的脏存储必须回退默认纯正冒险');
 
   // 新版带 版本: 2 的存档若被 AI 写坏，仍可从历史楼层中的 版本: 2 记录无损自愈
   const v2ValidPrefs = serializeQuestGenPrefs(PREF_PRESETS.find((p) => p.key === 'pure_adventure').prefs);
