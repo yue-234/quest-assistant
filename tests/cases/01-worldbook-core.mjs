@@ -395,7 +395,7 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   assert.match(out, /本轮本地主线推荐：/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
   assert.match(out, /起始本区｜仅限时骨架\/词条或急件设时限/);
-  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），按需参考下方推荐骨架与微词条或自由原创/);
+  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），按需参考上方推荐骨架与微词条或自由原创/);
   assert.match(out, /直接推进不设反转/);
   assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
   assert.doesNotMatch(out, /本区与世界现有/);
@@ -2414,7 +2414,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   }, { source: updSrc });
   assert.match(allBannedMicroOut, /纯骨架，不附加微词条/);
   assert.match(allBannedMicroOut, /并按下方推荐附 `\[4字词条\]`（推荐标明纯骨架时不附）/);
-  assert.match(allBannedMicroOut, /按下方推荐附微词条（标明纯骨架时不附）/);
+  assert.match(allBannedMicroOut, /按上方推荐附微词条（标明纯骨架时不附）/);
 
   // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 兼容 ≥ 4
   for (const preset of PREF_PRESETS) {
@@ -3759,10 +3759,35 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   }
   const wildSparkOut = renderEjs({
     世界: { 地点: '无尽树海', 时间: '复兴纪元488年-6月-24日-12:00' },
-    事件: { 任务情报板: { 待重扫: { 消息数: '2', 进度: '2', 野外免费探索: true } } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        待重扫: { 消息数: '2', 进度: '2', 野外免费探索: true },
+        列表: [{ id: 'q_town_old', 类别: '支线任务', 等级: 'D', 标题: '雾晶港旧货单', 方式: '委托' }],
+      },
+    },
   }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
   assert.match(wildSparkOut, /题材破框: 新建机遇中至少 2 条脱离当前推进中的剧情[\s\S]*（本轮参考切面：「[^」]+」、「[^」]+」；可分配给任意主线或支线，不必强行搭配骨架）/);
+  assert.match(wildSparkOut, /本批新建机遇至多 1 条结合当前野外现有词条按立场双向衍生/, '野外首次免费探索应走本批新建机遇而非本轮重扫不再围绕');
+  assert.doesNotMatch(wildSparkOut, /本轮避重[^\n]*雾晶港旧货单/, '跨区进入野外首探不得将旧城未接任务塞入本轮避重');
   assert.doesNotMatch(wildSparkOut, /不生成守城维稳类委托/, '野外轻模式绝不得出现守城维稳类委托');
+
+  // 同野外区二次重扫应走「本轮重扫不再围绕」且正常避重本区旧野外任务
+  const wildSecondRescanOut = renderEjs({
+    世界: { 地点: '无尽树海', 时间: '复兴纪元488年-6月-25日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '无尽树海',
+        区域: '无尽树海',
+        更新日: '复兴纪元488年-6月-24日',
+        待重扫: { 消息数: '2', 进度: '2', 花费FP: 100 },
+        列表: [{ id: 'q_wild_old', 类别: '支线任务', 等级: 'C', 标题: '古树残巢', 方式: '探索' }],
+      },
+    },
+  }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
+  assert.match(wildSecondRescanOut, /本轮重扫不再围绕当前野外现有词条重复衍生/);
+  assert.match(wildSecondRescanOut, /本轮避重（刚替换的旧任务，不换名重出同类题材）: 古树残巢/);
 
   const focusSparkOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -3783,7 +3808,28 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   assert.match(extremeSpark, /不收金币只以物易物的过境行商/);
   assert.match(extremeSpark, /性情孤僻的城郊非人邻居/);
 
-  // 4) 无骨架自由主线推进态中性演化（不误拉悬疑与骨架收束），显式悬疑骨架仍正常触发
+  // 大类保持 normal 但经禁用骨架禁光 combat/explore/mystery 全部骨架时，30 条种子池同样绝不复活全禁组
+  const banned3GroupSkTags = SKELETON_CATALOG
+    .filter((sk) => sk.group === 'combat' || sk.group === 'explore' || sk.group === 'mystery')
+    .map((sk) => sk.tag);
+  const bannedBySkOut = renderEjs({
+    世界: { 地点: '黑市城', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {
+      任务情报板: {
+        行动立场: 'underworld',
+        生成偏好: {
+          版本: 2,
+          大类: { combat: 'normal', explore: 'normal', mystery: 'normal', craft: 'normal' },
+          禁用骨架: banned3GroupSkTags,
+        },
+      },
+    },
+  }, { source: updTpl });
+  const bannedBySkSpark = (bannedBySkOut.match(/题材破框:[^\n]+/) || [''])[0];
+  assert.match(bannedBySkSpark, /不收金币只以物易物的过境行商/);
+  assert.match(bannedBySkSpark, /性情孤僻的城郊非人邻居/);
+
+  // 4) 无骨架自由主线推进态中性演化（不误拉悬疑与骨架收束），显式悬疑骨架对照仍正常触发
   const freeMainPlotOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
     任务列表: { 失控灯塔: { 状态: '进行中', 进展: '已登塔检查' } },
@@ -3804,7 +3850,26 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   assert.match(freeMainPlotOut, /按任务目标与实情收束/);
   assert.doesNotMatch(freeMainPlotOut, /推进中含 1 次偏差或取舍|按所选骨架收束|存在隐情时不由单方 NPC 初次接触就直接说破/);
 
-  // 5) 低级惯性三处精准收口：空板刚做完后 rescan/refill 反 few-shot、高阶低牌行会分流、>=3 层支线 C~B 锚点、野外空板不注低价句
+  const explicitMysteryPlotOut = renderEjs({
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    任务列表: { 假账风波: { 状态: '进行中', 进展: '已查访商会' } },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-24日',
+        列表: [
+          { id: 'q_mys', 类别: '本地主线', 等级: 'B', 标题: '假账风波', 方式: '调查', 真相: '【旧案重查】[核实真伪]当年账册被人为调包', 预期收益: ['稀有凭证 ×1', '魔药 ×2', '金币 ×150'] },
+          { id: 'q_s1', 类别: '支线任务', 等级: 'C', 标题: '码头发货', 方式: '委托', 预期收益: ['金币 ×40'] },
+          { id: 'q_s2', 类别: '支线任务', 等级: 'C', 标题: '修补渔网', 方式: '委托', 预期收益: ['金币 ×35'] },
+          { id: 'q_s3', 类别: '支线任务', 等级: 'C', 标题: '驱赶海鸥', 方式: '委托', 预期收益: ['金币 ×30'] },
+        ],
+      },
+    },
+  }, { source: plotTpl });
+  assert.match(explicitMysteryPlotOut, /推进中含 1 次偏差或取舍/);
+
+  // 5) 低级惯性三处精准收口：空板刚做完后 rescan/refill 及 relocate 空保留态反 few-shot、高阶低牌行会分流、>=3 层支线 C~B 锚点、野外空板不注低价句
   const emptyRescanHighOut = renderEjs({
     主角: { 生命层级: '第四层级', 等级: 15 },
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -3822,6 +3887,20 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   assert.match(emptyRescanHighOut, /新任务等级与报酬按上述规则独立选档，不受板上保留项或近期接取过的低级、低价旧任务影响/);
   assert.match(emptyRescanHighOut, /这类低阶公开委托至多保留 1 条，其余本地主线与高阶任务通过势力直接委托、私下托付、异象或主动探索按 <user> 真实实力与当地上限独立定档；不修改该档案变量/);
   assert.match(emptyRescanHighOut, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）: 在当地上限内优先 C~B 级，避免连续生成 D 级低价委托，最高 3 层级精英水准/);
+  const relocateEmptyKeepOut = renderEjs({
+    主角: { 生命层级: '第四层级', 等级: 15 },
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-23日',
+        列表: [{ id: 'q_old_d', 类别: '支线任务', 等级: 'D', 标题: '风车镇送麦', 方式: '委托' }],
+      },
+    },
+  }, { source: updTpl });
+  assert.match(relocateEmptyKeepOut, /已跨区域迁入「雾晶港」/);
+  assert.match(relocateEmptyKeepOut, /新任务等级与报酬按上述规则独立选档，不受板上保留项或近期接取过的低级、低价旧任务影响/);
   assert.doesNotMatch(wildSparkOut, /不受板上保留项或近期接取过的低级、低价旧任务影响/, '野外空板首探不得追加低价旧任务句');
   assert.doesNotMatch(
     `${emptyRescanHighOut}\n${wildSparkOut}\n${freeMainPlotOut}`,

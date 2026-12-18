@@ -896,7 +896,7 @@ if (_needGenRoll) {
   for (const it of _qbShownItems) {
     _collectItemTags(it, _usedSkeletonTags, _usedMicroTags);
   }
-  if (_qbMode === 'rescan') {
+  if (_qbMode === 'rescan' && !_qbRegionChanged) {
     const ignoredTitleSet = new Set(_qbIgnored);
     const seenDropped = new Set();
     for (const it of _qbItems) {

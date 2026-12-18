@@ -518,7 +518,7 @@ const _playerTierClause = _playerLifeTier > 0
 const _highTierChannelTail = (!_qbWildRescan && (_playerLifeTier === 0 || _playerLifeTier >= 4))
   ? '；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出'
   : '';
-const _antiLowFewShotTail = (_qbShownItems.length > 0 || (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'refill')))
+const _antiLowFewShotTail = (_qbShownItems.length > 0 || (!_qbWildRescan && _qbMode !== 'init'))
   ? '；新任务等级与报酬按上述规则独立选档，不受板上保留项或近期接取过的低级、低价旧任务影响'
   : '';
 const _genRankGuideRule = (_emitUpdate && _qbNeedGen)
