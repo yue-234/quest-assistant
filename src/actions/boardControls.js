@@ -3,7 +3,7 @@
 import { DATA } from '../data.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, effectiveChatCount, progressChatCount, rescanFresh, isRescanWindowConsumed,
-  normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
+  normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, classifyQuietSpace, normalizeQuestCategory,
   normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
   cleanRewardText, parseClaimedSet, parseLostSet,
@@ -358,7 +358,19 @@ export function requestQuestRescan(
   stat,
   floor,
   chatCount,
-  { nullCore = false, chat, lastIsAssistant, progressCount, focusText, focusMode, stance, genPrefs, geoData = null } = {},
+  {
+    nullCore = false,
+    chat,
+    lastIsAssistant,
+    progressCount,
+    focusText,
+    focusMode,
+    stance,
+    genPrefs,
+    geoData = null,
+    customQuietZones = null,
+    eventHooks = null,
+  } = {},
 ) {
   const effectiveCount = effectiveChatCount(chat, chatCount);
   const effCountStr = effectiveCount !== undefined && effectiveCount !== null ? String(effectiveCount) : '';
@@ -368,11 +380,19 @@ export function requestQuestRescan(
   if (rescanFresh(obj(boardNow['待重扫']), { floor, chatCount: effectiveCount, progressCount, chat, lastIsAssistant })) {
     return { error: '本回合已经预约过地区重扫了，等下一回合刷新' };
   }
-  const region = resolveRegion(stat, geoData);
+  const { region, noLocation, hookQuietZone, quietSpaceInfo } = isQuietOrNoLocationStat(stat, {
+    geoData,
+    customQuietZones,
+    eventHooks,
+  });
+  if (quietSpaceInfo.quiet || hookQuietZone) {
+    return { error: '当前位于特殊或私密静默空间，不刷新本地委托' };
+  }
   const boardKeyNow = safeStr(boardNow['区域键'] || boardNow['区域']).trim();
   const boardNameNow = safeStr(boardNow['区域'] || boardNow['区域名']).trim();
   const hasBoardRegion = !!(boardKeyNow || boardNameNow);
-  const isWildFree = isWildRegion(region, geoData)
+  const isWildFree = !noLocation
+    && isWildRegion(region, geoData)
     && (!hasBoardRegion || !sameRegion(region, boardKeyNow, boardNameNow, geoData));
 
   const curDay = (!isWildFree && nullCore) ? worldDay(stat) : '';
@@ -382,11 +402,17 @@ export function requestQuestRescan(
       if (!curDay) {
         return { error: '当前存档尚未读取到世界时间，请先推进一轮或检查角色卡变量后再重扫' };
       }
+      if (noLocation) {
+        return { error: '当前尚未读取到世界地点，请先推进一轮后再重扫' };
+      }
       const lastDay = normalizeDay(boardNow['上次重扫日']);
       if (lastDay && curDay === lastDay) {
         return { error: '今日已重扫过本地情报，请等次日再试' };
       }
     } else {
+      if (noLocation) {
+        return { error: '当前尚未读取到世界地点，请先推进一轮后再重扫' };
+      }
       const cost = DATA.questBoard.rescanFp;
       if (fpOf(stat) < cost) {
         return { error: `命运点数不足：地区重扫需要 ${cost} FP，现有 ${fpOf(stat)} FP` };
@@ -441,6 +467,55 @@ export function requestQuestRescan(
   };
 }
 
+function isQuietOrNoLocationStat(stat, { geoData = null, customQuietZones = null, eventHooks = null } = {}) {
+  const region = resolveRegion(stat, geoData);
+  const noLocation = !(region.key || region.name);
+  const godNationName = safeStr(obj(obj(obj(obj(stat)['主角'])['登神长阶'])['神国'])['名称']).trim();
+  const hookQuietZone = Boolean(
+    eventHooks
+    && typeof eventHooks === 'object'
+    && !Array.isArray(eventHooks)
+    && Object.values(eventHooks).some(
+      (cfg) => cfg && typeof cfg === 'object' && !Array.isArray(cfg) && cfg.active === true && cfg.quietZone === true,
+    ),
+  );
+  const quietSpaceInfo = noLocation
+    ? { quiet: false, reason: '', matched: '' }
+    : classifyQuietSpace(region.raw, {
+      region,
+      geoData,
+      godNationName,
+      customZones: customQuietZones,
+    });
+  return { region, noLocation, hookQuietZone, quietSpaceInfo };
+}
+
+function refundPendingRescanToDraft(stat, next, board, pending, { nullCore = false } = {}) {
+  if (pending['野外免费探索'] === true || pending['免费探索'] === true) {
+    if (Object.keys(board).length === 0) delete next['事件'][BOARD_KEY];
+    return { refunded: false, kind: 'wild' };
+  }
+  const isFree = pending['免费重扫'] === true
+    || (pending['花费FP'] === undefined && nullCore === true);
+  if (isFree) {
+    if (Object.prototype.hasOwnProperty.call(pending, '原上次重扫日')) {
+      const prevDay = typeof pending['原上次重扫日'] === 'string' ? pending['原上次重扫日'].trim() : '';
+      if (prevDay) board['上次重扫日'] = prevDay;
+      else delete board['上次重扫日'];
+    } else {
+      const curDay = worldDay(stat);
+      if (curDay && normalizeDay(board['上次重扫日']) === curDay) {
+        delete board['上次重扫日'];
+      }
+    }
+    return { refunded: true, kind: 'free' };
+  }
+  const rawCost = Number(pending['花费FP']);
+  const refund = Number.isFinite(rawCost) && rawCost > 0 ? rawCost : DATA.questBoard.rescanFp;
+  next['命运点数'] = fpOf(stat) + refund;
+  return { refunded: true, kind: 'fp', refund };
+}
+
 /** 取消尚未随下一轮回复生效的地区情报重扫预约，并原路退还 FP 或恢复今日免费次数。 */
 export function cancelQuestRescan(
   stat,
@@ -462,31 +537,14 @@ export function cancelQuestRescan(
   const board = ensureBoard(next);
   delete board['待重扫'];
 
-  if (pending['野外免费探索'] === true || pending['免费探索'] === true) {
-    if (Object.keys(board).length === 0) delete next['事件'][BOARD_KEY];
+  const refRes = refundPendingRescanToDraft(stat, next, board, pending, { nullCore });
+  if (refRes.kind === 'wild') {
     return { stat: next, done: '已取消野外区域探索预约' };
   }
-
-  const isFree = pending['免费重扫'] === true
-    || (pending['花费FP'] === undefined && nullCore === true);
-  if (isFree) {
-    if (Object.prototype.hasOwnProperty.call(pending, '原上次重扫日')) {
-      const prevDay = typeof pending['原上次重扫日'] === 'string' ? pending['原上次重扫日'].trim() : '';
-      if (prevDay) board['上次重扫日'] = prevDay;
-      else delete board['上次重扫日'];
-    } else {
-      const curDay = worldDay(stat);
-      if (curDay && normalizeDay(board['上次重扫日']) === curDay) {
-        delete board['上次重扫日'];
-      }
-    }
+  if (refRes.kind === 'free') {
     return { stat: next, done: '已取消地区情报重扫预约，今日免费次数已恢复' };
   }
-
-  const rawCost = Number(pending['花费FP']);
-  const refund = Number.isFinite(rawCost) && rawCost > 0 ? rawCost : DATA.questBoard.rescanFp;
-  next['命运点数'] = fpOf(stat) + refund;
-  return { stat: next, done: `已取消地区情报重扫预约，已退还 ${refund} FP` };
+  return { stat: next, done: `已取消地区情报重扫预约，已退还 ${refRes.refund} FP` };
 }
 
 /** 重扫请求是否已随主模型回复落地消费，可由界面或后台维护安全清理。 */
@@ -506,11 +564,34 @@ export function questRescanDone(
   });
 }
 
-/** 清掉已消费的重扫请求标记。 */
-export function clearQuestRescan(stat) {
+/** 清掉已消费的重扫请求标记（若因处于静默空间或空地点被跳过而残留，自动退还 FP / 恢复免费次数避免吞款）。 */
+export function clearQuestRescan(
+  stat,
+  { refundIfQuietOrNoLoc = false, geoData = null, customQuietZones = null, eventHooks = null } = {},
+) {
+  const pending = obj(boardNode(stat)['待重扫']);
   const next = draft(stat);
   const board = ensureBoard(next);
   delete board['待重扫'];
+  if (refundIfQuietOrNoLoc && Object.keys(pending).length) {
+    const { noLocation, hookQuietZone, quietSpaceInfo } = isQuietOrNoLocationStat(stat, {
+      geoData,
+      customQuietZones,
+      eventHooks,
+    });
+    if (noLocation || quietSpaceInfo.quiet || hookQuietZone) {
+      const refRes = refundPendingRescanToDraft(stat, next, board, pending, { nullCore: false });
+      if (refRes.refunded) {
+        return {
+          stat: next,
+          refunded: true,
+          done: refRes.kind === 'free'
+            ? '静默空间跳过重扫，今日免费次数已自动恢复'
+            : `静默空间跳过重扫，已自动退还 ${refRes.refund} FP`,
+        };
+      }
+    }
+  }
   return { stat: next, done: '地区重扫标记已清空' };
 }
 

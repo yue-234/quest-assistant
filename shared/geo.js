@@ -1,9 +1,11 @@
 // 地理图谱下钻解析、野外冒险区与信息隔绝判定（前后端与世界书唯一真源，内置 WeakMap 索引缓存）。
 
+import { normalizeQuietKey, normalizeQuietZoneEntry } from './quietZones.js';
+
 const text = (v) => (typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v) ? String(v) : String(v ?? '')));
 
 export const SUB_PLACE_SUFFIX =
-  /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/;
+  /(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|外层|中层|浅层|深层|边缘|中层区域|浅层区域|深层区域|雨林中层区域|雨林浅层区域|雨林深层区域|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|城门内|城门外|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山口|狩猎小屋|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/;
 export const INDEPENDENT_LANDMARK_RE = /^(?:白石修道院|苍籁剧场|凛冬大学)$/;
 export const INDEPENDENT_LANDMARK_LABEL_RE = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 export const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
@@ -21,6 +23,21 @@ export const STANDARD_SETTLEMENT_NAME_RE = /^(?:黑沼镇|第一前哨站|文明
 export const POPULATED_LOC_RE = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
 export const POPULATED_END_RE = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 export const ISOLATED_LOC_RE = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
+// 额外空间、命定核心专属空间、神国与异位面（高置信度，不误伤天空圣域、琉璃回廊与普通城镇图书馆/咖啡馆）
+export const SPECIAL_QUIET_SPACE_RE = /(?:向日葵之居|图书馆之梦|虚空回廊|虚空万藏|白梦之庭|禁忌书库|迷宫书库|真理图书馆|纯白庭院|黄金摇篮|摇篮之梦|源石摇篮|UNN演播室|银钥之门|银钥秘匣|遥远的幻梦境|幻梦境|拉曼查原野|夜梦咖啡馆|雪下小屋|荒废神国|诸神之国度|神国|世界之外|位面之外|现世之外|界外|虚海|空间夹缝|次元夹缝|时空夹缝|时间夹缝|虚空夹缝|虚空之中|星界|(?:意识|精神|心象|灵魂|系统|命定|个人|私人|专属|随身|独立|隐藏|折叠|储物|口袋|梦境|次元|异|亚|纯白|空白|内部|秘境)空间|(?:次|半|亚|异|独立|私人|专属)位面|小世界|掌中界|里世界|镜中界|梦境世界|梦界|心象风景|心象世界)/i;
+// 仅在整串地点不含任何常规城镇或野外冒险区时命中的纯私密/室内静默空间
+export const PURE_PRIVATE_SPACE_RE = /^(?:(?:我的|私人|个人|专属|秘密|温馨|静谧|临时|独立)的?)?(?:卧室|主卧|次卧|客房|套房|房间|浴室|书房|寝室|私室|闺房|宿舍|休息室|自宅|私宅|私邸|私人别墅|私人小屋|个人居所|专属房间|茶室|海滨咖啡馆|咖啡馆|茶楼)$/;
+const WILD_TAIL_PAREN_RE = /[（(][^）)]*[）)]$/;
+const WILD_TAIL_LAYER_RE = /(?:外围|外层|浅层|中层|深层|边缘|内部|核心区)$/;
+
+function stripWildNameTail(rawName) {
+  const s = text(rawName).trim().replace(/\s+/g, '');
+  if (!s) return '';
+  let cur = s.replace(WILD_TAIL_PAREN_RE, '').trim();
+  const stripped = cur.replace(WILD_TAIL_LAYER_RE, '').trim();
+  if (stripped.length >= 2) cur = stripped;
+  return cur;
+}
 
 export function normGeo(v) {
   return text(v).trim().toLowerCase().replace(/\s+/g, '');
@@ -33,8 +50,10 @@ export function splitLoc(v) {
     .filter(Boolean);
   const out = [];
   for (const seg of parts) {
-    if (out.length && DOT_COMPOUND_PLACE_RE.test(`${out[out.length - 1]}·${seg}`)) {
-      out[out.length - 1] = `${out[out.length - 1]}·${seg}`;
+    const joined = out.length ? `${out[out.length - 1]}·${seg}` : '';
+    const joinedNoParen = joined ? joined.replace(WILD_TAIL_PAREN_RE, '').trim() : '';
+    if (out.length && (DOT_COMPOUND_PLACE_RE.test(joined) || (joinedNoParen && DOT_COMPOUND_PLACE_RE.test(joinedNoParen)))) {
+      out[out.length - 1] = joined;
     } else {
       out.push(seg);
     }
@@ -274,22 +293,141 @@ export function isWildRegion(region, geoData = null) {
   const name = text(region.name).trim();
   const key = text(region.key).trim();
   const cleanName = name.replace(/\s+/g, '');
+  const baseWildName = stripWildNameTail(cleanName);
   const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
   const place = places.length ? findPlaceByKeyOrName(places, key, name) : null;
   const labels = Array.isArray(place && place.labels) ? place.labels.map((l) => text(l).trim()) : [];
-  const isExcludedWild = WILD_EXCLUDE_SETTLEMENT_RE.test(cleanName);
+  const isExcludedWild = WILD_EXCLUDE_SETTLEMENT_RE.test(cleanName) || (!!baseWildName && WILD_EXCLUDE_SETTLEMENT_RE.test(baseWildName));
+  const hitAdventureWild = ADVENTURE_WILD_REGION_RE.test(cleanName) || (!!baseWildName && ADVENTURE_WILD_REGION_RE.test(baseWildName));
 
   if (!isExcludedWild) {
     if (STANDARD_SETTLEMENT_NAME_RE.test(cleanName) || INDEPENDENT_LANDMARK_RE.test(cleanName)) return false;
     if (labels.some((l) => SETTLEMENT_LABEL_RE.test(l))) return false;
     const nameForPop = cleanName.replace(/地下?城/g, '');
-    if (nameForPop && POPULATED_END_RE.test(nameForPop) && !ADVENTURE_WILD_REGION_RE.test(cleanName)) return false;
+    if (nameForPop && POPULATED_END_RE.test(nameForPop) && !hitAdventureWild) return false;
   }
 
-  if (ADVENTURE_WILD_REGION_RE.test(cleanName)) return true;
+  if (hitAdventureWild) return true;
   if (labels.some((l) => WILD_GEO_LABEL_RE.test(l))) return true;
   if (labels.includes('地块')) return false;
-  return !!cleanName && WILD_REGION_SUFFIX.test(cleanName);
+  return (!!cleanName && WILD_REGION_SUFFIX.test(cleanName)) || (!!baseWildName && WILD_REGION_SUFFIX.test(baseWildName));
+}
+
+/**
+ * 判定当前地点是否属于不刷任务、不触发野外探索与旅途偶遇的「静默空间」：
+ * 1) custom：用户手动标记的自定义静默空间；
+ * 2) god_nation：命中玩家 /主角/登神长阶/神国/名称；
+ * 3) special：官方世界书与命定核心专属空间、神国、异空间与次位面；
+ * 4) non_geo：原版地理图谱 is_geographic === false 的非地理节点（且未挂在常规城镇下）；
+ * 5) private：不含任何外层城镇或野外区域的纯私密室内地点（如单独写「卧室」「私室」「海滨咖啡馆」）。
+ */
+export function classifyQuietSpace(
+  rawLoc,
+  { region = null, geoData = null, godNationName = '', customZones = null } = {},
+) {
+  const raw = text(rawLoc).trim();
+  if (!raw) return { quiet: false, reason: '', matched: '' };
+  const resolved = region && (region.key || region.name) ? region : resolveRegionText(raw, geoData);
+  const segs = splitLoc(raw);
+  const list = segs.length ? segs : [raw];
+  const normRaw = normalizeQuietKey(raw);
+  const normRegionName = normalizeQuietKey(resolved && resolved.name);
+  const normRegionKey = normalizeQuietKey(resolved && resolved.key);
+  const normSegs = list.map(normalizeQuietKey).filter(Boolean);
+  const baseSegs = list.map((s) => text(s).trim().replace(WILD_TAIL_PAREN_RE, '')).filter(Boolean);
+  const normBaseSegs = baseSegs.map(normalizeQuietKey).filter(Boolean);
+
+  if (Array.isArray(customZones) && customZones.length) {
+    const customCandidates = new Set(
+      [raw, resolved && resolved.name, resolved && resolved.key, ...list, ...baseSegs]
+        .map((v) => normalizeQuietKey(normalizeQuietZoneEntry(v)))
+        .filter(Boolean),
+    );
+    for (const z of customZones) {
+      const cleanZ = normalizeQuietZoneEntry(z);
+      const nz = normalizeQuietKey(cleanZ);
+      if (!nz) continue;
+      if (customCandidates.has(nz)) {
+        return { quiet: true, reason: 'custom', matched: cleanZ };
+      }
+    }
+  }
+
+  const godName = text(godNationName).trim();
+  const normGod = normalizeQuietKey(godName);
+  if (normGod.length >= 2) {
+    if (
+      normRaw === normGod
+      || normRegionName === normGod
+      || normSegs.includes(normGod)
+      || normBaseSegs.includes(normGod)
+    ) {
+      return { quiet: true, reason: 'god_nation', matched: godName };
+    }
+  }
+
+  if (SPECIAL_QUIET_SPACE_RE.test(raw)) {
+    const m = raw.match(SPECIAL_QUIET_SPACE_RE);
+    return { quiet: true, reason: 'special', matched: m ? m[0] : raw };
+  }
+  for (const seg of list) {
+    if (SPECIAL_QUIET_SPACE_RE.test(seg)) {
+      const m = seg.match(SPECIAL_QUIET_SPACE_RE);
+      return { quiet: true, reason: 'special', matched: m ? m[0] : seg };
+    }
+  }
+
+  const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
+  const hasGeoTownOrWild = () => {
+    for (const seg of list) {
+      const cleanSeg = seg.replace(/\s+/g, '');
+      const baseSeg = stripWildNameTail(cleanSeg);
+      if (ADVENTURE_WILD_REGION_RE.test(cleanSeg) || (baseSeg && ADVENTURE_WILD_REGION_RE.test(baseSeg))) return true;
+      if (STANDARD_SETTLEMENT_NAME_RE.test(cleanSeg) || INDEPENDENT_LANDMARK_RE.test(cleanSeg)) return true;
+      if (MACRO_REGION_SUFFIX.test(cleanSeg) || PROVINCE_REGION_SUFFIX.test(cleanSeg)) return true;
+      if (places.length) {
+        const hitPlace = findPlaceByKeyOrName(places, '', seg);
+        if (hitPlace && hitPlace.is_geographic !== false) return true;
+      }
+      const segForPop = cleanSeg.replace(/地下?城/g, '');
+      if (segForPop && (SETTLEMENT_NAME_SUFFIX.test(segForPop) || POPULATED_END_RE.test(segForPop))) return true;
+      if (/(?:城区|港区|港口区|商业区|街区)$/.test(cleanSeg)) return true;
+      if (WILD_REGION_SUFFIX.test(cleanSeg) || (baseSeg && WILD_REGION_SUFFIX.test(baseSeg))) return true;
+    }
+    return false;
+  };
+
+  if (places.length) {
+    let matchedNonGeo = '';
+    for (const p of places) {
+      if (!p || p.is_geographic !== false) continue;
+      const pn = normalizeQuietKey(p.name);
+      const pk = normalizeQuietKey(p.id);
+      if (
+        (pn && (pn === normRaw || pn === normRegionName || pn === normRegionKey || normSegs.includes(pn)))
+        || (pk && (pk === normRaw || pk === normRegionName || pk === normRegionKey || normSegs.includes(pk)))
+      ) {
+        matchedNonGeo = text(p.name).trim() || text(p.id).trim();
+        break;
+      }
+    }
+    if (matchedNonGeo && !hasGeoTownOrWild()) {
+      return { quiet: true, reason: 'non_geo', matched: matchedNonGeo };
+    }
+  }
+
+  const tailClean = list[list.length - 1].replace(/\s+/g, '');
+  const fullClean = raw.replace(/\s+/g, '');
+  if ((PURE_PRIVATE_SPACE_RE.test(fullClean) || PURE_PRIVATE_SPACE_RE.test(tailClean)) && !hasGeoTownOrWild()) {
+    return { quiet: true, reason: 'private', matched: tailClean || raw };
+  }
+
+  return { quiet: false, reason: '', matched: '' };
+}
+
+/** 判定当前地点是否为静默空间（布尔快捷包装）。 */
+export function isQuietSpace(rawLoc, opts = {}) {
+  return classifyQuietSpace(rawLoc, opts).quiet;
 }
 
 /** 判定当前地点是否处于信息隔绝环境（含城内下水道/密室/地窖与所有野外冒险区）。 */
@@ -311,7 +449,8 @@ export function isIsolatedLoc(rawLoc, region = null, geoData = null) {
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const seg = list[i];
     const cleanSeg = seg.replace(/\s+/g, '');
-    if (ADVENTURE_WILD_REGION_RE.test(cleanSeg)) return true;
+    const baseSeg = stripWildNameTail(cleanSeg);
+    if (ADVENTURE_WILD_REGION_RE.test(cleanSeg) || (baseSeg && ADVENTURE_WILD_REGION_RE.test(baseSeg))) return true;
     if (STANDARD_SETTLEMENT_NAME_RE.test(cleanSeg) || INDEPENDENT_LANDMARK_RE.test(cleanSeg)) return false;
     if (places.length && !WILD_EXCLUDE_SETTLEMENT_RE.test(cleanSeg)) {
       const segPlace = findPlaceByKeyOrName(places, '', seg);

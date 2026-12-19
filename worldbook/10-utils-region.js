@@ -78,10 +78,31 @@ const _geoData = (() => {
 const _isProvincePlace = _qa.isProvincePlace;
 const _resolveRegionText = (rawText) => _qa.resolveRegionText(rawText, _geoData);
 const _region = _resolveRegionText(_world['地点']);
-const _isWildRegionFn = (region) => _qa.isWildRegion(region, _geoData);
-const _isWildRegion = _isWildRegionFn(_region);
 const _rawWorldLoc = _txt(_world['地点']).trim();
-const _isIsolatedLoc = _qa.isIsolatedLoc(_rawWorldLoc, _region, _geoData);
+const _godNationName = _txt(_obj(_obj(_player['登神长阶'])['神国'])['名称']).trim();
+const _customQuietZones = (() => {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function'
+      ? localStorage.getItem(_qa.QUIET_ZONES_KEY) || ''
+      : '';
+    return _qa.normalizeQuietZones(raw);
+  } catch {
+    return [];
+  }
+})();
+const _noLocation = !(_region.key || _region.name);
+const _quietSpaceInfo = _noLocation
+  ? { quiet: false, reason: '', matched: '' }
+  : _qa.classifyQuietSpace(_rawWorldLoc, {
+    region: _region,
+    geoData: _geoData,
+    godNationName: _godNationName,
+    customZones: _customQuietZones,
+  });
+const _isQuietSpace = _quietSpaceInfo.quiet;
+const _isWildRegionFn = (region) => _qa.isWildRegion(region, _geoData);
+const _isWildRegion = !_noLocation && !_isQuietSpace && _isWildRegionFn(_region);
+const _isIsolatedLoc = !_noLocation && _qa.isIsolatedLoc(_rawWorldLoc, _region, _geoData);
 const _worldTime = _txt(_world['时间']).trim();
 const _isDirectProvinceChild = (region, bKeyRaw, bNameRaw) => _qa.isDirectProvinceChild(region, bKeyRaw, bNameRaw, _geoData);
 const _sameRegion = (region, bKeyRaw, bNameRaw) => _qa.sameRegion(region, bKeyRaw, bNameRaw, _geoData);

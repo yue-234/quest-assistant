@@ -35,6 +35,7 @@ import {
   readPanelCss,
 } from '../helpers/env.mjs';
 import * as sharedGeo from '../../shared/geo.js';
+import * as sharedQuietZones from '../../shared/quietZones.js';
 
 test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收益措辞与移动端/FAB 前端修复契约', () => {
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
@@ -1646,4 +1647,416 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const wildSecondPaidUpd = renderEjs(wildSecondPaidReq.stat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildSecondPaidUpd, /已支付 100 FP 启动野外区域重扫：/);
   assert.match(wildSecondPaidUpd, /野外轻模式（共 2~3 条，全部非公开/);
+});
+
+test('自定义开局空地点暂缓初始化、官方野外开局补洞与静默空间（含官方额外/命定空间、神国、非地理点、纯私室与手动兜底）全链路回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const chatTurn1 = [
+    { is_user: false, mes: '<customized>自定义开局开始</customized>' },
+    { is_user: true, mes: '日常的一天' },
+  ];
+  const chatStroll = [
+    { is_user: true, mes: '在附近散步看看周围' },
+  ];
+
+  // 1) 自定义开局第 1 轮（原版 [InitVar] 初始 /世界/地点 === ""）：严禁误触发城镇 init（5 份委托 + 3 条风物），也屏蔽旅途擦肩与空开局重扫
+  const emptyStartStat = {
+    主角: { 生命层级: '第一层级/普通', 等级: 1 },
+    命运点数: 4000,
+    世界: { 地点: '', 时间: '' },
+    事件: { 开启: false, 结束: false },
+  };
+  const emptyPlot = renderEjs(emptyStartStat, { source: plotTpl, chat: chatTurn1 });
+  const emptyUpd = renderEjs(emptyStartStat, { source: updTpl, chat: chatTurn1 });
+  assert.match(emptyPlot, /地点未记录，暂缓初始化任务情报板/);
+  assert.doesNotMatch(emptyPlot, /旅途擦肩（原创过客）/);
+  assert.match(emptyUpd, /地点未记录（暂缓自动初始化/);
+  assert.doesNotMatch(emptyUpd, /首次初始化任务情报板|2 条本地主线|3 条差异化色阶/);
+  const qbEmpty = questBoardState(emptyStartStat, { floor: 1, chatCount: 1, nullCore: false });
+  assert.equal(qbEmpty.noLocation, true);
+  assert.equal(qbEmpty.isWildRegion, false);
+  assert.equal(qbEmpty.wildFreeExplore, false);
+  const emptyRescan = requestQuestRescan(emptyStartStat, 1, 1, { nullCore: false });
+  assert.match(emptyRescan.error || '', /世界地点/);
+  assert.equal(emptyRescan.stat, undefined);
+
+  // 老存档「世界.地点」为空但看板已有区域名时，前后端同样统一拦截，绝不白扣 FP
+  const legacyEmptyLocStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    命运点数: 500,
+    世界: { 地点: '', 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: 'ironforge',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-5月-1日',
+        列表: [],
+      },
+    },
+  };
+  const legacyState = readState(legacyEmptyLocStat, { floor: 1, chatCount: 1, nullCore: false });
+  assert.equal(legacyState.questBoard.noLocation, true);
+  const legacyPaidRescan = requestQuestRescan(legacyEmptyLocStat, 1, 1, { nullCore: false });
+  assert.match(legacyPaidRescan.error || '', /世界地点/);
+  assert.equal(legacyPaidRescan.stat, undefined, '老存档空地点重扫不得放行并扣 FP');
+  const legacyFreeRescan = requestQuestRescan(legacyEmptyLocStat, 1, 1, { nullCore: true });
+  assert.match(legacyFreeRescan.error || '', /世界地点/);
+  const legacyUpd = renderEjs(legacyEmptyLocStat, { source: updTpl, chat: chatStroll });
+  assert.match(legacyUpd, /地点未记录（暂缓自动初始化/);
+
+  // 2) 官方 baseInfo.json 冒险地区开局地点与常见野外子后缀（有无官方结构 geoData 双检 + 区域名/键断言）
+  const wildCases = [
+    ['无尽树海', '无尽树海', '无尽树海'],
+    ['无尽树海外围', '无尽树海外围', '无尽树海外围'],
+    ['无尽树海浅层', '无尽树海浅层', '无尽树海浅层'],
+    ['无尽树海（外围）', '无尽树海', '无尽树海（外围）'],
+    ['无尽树海-树海边缘', '无尽树海', '无尽树海'],
+    ['阿斯塔利亚大陆西南部区域-无尽树海-雨林中层区域', '无尽树海', '无尽树海'],
+    ['阿斯塔利亚大陆西南部区域-无尽树海-诺瓦尔河流域', '诺瓦尔河流域', '诺瓦尔河流域'],
+    ['阿斯塔利亚大陆西南部区域-无尽地城-地下23层', '无尽地城', '无尽地城'],
+    ['阿斯塔利亚大陆南端-悲鸣沼泽-伯恩·瑞瑟喃斯(骸响之都)-城门内', '伯恩·瑞瑟喃斯', '伯恩·瑞瑟喃斯(骸响之都)'],
+    ['阿斯塔利亚大陆上空-泣歌云海-艾琉德雷姆·尼尔(泣空遗迹)', '艾琉德雷姆·尼尔', '艾琉德雷姆·尼尔(泣空遗迹)'],
+    ['阿斯塔利亚大陆北端-永冻冰原-极北之门前', '永冻冰原', '永冻冰原'],
+    ['阿斯塔利亚大陆中北部区域-低语针叶森林-狩猎小屋', '低语针叶森林', '低语针叶森林'],
+    ['阿斯塔利亚大陆中北部区域-碎冕冰脊-东部山口', '碎冕冰脊', '碎冕冰脊'],
+    ['阿斯塔利亚大陆西北区域-龙脊山脉-山脚森林', '龙脊山脉', '山脚森林'],
+  ];
+  const fullGeo = {
+    places: [
+      { id: 'continent', name: '阿斯塔利亚大陆', labels: ['世界'], is_geographic: true, parent: null },
+      { id: 'endless_tree_sea', name: '无尽树海', labels: ['超巨型雨林', '冒险区域'], is_geographic: true, parent: 'continent' },
+      { id: 'endless_dungeon', name: '无尽地城', labels: ['冒险区域', '高危'], is_geographic: true, parent: 'endless_tree_sea' },
+      { id: 'weeping_marsh', name: '悲鸣沼泽', labels: ['沼泽', '冒险区域'], is_geographic: true, parent: 'continent' },
+      { id: 'bern_resonnance', name: '伯恩·瑞瑟喃斯', labels: ['极危区域', '遗迹'], is_geographic: true, parent: 'weeping_marsh' },
+      { id: 'weeping_cloud_sea', name: '泣歌云海', labels: ['冒险区域'], is_geographic: true, parent: 'continent' },
+      { id: 'aelydrem_nil', name: '艾琉德雷姆·尼尔', labels: ['高危区域', '遗迹'], is_geographic: true, parent: 'weeping_cloud_sea' },
+      { id: 'blue_tear_island', name: '蓝泪岛', labels: ['边缘', '据点', '城镇'], is_geographic: true, parent: 'continent' },
+      { id: 'nova_valentia_city', name: '诺瓦·瓦伦蒂亚城', labels: ['主城'], is_geographic: true, parent: 'continent' },
+      { id: 'tide_throne', name: '潮汐王座', labels: ['王都'], is_geographic: true, parent: 'continent' },
+      { id: 'snow_under_cabin', name: '雪下小屋', labels: ['据点'], is_geographic: false },
+      { id: 'imperial_merchant_ship', name: '商船', labels: ['载具', '移动节点'], is_geographic: false },
+    ],
+  };
+  for (const [loc, expectGeoName, expectNoGeoName] of wildCases) {
+    for (const gd of [fullGeo, null]) {
+      const reg = resolveRegionText(loc, gd);
+      const expectName = gd ? expectGeoName : expectNoGeoName;
+      assert.equal(isWildRegion(reg, gd), true, `${loc} (${gd ? 'geo' : 'nogeo'}) 必须判为野外冒险区，实际解析为 ${reg.name}`);
+      assert.equal(reg.name, expectName, `${loc} (${gd ? 'geo' : 'nogeo'}) 区域名应稳定解析为 ${expectName}`);
+      assert.equal(sharedGeo.isQuietSpace(loc, { region: reg, geoData: gd }), false, `${loc} 不得误判为静默空间`);
+    }
+  }
+  // 蓝泪岛在原版为已开发桥头堡据点，无论有无官方图谱标签均保持非纯野外
+  for (const gd of [fullGeo, null]) {
+    const blueReg = resolveRegionText('无尽海东部-碎星群岛-蓝泪岛', gd);
+    assert.equal(blueReg.name, '蓝泪岛');
+    assert.equal(isWildRegion(blueReg, gd), false, '蓝泪岛官方据点标签下应保持非纯野外');
+  }
+  // 非地理节点按区域键/id 命中
+  const nonGeoByKey = sharedGeo.classifyQuietSpace('imperial_merchant_ship', { geoData: fullGeo });
+  assert.equal(nonGeoByKey.quiet, true);
+  assert.equal(nonGeoByKey.reason, 'non_geo');
+
+  // 3) 官方额外空间、命定核心空间、神国、非地理据点与纯私室识别矩阵 + 反误伤校验
+  const builtinQuietSpaces = [
+    ['向日葵之居', 'special'],
+    ['向日葵之居-1层客厅', 'special'],
+    ['图书馆之梦', 'special'],
+    ['图书馆之梦-静谧阅览室', 'special'],
+    ['虚空回廊', 'special'],
+    ['虚空万藏', 'special'],
+    ['白梦之庭', 'special'],
+    ['禁忌书库', 'special'],
+    ['纯白庭院', 'special'],
+    ['世界之外-提娅玛特的神国-纯白庭院', 'special'],
+    ['摇篮之梦', 'special'],
+    ['UNN演播室', 'special'],
+    ['银钥之门', 'special'],
+    ['遥远的幻梦境', 'special'],
+    ['拉曼查原野', 'special'],
+    ['夜梦咖啡馆', 'special'],
+    ['雪下小屋', 'special'],
+    ['荒废神国', 'special'],
+    ['虚海-残缺神国', 'special'],
+    ['意识空间', 'special'],
+    ['随身空间-小屋', 'special'],
+    ['独立半位面', 'special'],
+    ['商船', 'non_geo'],
+    ['卧室', 'private'],
+    ['我的私室', 'private'],
+    ['海滨咖啡馆', 'private'],
+    ['茶楼', 'private'],
+  ];
+  for (const [loc, expectReason] of builtinQuietSpaces) {
+    const info = sharedGeo.classifyQuietSpace(loc, { geoData: fullGeo });
+    assert.equal(info.quiet, true, `${loc} 必须识别为静默空间`);
+    assert.equal(info.reason, expectReason, `${loc} 静默归因应为 ${expectReason}，实际 ${info.reason}`);
+  }
+  // 动态玩家自建神国（精确段与去括号段命中，但严禁子串误伤普通城镇/地标）
+  const godNationInfo = sharedGeo.classifyQuietSpace('星辰花园-神殿', {
+    geoData: fullGeo,
+    godNationName: '星辰花园',
+  });
+  assert.equal(godNationInfo.quiet, true);
+  assert.equal(godNationInfo.reason, 'god_nation');
+  const godNationParen = sharedGeo.classifyQuietSpace('星辰花园（内殿）', {
+    geoData: fullGeo,
+    godNationName: '星辰花园',
+  });
+  assert.equal(godNationParen.quiet, true);
+  assert.equal(godNationParen.reason, 'god_nation');
+  for (const [shortGod, normalLoc] of [
+    ['光明', '光明广场'],
+    ['花园', '月桂花园'],
+    ['凛冬', '凛冬大学'],
+  ]) {
+    const noHit = sharedGeo.classifyQuietSpace(normalLoc, { geoData: fullGeo, godNationName: shortGod });
+    assert.equal(noHit.quiet, false, `短神国名「${shortGod}」不得子串误伤普通地点「${normalLoc}」`);
+  }
+
+  // 严防误伤常规城镇、公建与无城市前缀两段式地点
+  const nonQuietCases = [
+    '诺瓦·瓦伦蒂亚城-中城区-雾雨街13号-卧室',
+    '诺瓦·瓦伦蒂亚城-图书馆',
+    '潮汐王座-琉璃回廊',
+    '神迹群山-天空圣域-圣都梵尼亚',
+    '红叶镇-咖啡馆',
+    '红叶镇-茶楼',
+    '诺瓦·瓦伦蒂亚城-港口-商船',
+    '王都-客房',
+    '圣都-书房',
+    '银月旅馆-房间',
+    '橡木酒馆-卧室',
+    '商业街-咖啡馆',
+    '中央广场-茶楼',
+    '边境要塞-宿舍',
+    '冒险者营地-休息室',
+    '王都码头-商船',
+    '港口区-商船',
+    '无尽树海',
+  ];
+  for (const loc of nonQuietCases) {
+    const info = sharedGeo.classifyQuietSpace(loc, { geoData: fullGeo });
+    assert.equal(info.quiet, false, `常规地点 ${loc} 严禁被误伤为静默空间（命中：${info.reason}:${info.matched}）`);
+  }
+
+  // 4) 静默空间端到端：暂留旧城镇板、屏蔽野外探索与旅途偶遇、清理无效待重扫、阻断前端重扫
+  const oldTownBoard = {
+    区域键: 'nova_valentia_city',
+    区域: '诺瓦·瓦伦蒂亚城',
+    更新日: '复兴纪元488年-5月-1日',
+    列表: [
+      { id: 'nv1', 类别: '支线任务', 等级: 'C', 标题: '码头失货清点', 方式: '委托', 引导: '公会公告板', 地点: '诺瓦·瓦伦蒂亚城', 摘要: '核对港务清册', 预期收益: ['银币 ×40', '干粮 ×2'] },
+    ],
+  };
+  for (const quietLoc of ['向日葵之居', '图书馆之梦', '世界之外-提娅玛特的神国-纯白庭院']) {
+    const qStat = {
+      主角: { 生命层级: '二层', 等级: 20 },
+      命运点数: 500,
+      世界: { 地点: quietLoc, 时间: '复兴纪元488年-5月-2日-12:00' },
+      事件: { 任务情报板: oldTownBoard },
+    };
+    const qPlot = renderEjs(qStat, { source: plotTpl, chat: chatStroll, geoData: fullGeo });
+    const qUpd = renderEjs(qStat, { source: updTpl, chat: chatStroll, geoData: fullGeo });
+    assert.match(qPlot, /特殊或私密空间，暂留「诺瓦·瓦伦蒂亚城」情报板，不生成本地委托/);
+    assert.match(qPlot, /在板可接（当前处于特殊或私密空间，不主动展开/);
+    assert.doesNotMatch(qPlot, /旅途擦肩（原创过客）/);
+    assert.match(qUpd, /特殊或私密空间常规停留（不生成本地任务，暂留「诺瓦·瓦伦蒂亚城」情报板）/);
+    assert.doesNotMatch(qUpd, /已跨区域迁入|首次初始化任务情报板|野外轻模式/);
+    const qbQuiet = questBoardState(qStat, { floor: 1, chatCount: 1, geoData: fullGeo });
+    assert.equal(qbQuiet.isQuietSpace, true);
+    assert.equal(qbQuiet.quietFrozen, true);
+    assert.equal(qbQuiet.isWildRegion, false);
+    assert.equal(qbQuiet.wildFreeExplore, false);
+    const blockedRescan = requestQuestRescan(qStat, 1, 1, { geoData: fullGeo });
+    assert.match(blockedRescan.error || '', /静默空间/);
+    assert.equal(blockedRescan.stat, undefined);
+  }
+
+  // 静默空间里若残留已付 FP 的 待重扫：世界书不执行重扫，且保留 待重扫 不误删、不吞 FP，玩家可随时取消并退还 FP
+  const deferredPaidRescanStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    命运点数: 400,
+    世界: { 地点: '图书馆之梦', 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        待重扫: { 楼层: '1', 消息数: '1', 花费FP: 100 },
+      },
+    },
+  };
+  const deferredPaidUpd = renderEjs(deferredPaidRescanStat, { source: updTpl, chat: chatStroll, geoData: fullGeo });
+  assert.doesNotMatch(deferredPaidUpd, /启动地区情报重扫|野外轻模式/);
+  assert.doesNotMatch(deferredPaidUpd, /"op":\s*"remove",\s*"path":\s*"\/事件\/任务情报板\/待重扫"/, '已付 FP 的待重扫进入静默空间时不得被世界书删掉吞款');
+  const cancelInQuiet = cancelQuestRescan(deferredPaidRescanStat, 1, 1, { nullCore: false });
+  assert.ok(cancelInQuiet.stat && !cancelInQuiet.error, '静默空间中应允许取消先前预约的付费重扫');
+  assert.equal(cancelInQuiet.stat['命运点数'], 500, '取消预约重扫应全额退还 100 FP');
+
+  // 推进一轮 AI 回复落地后，maintainQuestBoard 清理被静默空间/空地点跳过的 待重扫 时必须自动退还 FP 或恢复免费次数（正常城镇不误退）
+  const chatAfterReply = [
+    { is_user: true, mes: '继续' },
+    { is_user: false, mes: '在图书馆之梦静坐片刻' },
+    { is_user: true, mes: '翻看藏书' },
+    { is_user: false, mes: '又过了一会儿' },
+  ];
+  const maintQuietRefund = maintainQuestBoard(deferredPaidRescanStat, {
+    floor: 3,
+    chatCount: 4,
+    chat: chatAfterReply,
+    geoData: fullGeo,
+  });
+  assert.ok(maintQuietRefund.stat && !maintQuietRefund.skip, '静默空间推进一轮后应自动清理过期付费待重扫');
+  assert.equal(maintQuietRefund.stat['事件']['任务情报板']['待重扫'], undefined);
+  assert.equal(maintQuietRefund.stat['命运点数'], 500, '静默空间被跳过重扫在回复后自动清理时应退还 100 FP');
+
+  const deferredNullCoreQuietStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    世界: { 地点: '向日葵之居', 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        上次重扫日: '复兴纪元488年-5月-2日',
+        待重扫: { 楼层: '1', 消息数: '1', 免费重扫: true, 原上次重扫日: '复兴纪元488年-5月-1日' },
+      },
+    },
+  };
+  const maintNullCoreRefund = maintainQuestBoard(deferredNullCoreQuietStat, {
+    floor: 3,
+    chatCount: 4,
+    chat: chatAfterReply,
+    geoData: fullGeo,
+  });
+  assert.equal(maintNullCoreRefund.stat['事件']['任务情报板']['上次重扫日'], '复兴纪元488年-5月-1日', '无核免费重扫在静默空间跳过后应自动恢复原上次重扫日');
+
+  const normalTownConsumedStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    命运点数: 400,
+    世界: { 地点: '诺瓦·瓦伦蒂亚城-中城区', 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        待重扫: { 楼层: '1', 消息数: '1', 花费FP: 100 },
+      },
+    },
+  };
+  const maintNormalTown = maintainQuestBoard(normalTownConsumedStat, {
+    floor: 3,
+    chatCount: 4,
+    chat: chatAfterReply,
+    geoData: fullGeo,
+  });
+  assert.equal(maintNormalTown.stat['命运点数'], 400, '正常城镇已消费的付费重扫被清理时不得误退 FP');
+
+  // 免费的野外探索 待重扫 进入静默空间时仍正常清理过期标记
+  const staleWildInQuietStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    世界: { 地点: '图书馆之梦', 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        待重扫: { 楼层: '1', 消息数: '1', 野外免费探索: true, 免费重扫: true },
+      },
+    },
+  };
+  const staleWildInQuietUpd = renderEjs(staleWildInQuietStat, { source: updTpl, chat: chatStroll, geoData: fullGeo });
+  assert.doesNotMatch(staleWildInQuietUpd, /启动地区情报重扫|野外轻模式/);
+  assert.match(staleWildInQuietUpd, /移除过期探索标记/);
+
+  // 5) 手动兜底（纯 localStorage 自定义静默空间 + 全半角标点归一化）+ readState/qa_event_hooks.quietZone 端到端验证
+  const memStore = new Map();
+  const readSt = (k) => (memStore.has(k) ? memStore.get(k) : '');
+  const writeSt = (k, v) => {
+    if (v === null || v === undefined) memStore.delete(k);
+    else memStore.set(k, String(v));
+  };
+  let zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.addQuietZone([], '星屑茶亭'));
+  assert.deepEqual(zList, ['星屑茶亭']);
+  assert.equal(sharedQuietZones.hasQuietZone(zList, '星屑茶亭'), true);
+  assert.equal(sharedQuietZones.hasQuietZone(zList, '星屑 茶亭'), true, '仅空白差异应判重');
+  zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.addQuietZone(zList, '星屑茶亭'));
+  assert.deepEqual(zList, ['星屑茶亭'], '重复添加必须自动去重');
+  zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.addQuietZone(zList, '永冻冰原（北）'));
+  zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.addQuietZone(zList, '永冻冰原(北)'));
+  assert.equal(zList.length, 2, '全半角括号差异应归一去重不重复占位');
+  assert.equal(sharedGeo.isQuietSpace('永冻冰原(北)', { customZones: zList }), true, '自定义全角括号应能命中半角括号地点');
+  assert.equal(sharedGeo.isQuietSpace('星屑茶亭（二楼）', { customZones: zList }), true, '自定义静默空间应命中带括号后缀的同地点');
+  // 含特殊符号与超 24 字地点一键设静默闭环（写入与 classifyQuietSpace 走同一清洗/截断口径）
+  const symbolLoc = '「银月」私密花园';
+  const longLoc = '一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十';
+  let symZones = sharedQuietZones.addQuietZone([], symbolLoc);
+  symZones = sharedQuietZones.addQuietZone(symZones, longLoc);
+  const symMatch = sharedGeo.classifyQuietSpace(symbolLoc, { customZones: symZones });
+  assert.equal(symMatch.quiet, true, '含书名号/引号地点一键设静默后必须能正确命中');
+  assert.equal(symMatch.reason, 'custom');
+  const longMatch = sharedGeo.classifyQuietSpace(longLoc, { customZones: symZones });
+  assert.equal(longMatch.quiet, true, '超 24 字地点截断入库后仍必须能正确命中');
+  assert.equal(sharedQuietZones.removeQuietZone(symZones, longMatch.matched).length, 1, '按 matched 移除超长自定义地点应完整闭环');
+  assert.equal(sharedQuietZones.normalizeQuietKey('伯恩•瑞瑟喃斯'), sharedQuietZones.normalizeQuietKey('伯恩·瑞瑟喃斯'));
+  assert.deepEqual(sharedQuietZones.readQuietZones(readSt), ['星屑茶亭', '永冻冰原（北）']);
+
+  const customQuietStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    命运点数: 500,
+    世界: { 地点: '星屑茶亭-二楼露台', 时间: '复兴纪元488年-5月-2日-15:00' },
+    事件: { 任务情报板: oldTownBoard },
+  };
+  const customReadState = readState(customQuietStat, {
+    floor: 1,
+    chatCount: 1,
+    geoData: fullGeo,
+    customQuietZones: sharedQuietZones.readQuietZones(readSt),
+  });
+  assert.equal(customReadState.questBoard.isQuietSpace, true);
+  assert.equal(customReadState.questBoard.quietSpaceReason, 'custom');
+  assert.equal(customReadState.questBoard.quietSpaceMatched, '星屑茶亭');
+  const customRescan = requestQuestRescan(customQuietStat, 1, 1, {
+    geoData: fullGeo,
+    customQuietZones: sharedQuietZones.readQuietZones(readSt),
+  });
+  assert.match(customRescan.error || '', /静默空间/);
+  const customUpd = renderEjs(customQuietStat, {
+    source: updTpl,
+    chat: chatStroll,
+    geoData: fullGeo,
+    localStorage: { getItem: (k) => (memStore.has(k) ? memStore.get(k) : null) },
+  });
+  assert.match(customUpd, /特殊或私密空间常规停留（不生成本地任务，暂留「诺瓦·瓦伦蒂亚城」情报板）/);
+
+  // 移除后清空存储零残留
+  zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.removeQuietZone(zList, '星屑茶亭'));
+  zList = sharedQuietZones.writeQuietZones(writeSt, sharedQuietZones.removeQuietZone(zList, '永冻冰原(北)'));
+  assert.deepEqual(zList, []);
+  assert.equal(memStore.has(sharedQuietZones.QUIET_ZONES_KEY), false, '清空自定义静默空间后应删除存储键零残留');
+
+  // qa_event_hooks.quietZone 声明在 readState、requestQuestRescan 与世界书三端均生效
+  const hookQuietStat = {
+    主角: { 生命层级: '二层', 等级: 20 },
+    命运点数: 500,
+    世界: { 地点: '月桂花园', 时间: '复兴纪元488年-5月-2日-16:00' },
+    事件: { 任务情报板: oldTownBoard },
+  };
+  const hookCfg = { tea_sanctuary: { active: true, title: '月桂茶会', quietZone: true } };
+  const hookReadState = readState(hookQuietStat, { floor: 1, chatCount: 1, eventHooks: hookCfg });
+  assert.equal(hookReadState.questBoard.isQuietSpace, true);
+  assert.equal(hookReadState.questBoard.quietSpaceReason, 'hook');
+  const hookBlockedRescan = requestQuestRescan(hookQuietStat, 1, 1, { eventHooks: hookCfg });
+  assert.match(hookBlockedRescan.error || '', /静默空间/);
+  assert.equal(hookBlockedRescan.stat, undefined);
+  const hookUpd = renderEjs(hookQuietStat, { source: updTpl, chat: chatStroll, eventHooks: hookCfg });
+  assert.match(hookUpd, /特殊或私密空间常规停留/);
+
+  // 前端 UI 契约：包含手动静默开关按钮、定制页保留待重扫取消入口、设置页管理控件与对应样式
+  const panelSrc = readPanelSources();
+  const panelCss = readPanelCss();
+  assert.match(panelSrc, /设为静默/);
+  assert.match(panelSrc, /已静默 ×/);
+  assert.match(panelSrc, /rescanState\.rescanPending \|\| rescanState\.rescanInFlight/);
+  assert.match(panelSrc, /activeIsQuietZoneInput[\s\S]{0,400}selStart = activeEl\.selectionStart/);
+  assert.match(panelSrc, /qb\.rescanPending && \(qb\.isQuietSpace \|\| qb\.noLocation\)/);
+  assert.match(panelSrc, /qh-setting-quiet-zone-input/);
+  assert.match(panelCss, /\.qh-region-quiet-btn/);
+  assert.match(panelCss, /\.qh-quiet-zone-chip/);
+  assert.match(panelCss, /\.qh-quiet-zone-chip-name/);
 });

@@ -24,6 +24,7 @@ import {
   sameRegion,
   isWildRegion,
   isIsolatedLoc,
+  classifyQuietSpace,
   normalizeQuestCategory,
   questDisplayGroup,
   QUEST_CATEGORY_ORDER,
@@ -125,11 +126,34 @@ export function questBoardState(stat, current = {}) {
   }
 
   const hasBoardRegion = !!(boardRegionKey || boardRegionName);
-  const regionChanged = !sameRegion(region, boardRegionKey, boardRegionName, current.geoData || null);
-  const wildRegion = isWildRegion(region, current.geoData || null);
-  const isolatedLoc = isIsolatedLoc(region.raw, region, current.geoData || null);
+  const noLocation = !(region.key || region.name);
+  const playerRoot = obj(obj(stat)['主角']);
+  const godNationName = safeStr(obj(obj(playerRoot['登神长阶'])['神国'])['名称']).trim();
+  const hookQuietZone = Boolean(
+    current.eventHooks
+    && typeof current.eventHooks === 'object'
+    && !Array.isArray(current.eventHooks)
+    && Object.values(current.eventHooks).some(
+      (cfg) => cfg && typeof cfg === 'object' && !Array.isArray(cfg) && cfg.active === true && cfg.quietZone === true,
+    ),
+  );
+  const quietSpaceInfo = noLocation
+    ? { quiet: false, reason: '', matched: '' }
+    : classifyQuietSpace(region.raw, {
+      region,
+      geoData: current.geoData || null,
+      godNationName,
+      customZones: current.customQuietZones || null,
+    });
+  const isQuietSpace = !noLocation && (quietSpaceInfo.quiet || hookQuietZone);
+  const quietSpaceReason = quietSpaceInfo.quiet ? quietSpaceInfo.reason : (hookQuietZone ? 'hook' : '');
+  const quietTargetName = safeStr(region.name || region.raw).trim();
+  const regionChanged = !noLocation && !sameRegion(region, boardRegionKey, boardRegionName, current.geoData || null);
+  const wildRegion = !noLocation && !isQuietSpace && isWildRegion(region, current.geoData || null);
+  const isolatedLoc = !noLocation && isIsolatedLoc(region.raw, region, current.geoData || null);
   const wildFreeExplore = wildRegion && (!hasBoardRegion || regionChanged);
   const wildFrozen = wildRegion && hasBoardRegion && regionChanged;
+  const quietFrozen = isQuietSpace && hasBoardRegion;
   const pendingRescanObj = obj(board['待重扫']);
   const rescanPendingWildExplore = rescanFresh(pendingRescanObj, current)
     && (pendingRescanObj['野外免费探索'] === true || pendingRescanObj['免费探索'] === true);
@@ -745,6 +769,12 @@ export function questBoardState(stat, current = {}) {
     boardRegionKey,
     boardRegionName,
     regionChanged,
+    noLocation,
+    isQuietSpace,
+    quietSpaceReason,
+    quietSpaceMatched: quietSpaceInfo.matched || '',
+    quietTargetName,
+    quietFrozen,
     isWildRegion: wildRegion,
     isIsolatedLoc: isolatedLoc,
     wildFreeExplore,

@@ -16,6 +16,8 @@ import {
   resolveRegionText,
   isWildRegion,
   isIsolatedLoc,
+  classifyQuietSpace,
+  isQuietSpace,
   isDirectProvinceChild,
   sameRegion,
 } from '../../shared/geo.js';
@@ -67,6 +69,8 @@ export {
   resolveRegionText,
   isWildRegion,
   isIsolatedLoc,
+  classifyQuietSpace,
+  isQuietSpace,
   isDirectProvinceChild,
   sameRegion,
   NOTE_STATUS_LIST,

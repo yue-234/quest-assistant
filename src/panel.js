@@ -13,6 +13,7 @@ import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref } from './themePref.js';
 import { normalizeRewardScale, readRewardDisplayMode, readRewardScale } from './rewardDisplay.js';
 import { readStoryGenderPref } from '../shared/storyGender.js';
+import { QUIET_ZONES_KEY, readQuietZones } from '../shared/quietZones.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readBondLockEnabled, readBondMinAffection, readBondRewardPrefs } from './bond.js';
 import {
@@ -211,6 +212,9 @@ const app = {
     ui.storyGenderPref = readStoryGenderPref(host.readStorage).value;
     ui.storyGenderDraft = null;
     ps.storyGenderComposing = false;
+    ui.customQuietZones = readQuietZones(host.readStorage);
+    ui.quietZoneDraft = '';
+    ps.quietZoneComposing = false;
     ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
     const bondRewards = readBondRewardPrefs(host.readStorage);
     ui.bondRewardItemEnabled = bondRewards.item;
@@ -399,10 +403,12 @@ const app = {
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
     ui.storyGenderDraft = null;
+    ui.quietZoneDraft = '';
     ui.bondMinAffDraft = null;
     ps.focusComposing = false;
     ps.verComposing = false;
     ps.storyGenderComposing = false;
+    ps.quietZoneComposing = false;
     ps.bondSearchComposing = false;
     clearBondAffCommitTimer();
     ps.pendingDeferredRefresh = false;
@@ -468,9 +474,11 @@ const app = {
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
     ui.storyGenderDraft = null;
+    ui.quietZoneDraft = '';
     ps.focusComposing = false;
     ps.verComposing = false;
     ps.storyGenderComposing = false;
+    ps.quietZoneComposing = false;
     ps.bondSearchComposing = false;
     clearBondAffCommitTimer();
     ps.pendingDeferredRefresh = false;
@@ -559,6 +567,9 @@ export function mount(options = {}) {
   ui.storyGenderPref = readStoryGenderPref(host.readStorage).value;
   ui.storyGenderDraft = null;
   ps.storyGenderComposing = false;
+  ui.customQuietZones = readQuietZones(host.readStorage);
+  ui.quietZoneDraft = '';
+  ps.quietZoneComposing = false;
   ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
   const initBondRewards = readBondRewardPrefs(host.readStorage);
   ui.bondRewardItemEnabled = initBondRewards.item;
@@ -574,6 +585,18 @@ export function mount(options = {}) {
   });
   container.append(ps.root);
   if (!ps.mounted) {
+    window.addEventListener('storage', (e) => {
+      if (e && e.key !== null && e.key !== QUIET_ZONES_KEY) return;
+      const nextZones = readQuietZones(host.readStorage);
+      const curZones = Array.isArray(ui.customQuietZones) ? ui.customQuietZones : [];
+      if (nextZones.length === curZones.length && nextZones.every((z, i) => z === curZones[i])) {
+        return;
+      }
+      ui.customQuietZones = nextZones;
+      if (ps.root && ps.root.classList.contains('qh-open')) {
+        render({ skipInputRestore: true });
+      }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && ps.root && ps.root.classList.contains('qh-open') && !ps.root.classList.contains('qh-closing')) {

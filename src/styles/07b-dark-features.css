@@ -1138,3 +1138,39 @@
 .qh[data-theme="dark"] .qh-diary-epilogue-label {
   color: #f0c987;
 }
+
+.qh[data-theme="dark"] .qh-region-quiet-btn {
+  border-color: rgba(184, 152, 110, 0.34);
+  background: rgba(42, 36, 30, 0.6);
+  color: var(--qh-ink-muted);
+}
+
+.qh[data-theme="dark"] .qh-region-quiet-btn:hover {
+  border-color: rgba(108, 206, 214, 0.52);
+  color: #8ce0e6;
+  background: rgba(30, 58, 60, 0.6);
+}
+
+.qh[data-theme="dark"] .qh-region-quiet-btn.is-active,
+.qh[data-theme="dark"] .qh-region-quiet-pill {
+  border-color: rgba(108, 206, 214, 0.42);
+  background: rgba(30, 58, 60, 0.72);
+  color: #8ce0e6;
+}
+
+.qh[data-theme="dark"] .qh-region-quiet-btn.is-active:hover {
+  border-color: rgba(232, 112, 98, 0.5);
+  background: rgba(122, 38, 32, 0.45);
+  color: #f3a49a;
+}
+
+.qh[data-theme="dark"] .qh-quiet-zone-chip {
+  color: #8ce0e6;
+  background: rgba(30, 58, 60, 0.62);
+  border-color: rgba(108, 206, 214, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-quiet-zone-chip-del:hover {
+  background: rgba(220, 96, 84, 0.22);
+  color: #f3a49a;
+}

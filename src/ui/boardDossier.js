@@ -34,7 +34,8 @@ import {
 import { createCompassWatermarkSvg, createPaperclipSvg, createWaxSealSvg, MAX_NOTE_SELECTION, defaultNoteActionKind } from '../panelViews.js';
 import { toggleQuestIntent, cycleQuestRewardState } from '../actions.js';
 import { hasChatPrefsSeeded, isDefaultQuestGenPrefs, markChatPrefsSeeded, normalizeQuestGenPrefs, readStoredQuestPrefs } from '../questPrefs.js';
-import { clearCustomPresetPanelUi, chatArray, lastFloor, currentGeoData } from './panelStore.js';
+import { clearCustomPresetPanelUi, chatArray, lastFloor, currentGeoData, currentEventHooks } from './panelStore.js';
+import { QUIET_ZONES_MAX_COUNT, hasQuietZone, addQuietZone, removeQuietZone, readQuietZones, writeQuietZones } from '../../shared/quietZones.js';
 import { rememberViewedClueQuest } from './boardActions.js';
 
 export function buildFocusAndRescanControls(state, qb, regionDisplay) {
@@ -78,6 +79,8 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
           chat: liveChat,
           progressCount: progressChatCount(liveChat),
           geoData: currentGeoData(),
+          customQuietZones: ui.customQuietZones,
+          eventHooks: currentEventHooks(),
           ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
         });
       },
@@ -106,6 +109,68 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     );
   };
 
+  const toggleCurrentQuietZone = () => {
+    const targetName = String((qb.quietSpaceReason === 'custom' ? qb.quietSpaceMatched : '') || qb.quietTargetName || qb.regionName || '').trim();
+    if (!targetName) return;
+    const latest = readQuietZones(host.readStorage);
+    if (qb.quietSpaceReason === 'custom') {
+      ui.customQuietZones = writeQuietZones(host.writeStorage, removeQuietZone(latest, targetName));
+      render({ skipInputRestore: true });
+      toast(`已取消「${targetName}」的静默空间标记`, 'ok');
+      return;
+    }
+    if (qb.isQuietSpace) return;
+    const already = hasQuietZone(latest, targetName);
+    if (!already && latest.length >= QUIET_ZONES_MAX_COUNT) {
+      ui.customQuietZones = latest;
+      render({ skipInputRestore: true });
+      toast(`自定义静默空间已达 ${QUIET_ZONES_MAX_COUNT} 条上限，请先在设置页移除不需要的条目`, 'err');
+      return;
+    }
+    const nextList = writeQuietZones(host.writeStorage, addQuietZone(latest, targetName));
+    ui.customQuietZones = nextList;
+    render({ skipInputRestore: true });
+    if (!already && nextList.length > latest.length) {
+      toast(`已将「${targetName}」标记为静默空间（不刷本地任务与偶遇，可在设置页管理）`, 'ok');
+    } else {
+      toast(`「${targetName}」已在静默空间名单中`, 'info');
+    }
+  };
+
+  let quietBadgeNode = null;
+  if (!qb.noLocation && qb.quietTargetName) {
+    if (qb.isQuietSpace && qb.quietSpaceReason === 'custom') {
+      quietBadgeNode = el(
+        'button',
+        'qh-region-quiet-btn is-active',
+        '已静默 ×',
+        {
+          type: 'button',
+          title: `「${qb.quietSpaceMatched || qb.quietTargetName}」已手动标记为静默空间（不刷本地任务与偶遇），点击取消`,
+        },
+        { click: toggleCurrentQuietZone },
+      );
+    } else if (qb.isQuietSpace) {
+      quietBadgeNode = el(
+        'span',
+        'qh-region-quiet-pill',
+        '静默空间',
+        { title: '当前位于额外空间、神国或私密休整区，自动暂停刷板与旅途偶遇' },
+      );
+    } else {
+      quietBadgeNode = el(
+        'button',
+        'qh-region-quiet-btn',
+        '设为静默',
+        {
+          type: 'button',
+          title: `若「${qb.quietTargetName}」是自定义私人空间或核心据点，点此设为静默空间（不刷本地任务与偶遇）`,
+        },
+        { click: toggleCurrentQuietZone },
+      );
+    }
+  }
+
   const mobileDay = state?.day || qb.updatedDay || '';
   const regionCard = el('section', 'qh-region-header', [createCompassWatermarkSvg()]);
   const regionTop = el('div', 'qh-region-top');
@@ -113,6 +178,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     el('div', 'qh-region-name-row', [
       el('span', 'qh-quest-region', regionDisplay),
       el('span', 'qh-region-kicker', '当前位置'),
+      quietBadgeNode,
       mobileDay ? el('span', 'qh-region-day-mobile', `· ${mobileDay}`) : null,
     ]),
   ]);
@@ -187,6 +253,8 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
         { click: () => triggerCancelRescan(qb.nullCore) },
       ),
     );
+  } else if (qb.noLocation || qb.isQuietSpace) {
+    /* 地点未就绪或静默空间不显示重扫/野外探索按钮 */
   } else if (qb.wildFreeExplore) {
     actBox.append(
       el(

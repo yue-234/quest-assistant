@@ -100,10 +100,30 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
 
   const regionBlock = buildFocusAndRescanControls(state, qb, regionDisplay);
   const storyBannerNode = renderStoryBanner(qb.storyArc, { bond: qb.bond, compact });
+  const quietReasonLabel = (reason) => {
+    if (reason === 'custom') return '已手动标记';
+    if (reason === 'god_nation') return '个人神国';
+    if (reason === 'special') return '额外/命定空间';
+    if (reason === 'non_geo') return '非地理据点';
+    if (reason === 'private') return '私密室内空间';
+    if (reason === 'hook') return '事件链静默区';
+    return '静默空间';
+  };
   const notices = [];
   if (qb.rescanInFlight) {
     notices.push(
       renderNoteCallout('地区情报重扫正在随当前 AI 回复生成中，请等待本轮回复结束查看更新后的本地情报。'),
+    );
+  } else if (qb.rescanPending && (qb.isQuietSpace || qb.noLocation)) {
+    notices.push(
+      renderNoteCallout(
+        qb.rescanPendingWildExplore
+          ? '当前处于静默空间或尚未读取到世界地点，已预约的野外探索不会在下轮触发；可点击上方「取消探索预约」撤销，或推进一轮后自动清理。'
+          : (qb.nullCore
+            ? '当前处于静默空间或尚未读取到世界地点，已预约的地区情报重扫不会在下轮触发；可点击上方「取消预约重扫」恢复今日免费次数，直接推进一轮后也会自动恢复。'
+            : `当前处于静默空间或尚未读取到世界地点，已预约的地区情报重扫不会在下轮触发；可点击上方「取消预约重扫」立即退还 ${qb.rescanFp} FP，直接推进一轮后也会自动退还。`),
+        'warn',
+      ),
     );
   } else if (qb.rescanPending) {
     notices.push(
@@ -111,6 +131,24 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
         qb.rescanPendingWildExplore
           ? '野外区域机遇探索已预约（免费）：下一回合将生成当前野外区域的无雇主机遇与线索，已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消探索预约」撤销）。'
           : '地区情报重扫已预约：下一回合将刷新所有未接取且未锁定的本地委托与未锁定剧情前兆，已接取与已锁定委托原样保留（发送下一条消息前可点击上方「取消预约重扫」撤销）。',
+      ),
+    );
+  } else if (qb.noLocation) {
+    notices.push(
+      renderNoteCallout(
+        '尚未读取到当前世界地点，推进首轮确定位置后将自动识别常规城镇、野外或特殊空间。',
+      ),
+    );
+  } else if (qb.isQuietSpace && qb.quietFrozen) {
+    notices.push(
+      renderNoteCallout(
+        `当前位于静默空间「${qb.regionName || qb.rawLocation}」（${quietReasonLabel(qb.quietSpaceReason)}），已暂留「${qb.boardRegionName}」情报板；不刷本地委托与旅途偶遇，离开后自动同步。`,
+      ),
+    );
+  } else if (qb.isQuietSpace) {
+    notices.push(
+      renderNoteCallout(
+        `当前位于静默空间「${qb.regionName || qb.rawLocation}」（${quietReasonLabel(qb.quietSpaceReason)}），不刷本地委托与旅途偶遇；抵达常规城镇或野外区域后启用任务情报板。`,
       ),
     );
   } else if (qb.wildFrozen) {
@@ -192,18 +230,26 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   const buildEmptyQuestNote = () => {
     const emptyTitle = qb.counts.total > 0
       ? '该分类暂无委托'
-      : (qb.isWildRegion
-        ? (qb.rescanPendingWildExplore ? '已预约探索本区机遇' : '暂未探索本区机遇')
-        : '暂无地区委托');
+      : (qb.noLocation
+        ? '等待同步当前位置'
+        : (qb.isQuietSpace
+          ? '静默休整空间'
+          : (qb.isWildRegion
+            ? (qb.rescanPendingWildExplore ? '已预约探索本区机遇' : '暂未探索本区机遇')
+            : '暂无地区委托')));
     const emptyDesc = qb.counts.total > 0
       ? '当前筛选分类下没有任务情报，可切回「全部」查看其余委托。'
-      : (qb.isWildRegion
-        ? (qb.rescanPendingWildExplore
-          ? '推进下一回合后，将按当前野外生态为你探索 2~3 条非公开机遇（免费）。'
-          : (qb.wildFreeExplore
-            ? '当前位于野外冒险区，默认暂缓自动建板；抵达城镇/营地后自动建立情报板，或点击上方「探索本区机遇（免费）」立即探索本地机遇。'
-            : `当前位于野外冒险区，默认暂缓自动补板；抵达城镇/营地后自动刷新，${rescanTip}`))
-        : `推进下一回合后，手记会根据当前位置与剧情自动收录本地主线与支线委托；${rescanTip}`);
+      : (qb.noLocation
+        ? '开局尚未写入世界地点，推进首轮确定实际位置后会自动按城镇、野外或静默空间同步。'
+        : (qb.isQuietSpace
+          ? '当前位于额外空间、神国或私密休整区，不刷新本地委托与旅途偶遇；离开进入常规城镇或野外后再按当地规则启用。'
+          : (qb.isWildRegion
+            ? (qb.rescanPendingWildExplore
+              ? '推进下一回合后，将按当前野外生态为你探索 2~3 条非公开机遇（免费）。'
+              : (qb.wildFreeExplore
+                ? '当前位于野外冒险区，默认暂缓自动建板；抵达城镇/营地后自动建立情报板，或点击上方「探索本区机遇（免费）」立即探索本地机遇。'
+                : `当前位于野外冒险区，默认暂缓自动补板；抵达城镇/营地后自动刷新，${rescanTip}`))
+            : `推进下一回合后，手记会根据当前位置与剧情自动收录本地主线与支线委托；${rescanTip}`)));
     return el('div', 'qh-parchment-empty', [
       el('div', 'qh-parchment-empty-seal', '委'),
       el('div', 'qh-parchment-empty-title', emptyTitle),

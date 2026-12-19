@@ -38,6 +38,47 @@
   white-space: nowrap;
 }
 
+.qh-region-quiet-btn,
+.qh-region-quiet-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.qh-region-quiet-btn {
+  border: 1px dashed rgba(124, 96, 62, 0.38);
+  background: rgba(255, 250, 240, 0.55);
+  color: var(--qh-ink-sub);
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.qh-region-quiet-btn:hover {
+  border-style: solid;
+  border-color: rgba(29, 107, 115, 0.55);
+  color: var(--qh-teal-deep);
+  background: rgba(29, 107, 115, 0.08);
+}
+
+.qh-region-quiet-btn.is-active,
+.qh-region-quiet-pill {
+  border: 1px solid rgba(29, 107, 115, 0.34);
+  background: rgba(29, 107, 115, 0.11);
+  color: var(--qh-teal-deep);
+}
+
+.qh-region-quiet-btn.is-active:hover {
+  border-color: rgba(164, 58, 42, 0.45);
+  background: rgba(164, 58, 42, 0.1);
+  color: #962c22;
+}
+
 .qh-region-name-row {
   margin-top: 1px;
   display: flex;

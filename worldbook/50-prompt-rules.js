@@ -115,7 +115,7 @@ const _storyArcAftershockPromotesToOmen = Boolean(
 );
 const _isContinueGen = ['continue', 'append', 'appendFinal'].includes(_genType);
 const _storyBlockedLocRe = /(卧室|客房|套房|房间|浴室|书房|寝室|私室|闺房|地牢|地下城|地城|密室|牢房|监狱|墓穴|陵寝|地宫|深渊|禁地|洞窟|洞穴|矿洞|矿坑|密道|暗道|下水道|地下水渠|地下室|暗牢|地窖|绝壁|秘境|裂隙|虚空)/;
-const _storyBlockedLoc = Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
+const _storyBlockedLoc = _effectiveQuietSpace || _noLocation || Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
 const _storyUrgentInMsg = Boolean(
   _lastUserMsgRaw
   && /(战斗|攻击|动手|打斗|交手|砍杀|刺杀|搏杀|厮杀|拔剑|拔刀|逃跑|追杀|躲避|潜行|偷袭|暗杀|潜入|急救|包扎|疗伤|审讯|拷问|睡觉|入睡|就寝|冥想|修炼|整理背包)/.test(_lastUserMsgRaw),
@@ -233,7 +233,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -255,7 +255,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '阶段': '起势',
       '地点': _region.name || om.location || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心心愿与内在牵绊或顾忌>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': om.heroName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -777,13 +777,17 @@ const _loreAllCategories = ['风貌', '食宿', '民风', '奇闻', '人情'];
 const _loreUsedCatSet = new Set(_localLoreContemporary.map((x) => (_loreAllCategories.includes(x.category) ? x.category : '风貌')));
 const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.has(c));
 const _userCheckBoardRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|任务板|情报板|公会委托|什么任务|什么委托|有什么任务|有什么委托|接点委托|接个委托|看看委托|看下委托|打听委托|打听任务)/;
-const _userAskingBoard = !_isIsolatedLoc && !!_lastMsgRaw && _userCheckBoardRe.test(_lastMsgRaw);
-const _qbQuietBoardCatalog = (_isIsolatedLoc && !_qbWildBoardUnmuted)
+const _userAskingBoard = !_isIsolatedLoc && !_effectiveQuietSpace && !_noLocation && !!_lastMsgRaw && _userCheckBoardRe.test(_lastMsgRaw);
+const _qbQuietBoardCatalog = _effectiveQuietSpace
+  || _noLocation
+  || (_isIsolatedLoc && !_qbWildBoardUnmuted)
   || ((_bondIs100Active || _mainEventActive || _hookYieldActive || _storyArcClimaxQuiet) && !_userAskingBoard);
 const _qbShowLoreRule = _emitUpdate
   && _hasQb
   && !_qbNeedGen
   && !_isIsolatedLoc
+  && !_effectiveQuietSpace
+  && !_noLocation
   && !_bondIs100Active
   && !_storyArcClimaxQuiet
   && !_eventYieldActive
@@ -977,11 +981,16 @@ const _classifyQuestChannel = (it) => _qa.classifyQuestChannel(it.way, it.guide,
 const _renderBoardCatalog = (indent) => {
   if (!_qbBoardCatalogItems.length) return '';
   if (_qbQuietBoardCatalog) {
-    const isMutedByIsolated = _isIsolatedLoc && !_qbWildBoardUnmuted;
-    const compactReason = isMutedByIsolated
-      ? '当前处于隔绝环境'
-      : (_bondIs100Active ? '当前优先角色终章' : (_storyArcClimaxQuiet ? '当前优先剧情篇章终局' : '当前优先进行中主线事件'));
-    const replyCond = isMutedByIsolated ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
+    const isMutedByQuietSpace = _effectiveQuietSpace || _noLocation;
+    const isMutedByIsolated = !isMutedByQuietSpace && _isIsolatedLoc && !_qbWildBoardUnmuted;
+    const compactReason = _noLocation
+      ? '当前地点尚未记录'
+      : (_effectiveQuietSpace
+        ? '当前处于特殊或私密空间'
+        : (isMutedByIsolated
+          ? '当前处于隔绝环境'
+          : (_bondIs100Active ? '当前优先角色终章' : (_storyArcClimaxQuiet ? '当前优先剧情篇章终局' : '当前优先进行中主线事件'))));
+    const replyCond = (isMutedByQuietSpace || isMutedByIsolated) ? '仅回到城镇或 <user> 主动查问时' : '仅 <user> 主动查问时';
     const items = _qbBoardCatalogItems.map((it) => {
       const t = _stripBackendTags(it.title) || it.title;
       const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');

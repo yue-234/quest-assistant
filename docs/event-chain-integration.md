@@ -77,6 +77,7 @@ _%>
 | `bond` | `object` | 否 | 不启用 | 角色羁绊专属任务线兼容与接管协议（供自带角色专属线的 MOD 或事件链使用）：<br>• `character`: `string`，关联 `/关系列表/<角色名>`<br>• `tier`: `50 \| 100 \| 'all'`，声明由本事件链接管对应档位角色线，任务助手不再生成通用线<br>• `bypass50Lock`: `boolean`，设为 `true` 时豁免该角色 50 好感上限硬锁（防止作者自写的 `60 / 75 / 80` 好感 EJS 触发节点被卡住）<br>• `unlock50OnDone`: `boolean`，设为 `true` 时，待本 Hook `active` 转为 `false` 完结（或显式设 `done: true`）后自动写入 `解锁50` 无缝释放 50 上限 |
 | `story` | `object` | 否 | 不启用 | 剧情篇章（他者成长弧光）兼容与避让协议：<br>• `yield`: `boolean`，设为 `true` 时本阶段暂停剧情篇章的 `待开启` 立项、前兆触发、分道演进与新城镇偶遇，并将已有 `进行中` 剧情篇章折叠为 1 行礼让提示，同时暂停并顺延 `待开启` 宽限期（`yieldMainBoard: true` 默认也会同步生效）<br>• `blockCharacters`: `string[]`，屏蔽指定角色在启幕台被预约为剧情篇章主角（与活跃 `bond.character` 自动并集避让） |
 | `yieldMainBoard` | `boolean` | 否 | `false` | 设为 `true` 时，本阶段暂缓任务助手常规任务的搁置演进、剧情篇章分道演进与因果引爆，避免干扰主线推进 |
+| `quietZone` | `boolean` | 否 | `false` | 设为 `true` 时，声明当前处于特殊空间、专属核心据点或私密休整区，暂缓任务情报板自动初始化/换区/重扫、屏蔽免费野外探索与旅途擦肩偶遇，保留既有旧板不覆盖 |
 
 ---
 

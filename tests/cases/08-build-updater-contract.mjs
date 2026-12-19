@@ -708,7 +708,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.doesNotMatch(updateOut, /^variables_update_rules:/m);
   assert.doesNotMatch(updateOut, /波折节拍:|演化与完结:|层级与串联:|层级护栏:/);
   assert.match(updateOut, /潮汐后续/);
-  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 2 条本地主线 \+ 2~3 条支线任务/);
   assert.match(updateOut, /为当前区域写入 3 条差异化色阶的初始常驻词条/);
   assert.match(updateOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
   assert.match(updateOut, /不把多条主线合并为一战收尾/);
@@ -1016,6 +1016,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const allowRetryRescan = requestQuestRescan(
     {
       命运点数: 200,
+      世界: { 地点: '铁炉堡-东区' },
       事件: { 任务情报板: { 区域键: '铁炉堡', 区域: '铁炉堡', 待重扫: { 楼层: '9', 消息数: '10' }, 列表: [] } },
     },
     10,

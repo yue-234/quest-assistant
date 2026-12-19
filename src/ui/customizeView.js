@@ -757,7 +757,7 @@ export function renderQuestCustomizeView({
     || (!!curFocusText.trim() && curFocusMode !== savedFocusMode);
 
   let custRescanBlock = null;
-  if (rescanState) {
+  if (rescanState && ((!rescanState.isQuietSpace && !rescanState.noLocation) || rescanState.rescanPending || rescanState.rescanInFlight)) {
     let rescanBtn = null;
     if (rescanState.rescanInFlight) {
       rescanBtn = el('button', 'qh-btn qh-btn--seal is-pending qh-cust-rescan-btn', '重扫生成中…', {

@@ -16,6 +16,8 @@ export {
   resolveRegionText,
   isWildRegion,
   isIsolatedLoc,
+  classifyQuietSpace,
+  isQuietSpace,
   isDirectProvinceChild,
   sameRegion,
   PROVINCE_REGION_SUFFIX,
@@ -64,3 +66,7 @@ export {
   STORY_GENDER_KEY,
   normalizeStoryGenderPref,
 } from './storyGender.js';
+export {
+  QUIET_ZONES_KEY,
+  normalizeQuietZones,
+} from './quietZones.js';

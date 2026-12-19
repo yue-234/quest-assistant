@@ -23,6 +23,7 @@ import {
 } from '../bond.js';
 import { commit, generating, replySettleRemainingMs } from '../commit.js';
 import * as host from '../host.js';
+import { readQuietZones } from '../../shared/quietZones.js';
 import {
   defaultQuestGenPrefs,
   dismissQuestPrefsResetNotice,
@@ -88,10 +89,12 @@ export function switchTab(nextTab, { diaryIndex } = {}) {
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
   ui.storyGenderDraft = null;
+  ui.quietZoneDraft = '';
   ui.bondMinAffDraft = null;
   ps.focusComposing = false;
   ps.verComposing = false;
   ps.storyGenderComposing = false;
+  ps.quietZoneComposing = false;
   ps.bondSearchComposing = false;
   clearBondAffCommitTimer();
   if (typeof diaryIndex === 'number' && diaryIndex >= 0) {
@@ -169,8 +172,14 @@ export function render(options = {}) {
   const doc = ps.root.ownerDocument;
   const activeEl = doc?.activeElement;
   const activeIsFocusInput = !!(activeEl && activeEl.classList?.contains('qh-focus-input'));
-  const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input') && !activeEl.classList?.contains('qh-setting-story-gender-input'));
+  const activeIsVerInput = !!(
+    activeEl
+    && activeEl.classList?.contains('qh-setting-ver-input')
+    && !activeEl.classList?.contains('qh-setting-story-gender-input')
+    && !activeEl.classList?.contains('qh-setting-quiet-zone-input')
+  );
   const activeIsStoryGenderInput = !!(activeEl && activeEl.classList?.contains('qh-setting-story-gender-input'));
+  const activeIsQuietZoneInput = !!(activeEl && activeEl.classList?.contains('qh-setting-quiet-zone-input'));
   const activeIsCustNameInput = !!(activeEl && activeEl.classList?.contains('qh-cust-name-input'));
   const activeIsCustIoTextarea = !!(activeEl && activeEl.classList?.contains('qh-cust-io-textarea') && !activeEl.readOnly);
   const activeIsBondSearchInput = !!(activeEl && activeEl.classList?.contains('qh-bond-search-input'));
@@ -185,6 +194,7 @@ export function render(options = {}) {
       (ps.focusComposing && activeIsFocusInput)
       || (ps.verComposing && activeIsVerInput)
       || (ps.storyGenderComposing && activeIsStoryGenderInput)
+      || (ps.quietZoneComposing && activeIsQuietZoneInput)
       || (ps.bondSearchComposing && activeIsBondSearchInput)
     )
   ) {
@@ -219,6 +229,7 @@ export function render(options = {}) {
       progressCount: curProgCount,
       chat: chatSnapshot,
       geoData: currentGeoData(),
+      customQuietZones: ui.customQuietZones,
       eventHooks: currentEventHooks(),
       bondLockEnabled: ui.bondLockEnabled,
       bondRewardPrefs: currentBondRewardPrefs(),
@@ -239,6 +250,7 @@ export function render(options = {}) {
           progressCount: liveProgCount,
           chat: liveChat,
           geoData: currentGeoData(),
+          customQuietZones: readQuietZones(host.readStorage),
           eventHooks: currentEventHooks(),
           bondLockEnabled: ui.bondLockEnabled,
           bondRewardPrefs: currentBondRewardPrefs(),
@@ -269,6 +281,7 @@ export function render(options = {}) {
       activeIsFocusInput
       || activeIsVerInput
       || activeIsStoryGenderInput
+      || activeIsQuietZoneInput
       || activeIsCustNameInput
       || activeIsCustIoTextarea
       || activeIsBondSearchInput
@@ -284,6 +297,7 @@ export function render(options = {}) {
       if (activeIsFocusInput && ui.boardSubPage === 'customize' && !ui.prefsDetailOpen) ui.focusDraftText = activeEl.value;
       if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
       if (activeIsStoryGenderInput && ui.activeTab === 'settings') ui.storyGenderDraft = activeEl.value;
+      if (activeIsQuietZoneInput && ui.activeTab === 'settings') ui.quietZoneDraft = activeEl.value;
       if (activeIsCustNameInput && ui.custPresetPanel === 'save') ui.custPresetNameDraft = activeEl.value;
       if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
       if (activeIsBondSearchInput && ui.activeTab === 'bond') ui.bondSearchQuery = activeEl.value;
@@ -323,6 +337,7 @@ export function render(options = {}) {
       chatCount: curCount,
       progressCount: curProgCount,
       geoData: currentGeoData(),
+      customQuietZones: ui.customQuietZones,
       eventHooks: currentEventHooks(),
       hiddenChains: readHiddenChains(host.readStorage, host.readChatId?.() || ''),
       chat: chatSnapshot,
@@ -335,6 +350,12 @@ export function render(options = {}) {
       regionName: '',
       boardRegionName: '',
       regionChanged: false,
+      noLocation: false,
+      isQuietSpace: false,
+      quietSpaceReason: '',
+      quietSpaceMatched: '',
+      quietTargetName: '',
+      quietFrozen: false,
       isWildRegion: false,
       isIsolatedLoc: false,
       wildFreeExplore: false,
@@ -824,6 +845,7 @@ export function render(options = {}) {
     if (activeIsFocusInput) restoreInputFocus('.qh-focus-input');
     else if (activeIsVerInput) restoreInputFocus('.qh-setting-ver-input');
     else if (activeIsStoryGenderInput && ui.activeTab === 'settings') restoreInputFocus('.qh-setting-story-gender-input');
+    else if (activeIsQuietZoneInput && ui.activeTab === 'settings') restoreInputFocus('.qh-setting-quiet-zone-input');
     else if (activeIsCustNameInput && ui.custPresetPanel === 'save') restoreInputFocus('.qh-cust-name-input');
     else if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') restoreInputFocus('.qh-cust-io-textarea');
     else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond') {
@@ -899,6 +921,7 @@ function syncBoardReceiptsRead({ curChatId, curCount, curProgCount, effectiveCou
         chatCount: liveCount,
         progressCount: liveProgCount,
         geoData: currentGeoData(),
+        customQuietZones: ui.customQuietZones,
         eventHooks: currentEventHooks(),
         hiddenChains: readHiddenChains(host.readStorage, liveChatId),
         chat: liveChat,

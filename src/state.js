@@ -18,6 +18,8 @@ export {
   resolveRegionText,
   isWildRegion,
   isIsolatedLoc,
+  classifyQuietSpace,
+  isQuietSpace,
   isDirectProvinceChild,
   sameRegion,
   NOTE_STATUS_LIST,

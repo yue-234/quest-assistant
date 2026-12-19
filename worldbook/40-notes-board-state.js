@@ -584,11 +584,15 @@ const _activeEventHooks = (() => {
       aftermath,
       notes,
       yieldMainBoard: rawCfg.yieldMainBoard === true,
+      quietZone: rawCfg.quietZone === true,
     });
   }
   return out;
 })();
 const _hookYieldActive = _activeEventHooks.some((h) => h.yieldMainBoard);
+const _hookQuietZone = _activeEventHooks.some((h) => h.quietZone);
+const _effectiveQuietSpace = _isQuietSpace || _hookQuietZone;
+const _effectiveWildRegion = _isWildRegion && !_hookQuietZone;
 const _eventYieldActive = _mainEventActive || _hookYieldActive;
 const _hookForceDiary = _activeEventHooks.filter((h) => h.diary === 'force');
 const _hookOffDiary = _activeEventHooks.filter((h) => h.diary === 'off');
@@ -597,8 +601,18 @@ const _raceDue = _storyDue.filter((it) => it.isRace);
 const _nonRaceDue = _storyDue.filter((it) => !it.isRace);
 const _hasRaceDue = _raceDue.length > 0;
 const _hasNonRaceDue = _nonRaceDue.length > 0;
+const _qbPauseAutoGen = _isIsolatedLoc || _effectiveWildRegion || _effectiveQuietSpace || _noLocation;
+const _qbRescanIsWildExplore = _qbRescan['野外免费探索'] === true || _qbRescan['免费探索'] === true;
+const _qbDropStaleWildExplore = _qbRescanDue && _qbRescanIsWildExplore && !_effectiveWildRegion;
+const _qbDeferQuietRescan = _qbRescanDue && (_effectiveQuietSpace || _noLocation) && !_qbDropStaleWildExplore;
+const _qbDropStaleRescan = _qbDropStaleWildExplore;
+const _qbEffectiveRescanDue = _qbRescanDue && !_qbDropStaleRescan && !_qbDeferQuietRescan;
 const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '剧情', '事件链配置', '正文线索高亮', '奖励尺度'];
-const _preservedSkipSet = new Set([..._qbBaseKeys, '待重扫', ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : [])]);
+const _preservedSkipSet = new Set([
+  ..._qbBaseKeys,
+  ...((_qbEffectiveRescanDue || _qbDropStaleRescan) ? ['待重扫'] : []),
+  ...(_consumeEmptyOnceFocusInGen ? ['关注方向'] : []),
+]);
 const _existingPreservedKeys = _hasQb
   ? [
       ..._preservedKeyList.filter((k) => !_preservedSkipSet.has(k) && Object.prototype.hasOwnProperty.call(_qb, k)),
@@ -608,10 +622,6 @@ const _existingPreservedKeys = _hasQb
 const _preservedKeysText = _existingPreservedKeys.length
   ? `已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段`
   : '未触发的控制键不预先创建空字段';
-const _qbPauseAutoGen = _isIsolatedLoc || _isWildRegion;
-const _qbRescanIsWildExplore = _qbRescan['野外免费探索'] === true || _qbRescan['免费探索'] === true;
-const _qbDropStaleWildExplore = _qbRescanDue && _qbRescanIsWildExplore && !_isWildRegion;
-const _qbEffectiveRescanDue = _qbRescanDue && !_qbDropStaleWildExplore;
 const _qbMode = _qbEffectiveRescanDue
   ? 'rescan'
   : (!_qbPauseAutoGen && _qbOpenCount === 0 && _qbItems.length === 0
@@ -621,9 +631,10 @@ const _qbMode = _qbEffectiveRescanDue
       : (!_qbPauseAutoGen && _qbOpenCount < 3 && !_interludeActive
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
-const _qbWildRescan = _qbMode === 'rescan' && _isWildRegion;
-const _qbWildFrozen = _isWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
-const _qbWildBoardUnmuted = _isWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
+const _qbWildRescan = _qbMode === 'rescan' && _effectiveWildRegion;
+const _qbWildFrozen = _effectiveWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
+const _qbQuietFrozen = _effectiveQuietSpace && _hasQb && !!(_qbRegionKey || _qbRegionName);
+const _qbWildBoardUnmuted = _effectiveWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
 
 const _qbNeedGen = _qbMode === 'init' || _qbMode === 'relocate' || _qbMode === 'refill' || _qbMode === 'rescan';
 const _qbNeedAdv = _storyDue.length > 0;

@@ -19,6 +19,7 @@ import {
 import { clampPendingBond50Stat } from '../bond.js';
 import { readClueHighlightEnabled } from '../entryMode.js';
 import { readRewardScale } from '../rewardDisplay.js';
+import { readQuietZones } from '../../shared/quietZones.js';
 import { syncClueHighlightStyle } from './clueHighlightStyle.js';
 
 export function createMaintenanceLoop(rt) {
@@ -153,6 +154,7 @@ export function createMaintenanceLoop(rt) {
       progressCount: curProgCount,
       chat: chatSnapshot,
       geoData: rt.readHostGeoData(),
+      customQuietZones: readQuietZones(host.readStorage),
       eventHooks: rt.readHostEventHooks(),
       defaultGenPrefs: storedPrefs,
       seedGenPrefs: shouldSeedPrefs,
@@ -228,6 +230,7 @@ export function createMaintenanceLoop(rt) {
             progressCount: liveProgCount,
             chat: liveChat,
             geoData: rt.readHostGeoData(),
+            customQuietZones: readQuietZones(host.readStorage),
             eventHooks: rt.readHostEventHooks(),
             defaultGenPrefs: liveStoredPrefs,
             seedGenPrefs: liveShouldSeed,
@@ -303,6 +306,7 @@ export function createMaintenanceLoop(rt) {
       progressCount: curProgCount,
       chat,
       geoData: rt.readHostGeoData(),
+      customQuietZones: readQuietZones(host.readStorage),
       eventHooks: rt.readHostEventHooks(),
       defaultGenPrefs: storedPrefs,
       seedGenPrefs: shouldSeedPrefs,

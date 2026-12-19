@@ -745,7 +745,7 @@ export function abandonActiveBondQuest(stat, { chatCount = null, progressCount =
 /** 统一检查是否存在待执行的后台维护项（供 runtime.js 与 panel.js 复用单一真源）。 */
 export function hasPendingMaintenance(
   stat,
-  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null, rewardScale = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, customQuietZones = null, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null, rewardScale = null } = {},
 ) {
   if (questRescanDone(stat, floor, chatCount, { chat, lastIsAssistant, progressCount })) return true;
   if (hasAiRemovedClosedEntries(stat, { chat, historyStats })) return true;
@@ -778,14 +778,19 @@ export function hasPendingMaintenance(
 /** 合并后台维护：按序执行清重扫 → 补捕 AI 直删结案回执 → 扫完结残留 → 登记曾接取 → 细化省级区域 → 归一化异常日记容器 → 清过期词条 → 清过期关注方向 → 清过期导演引信 → 清已阅过期回执 → 羁绊状态维护与间章动态延展，无改动时返回 { skip: true }。 */
 export function maintainQuestBoard(
   stat,
-  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null, rewardScale = null } = {},
+  { floor, chatCount, progressCount, chat, historyStats, lastIsAssistant, geoData, customQuietZones = null, eventHooks, defaultGenPrefs, seedGenPrefs, bondLockEnabled = true, bondRewardPrefs = null, clueHighlightEnabled = null, rewardScale = null } = {},
 ) {
   const resolvedPrevStat = findImmediatePrevStat(stat, { chat, historyStats });
   let cur = stat;
   let changed = false;
   let rescanCleared = false;
   if (questRescanDone(cur, floor, chatCount, { chat, lastIsAssistant, progressCount })) {
-    cur = clearQuestRescan(cur).stat;
+    cur = clearQuestRescan(cur, {
+      refundIfQuietOrNoLoc: true,
+      geoData,
+      customQuietZones,
+      eventHooks,
+    }).stat;
     changed = true;
     rescanCleared = true;
   }

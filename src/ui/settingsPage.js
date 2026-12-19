@@ -16,6 +16,16 @@ import {
   normalizeStoryGenderPref,
   writeStoryGenderPref,
 } from '../../shared/storyGender.js';
+import {
+  QUIET_ZONE_MAX_LEN,
+  QUIET_ZONES_MAX_COUNT,
+  normalizeQuietZoneEntry,
+  hasQuietZone,
+  addQuietZone,
+  removeQuietZone,
+  readQuietZones,
+  writeQuietZones,
+} from '../../shared/quietZones.js';
 import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import * as host from '../host.js';
 import {
@@ -199,6 +209,46 @@ export function switchStoryGenderPref(raw) {
   }
 }
 
+export function addCustomQuietZone(raw) {
+  const clean = normalizeQuietZoneEntry(raw);
+  if (!clean) {
+    toast('请输入要设为静默空间的地点名称', 'err');
+    return;
+  }
+  const latest = readQuietZones(host.readStorage);
+  const already = hasQuietZone(latest, clean);
+  if (!already && latest.length >= QUIET_ZONES_MAX_COUNT) {
+    ui.customQuietZones = latest;
+    render({ skipInputRestore: true });
+    toast(`自定义静默空间已达 ${QUIET_ZONES_MAX_COUNT} 条上限，请先移除不需要的条目`, 'err');
+    return;
+  }
+  const next = writeQuietZones(host.writeStorage, addQuietZone(latest, clean));
+  const added = !already && next.length > latest.length;
+  ui.customQuietZones = next;
+  ui.quietZoneDraft = '';
+  ps.quietZoneComposing = false;
+  render({ skipInputRestore: true });
+  toast(
+    added
+      ? `已添加自定义静默空间「${clean}」（不刷本地委托与偶遇）`
+      : `「${clean}」已在自定义静默空间名单中`,
+    added ? 'ok' : 'info',
+  );
+}
+
+export function removeCustomQuietZone(name) {
+  const clean = normalizeQuietZoneEntry(name);
+  if (!clean) return;
+  const latest = readQuietZones(host.readStorage);
+  const next = writeQuietZones(host.writeStorage, removeQuietZone(latest, clean));
+  ui.customQuietZones = next;
+  render({ skipInputRestore: true });
+  if (next.length < latest.length) {
+    toast(`已移出静默空间「${clean}」`, 'ok');
+  }
+}
+
 export function switchEditMode(enabled) {
   const next = !!enabled;
   const changed = next !== ui.questEditRewards;
@@ -324,6 +374,69 @@ export function renderSettingsView({ compact }) {
       },
     },
   );
+
+  const quietZoneList = Array.isArray(ui.customQuietZones) ? ui.customQuietZones : [];
+  const quietZoneInput = el(
+    'input',
+    'qh-setting-ver-input qh-setting-quiet-zone-input',
+    null,
+    {
+      type: 'text',
+      maxlength: String(QUIET_ZONE_MAX_LEN),
+      value: ui.quietZoneDraft || '',
+      placeholder: '补充自定义私密/核心据点名（如星屑茶亭，≤24字）',
+      'aria-label': '添加自定义静默空间',
+    },
+    {
+      compositionstart: () => {
+        ps.quietZoneComposing = true;
+      },
+      compositionend: (ev) => {
+        ps.quietZoneComposing = false;
+        ui.quietZoneDraft = ev.target.value;
+        if (ps.pendingDeferredRefresh) {
+          ps.pendingDeferredRefresh = false;
+          render();
+        }
+      },
+      input: (ev) => {
+        ui.quietZoneDraft = ev.target.value;
+      },
+      blur: () => {
+        ps.quietZoneComposing = false;
+      },
+      keydown: (e) => {
+        if (e.isComposing || e.keyCode === 229) {
+          if (e.key === 'Escape') e.stopPropagation();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCustomQuietZone(quietZoneInput.value);
+        }
+      },
+    },
+  );
+  const quietZoneChipsNode = quietZoneList.length
+    ? el(
+      'div',
+      'qh-quiet-zone-chips',
+      quietZoneList.map((zone) => el(
+        'span',
+        'qh-quiet-zone-chip',
+        [
+          el('span', 'qh-quiet-zone-chip-name', zone),
+          el(
+            'button',
+            'qh-quiet-zone-chip-del',
+            '×',
+            { type: 'button', title: `移出「${zone}」`, 'aria-label': `移出静默空间 ${zone}` },
+            { click: () => removeCustomQuietZone(zone) },
+          ),
+        ],
+      )),
+    )
+    : el('div', 'qh-quiet-zone-empty', '尚未手动添加自定义静默空间（也可直接在委托板顶部当前位置旁一键点击「设为静默」）。');
 
   const entryGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'APPEARANCE & ENTRY · 外观与入口偏好'),
@@ -695,6 +808,27 @@ export function renderSettingsView({ compact }) {
       'div',
       'qh-setting-hint',
       '同时作用于「旅途擦肩」偶遇过客与「启幕台」原创主角；留空时按 1:1 真随机，指定世界书角色不受影响。',
+    ),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', `自定义静默空间（${quietZoneList.length}/${QUIET_ZONES_MAX_COUNT}）`),
+    el('div', 'qh-setting-ver-row', [
+      quietZoneInput,
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal qh-setting-quiet-zone-add',
+        '添加',
+        { type: 'button' },
+        {
+          mousedown: (ev) => ev.preventDefault(),
+          click: () => addCustomQuietZone(quietZoneInput.value),
+        },
+      ),
+    ]),
+    quietZoneChipsNode,
+    el(
+      'div',
+      'qh-setting-hint',
+      '已内置识别向日葵之居、图书馆之梦、虚空回廊、白梦之庭、禁忌书库、纯白庭院、摇篮之梦、神国、意识/随身空间及纯私室；此处用于补充自定义核心据点或私密空间，纯本地保存不污染存档。',
     ),
   ]);
 

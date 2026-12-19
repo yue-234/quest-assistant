@@ -37,7 +37,7 @@ import {
   toast,
   run,
 } from './panelStore.js';
-import { chatArray, lastFloor, currentGeoData } from './panelStore.js';
+import { chatArray, lastFloor, currentGeoData, currentEventHooks } from './panelStore.js';
 
 export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
   let view = null;
@@ -124,6 +124,8 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
         stance: qb.stance || 'auto',
         rescanState: {
           nullCore: qb.nullCore,
+          noLocation: qb.noLocation,
+          isQuietSpace: qb.isQuietSpace,
           rescanPending: qb.rescanPending,
           rescanInFlight: qb.rescanInFlight,
           rescanCooldownToday: qb.rescanCooldownToday,
@@ -189,6 +191,8 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
                 chat: liveChat,
                 progressCount: progressChatCount(liveChat),
                 geoData: currentGeoData(),
+                customQuietZones: ui.customQuietZones,
+                eventHooks: currentEventHooks(),
                 focusText: textVal,
                 focusMode: draftMode,
                 ...(shouldSeed ? { genPrefs: storedPrefs } : {}),
