@@ -60,3 +60,7 @@ export {
   diarySplitCoreBonus,
   matchDiaryEntry,
 } from './diaryMatch.js';
+export {
+  STORY_GENDER_KEY,
+  normalizeStoryGenderPref,
+} from './storyGender.js';

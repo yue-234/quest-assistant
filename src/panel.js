@@ -12,6 +12,7 @@ import { normalizeClueHighlight, readClueHighlightEnabled, readClueNotifyEnabled
 import { readMotionEnabled } from './motionPref.js';
 import { THEME_PREFS, readThemePref } from './themePref.js';
 import { normalizeRewardScale, readRewardDisplayMode, readRewardScale } from './rewardDisplay.js';
+import { readStoryGenderPref } from '../shared/storyGender.js';
 import { migrateLegacyQuestPrefsStorage } from './questPrefs.js';
 import { readBondLockEnabled, readBondMinAffection, readBondRewardPrefs } from './bond.js';
 import {
@@ -207,6 +208,9 @@ const app = {
     ui.themePref = readThemePref(host.readStorage);
     ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
     ui.rewardScale = readRewardScale(host.readStorage);
+    ui.storyGenderPref = readStoryGenderPref(host.readStorage).value;
+    ui.storyGenderDraft = null;
+    ps.storyGenderComposing = false;
     ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
     const bondRewards = readBondRewardPrefs(host.readStorage);
     ui.bondRewardItemEnabled = bondRewards.item;
@@ -314,9 +318,11 @@ const app = {
       ui.focusDraftMode = null;
       ui.verDraftText = null;
       ui.verAdvancedOpen = false;
+      ui.storyGenderDraft = null;
       ui.bondMinAffDraft = null;
       ps.focusComposing = false;
       ps.verComposing = false;
+      ps.storyGenderComposing = false;
       ps.bondSearchComposing = false;
       clearBondAffCommitTimer();
       ps.pendingDeferredRefresh = false;
@@ -392,9 +398,11 @@ const app = {
     ui.focusDraftMode = null;
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
+    ui.storyGenderDraft = null;
     ui.bondMinAffDraft = null;
     ps.focusComposing = false;
     ps.verComposing = false;
+    ps.storyGenderComposing = false;
     ps.bondSearchComposing = false;
     clearBondAffCommitTimer();
     ps.pendingDeferredRefresh = false;
@@ -459,8 +467,10 @@ const app = {
     ui.focusDraftMode = null;
     ui.verDraftText = null;
     ui.verAdvancedOpen = false;
+    ui.storyGenderDraft = null;
     ps.focusComposing = false;
     ps.verComposing = false;
+    ps.storyGenderComposing = false;
     ps.bondSearchComposing = false;
     clearBondAffCommitTimer();
     ps.pendingDeferredRefresh = false;
@@ -546,6 +556,9 @@ export function mount(options = {}) {
   ui.themePref = readThemePref(host.readStorage);
   ui.rewardDisplayMode = readRewardDisplayMode(host.readStorage);
   ui.rewardScale = readRewardScale(host.readStorage);
+  ui.storyGenderPref = readStoryGenderPref(host.readStorage).value;
+  ui.storyGenderDraft = null;
+  ps.storyGenderComposing = false;
   ui.bondLockEnabled = readBondLockEnabled(host.readStorage);
   const initBondRewards = readBondRewardPrefs(host.readStorage);
   ui.bondRewardItemEnabled = initBondRewards.item;

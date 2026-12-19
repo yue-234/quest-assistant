@@ -423,6 +423,41 @@
   opacity: 0.72;
 }
 
+.qh-setting-gender-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qh-setting-gender-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 96, 36, 0.3);
+  background: var(--qh-paper-card);
+  color: var(--qh-ink);
+  font-family: var(--qh-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.qh-setting-gender-pill:hover {
+  background: #fffdf8;
+  border-color: var(--qh-brass-deep);
+}
+
+.qh-setting-gender-pill.is-active {
+  background: rgba(29, 107, 115, 0.12);
+  border-color: var(--qh-teal);
+  color: var(--qh-teal);
+  font-weight: 700;
+}
+
 /* 委托定制二级页（方向引导 + 四大风格三态 + 词条明细） */
 .qh-customize-wrap {
   flex: 1 1 auto;

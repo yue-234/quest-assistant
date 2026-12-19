@@ -26,6 +26,16 @@ import {
   buildStoryOmenWakeDraft,
   readStoryArcState,
   computeStoryArcMaintenance,
+  STORY_GENDER_KEY,
+  STORY_GENDER_MAX_LEN,
+  STORY_GENDER_PRESETS,
+  normalizeStoryGenderPref,
+  readStoryGenderPref,
+  writeStoryGenderPref,
+  readPanelSources,
+  fs,
+  path,
+  __dirname,
 } from '../helpers/env.mjs';
 
 const plotSrc = ejsSource
@@ -1511,7 +1521,7 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const asStage2Upd = renderEjs(asStage2Stat, { source: updateSrc, chat: [{ is_user: true, mes: '结案交付' }] });
   assert.doesNotMatch(asStage2Upd, /留种Patch|待引爆/, '【假象余震二段】即使误带余震引信也不得再次输出留种 Patch');
 
-  // 附记 3 补测：原创去复读（存档盐独立、尾楼 swipes.length 0->9 轮遍 10 原型且不改 35% 命中、旧部重甲年龄过滤与双轴轮廓语体）
+  // 附记 3 补测 + #023 硬锚点与去男化原型同步：原创去复读（存档盐独立、尾楼 swipes.length 0->9 轮遍 10 原型且不改 35% 命中、旧部重甲年龄过滤与硬锚点物理剥离）
   const seenDirs = new Set();
   const seenProfiles = new Set();
   for (let sw = 0; sw < 10; sw += 1) {
@@ -1528,21 +1538,21 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
       generateType: sw === 0 ? '' : 'swipe',
     });
     assert.match(p, /旅途擦肩（原创过客）:/, `第 ${sw} 次右滑不应改变 35% 擦肩命中判定`);
-    const dm = p.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
-    assert.ok(dm, `第 ${sw} 次右滑应同时输出可参考方向与人物轮廓`);
-    const [, dirText, profileText] = dm;
+    const dm = p.match(/1 位原创过客（([^）]+)）擦肩；可参考方向：([^；]+)；/);
+    assert.ok(dm, `第 ${sw} 次右滑应将人物硬锚点物理剥离出可参考方向：${p}`);
+    const [, profileText, dirText] = dm;
     seenDirs.add(dirText);
     seenProfiles.add(profileText);
-    assert.match(profileText, /^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土$/, `人物轮廓应为最纯粹中性年龄性别锚点：${profileText}`);
-    assert.doesNotMatch(`${dirText}\n${profileText}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐|逃避联姻的贵族后裔|骄傲爱惹事|性格与专长/, '不得含已清理黑话、旧硬锁词、逃婚诱饵或抢性格池措辞');
-    if (dirText.includes('挂剑多年的老骑士')) {
+    assert.match(profileText, /^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土$/, `人物硬锚点应为最纯粹中性年龄性别锚点：${profileText}`);
+    assert.doesNotMatch(`${dirText}\n${profileText}\n${p}`, /小本本|吐槽欲|男老手|女老手|圣堂驱魔人|贵族小姐|逃避联姻的贵族后裔|骄傲爱惹事|性格与专长|专长刻意错开|原创命运主角|见习骑士|猎魔游侠|挂剑多年的老骑士|退隐老兵|逃亡斗士|年轻剑客|部族武者/, '不得含已清理黑话、旧硬锁词、反差外溢词、命运主角或强男/武侠先验词');
+    if (dirText.includes('退隐多年的前佣兵')) {
       assert.doesNotMatch(profileText, /半大少年|半大少女|青年男性|青年女性/, '旧部重甲不得拼出少年或青年轮廓');
     }
-    if (dirText.includes('藏起真实身份的候补圣职') || dirText.includes('剑士、见习骑士') || dirText.includes('卷入比武大会、领地宿怨')) {
+    if (dirText.includes('藏起真实身份的候补圣职') || dirText.includes('见习剑手、初级冒险者') || dirText.includes('卷入比武大会、领地宿怨')) {
       assert.doesNotMatch(profileText, /中年男性|中年女性/, '年轻系原型不得拼出中年轮廓');
     }
     if (dirText.includes('追踪变异魔兽')) {
-      assert.match(dirText, /圣堂教士/, '民俗狩魔应保留圣堂教士称谓');
+      assert.match(dirText, /圣堂修会成员/, '民俗狩魔应使用中性圣堂修会成员称谓');
     }
   }
   assert.equal(seenDirs.size, 10, '连续 10 次右滑（swipes.length 0..9）应轮遍全部 10 个原创原型不重复');
@@ -1553,15 +1563,15 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   for (let k = 1; k <= 12; k += 1) {
     const pendOnlyStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
     const p = renderEjs(pendOnlyStat, { source: plotSrc, chat: [{ is_user: true, mes: '逛逛' }], chatId: `diff_save_${k}` });
-    const m = p.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
+    const m = p.match(/1 位原创主角（([^）]+)）自然启幕三拍成长弧光（`起势`→`变局`→`终局`；可参考方向：([^；]+)；/);
     if (m) {
-      saltDirs.add(m[1]);
-      allSeenPersonas.add(m[2]);
+      allSeenPersonas.add(m[1]);
+      saltDirs.add(m[2]);
     }
   }
   assert.ok(saltDirs.size >= 3, `不同 chatId 存档盐在同一天同城镇应抽出多个不同原型（当前 ${saltDirs.size}）`);
 
-  // 跨存档 × 右滑覆盖全部 8 项纯中性轮廓 + 精确年龄段边界 + 手填 theme 零性格词抢戏校验
+  // 跨存档 × 右滑覆盖全部 8 项纯中性轮廓 + 精确年龄段边界 + 手填 theme 无冲突兜底校验
   const matrixPendStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
   for (let sIdx = 1; sIdx <= 6; sIdx += 1) {
     for (let sw = 0; sw < 10; sw += 1) {
@@ -1577,16 +1587,16 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
         chatId: `matrix_save_${sIdx}`,
         generateType: sw === 0 ? '' : 'swipe',
       });
-      const m = out.match(/可参考方向：([^；]+)；人物轮廓：([^；]+)；/);
-      assert.ok(m, `matrix_save_${sIdx} sw=${sw} 应输出可参考方向与人物轮廓`);
-      const [, dir, prof] = m;
+      const m = out.match(/1 位原创主角（([^）]+)）自然启幕三拍成长弧光（`起势`→`变局`→`终局`；可参考方向：([^；]+)；/);
+      assert.ok(m, `matrix_save_${sIdx} sw=${sw} 应输出物理剥离的原创主角硬锚点与可参考方向`);
+      const [, prof, dir] = m;
       const pm = prof.match(/^(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土$/);
       assert.ok(pm, `人物轮廓应严格为最纯粹纯中性轮廓：${prof}`);
       allSeenPersonas.add(prof);
-      if (dir.includes('挂剑多年的老骑士')) {
+      if (dir.includes('退隐多年的前佣兵')) {
         assert.match(pm[1], /^(成年男性|成年女性|中年男性|中年女性)$/, `旧部重甲仅限成年/中年，实际：${pm[1]}`);
       }
-      if (dir.includes('藏起真实身份的候补圣职') || dir.includes('剑士、见习骑士') || dir.includes('卷入比武大会、领地宿怨')) {
+      if (dir.includes('藏起真实身份的候补圣职') || dir.includes('见习剑手、初级冒险者') || dir.includes('卷入比武大会、领地宿怨')) {
         assert.doesNotMatch(pm[1], /^中年/, `年轻系原型不得配中年，实际：${pm[1]}`);
       }
     }
@@ -1596,8 +1606,9 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const themedPendStat = mkBaseTownStat('红叶镇', { 待开启: { 角色名: '', 题材倾向: '边城旧誓', 消息数: 2 } });
   const themedPlot = renderEjs(themedPendStat, { source: plotSrc, chat: [{ is_user: true, mes: '逛逛' }] });
   const themedAll = renderEjs(themedPendStat, { source: ejsSource, chat: [{ is_user: true, mes: '逛逛' }] });
-  assert.match(themedPlot, /主角专长刻意错开 <user> 形成互补或较劲/, '手填 theme plot 分支应使用专长而非性格与专长');
-  assert.match(themedAll, /主角专长刻意错开 <user> 形成互补或较劲/, '手填 theme all 分支应同步使用专长而非性格与专长');
+  assert.match(themedPlot, /以 1 位原创主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`；按指定倾向在当地西幻风土中展开；指定倾向未指定性别或年龄时，主角设定为(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)；由具体场面直接切入/, '手填 theme plot 分支主语应保持无性别并附条件兜底轮廓');
+  assert.match(themedAll, /以 1 位原创主角自然启幕三拍成长弧光（按指定倾向在当地西幻风土中展开；指定倾向未指定性别或年龄时，主角设定为(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)；由具体场面直接切入/, '手填 theme all 分支应同步保持无性别主语并附条件兜底轮廓');
+  assert.doesNotMatch(`${themedPlot}\n${themedAll}`, /专长刻意错开|原创命运主角/, '手填 theme 分支不得残留错开 <user> 或命运主角');
   assert.doesNotMatch(`${themedPlot}\n${themedAll}`, /性格与专长/, '手填 theme 双端不得残留性格与专长');
 
   // 6) 前端维护、互斥、合流与 DOM 防剧透验证
@@ -2090,4 +2101,224 @@ test('剧情篇章纯前端兜底：>=2字唯一简称前缀匹配在场与头�
     { source: plotSrc, chat: [{ is_user: true, mes: '去打听她' }, { is_user: false, mes: '好' }, { is_user: true, mes: '继续' }] },
   );
   assert.doesNotMatch(wbAliasHidden, /旧皮甲与细剑|秘密身份/, '世界书 _storyRelAbsentHint 不得泄露 _隐藏 角色档案');
+});
+
+test('#023 原创主角性别偏好（方案 0 + B-ZeroSync）：锚点分层随机、二元年龄过滤、自由词清洗、双条目安全哨兵与前端契约', () => {
+  // 1) shared/storyGender.js 归一化、边界截断、恶意符号剥离与 removeItem 零残留
+  assert.equal(STORY_GENDER_KEY, 'quest_helper_story_gender_v1');
+  assert.equal(STORY_GENDER_PRESETS.length, 4);
+  for (const raw of ['', '   ', '随机', '不限', '任意', '默认', 'AUTO', 'random', 'default', null, undefined]) {
+    assert.deepEqual(normalizeStoryGenderPref(raw), { mode: 'random', value: '' }, `随机别名 ${String(raw)} 应归为 random`);
+  }
+  for (const raw of ['女', '女性', 'FEMALE', ' 女 ']) {
+    assert.deepEqual(normalizeStoryGenderPref(raw), { mode: 'female', value: '女性' }, `${raw} 应归为 female`);
+  }
+  for (const raw of ['男', '男性', 'male']) {
+    assert.deepEqual(normalizeStoryGenderPref(raw), { mode: 'male', value: '男性' }, `${raw} 应归为 male`);
+  }
+  assert.deepEqual(
+    normalizeStoryGenderPref('**`男娘`**<script>「测试」'),
+    { mode: 'custom', value: '男娘script测试' },
+    '自由词应剥离加粗/反引号/尖括号与书名引号，防止破坏世界书输出门禁',
+  );
+  const longNorm = normalizeStoryGenderPref('一二三四五六七八九十一二三四五六七八九十');
+  assert.equal(longNorm.mode, 'custom');
+  assert.equal(longNorm.value.length, STORY_GENDER_MAX_LEN, '自由词应截断至 <=16 字');
+
+  const backing = new Map();
+  const readSt = (k) => (backing.has(k) ? backing.get(k) : '');
+  const writeSt = (k, v) => {
+    if (v === null || v === undefined) backing.delete(k);
+    else backing.set(k, v);
+  };
+  assert.deepEqual(writeStoryGenderPref(writeSt, '女'), { mode: 'female', value: '女性' });
+  assert.equal(backing.get(STORY_GENDER_KEY), '女性');
+  assert.deepEqual(readStoryGenderPref(readSt), { mode: 'female', value: '女性' });
+  assert.deepEqual(writeStoryGenderPref(writeSt, '男娘'), { mode: 'custom', value: '男娘' });
+  assert.equal(backing.get(STORY_GENDER_KEY), '男娘');
+  assert.deepEqual(writeStoryGenderPref(writeSt, '随机'), { mode: 'random', value: '' });
+  assert.equal(backing.has(STORY_GENDER_KEY), false, '恢复随机时应写入 null 触发 removeItem 零残留');
+
+  // 2) 找到必定命中 35% 旅途擦肩的城镇夹具
+  const mkTownStat = (town, extraStory = {}) => ({
+    世界: { 地点: town, 时间: '复兴纪元488年-5月-2日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: town,
+        区域: town,
+        更新日: '复兴纪元488年-5月-2日',
+        列表: [
+          { id: 'q1', 类别: '支线任务', 等级: 'C', 标题: '南门修路', 方式: '委托', 地点: town, 摘要: '修路', 预期收益: ['100铜'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'C', 标题: '集市巡逻', 方式: '委托', 地点: town, 摘要: '巡逻', 预期收益: ['100铜'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '仓库盘点', 方式: '委托', 地点: town, 摘要: '盘点', 预期收益: ['100铜'] },
+        ],
+        ...(Object.keys(extraStory).length ? { 剧情: extraStory } : {}),
+      },
+    },
+  });
+  let hitTown = '';
+  for (let i = 1; i <= 40; i += 1) {
+    const cand = `偶遇测镇${i}`;
+    const p = renderEjs(mkTownStat(cand), { source: plotSrc, chat: [{ is_user: true, mes: '进酒馆喝杯麦酒' }], chatId: 'save_023' });
+    if (/旅途擦肩（原创过客）:/.test(p)) {
+      hitTown = cand;
+      break;
+    }
+  }
+  assert.ok(hitTown, '应找到命中 35% 旅途擦肩的测试城镇');
+  const brushStat = mkTownStat(hitTown);
+
+  // 3) localStorage 二元男女偏好：严锁性别 + 保留多档年龄段轮换（旅途擦肩 & 启幕台无倾向/有倾向）
+  const femaleLabels = new Set();
+  for (let sw = 0; sw < 10; sw += 1) {
+    const swipeChat = sw === 0
+      ? [{ is_user: true, is_system: false, mes: '进酒馆坐会儿' }]
+      : [{ is_user: true, is_system: false, mes: '进酒馆坐会儿' }, { is_user: false, is_system: false, mes: `p${sw}`, swipes: new Array(sw).fill('p') }];
+    const p = renderEjs(brushStat, {
+      source: plotSrc,
+      chat: swipeChat,
+      chatId: 'save_023',
+      localStorage: { [STORY_GENDER_KEY]: '女性' },
+    });
+    const m = p.match(/1 位原创过客（([^）]+)，种族与出身贴合当地风土）擦肩；/);
+    assert.ok(m, `女性偏好第 ${sw} 滑应命中硬锚点：${p}`);
+    assert.match(m[1], /^(半大少女|青年女性|成年女性|中年女性)$/, `女性偏好不得抽出男性：${m[1]}`);
+    femaleLabels.add(m[1]);
+  }
+  assert.ok(femaleLabels.size >= 3, `女性偏好应保留多档年龄轮换（实际 ${femaleLabels.size}）`);
+
+  const malePendStat = mkTownStat(hitTown, { 待开启: { 角色名: '', 题材倾向: '', 消息数: 2 } });
+  const malePlot = renderEjs(malePendStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '逛逛' }],
+    chatId: 'save_023',
+    localStorage: { [STORY_GENDER_KEY]: '男' },
+  });
+  assert.match(malePlot, /1 位原创主角（(半大少年|青年男性|成年男性|中年男性)，种族与出身贴合当地风土）自然启幕/, '男性偏好应作用于启幕台原创主角');
+
+  // 4) 自由词偏好：不拼随机年龄段 + 恶意 ** 字符清洗后仍过 assertCleanOutput + 指定世界书角色不受影响
+  const customLs = { [STORY_GENDER_KEY]: '**`男娘`**「测试」' };
+  const customBrushPlot = renderEjs(brushStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, mes: '进酒馆坐会儿' }],
+    chatId: 'save_023',
+    localStorage: customLs,
+  });
+  assert.match(customBrushPlot, /1 位原创过客（性别与气质按「男娘测试」塑造，种族与出身贴合当地风土）擦肩；/, '自由词旅途擦肩应直出清洗后自由词且不强拼年龄');
+  assert.doesNotMatch(customBrushPlot, /半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性|年龄、种族/, '自由词态不得出现固定年龄段或「年龄、种族」');
+
+  const customThemedAll = renderEjs(
+    mkTownStat(hitTown, { 待开启: { 角色名: '', 题材倾向: '雨夜寻遗物', 消息数: 2 } }),
+    { source: ejsSource, chat: [{ is_user: true, mes: '逛逛' }], chatId: 'save_023', localStorage: customLs },
+  );
+  assert.match(customThemedAll, /指定倾向未另行指定时，性别与气质按「男娘测试」塑造；/, '手填倾向 + 自由词应仅在倾向未另行指定时兜底');
+  assertCleanOutput(customThemedAll, '自由词含恶意 ** 符号经清洗后整编输出');
+
+  const canonRolePlot = renderEjs(
+    mkTownStat(hitTown, { 待开启: { 角色名: '艾莉娅', 题材倾向: '', 消息数: 2 } }),
+    { source: plotSrc, chat: [{ is_user: true, mes: '打听艾莉娅' }], chatId: 'save_023', localStorage: { [STORY_GENDER_KEY]: '男娘' } },
+  );
+  assert.doesNotMatch(canonRolePlot, /男娘|性别与气质按/, '指定世界书角色时严禁注入原创性别偏好');
+
+  // 5) update 侧单侧安全哨兵（!_emitPlot 不崩溃、不泄露原创原型/轮廓、同轮擦肩命中与新 ID 与 plot 100% 一致）
+  const updOut = renderEjs(brushStat, {
+    source: updateSrc,
+    chat: [{ is_user: true, mes: '进酒馆坐会儿' }],
+    chatId: 'save_023',
+    qaDeterministicGen: false,
+    localStorage: { [STORY_GENDER_KEY]: '男娘' },
+  });
+  assertCleanOutput(updOut, 'update 侧旅途擦肩单侧哨兵输出');
+  assert.match(updOut, /写入轻量擦肩前兆/, 'update 侧在 qaDeterministicGen: false 下仍应与 plot 同步命中 35% 偶遇');
+  assert.doesNotMatch(updOut, /可参考方向|男娘|性别与气质按|半大少年|半大少女|青年男性|青年女性/, 'update 侧严禁消费或渲染原创轮廓与性别偏好');
+
+  // 6) qaDeterministicGen: false 锚点分层随机：0->1 第一滑必翻性别、连滑 10 次遍览全部原型、删楼重发换签、锚点缺失按 swipes[0] 降级步进
+  delete globalThis.__qaStoryRollAnchor;
+  const extractGenderAndDir = (txt) => {
+    const m = txt.match(/1 位原创过客（(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土）擦肩；可参考方向：([^；]+)；/);
+    assert.ok(m, `应匹配旅途擦肩硬锚点：${txt}`);
+    const isFemale = /少女|女性/.test(m[1]);
+    return { label: m[1], gender: isFemale ? 'female' : 'male', dir: m[2] };
+  };
+  const roll0 = extractGenderAndDir(renderEjs(brushStat, {
+    source: plotSrc,
+    chat: [{ is_user: true, is_system: false, mes: '进酒馆坐会儿' }],
+    chatId: 'save_023',
+    qaDeterministicGen: false,
+  }));
+  const roll1 = extractGenderAndDir(renderEjs(brushStat, {
+    source: plotSrc,
+    chat: [
+      { is_user: true, is_system: false, mes: '进酒馆坐会儿' },
+      { is_user: false, is_system: false, mes: '首轮回复正文内容示例', swipes: ['首轮回复正文内容示例'] },
+    ],
+    chatId: 'save_023',
+    generateType: 'swipe',
+    qaDeterministicGen: false,
+  }));
+  assert.notEqual(roll1.gender, roll0.gender, `同楼 0->1 第一滑必须翻转性别（0滑:${roll0.label} -> 1滑:${roll1.label}）`);
+  assert.notEqual(roll1.dir, roll0.dir, '同楼 0->1 第一滑必须切换不同原型');
+
+  const dynSwipeDirs = new Set([roll0.dir, roll1.dir]);
+  for (let sw = 2; sw < 10; sw += 1) {
+    const r = extractGenderAndDir(renderEjs(brushStat, {
+      source: plotSrc,
+      chat: [
+        { is_user: true, is_system: false, mes: '进酒馆坐会儿' },
+        { is_user: false, is_system: false, mes: `页${sw}`, swipes: ['首轮回复正文内容示例', ...new Array(sw - 1).fill('页')] },
+      ],
+      chatId: 'save_023',
+      generateType: 'swipe',
+      qaDeterministicGen: false,
+    }));
+    dynSwipeDirs.add(r.dir);
+  }
+  assert.equal(dynSwipeDirs.size, 10, '锚点分层随机连续 10 次右滑（0..9）应轮遍全部 10 个原型不重复');
+
+  // 删楼重发（offset=0 重复掷签）在多次尝试内应产生不同结果（不再 100% 锁死同一张签）
+  const rerollSignatures = new Set();
+  for (let k = 0; k < 20; k += 1) {
+    const r = extractGenderAndDir(renderEjs(brushStat, {
+      source: plotSrc,
+      chat: [{ is_user: true, is_system: false, mes: '进酒馆坐会儿' }],
+      chatId: 'save_023',
+      qaDeterministicGen: false,
+    }));
+    rerollSignatures.add(`${r.label}|${r.dir}`);
+  }
+  assert.ok(rerollSignatures.size >= 3, `删楼重发真随机应能换签（20 次采样去重数=${rerollSignatures.size}）`);
+
+  // 模拟页面刷新丢失 globalThis.__qaStoryRollAnchor 后，仍按 swipes[0] 基底稳定步进翻转性别
+  delete globalThis.__qaStoryRollAnchor;
+  const fb1 = extractGenderAndDir(renderEjs(brushStat, {
+    source: plotSrc,
+    chat: [
+      { is_user: true, is_system: false, mes: '进酒馆坐会儿' },
+      { is_user: false, is_system: false, mes: '刷新后首条回复文本', swipes: ['刷新后首条回复文本'] },
+    ],
+    chatId: 'save_023',
+    generateType: 'swipe',
+    qaDeterministicGen: false,
+  }));
+  const fb2 = extractGenderAndDir(renderEjs(brushStat, {
+    source: plotSrc,
+    chat: [
+      { is_user: true, is_system: false, mes: '进酒馆坐会儿' },
+      { is_user: false, is_system: false, mes: '第二页', swipes: ['刷新后首条回复文本', '第二页'] },
+    ],
+    chatId: 'save_023',
+    generateType: 'swipe',
+    qaDeterministicGen: false,
+  }));
+  assert.notEqual(fb2.gender, fb1.gender, '内存锚点缺失时降级按 swipes[0] 基底连续右滑仍应翻转性别');
+
+  // 7) 前端源码契约校验：设置页胶囊/输入框/IME/保存、启幕台只读小标跳转、host.js removeItem 清理
+  const panelSrc = readPanelSources();
+  assert.match(panelSrc, /原创剧情主角性别/, '设置页应包含原创剧情主角性别配置块');
+  assert.match(panelSrc, /qh-setting-story-gender-input/, '设置页应包含自由性别输入框');
+  assert.match(panelSrc, /storyGenderComposing/, 'tabDispatch 与设置页应为性别输入框接入 IME 防误触');
+  assert.match(panelSrc, /当前原创性别偏好：/, '启幕台应在非默认态展示只读性别偏好小标');
+  assert.match(panelSrc, /可选题材、基调或人设倾向/, '启幕台题材倾向占位词应提示可直接写人设');
+  const hostSrc = fs.readFileSync(path.join(__dirname, 'src', 'host.js'), 'utf8');
+  assert.match(hostSrc, /win\.localStorage\.removeItem\(key\)/, 'host.writeStorage 应对 null/undefined 执行 removeItem 清理');
 });

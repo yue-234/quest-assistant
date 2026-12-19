@@ -381,6 +381,23 @@ html[data-qh-theme="dark"] {
   box-shadow: 0 0 0 2px rgba(87, 184, 191, 0.22);
 }
 
+.qh[data-theme="dark"] .qh-setting-gender-pill {
+  border-color: rgba(201, 157, 86, 0.28);
+  background: var(--qh-paper-card);
+  color: var(--qh-ink);
+}
+
+.qh[data-theme="dark"] .qh-setting-gender-pill:hover {
+  border-color: rgba(201, 157, 86, 0.5);
+  background: rgba(45, 39, 33, 0.94);
+}
+
+.qh[data-theme="dark"] .qh-setting-gender-pill.is-active {
+  color: #8ce0e6;
+  border-color: rgba(87, 184, 191, 0.52);
+  background: rgba(30, 58, 60, 0.82);
+}
+
 .qh[data-theme="dark"] .qh-focus-modes {
   border-color: rgba(201, 157, 86, 0.28);
   background: #171411;

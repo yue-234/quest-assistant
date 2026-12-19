@@ -419,12 +419,16 @@ export function readStorage(key) {
   return '';
 }
 
-/** 优先通过父窗口 localStorage 写入，跨源或受限时回退当前窗口。 */
+/** 优先通过父窗口 localStorage 写入，跨源或受限时回退当前窗口（value 为 null/undefined 时执行 removeItem 清理）。 */
 export function writeStorage(key, value) {
   for (const win of candidateWindows()) {
     const wrote = trySafe(() => {
       if (!win.localStorage) return false;
-      win.localStorage.setItem(key, value);
+      if (value === null || value === undefined) {
+        win.localStorage.removeItem(key);
+      } else {
+        win.localStorage.setItem(key, value);
+      }
       return true;
     }, false);
     if (wrote) return;

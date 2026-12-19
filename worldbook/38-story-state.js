@@ -1,26 +1,26 @@
 // 剧情篇章（他者成长弧光 · 极简三拍）纯节点解析与原创弧光原型常量（位于 40-notes-board-state.js 之前，零跨模块依赖）。
 const _storyArcUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _storyArcArchetypes = [
-  { tag: '王道试炼', ageGroups: ['teen', 'youth', 'adult'], desc: '剑士、见习骑士或兽族战士立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
+  { tag: '王道试炼', ageGroups: ['teen', 'youth', 'adult'], desc: '见习剑手、初级冒险者或部族游侠立誓挑战强敌、魔物巢穴或公会高阶试炼，在并肩作战与切磋磨合中成长' },
   { tag: '奇遇同行', desc: '带着神秘信物、迷途魔宠，或被会说话的物灵与古怪诅咒缠上的旅人或诗人，撞进一场轻快奇幻旅途并收获羁绊' },
   { tag: '隐姓出逃', ageGroups: ['teen', 'youth', 'adult'], desc: '藏起真实身份的候补圣职、落难信使或遭变故牵连的破落封臣后裔，在躲避追兵、闹出波折与见识世间冷暖的同行中真正独立' },
   { tag: '异族初行', desc: '初次远行的精灵、兽耳族、翼民、龙裔或诗灵以独特视角看待外界，在风俗碰撞、突发风波与同行守护间找到去处' },
   { tag: '秘境寻踪', desc: '追寻失落圣遗物、精灵古林遗迹或古代神龛的流浪施法者、弓手或寻宝猎人，在未知险境、古老谜题与信任间破局' },
-  { tag: '家徽风波', ageGroups: ['teen', 'youth', 'adult'], desc: '卷入比武大会、领地宿怨或家门危机的领主后裔、部族继承人或骑士侍从，在酒馆闹剧与扛起责任间蜕变' },
-  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的猎魔游侠、圣堂教士或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
-  { tag: '旧部重甲', ageGroups: ['adult', 'vet'], desc: '挂剑多年的老骑士、旧佣兵团旗手或退隐老兵，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间了结旧誓' },
-  { tag: '脱枷求生', desc: '刚挣脱黑市角斗场或捕奴队的逃亡斗士、旧战俘，或正暗中筹划赎救同伴的落难剑士，在躲避追捕、搏杀与抉择中夺回自由与尊严' },
+  { tag: '家徽风波', ageGroups: ['teen', 'youth', 'adult'], desc: '卷入比武大会、领地宿怨或家门危机的领主后裔、部族继承人或家族随从，在酒馆闹剧与扛起责任间蜕变' },
+  { tag: '民俗狩魔', desc: '追踪变异魔兽、血族夜影或乡野古老诅咒的除魔猎手、圣堂修会成员或流浪药师，在诡异流言与难辨善恶的真相间斩断灾厄' },
+  { tag: '旧部重甲', ageGroups: ['adult', 'vet'], desc: '退隐多年的前佣兵、旧战团副官或卸甲护卫，因昔日战友遗愿或旧部下落重披铁甲，在新旧交替间了结旧誓' },
+  { tag: '脱枷求生', desc: '刚挣脱黑市斗场或捕奴队的逃亡者、旧战俘，或正暗中筹划赎救同伴的落难旅人，在躲避追捕、搏杀与抉择中夺回自由与尊严' },
   { tag: '异血宿命', desc: '背负龙裔古血、魔兽契约、奇异咒印或暗夜旧怨的独行旅者被卷入风波，在追猎、试探与抉择间改写命运' },
 ];
 const _storyArcPersonas = [
-  { group: 'teen', label: '半大少年' },
-  { group: 'teen', label: '半大少女' },
-  { group: 'youth', label: '青年男性' },
-  { group: 'youth', label: '青年女性' },
-  { group: 'adult', label: '成年男性' },
-  { group: 'adult', label: '成年女性' },
-  { group: 'vet', label: '中年男性' },
-  { group: 'vet', label: '中年女性' },
+  { group: 'teen', gender: 'male', label: '半大少年' },
+  { group: 'teen', gender: 'female', label: '半大少女' },
+  { group: 'youth', gender: 'male', label: '青年男性' },
+  { group: 'youth', gender: 'female', label: '青年女性' },
+  { group: 'adult', gender: 'male', label: '成年男性' },
+  { group: 'adult', gender: 'female', label: '成年女性' },
+  { group: 'vet', gender: 'male', label: '中年男性' },
+  { group: 'vet', gender: 'female', label: '中年女性' },
 ];
 const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
@@ -288,30 +288,82 @@ const _storySaveSalt = _txt(
   || _qb['更新日']
   || '',
 ).trim();
-const _storySwipeOffset = (() => {
-  if (_lastNonSysIsAssistant !== true) return 0;
+const _storySwipeMeta = (() => {
+  if (_lastNonSysIsAssistant !== true) return { offset: 0, baseText: '' };
   for (let i = _chatList.length - 1; i >= 0; i -= 1) {
     const m = _chatList[i];
     if (!m || typeof m !== 'object' || m.is_system) continue;
-    return Array.isArray(m.swipes) ? m.swipes.length : 0;
+    const sw = Array.isArray(m.swipes) ? m.swipes : [];
+    const first = sw.length > 0 ? _txt(sw[0]) : _txt(m.mes);
+    return { offset: sw.length, baseText: first };
   }
-  return 0;
+  return { offset: 0, baseText: '' };
 })();
+const _storySwipeOffset = _storySwipeMeta.offset;
 const _storyArcSeedMsg = (_storyArcPending && _storyArcPending.msgCount !== null)
   ? _storyArcPending.msgCount
   : _curTurnBase;
+const _readStoryGenderPref = () => {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function'
+      ? localStorage.getItem(_qa.STORY_GENDER_KEY) || ''
+      : '';
+    return _qa.normalizeStoryGenderPref(raw);
+  } catch {
+    return { mode: 'random', value: '' };
+  }
+};
 const _storyArcPickRoll = (() => {
-  const rng = _makeRng(`story_arch|${_day}|${_storyArcSeedMsg}|${_region.key || _region.name || 'world'}|${_storySaveSalt}`);
+  if (!_emitPlot) return { archetype: null, personaLabel: '', customGender: '' };
+  const useDet = typeof qaDeterministicGen === 'boolean' && qaDeterministicGen;
+  const regionTag = _region.key || _region.name || 'world';
+  let dynSalt = '';
+  if (!useDet) {
+    const anchorKey = `${_storySaveSalt}|${_storyArcSeedMsg}|${regionTag}`;
+    if (_storySwipeOffset === 0) {
+      dynSalt = `r:${Math.floor(Math.random() * 0x100000000).toString(36)}|t:${Date.now().toString(36)}`;
+      try {
+        globalThis.__qaStoryRollAnchor = { key: anchorKey, salt: dynSalt };
+      } catch {
+        /* 忽略只读全局环境 */
+      }
+    } else {
+      let anchor = null;
+      try {
+        anchor = globalThis.__qaStoryRollAnchor || null;
+      } catch {
+        anchor = null;
+      }
+      if (anchor && anchor.key === anchorKey && typeof anchor.salt === 'string' && anchor.salt) {
+        dynSalt = anchor.salt;
+      } else {
+        const b = _storySwipeMeta.baseText || '';
+        dynSalt = `fb:${b.length}:${b.slice(0, 24)}`;
+      }
+    }
+  }
+  const seedBase = `story_arch|${_day}|${_storyArcSeedMsg}|${regionTag}|${_storySaveSalt}${dynSalt ? `|${dynSalt}` : ''}`;
+  const rng = _makeRng(seedBase);
   const archIdx = (Math.floor(rng() * _storyArcArchetypes.length) + _storySwipeOffset) % _storyArcArchetypes.length;
   const archetype = _storyArcArchetypes[archIdx] || _storyArcArchetypes[0];
-  const personaPool = archetype.ageGroups
+  const genderPref = _readStoryGenderPref();
+  if (genderPref.mode === 'custom' && genderPref.value) {
+    return { archetype, personaLabel: '', customGender: genderPref.value };
+  }
+  let personaPool = archetype.ageGroups
     ? _storyArcPersonas.filter((p) => archetype.ageGroups.includes(p.group))
     : _storyArcPersonas;
-  const persona = personaPool[(Math.floor(rng() * personaPool.length) + _storySwipeOffset) % personaPool.length] || _storyArcPersonas[0];
-  return { archetype, profile: `${persona.label}，种族与出身贴合当地风土` };
+  const pickedGender = (genderPref.mode === 'female' || genderPref.mode === 'male')
+    ? genderPref.mode
+    : (((Math.floor(rng() * 2) + _storySwipeOffset) % 2 === 0) ? 'male' : 'female');
+  const agePool = personaPool.filter((p) => p.gender === pickedGender);
+  if (agePool.length) personaPool = agePool;
+  const persona = personaPool[(Math.floor(rng() * personaPool.length) + _storySwipeOffset) % personaPool.length] || personaPool[0] || _storyArcPersonas[0];
+  return { archetype, personaLabel: persona.label, customGender: '' };
 })();
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
-const _storyArcPickProfile = _storyArcPickRoll.profile;
+const _storyArcPickPersona = _storyArcPickRoll.personaLabel;
+const _storyArcPickCustomGender = _storyArcPickRoll.customGender;
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');

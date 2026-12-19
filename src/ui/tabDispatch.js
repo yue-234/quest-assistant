@@ -87,9 +87,11 @@ export function switchTab(nextTab, { diaryIndex } = {}) {
   ui.bondRewardMenuOpen = false;
   ui.focusDraftText = null;
   ui.focusDraftMode = null;
+  ui.storyGenderDraft = null;
   ui.bondMinAffDraft = null;
   ps.focusComposing = false;
   ps.verComposing = false;
+  ps.storyGenderComposing = false;
   ps.bondSearchComposing = false;
   clearBondAffCommitTimer();
   if (typeof diaryIndex === 'number' && diaryIndex >= 0) {
@@ -167,7 +169,8 @@ export function render(options = {}) {
   const doc = ps.root.ownerDocument;
   const activeEl = doc?.activeElement;
   const activeIsFocusInput = !!(activeEl && activeEl.classList?.contains('qh-focus-input'));
-  const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input'));
+  const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input') && !activeEl.classList?.contains('qh-setting-story-gender-input'));
+  const activeIsStoryGenderInput = !!(activeEl && activeEl.classList?.contains('qh-setting-story-gender-input'));
   const activeIsCustNameInput = !!(activeEl && activeEl.classList?.contains('qh-cust-name-input'));
   const activeIsCustIoTextarea = !!(activeEl && activeEl.classList?.contains('qh-cust-io-textarea') && !activeEl.readOnly);
   const activeIsBondSearchInput = !!(activeEl && activeEl.classList?.contains('qh-bond-search-input'));
@@ -181,6 +184,7 @@ export function render(options = {}) {
     (
       (ps.focusComposing && activeIsFocusInput)
       || (ps.verComposing && activeIsVerInput)
+      || (ps.storyGenderComposing && activeIsStoryGenderInput)
       || (ps.bondSearchComposing && activeIsBondSearchInput)
     )
   ) {
@@ -264,6 +268,7 @@ export function render(options = {}) {
     (
       activeIsFocusInput
       || activeIsVerInput
+      || activeIsStoryGenderInput
       || activeIsCustNameInput
       || activeIsCustIoTextarea
       || activeIsBondSearchInput
@@ -278,6 +283,7 @@ export function render(options = {}) {
       selEnd = activeEl.selectionEnd;
       if (activeIsFocusInput && ui.boardSubPage === 'customize' && !ui.prefsDetailOpen) ui.focusDraftText = activeEl.value;
       if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
+      if (activeIsStoryGenderInput && ui.activeTab === 'settings') ui.storyGenderDraft = activeEl.value;
       if (activeIsCustNameInput && ui.custPresetPanel === 'save') ui.custPresetNameDraft = activeEl.value;
       if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
       if (activeIsBondSearchInput && ui.activeTab === 'bond') ui.bondSearchQuery = activeEl.value;
@@ -817,6 +823,7 @@ export function render(options = {}) {
   if (!options.skipInputRestore) {
     if (activeIsFocusInput) restoreInputFocus('.qh-focus-input');
     else if (activeIsVerInput) restoreInputFocus('.qh-setting-ver-input');
+    else if (activeIsStoryGenderInput && ui.activeTab === 'settings') restoreInputFocus('.qh-setting-story-gender-input');
     else if (activeIsCustNameInput && ui.custPresetPanel === 'save') restoreInputFocus('.qh-cust-name-input');
     else if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') restoreInputFocus('.qh-cust-io-textarea');
     else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond') {

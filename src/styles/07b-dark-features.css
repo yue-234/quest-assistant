@@ -1120,6 +1120,16 @@
   background: rgba(30, 58, 60, 0.85);
 }
 
+.qh[data-theme="dark"] .qh-story-gender-note {
+  background: rgba(30, 58, 60, 0.42);
+  border-color: rgba(87, 184, 191, 0.3);
+  color: var(--qh-ink-sub);
+}
+
+.qh[data-theme="dark"] .qh-story-gender-link {
+  color: #8ce0e6;
+}
+
 .qh[data-theme="dark"] .qh-diary-epilogue-note {
   border-left-color: rgba(226, 164, 76, 0.6);
   background: rgba(226, 164, 76, 0.1);

@@ -26,6 +26,7 @@ import {
   chatArray,
   currentEventHooks,
   jumpToDiary,
+  switchTab,
   syncStoryRoleScan,
 } from './panelStore.js';
 
@@ -186,7 +187,7 @@ function buildLauncherDrawer(sa, bond) {
     type: 'text',
     maxlength: '40',
     value: ui.storyThemeDraft || '',
-    placeholder: '可选题材或基调（如王道试炼、秘境奇遇、家徽风波，≤40字）',
+    placeholder: '可选题材、基调或人设倾向（如秘境奇遇、逃亡女剑士，≤40字）',
   }, {
     input: (ev) => { ui.storyThemeDraft = ev.target.value; },
   });
@@ -288,11 +289,25 @@ function buildLauncherDrawer(sa, bond) {
     },
   );
 
+  const genderNote = ui.storyGenderPref
+    ? el('div', 'qh-story-gender-note', [
+        el('span', null, `当前原创性别偏好：${ui.storyGenderPref}（同时作用于旅途偶遇）`),
+        el(
+          'button',
+          'qh-story-gender-link',
+          '去设置修改',
+          { type: 'button' },
+          { click: () => switchTab('settings') },
+        ),
+      ])
+    : null;
+
   return el('div', 'qh-story-launcher', [
     el('div', 'qh-story-launcher-title', '启幕台 · 预约新剧情篇章'),
     el('div', 'qh-story-launcher-tip', '剧情篇章围绕另一位核心人物的成长线展开（起势 → 变局 → 终局）；留空将在当前区域生成原创主角，也可指定世界书已有角色。'),
     relRow,
     el('div', 'qh-story-form-grid', [roleInput, themeInput]),
+    genderNote,
     el('div', 'qh-story-launcher-actions', [submitBtn, cancelBtn]),
   ]);
 }

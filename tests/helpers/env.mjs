@@ -110,6 +110,14 @@ import {
   needsProvinceRegionRefine,
 } from '../../src/actions.js';
 import {
+  STORY_GENDER_KEY,
+  STORY_GENDER_MAX_LEN,
+  STORY_GENDER_PRESETS,
+  normalizeStoryGenderPref,
+  readStoryGenderPref,
+  writeStoryGenderPref,
+} from '../../shared/storyGender.js';
+import {
   STORY_ARC_BOARD_KEY,
   STORY_ARC_STAGES,
   readStoryArcNode,
@@ -396,10 +404,15 @@ const builtOfflineScriptJsonPath = path.join(__dirname, builtOfflineScriptJsonNa
 const builtWorldbookName = worldbookFilename(WORLDBOOK_VERSION);
 const builtWorldbookPath = path.join(__dirname, builtWorldbookName);
 
-function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, qaDeterministicGen = true, source = ejsSource } = {}) {
+function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessageId = 0, geoData = {}, eventHooks, systemCore = '', destinyImmersiveMode, generateType = '', Mvu, qaDeterministicGen = true, localStorage: mockLocalStorage, source = ejsSource } = {}) {
   const stContext = { chat };
   if (chatId) stContext.chatId = chatId;
   if (name1) stContext.name1 = name1;
+  const storageObj = mockLocalStorage && typeof mockLocalStorage === 'object'
+    ? (typeof mockLocalStorage.getItem === 'function'
+      ? mockLocalStorage
+      : { getItem: (k) => (Object.prototype.hasOwnProperty.call(mockLocalStorage, k) ? mockLocalStorage[k] : null) })
+    : undefined;
   const ctx = {
     getvar: (k) => {
       if (k === 'stat_data') return statData;
@@ -411,6 +424,7 @@ function renderEjs(statData, { chat = [], chatId = '', name1 = '', lastUserMessa
     SillyTavern: { getContext: () => stContext },
     lastUserMessageId,
     qaDeterministicGen,
+    ...(storageObj ? { localStorage: storageObj } : {}),
     ...(typeof destinyImmersiveMode === 'function' ? { destinyImmersiveMode } : {}),
     ...(generateType ? { generateType } : {}),
     ...(Mvu ? { Mvu } : {}),
@@ -594,6 +608,12 @@ export {
   DATA,
   SCRIPT_VERSION,
   WORLDBOOK_VERSION,
+  STORY_GENDER_KEY,
+  STORY_GENDER_MAX_LEN,
+  STORY_GENDER_PRESETS,
+  normalizeStoryGenderPref,
+  readStoryGenderPref,
+  writeStoryGenderPref,
   questBoardState,
   stripQuestBackendTags,
   effectiveChatCount,

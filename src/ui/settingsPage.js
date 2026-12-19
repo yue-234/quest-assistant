@@ -10,6 +10,12 @@ import { ENTRY_MODES, writeClueHighlightEnabled, writeClueNotifyEnabled, writeEn
 import { writeMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, writeThemePref } from '../themePref.js';
 import { REWARD_DISPLAY_MODES, REWARD_SCALES, writeRewardDisplayMode, writeRewardScale } from '../rewardDisplay.js';
+import {
+  STORY_GENDER_MAX_LEN,
+  STORY_GENDER_PRESETS,
+  normalizeStoryGenderPref,
+  writeStoryGenderPref,
+} from '../../shared/storyGender.js';
 import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
 import * as host from '../host.js';
 import {
@@ -175,6 +181,24 @@ export function switchRewardScale(nextScale) {
   }
 }
 
+export function switchStoryGenderPref(raw) {
+  const prev = normalizeStoryGenderPref(ui.storyGenderPref);
+  const next = writeStoryGenderPref(host.writeStorage, raw);
+  const changed = next.value !== prev.value || next.mode !== prev.mode;
+  ui.storyGenderPref = next.value;
+  ui.storyGenderDraft = null;
+  ps.storyGenderComposing = false;
+  render({ skipInputRestore: true });
+  if (changed) {
+    toast(
+      next.mode === 'random'
+        ? '原创剧情主角性别已恢复为「随机」（旅途擦肩与启幕台均按 1:1 真随机）'
+        : `原创剧情主角性别已设为「${next.value}」（同时作用于旅途擦肩与启幕台）`,
+      'ok',
+    );
+  }
+}
+
 export function switchEditMode(enabled) {
   const next = !!enabled;
   const changed = next !== ui.questEditRewards;
@@ -249,6 +273,57 @@ export function renderSettingsView({ compact }) {
   const verVal = ui.verDraftText !== null
     ? ui.verDraftText
     : (meta.overrideRef || meta.loadedRef || meta.defaultRef);
+  const storyGenderNorm = normalizeStoryGenderPref(ui.storyGenderPref);
+  const storyGenderVal = ui.storyGenderDraft !== null
+    ? ui.storyGenderDraft
+    : storyGenderNorm.value;
+  const storyGenderInput = el(
+    'input',
+    'qh-setting-ver-input qh-setting-story-gender-input',
+    null,
+    {
+      type: 'text',
+      maxlength: String(STORY_GENDER_MAX_LEN),
+      value: storyGenderVal,
+      placeholder: '留空随机，可填男娘、扶她、偏女性',
+      'aria-label': '原创剧情主角性别偏好',
+    },
+    {
+      compositionstart: () => {
+        ps.storyGenderComposing = true;
+      },
+      compositionend: (ev) => {
+        ps.storyGenderComposing = false;
+        ui.storyGenderDraft = ev.target.value;
+        if (ps.pendingDeferredRefresh) {
+          ps.pendingDeferredRefresh = false;
+          render();
+        }
+      },
+      input: (ev) => {
+        ui.storyGenderDraft = ev.target.value;
+      },
+      blur: (ev) => {
+        ps.storyGenderComposing = false;
+        const nextNorm = normalizeStoryGenderPref(ev.target.value);
+        if (nextNorm.value !== storyGenderNorm.value || nextNorm.mode !== storyGenderNorm.mode) {
+          switchStoryGenderPref(ev.target.value);
+        } else {
+          ui.storyGenderDraft = null;
+        }
+      },
+      keydown: (e) => {
+        if (e.isComposing || e.keyCode === 229) {
+          if (e.key === 'Escape') e.stopPropagation();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          switchStoryGenderPref(storyGenderInput.value);
+        }
+      },
+    },
+  );
 
   const entryGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'APPEARANCE & ENTRY · 外观与入口偏好'),
@@ -571,6 +646,56 @@ export function renderSettingsView({ compact }) {
         { click: () => switchClueHighlight(false) },
       ),
     ], { role: 'radiogroup', 'aria-label': '正文线索高亮' }),
+    el('div', 'qh-setting-divider'),
+    el('div', 'qh-setting-label', '原创剧情主角性别'),
+    el(
+      'div',
+      'qh-setting-gender-pills',
+      STORY_GENDER_PRESETS.map((preset) => {
+        const active = preset.id === 'random'
+          ? storyGenderNorm.mode === 'random'
+          : (preset.id === 'neutral'
+            ? (storyGenderNorm.mode === 'custom' && storyGenderNorm.value === preset.raw)
+            : storyGenderNorm.mode === preset.id);
+        return el(
+          'button',
+          'qh-setting-gender-pill' + (active ? ' is-active' : ''),
+          [
+            el('span', null, preset.label),
+            preset.badge ? el('span', 'qh-setting-choice-badge', preset.badge) : null,
+          ],
+          {
+            type: 'button',
+            role: 'radio',
+            'aria-checked': active ? 'true' : 'false',
+            'data-story-gender': preset.id,
+          },
+          {
+            mousedown: (ev) => ev.preventDefault(),
+            click: () => switchStoryGenderPref(preset.raw),
+          },
+        );
+      }),
+      { role: 'radiogroup', 'aria-label': '原创剧情主角性别快捷预设' },
+    ),
+    el('div', 'qh-setting-ver-row', [
+      storyGenderInput,
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal qh-setting-story-gender-apply',
+        '保存',
+        { type: 'button' },
+        {
+          mousedown: (ev) => ev.preventDefault(),
+          click: () => switchStoryGenderPref(storyGenderInput.value),
+        },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '同时作用于「旅途擦肩」偶遇过客与「启幕台」原创主角；留空时按 1:1 真随机，指定世界书角色不受影响。',
+    ),
   ]);
 
   const verInput = el(
