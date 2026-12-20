@@ -481,7 +481,7 @@ export function wakeStoryOmenRequest(
   const curCountNum = progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))
     ? Math.floor(Number(progCount))
     : null;
-  const omen = parseStoryArcOmen(curStory['前兆'], { chatCount: curCountNum });
+  const omen = parseStoryArcOmen(curStory['前兆'], { chatCount: curCountNum, chat });
   if (!omen) return { error: '当前没有可开启的剧情前兆' };
   const label = omen.kind === '擦肩'
     ? (omen.alias || omen.title || '该过客')
@@ -938,7 +938,7 @@ export function hasPendingMaintenance(
   if (hasRewardScaleSyncNeeded(stat, rewardScale)) return true;
   const progCount = progressChatCount(chat, chatCount, progressCount);
   const resolvedPrev = findImmediatePrevStat(stat, { chat, historyStats });
-  if (computeStoryArcMaintenance(stat, { prevStat: resolvedPrev, chatCount: progCount, eventHooks }).changed) {
+  if (computeStoryArcMaintenance(stat, { prevStat: resolvedPrev, chatCount: progCount, lastIsAssistant, chat, eventHooks }).changed) {
     return true;
   }
   if (computeBondMaintenance(stat, { prevStat: resolvedPrev, chatCount: progCount, eventHooks, bondLockEnabled, bondRewardPrefs }).changed) {
@@ -983,6 +983,8 @@ export function maintainQuestBoard(
   const storyPlan = computeStoryArcMaintenance(cur, {
     prevStat: resolvedPrevStat,
     chatCount: progCountForStory,
+    lastIsAssistant,
+    chat,
     eventHooks,
   });
   if (storyPlan.changed) {

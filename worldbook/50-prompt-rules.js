@@ -53,6 +53,11 @@ const _storyArcOmenJustMet = Boolean(
   && _curTurnBase <= _storyArcOmen.msgCount + 2,
 );
 const _storySeekRe = /(找|寻|打听|问起|下落|踪迹|追查)/;
+const _storyArcOmenHeroShort = (() => {
+  if (!_storyArcOmen || !_storyArcOmen.heroName || !_storyHeroSepRe.test(_storyArcOmen.heroName)) return '';
+  const head = _storyArcOmen.heroName.split(_storyHeroSepRe)[0].trim();
+  return head.length >= 2 && head !== _storyArcOmen.heroName ? head : '';
+})();
 const _storyArcOmenChatWoken = Boolean(
   _storyArcOmen
   && _storyArcOmen.kind === '擦肩'
@@ -63,6 +68,7 @@ const _storyArcOmenChatWoken = Boolean(
       _storySeekRe.test(_lastUserMsgRaw)
       && (
         (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+        || (_storyArcOmenHeroShort.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmenHeroShort))
         || (_storyArcOmen.alias.length >= 3 && _lastUserMsgRaw.includes(_storyArcOmen.alias))
         || (_storyArcOmen.clues.length > 0 && _storyArcOmen.clues.some((c) => _lastUserMsgRaw.includes(c)))
       )

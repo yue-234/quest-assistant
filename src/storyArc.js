@@ -681,7 +681,7 @@ function cleanEmptyStoryNode(node) {
  * 4. 清理超过 +6 消息宽限或已被 `进行中` 消费的 `待开启`；
  * 5. `剧情` 节点为空时返回 `nextStory: null` 以便移除空壳。
  */
-export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = null, eventHooks = null } = {}) {
+export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = null, lastIsAssistant = null, chat = null, eventHooks = null } = {}) {
   const curBoard = boardNode(stat);
   const hasCurNode = Object.prototype.hasOwnProperty.call(curBoard, STORY_ARC_BOARD_KEY);
   const rawCurNode = curBoard[STORY_ARC_BOARD_KEY];
@@ -853,7 +853,7 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
   // 4.5 维护擦肩前兆的 已偶遇区 记录、缺失 消息数 回填、重逢缺 季数 兜底与 续接消息数 礼让顺延/过期清理
   const yieldingNow = isStoryArcYielding(stat, { eventHooks });
   const curOmenParsed = Object.prototype.hasOwnProperty.call(nextStory, '前兆')
-    ? parseStoryArcOmen(nextStory['前兆'], { chatCount: curCount })
+    ? parseStoryArcOmen(nextStory['前兆'], { chatCount: curCount, lastIsAssistant, chat })
     : null;
   if (curOmenParsed && curOmenParsed.kind === '擦肩' && !settledThisTick) {
     if (curOmenParsed.location && pushVisitedStoryRegion(nextStory, curOmenParsed.location)) {
@@ -864,8 +864,12 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
       storyChanged = true;
     }
     const rawOmenSeason = obj(nextStory['前兆'])['季数'];
-    const hasExplicitReunionSeason = Number.isFinite(Number(rawOmenSeason)) && Number(rawOmenSeason) >= 2;
-    if (!hasExplicitReunionSeason && curOmenParsed.heroName && curCompleted.length > 0) {
+    const hasExplicitSeason = rawOmenSeason !== ''
+      && rawOmenSeason !== null
+      && rawOmenSeason !== undefined
+      && Number.isFinite(Number(rawOmenSeason))
+      && Number(rawOmenSeason) >= 1;
+    if (!hasExplicitSeason && curOmenParsed.heroName && curCompleted.length > 0) {
       const omKey = canonicalStoryHeroKey(relRoot, curCompleted, curOmenParsed.heroName);
       if (omKey) {
         const heroRows = curCompleted.filter((c) => canonicalStoryHeroKey(relRoot, curCompleted, c.hero) === omKey);

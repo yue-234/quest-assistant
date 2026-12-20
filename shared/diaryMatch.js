@@ -156,9 +156,9 @@ export function matchDiaryEntry(entries, questId, title, opts) {
     const dTitle = String(d.displayTitle || d.title || '').trim();
     const dRawTitle = String(d.title ?? '').trim();
     const dNorm = typeof d.norm === 'string' ? d.norm : stripTitle(dTitle);
-    const sameStrictArcId = qidIsArc && dQuestId === qid;
+    const sameExplicitId = Boolean(qid && dQuestId && dQuestId === qid && !isGenericQuestSlotId(qid));
     if (
-      !sameStrictArcId
+      !sameExplicitId
       && (excludeRaw.size || excludeNorms.size)
       && (
         (dTitle && excludeRaw.has(dTitle))
