@@ -264,7 +264,7 @@ export function filterBondCharacters(
   };
 }
 
-function uniqueCleanNames(rawList) {
+export function uniqueCleanNames(rawList) {
   if (!Array.isArray(rawList)) return [];
   const out = [];
   const seen = new Set();

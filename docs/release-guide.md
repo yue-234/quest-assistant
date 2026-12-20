@@ -30,7 +30,7 @@
 确认进入发版后，按顺序完成以下操作：
 
 1. **审校提示词与配置同步**：
-   - 若改动了 `worldbook/` 中的世界书源码分片（如 [worldbook/20-skeletons-micros.js](../worldbook/20-skeletons-micros.js)、[worldbook/50-prompt-rules.js](../worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](../worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](../worldbook/70-tpl-update.ejs)），先按 [prompt-style](../.agents/skills/prompt-style/SKILL.md) 完成去古风与 Token 复核。
+   - 若改动了 `worldbook/` 中的世界书源码分片（如 [worldbook/20-skeletons-micros.js](../worldbook/20-skeletons-micros.js)、[worldbook/48-story-prompt.js](../worldbook/48-story-prompt.js)、[worldbook/50-prompt-rules.js](../worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](../worldbook/60-tpl-plot.ejs)、[worldbook/70-tpl-update.ejs](../worldbook/70-tpl-update.ejs)），先按 [prompt-style](../.agents/skills/prompt-style/SKILL.md) 完成去古风与 Token 复核。
    - 核对 [src/data.js](../src/data.js) 中的 `DATA` 与 [worldbook/00-header-data.ejs](../worldbook/00-header-data.ejs) 顶部的 `@data-begin` ～ `@data-end` 完全一致，以及 [src/state.js](../src/state.js) `SUB_PLACE_SUFFIX` 与 [worldbook/10-utils-region.js](../worldbook/10-utils-region.js) `_subPlaceRe` 字面一致。
 2. **更新版本号**：
    - 在 [src/data.js](../src/data.js) 更新 `SCRIPT_VERSION`（若本次更新了世界书，同步更新 `WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](../worldbook/00-header-data.ejs) 顶部的 `// @version`）。

@@ -2,17 +2,9 @@
 
 import { DATA } from '../data.js';
 import {
-  BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, progressChatCount,
-  normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
-  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
-  normalizeQuestRank, extractFormalQuestRank,
-  cleanRewardText, parseClaimedSet, parseLostSet,
-  mergeRewardMapEntries, normalizeQuestRewards,
-  CLAIMED_MARK_RE, LOST_MARK_RE,
-  stripTaskTitle, matchFormalTask, extractHistoryStats, wasInHistoryFormalTasks,
-  isAftermathEntryExpired, normalizeRawDiaryItems, normalizeRawLoreItems, classifyLoreNote,
-  isDirectProvinceChild, formalEntriesOf,
-  normalizeNoteStatus, stableQuestNoteId,
+  BOARD_KEY,
+  boardNode,
+  progressChatCount,
 } from '../state.js';
 import {
   BOND_UNSAFE_KEYS,
@@ -20,8 +12,8 @@ import {
   computeBondMaintenance,
   normalizeBondRewardPrefs,
   parseActiveBondTask,
-  parsePendingBondStart,
   readBondNode,
+  uniqueCleanNames as cleanBondList,
 } from '../bond.js';
 import {
   STORY_ARC_BOARD_KEY,
@@ -38,7 +30,6 @@ import { REWARD_SCALES, normalizeRewardScale } from '../rewardDisplay.js';
 import { applyStoryArcInterludeAction, writeCleanStoryArc } from './storyArc.js';
 import {
   obj,
-  text,
   safeStr,
   draft,
   ensureBoard,
@@ -116,19 +107,6 @@ function applyBondInterludeAction(board, action, currentCount) {
   }
   board['导演状态'] = director;
   return true;
-}
-
-function cleanBondList(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  const seen = new Set();
-  for (const x of raw) {
-    const s = safeStr(x).trim();
-    if (!s || BOND_UNSAFE_KEYS.has(s) || seen.has(s)) continue;
-    seen.add(s);
-    out.push(s);
-  }
-  return out;
 }
 
 function writeCleanBond(board, bondObj) {

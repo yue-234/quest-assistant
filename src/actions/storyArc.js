@@ -7,10 +7,10 @@ import {
   worldDay,
 } from '../state.js';
 import {
-  BOND_UNSAFE_KEYS,
   parseActiveBondTask,
   parsePendingBondStart,
   readBondNode,
+  uniqueCleanNames,
 } from '../bond.js';
 import {
   STORY_ARC_BOARD_KEY,
@@ -40,19 +40,6 @@ import {
   parseDirectorInterludeUntil,
   deferLeadPastInterlude,
 } from './director.js';
-
-function cleanDepartedList(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  const seen = new Set();
-  for (const x of raw) {
-    const s = safeStr(x).trim();
-    if (!s || BOND_UNSAFE_KEYS.has(s) || seen.has(s)) continue;
-    seen.add(s);
-    out.push(s);
-  }
-  return out;
-}
 
 export function writeCleanStoryArc(board, storyObj) {
   const keys = Object.keys(storyObj || {}).filter((k) => !STORY_ARC_UNSAFE_KEYS.has(k));
@@ -102,7 +89,7 @@ function checkStoryHeroConflict(stat, cleanRole, { curCountNum = null, eventHook
     return o === cleanRole || (roleKey && canonicalStoryHeroKey(relRoot, completedRows, o) === roleKey);
   };
   const bondNode = readBondNode(stat);
-  const departedList = cleanDepartedList(bondNode['已退场']);
+  const departedList = uniqueCleanNames(bondNode['已退场']);
   if (departedList.some((x) => sameRole(x))) {
     return `「${cleanRole}」已标记退场，请先在羁绊页恢复后再开启剧情篇章`;
   }

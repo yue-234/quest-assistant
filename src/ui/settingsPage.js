@@ -1,16 +1,16 @@
 // 设置页开关控制、版本/兼容性面板与双页视图渲染。
 
-import { SCRIPT_VERSION, WORLDBOOK_VERSION } from '../data.js';
+import { SCRIPT_VERSION } from '../data.js';
 import { CORE_NAME, SPEAKER } from '../state.js';
 import { syncBondRewardPrefsToBoard, syncClueHighlightPrefToBoard, syncRewardScalePrefToBoard } from '../actions.js';
-import { el, renderNoteCallout } from '../panelViews.js';
+import { el } from '../panelViews.js';
 import { writeBondLockEnabled, writeBondRewardPrefs } from '../bond.js';
 import { commit, generating, replySettleRemainingMs } from '../commit.js';
 import { ENTRY_MODES, writeClueHighlightEnabled, writeClueNotifyEnabled, writeEntryMode } from '../entryMode.js';
 import { writeMotionEnabled } from '../motionPref.js';
 import { THEME_PREFS, writeThemePref } from '../themePref.js';
 import { REWARD_DISPLAY_MODES, REWARD_SCALES, writeRewardDisplayMode, writeRewardScale } from '../rewardDisplay.js';
-import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF, normalizeScriptRef } from '../scriptRef.js';
+import { BASELINE_SCRIPT_TAG, DEFAULT_SCRIPT_REF } from '../scriptRef.js';
 import * as host from '../host.js';
 import {
   ui,
@@ -18,19 +18,17 @@ import {
   progressCount,
   currentBondRewardPrefs,
   render,
-  switchTab,
   toast,
   applyTheme,
 } from './panelStore.js';
 import {
   getVersionMeta,
   syncVersionControls,
-  refreshWorldbookStatus,
   refreshLatestTag,
   copyImportSnippetForRef,
   applyScriptRef,
+  persistScriptRefToHost,
 } from './settingsVersion.js';
-import { persistScriptRefToHost } from './settingsVersion.js';
 
 export function switchEntryMode(nextMode) {
   const normalized = writeEntryMode(host.writeStorage, nextMode);
