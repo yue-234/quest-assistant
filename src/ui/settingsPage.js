@@ -323,6 +323,19 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
   const storyGenderVal = ui.storyGenderDraft !== null
     ? ui.storyGenderDraft
     : storyGenderNorm.value;
+  const isGenderDirty = (raw) => {
+    const n = normalizeStoryGenderPref(raw);
+    return n.value !== storyGenderNorm.value || n.mode !== storyGenderNorm.mode;
+  };
+  let storyGenderApplyBtn = null;
+  const syncGenderApplyBtn = (raw) => {
+    if (!storyGenderApplyBtn) return;
+    const dirty = isGenderDirty(raw);
+    storyGenderApplyBtn.disabled = !dirty;
+    storyGenderApplyBtn.textContent = dirty ? '保存' : '✓ 已保存';
+    storyGenderApplyBtn.classList?.toggle('qh-btn--teal', dirty);
+    storyGenderApplyBtn.classList?.toggle('qh-btn--paper', !dirty);
+  };
   const storyGenderInput = el(
     'input',
     'qh-setting-text-input qh-setting-story-gender-input',
@@ -341,6 +354,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       compositionend: (ev) => {
         ps.storyGenderComposing = false;
         ui.storyGenderDraft = ev.target.value;
+        syncGenderApplyBtn(ev.target.value);
         if (ps.pendingDeferredRefresh) {
           ps.pendingDeferredRefresh = false;
           render();
@@ -348,15 +362,10 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       },
       input: (ev) => {
         ui.storyGenderDraft = ev.target.value;
+        syncGenderApplyBtn(ev.target.value);
       },
-      blur: (ev) => {
+      blur: () => {
         ps.storyGenderComposing = false;
-        const nextNorm = normalizeStoryGenderPref(ev.target.value);
-        if (nextNorm.value !== storyGenderNorm.value || nextNorm.mode !== storyGenderNorm.mode) {
-          switchStoryGenderPref(ev.target.value);
-        } else {
-          ui.storyGenderDraft = null;
-        }
       },
       keydown: (e) => {
         if (e.isComposing || e.keyCode === 229) {
@@ -365,9 +374,22 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
         }
         if (e.key === 'Enter') {
           e.preventDefault();
-          switchStoryGenderPref(storyGenderInput.value);
+          if (isGenderDirty(storyGenderInput.value)) {
+            switchStoryGenderPref(storyGenderInput.value);
+          }
         }
       },
+    },
+  );
+  const initialGenderDirty = isGenderDirty(storyGenderVal);
+  storyGenderApplyBtn = el(
+    'button',
+    'qh-btn qh-btn--sm qh-setting-story-gender-apply ' + (initialGenderDirty ? 'qh-btn--teal' : 'qh-btn--paper'),
+    initialGenderDirty ? '保存' : '✓ 已保存',
+    { type: 'button', disabled: !initialGenderDirty },
+    {
+      mousedown: (ev) => ev.preventDefault(),
+      click: () => switchStoryGenderPref(storyGenderInput.value),
     },
   );
 
@@ -492,9 +514,28 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     ),
   ]);
 
+  const genderStatusBar = el('div', 'qh-story-space-cur-loc qh-story-gender-status', [
+    el('span', 'qh-story-gender-status-left', [
+      '当前生效：',
+      storyGenderNorm.mode === 'random'
+        ? el('span', 'qh-story-space-cur-loc-name', '随机（1:1 均衡男女与年龄）')
+        : el('span', 'qh-story-gender-active-pill', storyGenderNorm.value),
+    ]),
+    storyGenderNorm.mode !== 'random'
+      ? el(
+        'button',
+        'qh-region-quiet-btn',
+        '恢复随机',
+        { type: 'button', title: '清除自定义性别偏好，恢复 1:1 真随机' },
+        { click: () => switchStoryGenderPref('') },
+      )
+      : null,
+  ]);
+
   const storyPrefSection = el('section', 'qh-setting-group qh-cust-section', [
     el('div', 'qh-sheet-kicker', 'STORY PREFERENCES · 剧情与偶遇偏好'),
     el('h2', 'qh-sheet-title', '原创剧情主角性别'),
+    genderStatusBar,
     el(
       'div',
       'qh-setting-gender-pills',
@@ -527,16 +568,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     ),
     el('div', 'qh-setting-ver-row', [
       storyGenderInput,
-      el(
-        'button',
-        'qh-btn qh-btn--sm qh-btn--teal qh-setting-story-gender-apply',
-        '保存',
-        { type: 'button' },
-        {
-          mousedown: (ev) => ev.preventDefault(),
-          click: () => switchStoryGenderPref(storyGenderInput.value),
-        },
-      ),
+      storyGenderApplyBtn,
     ]),
     el(
       'div',

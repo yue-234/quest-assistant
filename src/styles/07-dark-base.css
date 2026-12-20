@@ -392,6 +392,12 @@ html[data-qh-theme="dark"] {
   background: rgba(255, 255, 255, 0.03);
 }
 
+.qh[data-theme="dark"] .qh-story-gender-active-pill {
+  border-color: rgba(87, 184, 191, 0.44);
+  background: rgba(87, 184, 191, 0.16);
+  color: #8ee2e8;
+}
+
 .qh[data-theme="dark"] .qh-region-quiet-status-pill {
   border-color: rgba(87, 184, 191, 0.45);
   background: rgba(87, 184, 191, 0.14);

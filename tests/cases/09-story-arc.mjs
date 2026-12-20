@@ -3131,6 +3131,16 @@ test('剧情与空间设置二级页迁移与版本号输入框选择器隔离�
     assert.equal(String(genderInputs[0].className).includes('qh-setting-ver-input'), false, '性别输入框严禁携带 qh-setting-ver-input 类名');
     assert.equal(String(quietInputs[0].className).includes('qh-setting-ver-input'), false, '静默空间输入框严禁携带 qh-setting-ver-input 类名');
 
+    // 2b) 保存按钮脏态反馈：无改动时显示「✓ 已保存」并禁用，输入新词后实时切换为可点「保存」
+    const applyBtns = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-story-gender-apply'));
+    assert.equal(applyBtns.length, 1);
+    assert.equal(applyBtns[0].disabled, true, '初始未改动时保存按钮应处于已保存禁用态');
+    assert.match(applyBtns[0].innerHTML || applyBtns[0].textContent || '', /已保存/);
+    for (const fn of genderInputs[0]._listeners?.get('input') || []) fn({ target: { value: '少女' } });
+    assert.equal(applyBtns[0].disabled, false, '输入新偏好词后保存按钮应实时亮起为可点击状态');
+    assert.equal(applyBtns[0].textContent, '保存');
+    ui.storyGenderDraft = null;
+
     // 3) 委托板顶部「静默管理」与空闲剧情横幅「主角偏好」点击均可打开 storySpace 二级页
     ui.boardSubPage = '';
     const regionHeader = buildFocusAndRescanControls(sampleState, sampleState.questBoard, '红叶镇');
