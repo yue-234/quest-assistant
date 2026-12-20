@@ -76,7 +76,7 @@ test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与�
   assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
   assert.match(out, /生成规格（品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 第 2 层级实力选档，优先 C 级；下列条数为参考配额，剧情追加不受上限限制）:/);
-  assert.match(out, /本地主线（1~2 条，D~S 级，按上方规则定级，起始本区.*收益 3 栏）/);
+  assert.match(out, /本地主线（2 条，D~S 级，按上方规则定级，起始本区.*收益 3 栏）/);
   assert.match(out, /常规 `列表` 不新建 `剧情任务`/);
   assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 或「A至B」串联多站跨镇路线.*远程任务/);
 });
@@ -213,7 +213,31 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定�
   assert.doesNotMatch(rescanBoardSection, /群山远征/, '未接取且未锁定的旧剧情任务在主动重扫时应从保留列表隐藏刷新');
   assert.doesNotMatch(rescanBoardSection, /旧委托/, '未接取且未锁定的旧委托应从保留列表移除');
   assert.match(out, /本轮避重（刚替换的旧任务，不换名重出同类题材）:[^\n]*群山远征[^\n]*旧委托/);
-  assert.match(out, /按当前区域重新生成 1~2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(out, /按当前区域重新生成 2 条本地主线 \+ 2~3 条支线任务/);
+  // 当保留的本地主线已达 2 条时，重扫与跨城自动收敛为新建 1 条本地主线防面板爆仓
+  const twoLocalRescanStat = {
+    世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-3月-11日-10:00' },
+    任务列表: {
+      '进行中主线一': { 状态: '进行中' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '铁炉堡',
+        区域: '铁炉堡',
+        更新日: '复兴纪元488年-3月-10日',
+        待重扫: { 楼层: '5', 消息数: '5', 花费FP: 100 },
+        意向: ['l2'],
+        列表: [
+          { id: 'l1', 类别: '本地主线', 等级: 'B', 标题: '进行中主线一', 地点: '铁炉堡', 预期收益: ['100银币', '矿石', '补给'] },
+          { id: 'l2', 类别: '本地主线', 等级: 'B', 标题: '已锁定主线二', 地点: '铁炉堡', 预期收益: ['100银币', '矿石', '补给'] },
+          { id: 's1', 类别: '支线任务', 等级: 'C', 标题: '旧委托', 地点: '铁炉堡', 预期收益: ['20银币', '药水'] },
+        ],
+      },
+    },
+  };
+  const twoLocalOut = renderEjs(twoLocalRescanStat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assert.match(twoLocalOut, /本地主线（1 条，D~S 级，按上方规则定级，起始本区/);
+  assert.match(twoLocalOut, /按当前区域重新生成 1 条本地主线 \+ 2~3 条支线任务/);
   assert.match(out, /已锁定支线/);
   assert.match(out, /进行中主线/);
   assert.match(out, /保持原 `id`\/等级\/内容\/更新日不变，不重编、不新增 `进展`/);
@@ -3585,7 +3609,7 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
   }, { source: updTpl });
   assertCleanOutput(t7TownOut, 'tier7-town-init');
   assert.match(t7TownOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶，普通低危村镇严守当地上限；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；/);
-  assert.match(t7TownOut, /本地主线（1~2 条，D~S 级，按上方规则定级，起始本区/);
+  assert.match(t7TownOut, /本地主线（2 条，D~S 级，按上方规则定级，起始本区/);
   assert.match(t7TownOut, /仅 S 级任务可出现六层神话与七层成神对手/);
   assert.doesNotMatch(t7TownOut, /常规城镇 D~C 级为主|常规城镇以 D~C 级为主|4 层登神及以上/);
 

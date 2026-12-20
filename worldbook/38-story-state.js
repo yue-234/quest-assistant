@@ -323,14 +323,17 @@ const _storyArcPickRoll = (() => {
     if (_storySwipeOffset === 0) {
       dynSalt = `r:${Math.floor(Math.random() * 0x100000000).toString(36)}|t:${Date.now().toString(36)}`;
       try {
-        globalThis.__qaStoryRollAnchor = { key: anchorKey, salt: dynSalt };
+        // Owner: 任务助手剧情引导条（仅 _emitPlot 分支写入）
+        // Lifecycle: 当前浏览器标签页内存会话；仅用于同楼 right-swipe 复用首滑随机盐
+        // Cleanup: 同楼新掷时原地覆盖，刷新页面后自动释放（缺失时降级使用 swipes[0] 文本盐）
+        globalThis.__PW_QA_STORY_ROLL_ANCHOR__ = { key: anchorKey, salt: dynSalt };
       } catch {
         /* 忽略只读全局环境 */
       }
     } else {
       let anchor = null;
       try {
-        anchor = globalThis.__qaStoryRollAnchor || null;
+        anchor = globalThis.__PW_QA_STORY_ROLL_ANCHOR__ || null;
       } catch {
         anchor = null;
       }

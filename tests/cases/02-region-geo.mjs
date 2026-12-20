@@ -100,7 +100,7 @@ test('地名分层解析、复合聚落隔绝判定、JSON Patch 转义、0 收�
     assert.ok(!new RegExp(`(?:const|let|var)\\s+${stName}\\s*=`).test(stateSrcForRe), `src/state.js 不应保留重复正则 ${stName}`);
     assert.ok(!new RegExp(`(?:const|let|var)\\s+${ejsName}\\s*=\\s*\\/`).test(wb10Src), `worldbook/10-utils-region.js 不应保留重复正则 ${ejsName}`);
   }
-  assert.ok(/var\s+_qa\s*=/.test(ejsSource), '拼装后世界书应包含 shared 编译注入的 _qa');
+  assert.ok(/const\s+_qa\s*=/.test(ejsSource), '拼装后世界书应包含 shared 编译注入的块级 const _qa');
 
   for (const [loc, expectRegion] of [
     ['阿斯塔利亚大陆-雾晶港-学院下水道-古代地牢', '雾晶港'],

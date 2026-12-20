@@ -69,8 +69,8 @@ const wb00 = fs.readFileSync(path.join(ROOT, 'worldbook', '00-header-data.ejs'),
 if (!wb00.includes('// @shared-bundle')) {
   errors.push('worldbook/00-header-data.ejs 缺少 // @shared-bundle 注入点');
 }
-if (ejsPlain.includes('// @shared-bundle') || !/var\s+_qa\s*=/.test(ejsPlain)) {
-  errors.push('任务助手-世界书.ejs 未正确注入 compiled shared bundle (_qa)');
+if (ejsPlain.includes('// @shared-bundle') || !/const\s+_qa\s*=/.test(ejsPlain)) {
+  errors.push('任务助手-世界书.ejs 未正确注入块级 const _qa compiled shared bundle');
 }
 
 const stateSrc = fs.readFileSync(path.join(ROOT, 'src', 'state.js'), 'utf8');

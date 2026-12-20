@@ -260,7 +260,7 @@ test('预期收益神秘品质盲盒：偏好持久化、后台备注清洗、�
 
 test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验、旧名自动兼容与本地播种', () => {
   // 1) 校验世界书注入产物（_qa + 20-skeletons-micros.js）与 src/questPrefs.js 的 21 骨架 & 23 微词条元数据 100% 对齐
-  const bundleLineMatch = ejsSource.match(/\/\/\s*@data-end\r?\n([^\n]*var\s+_qa=[^\n]+)/);
+  const bundleLineMatch = ejsSource.match(/\/\/\s*@data-end\r?\n([^\n]*const\s+_qa=[^\n]+)/);
   assert.ok(bundleLineMatch, '任务助手-世界书.ejs 应包含编译注入的 _qa bundle');
   const wbSkSrc = fs.readFileSync(path.join(__dirname, 'worldbook/20-skeletons-micros.js'), 'utf8');
   const wbCatalog = JSON.parse(new vm.Script(`${bundleLineMatch[1]}\n${wbSkSrc}\nJSON.stringify({ skeletons: _skeletonDefs, micros: _microDefs })`).runInNewContext({}));

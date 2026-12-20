@@ -576,7 +576,7 @@ export function stripWorldbookAutogenBanner(ejsContent) {
 
 let cachedWorldbookBridge = null;
 
-/** 编译共享模块为世界书 EJS 内联单行 IIFE（`var _qa = ...;`），实现前后端零重复单一真源。 */
+/** 编译共享模块为世界书 EJS 内联单行 IIFE（`const _qa = ...;`，锁死在条目局部块作用域内），实现前后端零重复单一真源。 */
 export function buildWorldbookSharedBundle() {
   if (cachedWorldbookBridge !== null) return cachedWorldbookBridge;
   const esbuild = loadEsbuild();
@@ -591,7 +591,11 @@ export function buildWorldbookSharedBundle() {
     minify: true,
     treeShaking: true,
   });
-  const code = res.outputFiles[0].text.trim();
+  const rawCode = res.outputFiles[0].text.trim();
+  const code = rawCode.replace(/^var\s+_qa\s*=/, 'const _qa=');
+  if (code === rawCode || !code.startsWith('const _qa=')) {
+    throw new Error('世界书共享桥接编译产物未匹配顶层 `var _qa=` 声明，无法收敛为块级 `const _qa=`');
+  }
   if (/%>/.test(code) || /<\/script/i.test(code)) {
     throw new Error('世界书共享桥接编译产物包含非法 EJS/HTML 闭合序列');
   }

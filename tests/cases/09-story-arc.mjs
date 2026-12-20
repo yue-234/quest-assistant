@@ -734,8 +734,8 @@ test('剧情篇章三拍本地节奏提示：plot/all 按阶段精准映射，up
     const uOut = renderEjs(st, { source: updateSrc });
     assert.match(pOut, plotRe, `plot 模式 ${stage} 应注入对应节奏提示`);
     assert.match(aOut, allRe, `all 模式 ${stage} 应注入对应节奏提示`);
-    assert.match(pOut, /主角自行判断与抉择，<user> 的武力可清障但替不了主角亲历成长/, `plot 模式 ${stage} 应包含主角自主抉择护栏`);
-    assert.match(aOut, /主角自行判断与抉择，<user> 的武力可清障但替不了主角亲历成长/, `all 模式 ${stage} 应同步包含主角自主抉择护栏`);
+    assert.match(pOut, /主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经/, `plot 模式 ${stage} 应包含主角自主进退与代劳分流护栏`);
+    assert.match(aOut, /主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经/, `all 模式 ${stage} 应同步包含主角自主进退与代劳分流护栏`);
     assert.match(pOut, /各角色按知情范围与当场可见言行反应/, `plot 模式 ${stage} 应包含知情与可见言行认知边界`);
     assert.match(pOut, /不替 <user> 察觉或表态/, `plot 模式 ${stage} 应禁止代写 <user> 察觉或表态`);
     assert.doesNotMatch(pOut, /｜同行/, `plot 模式 ${stage} 非分道态不应强贴同行标签`);
@@ -1123,7 +1123,7 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   assert.match(updAt13, /取核心物件、人物称谓或旅途短语，不拼「的\/与\/和」，不写单场琐事或隐情/, 'update 立项标题占位词应给出正面短语锚点并防拼接');
   assert.match(updAt13, /有隐瞒时写对外化名或称呼/, 'update 立项姓名占位词应支持对外化名');
   assert.match(updAt13, /6~16字外人可见称呼或装扮，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
-  assert.match(updAt13, /贯穿全篇的核心心愿与内在牵绊或顾忌/, 'update 立项执念占位词应拉长至全篇格局并兼容内在牵绊与顾忌');
+  assert.match(updAt13, /贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）/, 'update 立项执念占位词应写明核心目标与四维主要阻碍并兼容既有高位角色');
   const dirAt12 = (plotAt12.match(/可参考方向：([^；]+)；/) || [])[1];
   const dirAt13 = (plotAt13.match(/可参考方向：([^；]+)；/) || [])[1];
   assert.ok(dirAt12, 'plot 侧应抽出有效方向描述');
@@ -2233,7 +2233,7 @@ test('#023 原创主角性别偏好（方案 0 + B-ZeroSync）：锚点分层随
   assert.doesNotMatch(updOut, /可参考方向|男娘|性别与气质按|半大少年|半大少女|青年男性|青年女性/, 'update 侧严禁消费或渲染原创轮廓与性别偏好');
 
   // 6) qaDeterministicGen: false 锚点分层随机：0->1 第一滑必翻性别、连滑 10 次遍览全部原型、删楼重发换签、锚点缺失按 swipes[0] 降级步进
-  delete globalThis.__qaStoryRollAnchor;
+  delete globalThis.__PW_QA_STORY_ROLL_ANCHOR__;
   const extractGenderAndDir = (txt) => {
     const m = txt.match(/1 位原创过客（(半大少年|半大少女|青年男性|青年女性|成年男性|成年女性|中年男性|中年女性)，种族与出身贴合当地风土）擦肩；可参考方向：([^；]+)；/);
     assert.ok(m, `应匹配旅途擦肩硬锚点：${txt}`);
@@ -2288,8 +2288,8 @@ test('#023 原创主角性别偏好（方案 0 + B-ZeroSync）：锚点分层随
   }
   assert.ok(rerollSignatures.size >= 3, `删楼重发真随机应能换签（20 次采样去重数=${rerollSignatures.size}）`);
 
-  // 模拟页面刷新丢失 globalThis.__qaStoryRollAnchor 后，仍按 swipes[0] 基底稳定步进翻转性别
-  delete globalThis.__qaStoryRollAnchor;
+  // 模拟页面刷新丢失 globalThis.__PW_QA_STORY_ROLL_ANCHOR__ 后，仍按 swipes[0] 基底稳定步进翻转性别
+  delete globalThis.__PW_QA_STORY_ROLL_ANCHOR__;
   const fb1 = extractGenderAndDir(renderEjs(brushStat, {
     source: plotSrc,
     chat: [
