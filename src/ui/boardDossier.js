@@ -194,15 +194,13 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
 
   const mobileDay = state?.day || qb.updatedDay || '';
   const regionCard = el('section', 'qh-region-header', [createCompassWatermarkSvg()]);
-  const regionTop = el('div', 'qh-region-top');
-  const regionInfo = el('div', 'qh-region-info', [
+  const regionTop = el('div', 'qh-region-top', [
     el('div', 'qh-region-name-row', [
       el('span', 'qh-quest-region', regionDisplay),
       el('span', 'qh-region-kicker', '当前位置'),
-      quietBadgeNode,
-      quietManageBtn,
       mobileDay ? el('span', 'qh-region-day-mobile', `· ${mobileDay}`) : null,
     ]),
+    el('div', 'qh-region-quiet-group', [quietBadgeNode, quietManageBtn]),
   ]);
 
   const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
@@ -215,8 +213,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   const footText = qb.counts.total > 0
     ? `共 ${qb.counts.total} 份（${summaryParts.join(' · ')}）· 锁定 ${qb.counts.intent}${acceptedBit}`
     : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
-  regionInfo.append(el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText));
-  regionTop.append(regionInfo);
+  const regionFoot = el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText);
 
   const actBox = el('div', 'qh-quest-rescan');
   actBox.append(
@@ -317,8 +314,8 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
       ),
     );
   }
-  regionTop.append(actBox);
-  regionCard.append(regionTop);
+  const regionSubRow = el('div', 'qh-region-sub-row', [regionFoot, actBox]);
+  regionCard.append(regionTop, regionSubRow);
 
   return regionCard;
 }
