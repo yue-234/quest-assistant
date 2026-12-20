@@ -68,7 +68,8 @@ import {
 } from './panelStore.js';
 import { renderBoardView } from './boardPage.js';
 import { renderCustomizeSubPage } from './tabCustomize.js';
-import { renderSettingsView, renderStorySpaceSubPage, switchBondLock, switchBondRewardPrefs } from './settingsPage.js';
+import { renderSettingsView, switchBondLock, switchBondRewardPrefs } from './settingsPage.js';
+import { renderStorySpaceSubPage } from './storySpacePage.js';
 import { consumePersistNotice, refreshHostScriptScan, refreshWorldbookStatus, refreshLatestTag, syncVersionControls } from './settingsVersion.js';
 
 export function switchTab(nextTab, { diaryIndex } = {}) {

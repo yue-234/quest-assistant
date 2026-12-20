@@ -55,9 +55,6 @@ export {
 } from './actions/loreNotes.js';
 
 export {
-  syncBondRewardPrefsToBoard,
-  syncClueHighlightPrefToBoard,
-  syncRewardScalePrefToBoard,
   startStoryArcRequest,
   wakeStoryOmenRequest,
   cancelStoryArcRequest,
@@ -65,6 +62,12 @@ export {
   dismissStoryOmen,
   requestStoryArcWrap,
   removeActiveStoryArc,
+} from './actions/storyArc.js';
+
+export {
+  syncBondRewardPrefsToBoard,
+  syncClueHighlightPrefToBoard,
+  syncRewardScalePrefToBoard,
   startBondQuestRequest,
   cancelBondQuestRequest,
   disableCharacterBond,

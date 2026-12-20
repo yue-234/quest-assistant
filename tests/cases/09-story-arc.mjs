@@ -3092,7 +3092,8 @@ test('#025 DS初审修复与高危边界补齐：短名唤醒、AI尾楼刻度�
 });
 
 test('剧情与空间设置二级页迁移与版本号输入框选择器隔离回归', async () => {
-  const { renderSettingsView, renderStorySpaceSubPage } = await import('../../src/ui/settingsPage.js');
+  const { renderSettingsView } = await import('../../src/ui/settingsPage.js');
+  const { renderStorySpaceSubPage } = await import('../../src/ui/storySpacePage.js');
   const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
   const { buildFocusAndRescanControls } = await import('../../src/ui/boardDossier.js');
   const { ui, ps } = await import('../../src/ui/panelStore.js');

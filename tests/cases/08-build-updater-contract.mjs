@@ -175,6 +175,7 @@ test('worldbook/ 分片源码拼装结果与根目录 任务助手-世界书.ejs
     '38-story-state.js',
     '40-notes-board-state.js',
     '45-bond-state.js',
+    '48-story-prompt.js',
     '50-prompt-rules.js',
     '60-tpl-plot.ejs',
     '70-tpl-update.ejs',

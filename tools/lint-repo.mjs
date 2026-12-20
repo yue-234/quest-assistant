@@ -443,6 +443,7 @@ if (fs.existsSync(cssPath)) {
 {
   const PROMPT_SOURCES = [
     'worldbook/20-skeletons-micros.js',
+    'worldbook/48-story-prompt.js',
     'worldbook/50-prompt-rules.js',
     'worldbook/60-tpl-plot.ejs',
     'worldbook/70-tpl-update.ejs',
