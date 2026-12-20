@@ -17,6 +17,7 @@
 | `v3.6.0` | [v3.6-stance-and-focus.md](v3.6-stance-and-focus.md) | 已落地 | 反派与特定身份适配改造备忘（三档「行动立场」、双向余波词条、「关注方向」提权与重扫联动） |
 | `v3.6.0` | [v3.6-micro-tags-upgrade.md](v3.6-micro-tags-upgrade.md) | 已落地 | 微词条演出强化与 1+1（1 演出 + 1 博弈）搭配升级备忘及 `'版本': 2` 旧偏好全清迁移 |
 | `v3.6.1 (dev)` | [v3.6.1-bond-filter-and-deadline.md](v3.6.1-bond-filter-and-deadline.md) | 已落地 | 纯前端 PATCH：任务相对天数时限兜底收口、羁绊页三视图/好感门槛/懒渲染抽屉/搜索穿透与僵尸已关闭记录移除 |
+| `v3.12.0` | [v3.12-story-arc-redesign.md](v3.12-story-arc-redesign.md) | 已落地 | 剧情篇章重构施工基准：他者成长弧光、极简三拍架构（`起势/变局/终局`）、`/事件/任务情报板/剧情` 独立节点与启幕台 UI |
 
 ---
 

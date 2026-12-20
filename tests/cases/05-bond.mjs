@@ -17,6 +17,8 @@ import {
   disableCharacterBond,
   restoreCharacterBond,
   removeDisabledBondCharacter,
+  departCharacterBond,
+  restoreDepartedCharacterBond,
   manualUnlockBond50,
   abandonActiveBondQuest,
   BOND_LOCK_KEY,
@@ -2079,4 +2081,327 @@ test('记忆插件隐藏旧楼层下羁绊 待开启 过期窗口与 50/100 间�
     },
   }, { chat: hidden10Chat, chatCount: 6 });
   assert.equal(abnRes.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 28);
+});
+
+test('已退场角色归档极简闭环：读写/50锁跳过/世界书跳过/羁绊三层折叠区与日记同步灰化回归', () => {
+  const hidden10Chat = Array.from({ length: 16 }, (_, idx) => ({ is_user: idx % 2 === 0, is_system: false, mes: `m${idx}` }));
+  hidden10Chat[0].extra = { is_hidden: true };
+  const diaryEntriesRaw = [
+    {
+      任务id: 'bond_ella_50',
+      标题: '夜雨回廊的旧约',
+      类别: '角色羁绊',
+      区域: '风车镇',
+      日期: '复兴纪元488年-4月-10日',
+      结局: '完成',
+      心情: '释然',
+      正文: '今晚终于把那桩压在心底的旧账说清了一半。',
+      角注: '他果然还是那个脾气。',
+      角色附记: {
+        角色: '艾拉',
+        档位: 50,
+        想法: '这人嘴上嫌麻烦，真出事时却半步没退。',
+        态度: '肯把后背交给他的同行伙伴',
+      },
+    },
+  ];
+  const baseStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    关系列表: {
+      艾拉: { 好感度: 50, 在场: true, 关系: '同伴', 职业: '游侠', 生命层级: '3层' },
+      米莉安: { 好感度: 15, 在场: false, 关系: '熟人', 职业: '学徒', 生命层级: '1层' },
+      路人甲: { 好感度: 20, 在场: false, 关系: '路人' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [],
+        任务日记: diaryEntriesRaw,
+        导演状态: { 间章至消息数: 40 },
+        羁绊: {
+          解锁50: ['艾拉'],
+          已关闭: ['路人甲'],
+          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '风车镇旧事', 阶段: '启幕' },
+        },
+      },
+    },
+  };
+
+  // 1) 角色仅从关系列表消失时，绝不自动进入 已退场
+  const disappearedStat = JSON.parse(JSON.stringify(baseStat));
+  delete disappearedStat['关系列表']['米莉安'];
+  const disappearedState = readBondState(disappearedStat);
+  assert.deepEqual(disappearedState.departed, [], '角色从关系列表消失绝不应自动写入已退场');
+  assert.equal(disappearedState.departedCharacters.length, 0);
+
+  // 2) 标记退场：保留 解锁50，清理 进行中 并收束 50 档间章，且禁止在退场期间重新开启羁绊线
+  const depRes = departCharacterBond(baseStat, '艾拉', { chat: hidden10Chat, chatCount: 6 });
+  assert.ok(depRes.stat);
+  const depBondNode = depRes.stat['事件']['任务情报板']['羁绊'];
+  assert.deepEqual(depBondNode['已退场'], ['艾拉']);
+  assert.deepEqual(depBondNode['解锁50'], ['艾拉'], '标记退场不得破坏已有 解锁50 记录');
+  assert.equal(depBondNode['进行中'], undefined, '标记退场应同步清理该角色的 进行中');
+  assert.equal(depRes.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 18, '50 档进行中标记退场应同步收束间章');
+
+  const blockedStart = startBondQuestRequest(depRes.stat, '艾拉', 100);
+  assert.match(blockedStart.error || '', /已标记退场/, '已退场角色在恢复前不得直接开启羁绊线');
+
+  // 3) 50 单向硬锁三层均放行已退场角色，且后台维护不将其误写入 跳级50
+  const lockStat = {
+    关系列表: {
+      旧友: { 好感度: 50, 在场: true, 关系: '旧识' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        列表: [],
+        羁绊: { 已退场: ['旧友'] },
+      },
+    },
+  };
+  const cmds = [{ type: 'set', args: ['关系列表.旧友.好感度', '58'] }];
+  const cmdFilterRes = filterBondAffectionCommands({ stat_data: lockStat }, cmds, { bondLockEnabled: true });
+  assert.equal(cmdFilterRes.modified, false, '第一层 50 硬锁应放行已退场角色');
+  assert.equal(cmds[0].args[1], '58');
+
+  const endedStat = JSON.parse(JSON.stringify(lockStat));
+  endedStat['关系列表']['旧友']['好感度'] = 58;
+  const endedRes = enforceBond50OnMvuEnded(endedStat, lockStat, { bondLockEnabled: true });
+  assert.equal(endedRes.clamped, false, '第二层 50 硬锁应放行已退场角色');
+  assert.equal(endedStat['关系列表']['旧友']['好感度'], 58);
+
+  const clampRes = clampPendingBond50Stat(endedStat, ['旧友'], { bondLockEnabled: true });
+  assert.equal(clampRes.skip, true, '落盘兜底 50 硬锁应放行已退场角色');
+
+  const maintRes = computeBondMaintenance(endedStat, { bondLockEnabled: true });
+  assert.equal(maintRes.changed, false, '已退场角色即使好感 > 50 也不应被写入 跳级50');
+
+  // 4) 世界书 45-bond-state.js：即使原版未关闭 在场: true，已退场角色也跳过引子、激活态、待开启与在场附记回喂
+  const wbJson = buildWorldbookJson(assembleWorldbookSource());
+  const plotSrc = wbJson.entries['0'].content;
+  const wbDepartedStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    关系列表: {
+      艾拉: { 好感度: 50, 在场: true, 关系: '同伴', 职业: '游侠', 生命层级: '3层' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [],
+        导演状态: { 间章至消息数: 20 },
+        任务日记: diaryEntriesRaw,
+        羁绊: {
+          已退场: ['艾拉'],
+          待开启: { 角色: '艾拉', 档位: 50, 类型: '破冰', 消息数: 5 },
+        },
+      },
+    },
+  };
+  const plotDepartedOut = renderEjs(wbDepartedStat, { source: plotSrc, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assert.doesNotMatch(plotDepartedOut, /同伴羁绊记忆/, '已退场角色即使 在场:true 也不得回喂在场附记');
+  assert.doesNotMatch(plotDepartedOut, /间章羁绊引子（艾拉/, '已退场角色不得触发间章轻引子');
+  assert.doesNotMatch(plotDepartedOut, /角色羁绊线（艾拉/, '已退场角色不得触发待开启或激活羁绊线');
+
+  // 5) 恢复退场：自动清除空 已退场 键，并无缝衔接原 解锁50 记录
+  const restRes = restoreDepartedCharacterBond(depRes.stat, '艾拉');
+  assert.ok(restRes.stat);
+  assert.equal(restRes.stat['事件']['任务情报板']['羁绊']['已退场'], undefined, '已退场清空后不应保留空数组键');
+  assert.deepEqual(restRes.stat['事件']['任务情报板']['羁绊']['解锁50'], ['艾拉'], '恢复后应保留原 解锁50 里程碑');
+
+  // 6) 前端 DOM 回归：三层折叠区顺序、已离册角色展示最新附记、日记页柔灰与恢复入口
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const attrs = new Map();
+    const clsSet = new Set();
+    const listeners = new Map();
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      textContent: '',
+      classList: {
+        add: (...xs) => xs.forEach((x) => clsSet.add(x)),
+        remove: (...xs) => xs.forEach((x) => clsSet.delete(x)),
+        contains: (x) => clsSet.has(x),
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'class') {
+          clsSet.clear();
+          String(v).split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c));
+        }
+      },
+      getAttribute: (k) => attrs.get(k) ?? null,
+      append(...xs) {
+        for (const x of xs) {
+          if (x === null || x === undefined || x === false) continue;
+          if (typeof x === 'string') node.children.push({ tagName: '#TEXT', textContent: x, children: [], classList: { contains: () => false } });
+          else node.children.push(x);
+        }
+      },
+      appendChild(c) { node.append(c); return c; },
+      addEventListener(ev, fn) { listeners.set(ev, fn); },
+      click() { listeners.get('click')?.({ preventDefault() {}, stopPropagation() {} }); },
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+      enumerable: true,
+    });
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  const findAll = (n, pred) => { const out = []; walk(n, (x) => { if (pred(x)) out.push(x); }); return out; };
+  const collectText = (n) => `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`;
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createTextNode: (s) => ({ tagName: '#TEXT', textContent: String(s), children: [], classList: { contains: () => false } }),
+  };
+  try {
+    // 模拟原版已从 /关系列表 删除艾拉，只保留 已退场 + 日记附记
+    const uiStat = JSON.parse(JSON.stringify(depRes.stat));
+    delete uiStat['关系列表']['艾拉'];
+    uiStat['关系列表']['在场新友'] = { 好感度: 60, 在场: true, 关系: '同伴' };
+    const fullState = readState(uiStat);
+    const qb = fullState.questBoard;
+    assert.deepEqual(qb.bond.departed, ['艾拉']);
+    assert.equal(qb.bond.departedCharacters.length, 1);
+    assert.equal(qb.bond.departedCharacters[0].inRelations, false);
+    assert.equal(qb.bond.departedCharacters[0].latestBondNote?.character, '艾拉');
+
+    let restoredFromBond = '';
+    let requestedDepartFromBond = '';
+    const bondTree = renderBondView(qb, {
+      viewMode: 'all',
+      minAffection: 50,
+      hiddenOpen: false,
+      departedOpen: true,
+      disabledOpen: true,
+      selectedChar: '在场新友',
+      onRequestDepart: (name) => { requestedDepartFromBond = name; },
+      onRestoreDepartedChar: (name) => { restoredFromBond = name; },
+    });
+    const drawerWraps = findAll(bondTree, (n) => n.classList?.contains('qh-bond-drawer-wrap'));
+    assert.equal(drawerWraps.length, 3, '应依次渲染 3 个底部折叠区');
+    assert.ok(drawerWraps[0].classList.contains('qh-bond-hidden-wrap'), '第 1 折叠区应为 已隐藏·低于门槛');
+    assert.ok(drawerWraps[1].classList.contains('qh-bond-departed-wrap'), '第 2 折叠区应为 已退场的角色');
+    assert.ok(drawerWraps[2].classList.contains('qh-bond-disabled-wrap'), '第 3 折叠区应为 已关闭的角色线');
+
+    const depRow = findAll(bondTree, (n) => n.classList?.contains('qh-bond-departed-row'))[0];
+    assert.ok(depRow);
+    assert.match(collectText(depRow), /艾拉/);
+    assert.match(collectText(depRow), /已破冰/);
+    assert.match(collectText(depRow), /真出事时却半步没退/, '原版删除关系条目后仍应展示日记最新角色附记');
+    const depRestoreBtn = findAll(depRow, (n) => n.getAttribute?.('data-bond-restore-departed') === '艾拉')[0];
+    assert.ok(depRestoreBtn);
+    depRestoreBtn.click();
+    assert.equal(restoredFromBond, '艾拉');
+
+    const detailDepartBtn = findAll(bondTree, (n) => n.getAttribute?.('data-bond-depart') === '在场新友')[0];
+    assert.ok(detailDepartBtn, '羁绊详情页应提供标记退场按钮');
+    detailDepartBtn.click();
+    assert.equal(requestedDepartFromBond, '在场新友');
+
+    // 日记页同步灰化 + 恢复按钮（不改写日记本体）
+    let restoredFromDiary = '';
+    const diaryTreeDeparted = renderDiaryView(qb, {
+      selectedIndex: 0,
+      onRestoreDepartedChar: (name) => { restoredFromDiary = name; },
+    });
+    const diaryIdxRow = findAll(diaryTreeDeparted, (n) => n.classList?.contains('qh-diary-index-item'))[0];
+    const diaryArticle = findAll(diaryTreeDeparted, (n) => n.classList?.contains('qh-diary-entry'))[0];
+    const diaryBondNote = findAll(diaryTreeDeparted, (n) => n.classList?.contains('qh-diary-bond-note'))[0];
+    assert.ok(diaryIdxRow.classList.contains('is-departed'), '退场角色日记目录项应同步柔灰');
+    assert.match(collectText(diaryIdxRow), /已退场/);
+    assert.ok(diaryArticle.classList.contains('is-departed'), '退场角色日记正文页应同步柔灰');
+    assert.ok(diaryBondNote.classList.contains('is-departed'), '退场角色附记卡应同步柔灰');
+    const diaryRestoreBtn = findAll(diaryTreeDeparted, (n) => n.getAttribute?.('data-diary-restore-departed') === '艾拉')[0];
+    assert.ok(diaryRestoreBtn);
+    diaryRestoreBtn.click();
+    assert.equal(restoredFromDiary, '艾拉');
+
+    // 恢复后日记自动恢复原色，并提供标记退场入口
+    const restoredQb = readState(restRes.stat).questBoard;
+    let diaryDepartReq = '';
+    const diaryTreeRestored = renderDiaryView(restoredQb, {
+      selectedIndex: 0,
+      onRequestDepart: (name) => { diaryDepartReq = name; },
+    });
+    const restoredArticle = findAll(diaryTreeRestored, (n) => n.classList?.contains('qh-diary-entry'))[0];
+    assert.equal(restoredArticle.classList.contains('is-departed'), false, '恢复后日记应自动恢复原色');
+    const diaryDepartBtn = findAll(diaryTreeRestored, (n) => n.getAttribute?.('data-diary-depart') === '艾拉')[0];
+    assert.ok(diaryDepartBtn, '已写过羁绊日记的活跃角色详情页应提供标记退场按钮');
+    diaryDepartBtn.click();
+    assert.equal(diaryDepartReq, '艾拉');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('羁绊提示词原地精修：以果代因回喂、跨回合悬置分歧与第一人称日记防全知剖析（双条目与单条目同步）', () => {
+  const wbJson = buildWorldbookJson(assembleWorldbookSource());
+  const plotSrc = wbJson.entries['0'].content;
+  const updateSrc = wbJson.entries['1'].content;
+  const allSrc = assembleWorldbookSource();
+
+  const bondStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    关系列表: {
+      艾拉: { 好感度: 50, 在场: true, 关系: '同伴', 职业: '游侠', 生命层级: '3层' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [],
+        任务日记: [
+          {
+            任务id: 'bond_ella_50',
+            标题: '雨夜旧约',
+            类别: '角色羁绊',
+            区域: '风车镇',
+            日期: '复兴纪元488年-4月-10日',
+            结局: '完成',
+            心情: '坦然',
+            正文: '记下今晚的话。',
+            角注: '行吧。',
+            角色附记: {
+              角色: '艾拉',
+              档位: 50,
+              想法: '虽然嘴上还是不饶人，但至少不用再互相提防。',
+              态度: '愿意并肩同行的老搭档',
+            },
+          },
+        ],
+        羁绊: {
+          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '风车镇旧事', 阶段: '启幕' },
+        },
+      },
+    },
+  };
+
+  const plotOut = renderEjs(bondStat, { source: plotSrc });
+  const allOut = renderEjs(bondStat, { source: allSrc });
+  const updateBondOnlyOut = renderEjs(bondStat, { source: updateSrc });
+
+  // 1) 同伴羁绊记忆回喂「以果代因」
+  for (const [label, txt] of [['plot', plotOut], ['all', allOut]]) {
+    assert.match(txt, /`内心评价` 与 `关系定义` 仅作幕后态度与分寸依据，通过神态、措辞与行为自然体现，不直接复述原话/, `${label} 应包含同伴羁绊记忆以果代因约束`);
+    assert.match(txt, /分歧与介怀可跨回合保留，不必急于同轮解释化解/, `${label} 应包含防单回合速通讲和约束`);
+  }
+
+  // 2) update 侧 bond_only 与混合分支两处第一人称羁绊日记防「心理学家病」
+  assert.match(updateBondOnlyOut, /保留角色主观视角、未说透的顾虑与留白，不写全知式心理剖析、感伤金句或表白套话/, 'update bond_only 分支应包含防全知心理剖析约束');
+  const mixedStat = JSON.parse(JSON.stringify(bondStat));
+  mixedStat['任务列表'] = { '酒坊铜阀失窃': { 状态: '进行中' } };
+  mixedStat['事件']['任务情报板']['列表'] = [
+    { id: 'loc_1', 类别: '本地主线', 等级: 'C', 标题: '酒坊铜阀失窃', 地点: '风车镇', 预期收益: ['50银币', '零件', '人情'] },
+  ];
+  const updateMixedOut = renderEjs(mixedStat, { source: updateSrc });
+  assert.match(updateMixedOut, /保留角色主观视角、未说透的顾虑与留白，不写全知式心理剖析、感伤金句或表白套话/, 'update 混合分支应同步包含防全知心理剖析约束');
 });

@@ -713,6 +713,45 @@
   background: rgba(206, 124, 108, 0.18);
 }
 
+.qh[data-theme="dark"] .qh-bond-departed-row {
+  border-color: rgba(164, 160, 154, 0.24);
+  background: rgba(148, 144, 138, 0.08);
+}
+
+.qh[data-theme="dark"] .qh-bond-departed-name {
+  color: #bbb5ad;
+}
+
+.qh[data-theme="dark"] .qh-bond-departed-tag,
+.qh[data-theme="dark"] .qh-diary-departed-chip,
+.qh[data-theme="dark"] .qh-diary-meta-pill.is-departed {
+  color: #bab4ac;
+  background: rgba(154, 150, 144, 0.18);
+  border-color: rgba(164, 160, 154, 0.32);
+}
+
+.qh[data-theme="dark"] .qh-bond-departed-meta,
+.qh[data-theme="dark"] .qh-bond-departed-note {
+  color: #9b958d;
+}
+
+.qh[data-theme="dark"] .qh-bond-departed-diary-link {
+  color: #99a8aa;
+}
+
+.qh[data-theme="dark"] .qh-diary-bond-note.is-departed {
+  border-color: rgba(154, 150, 144, 0.3);
+  border-left-color: #8c8780;
+  background: linear-gradient(180deg, rgba(44, 43, 41, 0.9) 0%, rgba(35, 34, 32, 0.88) 100%);
+}
+
+.qh[data-theme="dark"] .qh-diary-bond-note.is-departed .qh-diary-bond-tier,
+.qh[data-theme="dark"] .qh-diary-bond-note.is-departed .qh-diary-bond-att-label {
+  color: #bab4ac;
+  background: rgba(154, 150, 144, 0.18);
+  border-color: rgba(164, 160, 154, 0.32);
+}
+
 .qh[data-theme="dark"] .qh-bond-lock-chip {
   border-color: rgba(201, 157, 86, 0.32);
   background: var(--qh-paper-card);

@@ -133,7 +133,7 @@ function cleanBondList(raw) {
 
 function writeCleanBond(board, bondObj) {
   const cleaned = {};
-  for (const k of ['解锁50', '跳级50', '结案100', '已关闭']) {
+  for (const k of ['解锁50', '跳级50', '结案100', '已关闭', '已退场']) {
     const arr = cleanBondList(bondObj[k]);
     if (arr.length) cleaned[k] = arr;
   }
@@ -298,6 +298,10 @@ export function startBondQuestRequest(
   );
   if (omenWakeActive && omenStory.heroName === name) {
     return { error: `「${name}」已在剧情横幅预约重逢启幕，请先取消待重逢后再开启羁绊线` };
+  }
+  const departed = cleanBondList(curBond['已退场']);
+  if (departed.includes(name)) {
+    return { error: `「${name}」已标记退场，请先在底部折叠区恢复` };
   }
   const disabled = cleanBondList(curBond['已关闭']);
   if (disabled.includes(name)) {
@@ -703,6 +707,58 @@ export function removeDisabledBondCharacter(stat, characterName) {
   bondObj['已关闭'] = disabled.filter((n) => n !== name);
   writeCleanBond(board, bondObj);
   return { stat: next, done: `已移除「${name}」的已关闭记录` };
+}
+
+/** 标记单个角色为「已退场」归档（不改已有 解锁50 / 结案100 记录，同步清理 进行中 / 待开启，退场期间跳过 50 硬锁与世界书回喂）。 */
+export function departCharacterBond(stat, characterName, { chatCount = null, progressCount = null, chat = null } = {}) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要标记退场的角色' };
+  }
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  const departed = cleanBondList(bondObj['已退场']);
+  if (!departed.includes(name)) departed.push(name);
+  bondObj['已退场'] = departed;
+  const disabled = cleanBondList(bondObj['已关闭']);
+  if (disabled.includes(name)) {
+    bondObj['已关闭'] = disabled.filter((n) => n !== name);
+  }
+
+  const active = parseActiveBondTask(bondObj['进行中']);
+  if (active && active.character === name) {
+    delete bondObj['进行中'];
+    if (active.tier === 50) {
+      const progCount = progressChatCount(chat, chatCount, progressCount);
+      if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
+        const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
+        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(progCount)) + wrap }, progCount);
+      }
+    }
+  }
+  if (bondObj['待开启'] && safeStr(bondObj['待开启']['角色']).trim() === name) {
+    delete bondObj['待开启'];
+  }
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已将「${name}」归档为已退场` };
+}
+
+/** 从「已退场」归档恢复角色，自动无缝衔接原 50/100 里程碑进度。 */
+export function restoreDepartedCharacterBond(stat, characterName) {
+  const name = safeStr(characterName).trim();
+  if (!name || BOND_UNSAFE_KEYS.has(name)) {
+    return { error: '未指定要恢复的角色' };
+  }
+  const curBond = readBondNode(stat);
+  const departed = cleanBondList(curBond['已退场']);
+  if (!departed.includes(name)) return { skip: true };
+  const next = draft(stat);
+  const board = ensureBoard(next);
+  const bondObj = obj(board['羁绊']);
+  bondObj['已退场'] = departed.filter((n) => n !== name);
+  writeCleanBond(board, bondObj);
+  return { stat: next, done: `已恢复「${name}」的退场归档` };
 }
 
 /** 修改模式安全阀：手动解除某角色的 50 好感硬锁（写入 解锁50）。 */

@@ -589,12 +589,19 @@ export function renderDiaryView(
     selectedIndex = -1,
     compact = false,
     mobileIndexOpen = false,
+    confirmDepartChar = '',
     onSelectIndex,
     onToggleMobileIndex,
+    onRequestDepart,
+    onConfirmDepart,
+    onCancelDepart,
+    onRestoreDepartedChar,
   } = {},
 ) {
   const entries = Array.isArray(qb?.diaryEntries) ? qb.diaryEntries : [];
   const total = entries.length;
+  const bondState = qb?.bond || {};
+  const departedSet = new Set(Array.isArray(bondState.departed) ? bondState.departed : []);
 
   if (total === 0) {
     const emptyLeft = el('div', 'qh-parchment-empty qh-diary-empty', [
@@ -652,10 +659,11 @@ export function renderDiaryView(
       const isSelected = pos === activePos;
       const out = diaryOutcomeMeta(entry.outcome);
       const sequels = Array.isArray(entry.sequels) ? entry.sequels : [];
+      const isEntryDeparted = Boolean(entry.bondNote?.character && departedSet.has(entry.bondNote.character));
 
       const row = el(
         'button',
-        'qh-diary-index-item' + (isSelected ? ' is-selected' : ''),
+        'qh-diary-index-item' + (isSelected ? ' is-selected' : '') + (isEntryDeparted ? ' is-departed' : ''),
         [
           el('div', 'qh-diary-index-top', [
             el('span', 'qh-diary-index-no', `No.${String(pos + 1).padStart(2, '0')}`),
@@ -666,6 +674,7 @@ export function renderDiaryView(
           el('div', 'qh-diary-index-foot', [
             out ? el('span', `qh-wax-mini ${out.cls}`, out.text) : null,
             entry.bondNote ? el('span', 'qh-diary-bond-chip', `羁绊 · ${entry.bondNote.character}视角`) : null,
+            isEntryDeparted ? el('span', 'qh-diary-departed-chip', '已退场') : null,
             entry.mood ? el('span', 'qh-diary-mood-chip', entry.mood) : null,
             sequels.length > 0 ? el('span', 'qh-diary-seq-chip', `+${sequels.length} 续篇`) : null,
           ]),
@@ -686,7 +695,8 @@ export function renderDiaryView(
   const buildEntryPage = () => {
     const out = diaryOutcomeMeta(activeEntry.outcome);
     const sequels = Array.isArray(activeEntry.sequels) ? activeEntry.sequels : [];
-    const page = el('article', 'qh-diary-entry');
+    const isActiveDeparted = Boolean(activeEntry.bondNote?.character && departedSet.has(activeEntry.bondNote.character));
+    const page = el('article', 'qh-diary-entry' + (isActiveDeparted ? ' is-departed' : ''));
 
     const metaRow = el('div', 'qh-diary-meta-row', [
       activeEntry.date ? el('span', 'qh-diary-meta-pill', activeEntry.date) : null,
@@ -694,6 +704,9 @@ export function renderDiaryView(
       activeEntry.category ? el('span', 'qh-diary-meta-pill', activeEntry.category) : null,
       activeEntry.bondNote
         ? el('span', 'qh-diary-meta-pill is-bond-pov', `${activeEntry.bondNote.character}第一视角`)
+        : null,
+      isActiveDeparted
+        ? el('span', 'qh-diary-meta-pill is-departed', '已退场')
         : null,
       out ? el('span', `qh-wax-stamp ${out.cls}`, out.text) : null,
       activeEntry.mood ? el('span', 'qh-diary-mood-stamp', `心境 · ${activeEntry.mood}`) : null,
@@ -749,8 +762,62 @@ export function renderDiaryView(
     if (activeEntry.bondNote) {
       const bn = activeEntry.bondNote;
       const tierBadge = bn.tier === 100 ? '100 终章' : (bn.tier === 50 ? '50 破冰' : '羁绊附记');
+      const bnChar = bn.character;
+      const isConfirmDepart = Boolean(bnChar && confirmDepartChar === bnChar);
+      const isAct = Boolean(bnChar && bondState.active && bondState.active.character === bnChar);
+      const isPend = Boolean(bnChar && bondState.pendingStart && bondState.pendingStart.character === bnChar);
+      const departExtra = isAct
+        ? '同步中止其进行中的羁绊任务；'
+        : (isPend ? '同步取消其待开启预约；' : '');
+      const departBar = bnChar && (onRequestDepart || onRestoreDepartedChar)
+        ? el('div', 'qh-diary-bond-depart-bar', [
+            isActiveDeparted
+              ? el('span', 'qh-diary-bond-depart-hint', '该角色已归档为已退场，日记同步柔灰展示')
+              : el('span', 'qh-diary-bond-depart-hint', '如角色已战死、失踪或远别，可手动归档'),
+            isActiveDeparted
+              ? el(
+                  'button',
+                  'qh-btn qh-btn--sm qh-btn--paper',
+                  '恢复',
+                  { type: 'button', 'data-diary-restore-departed': bnChar },
+                  { click: () => onRestoreDepartedChar?.(bnChar) },
+                )
+              : el(
+                  'button',
+                  'qh-btn qh-btn--sm qh-btn--ghost-ink',
+                  '标记退场',
+                  { type: 'button', 'data-diary-depart': bnChar },
+                  { click: () => onRequestDepart?.(bnChar) },
+                ),
+          ])
+        : null;
+      const departConfirmBox = !isActiveDeparted && isConfirmDepart
+        ? el('div', 'qh-bond-confirm is-inline is-depart', [
+            el(
+              'div',
+              'qh-bond-confirm-text',
+              `将「${bnChar}」标记为已退场？${departExtra}会保留已有 50/100 里程碑进度、跳过 50 硬锁与世界书回喂，并将对应日记柔灰展示；之后可随时恢复。`,
+            ),
+            el('div', 'qh-bond-confirm-actions', [
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--danger',
+                '确认标记退场',
+                { type: 'button', 'data-diary-confirm-depart': bnChar },
+                { click: () => onConfirmDepart?.(bnChar) },
+              ),
+              el(
+                'button',
+                'qh-btn qh-btn--sm qh-btn--paper',
+                '取消',
+                { type: 'button' },
+                { click: () => onCancelDepart?.() },
+              ),
+            ]),
+          ])
+        : null;
       page.append(
-        el('aside', 'qh-diary-bond-note', [
+        el('aside', 'qh-diary-bond-note' + (isActiveDeparted ? ' is-departed' : ''), [
           el('div', 'qh-diary-bond-head', [
             el('span', `qh-diary-bond-tier ${bn.tier === 100 ? 'is-100' : 'is-50'}`, tierBadge),
             el('span', 'qh-diary-bond-who', `${bn.character} · 内心评价`),
@@ -765,6 +832,8 @@ export function renderDiaryView(
                 el('span', 'qh-diary-bond-att-text', bn.attitude),
               ])
             : null,
+          departBar,
+          departConfirmBox,
         ]),
       );
     }

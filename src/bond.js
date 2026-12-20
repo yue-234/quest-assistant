@@ -487,7 +487,9 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
   const unlocked50 = uniqueCleanNames(rawBond['解锁50']);
   const skipped50 = uniqueCleanNames(rawBond['跳级50']);
   const done100 = uniqueCleanNames(rawBond['结案100']);
-  const disabled = uniqueCleanNames(rawBond['已关闭']);
+  const departed = uniqueCleanNames(rawBond['已退场']);
+  const departedSet = new Set(departed);
+  const disabled = uniqueCleanNames(rawBond['已关闭']).filter((n) => !departedSet.has(n));
 
   const unlocked50Set = new Set(unlocked50);
   const skipped50Set = new Set(skipped50);
@@ -520,7 +522,8 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
   const characters = [];
   for (const rel of relations) {
     const { name, affection, present, contracted, relation, identity, lifeTier, qualityCap } = rel;
-    const isDisabled = disabledSet.has(name);
+    const isDeparted = departedSet.has(name);
+    const isDisabled = !isDeparted && disabledSet.has(name);
     const isUnlocked50 = unlocked50Set.has(name);
     const isSkipped50 = !isUnlocked50 && skipped50Set.has(name);
     const isDone100 = done100Set.has(name);
@@ -533,6 +536,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
     const has50Done = isUnlocked50 || isDone100;
     const isLock50Effective = Boolean(
       bondLockEnabled
+      && !isDeparted
       && !isDisabled
       && !has50Done
       && !isSkipped50
@@ -546,7 +550,10 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
     let primaryAction = null;
     let secondaryAction = null;
 
-    if (isDisabled) {
+    if (isDeparted) {
+      stage = 'departed';
+      stageLabel = '已退场';
+    } else if (isDisabled) {
       stage = 'disabled';
       stageLabel = '已关闭角色线';
     } else if (isActive) {
@@ -607,7 +614,8 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       unlocked_50: 6,
       done_100: 7,
       growing: 8,
-      disabled: 9,
+      departed: 9,
+      disabled: 10,
     };
 
     characters.push({
@@ -620,6 +628,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       identity,
       lifeTier,
       qualityCap,
+      isDeparted,
       isDisabled,
       isUnlocked50: has50Done,
       isSkipped50,
@@ -644,8 +653,42 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
     return a.name.localeCompare(b.name, 'zh-CN');
   });
 
+  const departedMissing = departed.filter((name) => !relationNames.has(name));
   const disabledMissing = disabled.filter((name) => !relationNames.has(name));
-  const activeCharacters = characters.filter((c) => !c.isDisabled);
+  const activeCharacters = characters.filter((c) => !c.isDisabled && !c.isDeparted);
+  const departedCharacters = [
+    ...characters.filter((c) => c.isDeparted),
+    ...departedMissing.map((name) => {
+      const isUnlocked50 = unlocked50Set.has(name);
+      const isDone100 = done100Set.has(name);
+      return {
+        name,
+        affection: 0,
+        present: false,
+        inRelations: false,
+        contracted: false,
+        relation: '',
+        identity: '',
+        lifeTier: 0,
+        qualityCap: '稀有',
+        isDeparted: true,
+        isDisabled: false,
+        isUnlocked50: isUnlocked50 || isDone100,
+        isSkipped50: !isUnlocked50 && skipped50Set.has(name),
+        isDone100,
+        isLock50Effective: false,
+        bypass50: false,
+        hook50: null,
+        hook100: null,
+        stage: 'departed',
+        stageLabel: '已退场',
+        primaryAction: null,
+        secondaryAction: null,
+        latestBondNote: latestNoteByChar.get(name) || null,
+        sortOrder: 9,
+      };
+    }),
+  ];
   const disabledCharacters = [
     ...characters.filter((c) => c.isDisabled),
     ...disabledMissing.map((name) => ({
@@ -658,6 +701,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       identity: '',
       lifeTier: 0,
       qualityCap: '稀有',
+      isDeparted: false,
       isDisabled: true,
       isUnlocked50: false,
       isSkipped50: false,
@@ -671,7 +715,7 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
       primaryAction: null,
       secondaryAction: null,
       latestBondNote: latestNoteByChar.get(name) || null,
-      sortOrder: 9,
+      sortOrder: 10,
     })),
   ];
 
@@ -689,14 +733,16 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
     unlocked50,
     skipped50,
     done100,
+    departed,
     disabled,
     active,
     pendingStart,
     characters: activeCharacters,
+    departedCharacters,
     disabledCharacters,
     allCharacters: characters,
     actionableCount,
-    hasAnyTrackable: activeCharacters.length > 0 || disabledCharacters.length > 0,
+    hasAnyTrackable: activeCharacters.length > 0 || departedCharacters.length > 0 || disabledCharacters.length > 0,
   };
 }
 
@@ -801,6 +847,7 @@ export function filterBondAffectionCommands(variables, commands, { bondLockEnabl
     ...uniqueCleanNames(rawBond['跳级50']),
     ...uniqueCleanNames(rawBond['结案100']),
     ...uniqueCleanNames(rawBond['已关闭']),
+    ...uniqueCleanNames(rawBond['已退场']),
     ...hookInfo.bypass50Set,
   ]);
 
@@ -827,7 +874,7 @@ export function filterBondAffectionCommands(variables, commands, { bondLockEnabl
     ) {
       const field = segs[3] || '';
       const val = parseJsonSafe(rawVal);
-      if (field === '解锁50' || field === '结案100' || field === '已关闭') {
+      if (field === '解锁50' || field === '结案100' || field === '已关闭' || field === '已退场') {
         if (typeof val === 'string' && val.trim()) {
           unlockedInBatch.add(val.trim());
         } else if (Array.isArray(val)) {
@@ -839,7 +886,7 @@ export function filterBondAffectionCommands(variables, commands, { bondLockEnabl
           }
         }
       } else if (!field && val && typeof val === 'object' && !Array.isArray(val)) {
-        for (const k of ['解锁50', '结案100', '已关闭']) {
+        for (const k of ['解锁50', '结案100', '已关闭', '已退场']) {
           if (Array.isArray(val[k])) {
             val[k].forEach((n) => { const s = safeStr(n).trim(); if (s) unlockedInBatch.add(s); });
           }
@@ -1000,6 +1047,7 @@ export function enforceBond50OnMvuEnded(stat, prevStat = null, { bondLockEnabled
     ...uniqueCleanNames(rawBond['跳级50']),
     ...uniqueCleanNames(rawBond['结案100']),
     ...uniqueCleanNames(rawBond['已关闭']),
+    ...uniqueCleanNames(rawBond['已退场']),
     ...hookInfo.bypass50Set,
   ]);
 
@@ -1043,6 +1091,7 @@ export function clampPendingBond50Stat(stat, charNames = [], { bondLockEnabled =
     ...uniqueCleanNames(rawBond['跳级50']),
     ...uniqueCleanNames(rawBond['结案100']),
     ...uniqueCleanNames(rawBond['已关闭']),
+    ...uniqueCleanNames(rawBond['已退场']),
     ...hookInfo.bypass50Set,
   ]);
   const targets = [];
@@ -1071,7 +1120,9 @@ function normalizeBondContainerObj(rawBond) {
   const out = {};
   const unlocked50 = uniqueCleanNames(b['解锁50']);
   const done100 = uniqueCleanNames(b['结案100']);
-  const disabled = uniqueCleanNames(b['已关闭']);
+  const departed = uniqueCleanNames(b['已退场']);
+  const departedSet = new Set(departed);
+  const disabled = uniqueCleanNames(b['已关闭']).filter((n) => !departedSet.has(n));
 
   // 完成 100 自动收束 50 档
   const unlockedSet = new Set([...unlocked50, ...done100]);
@@ -1088,8 +1139,9 @@ function normalizeBondContainerObj(rawBond) {
   if (finalSkipped.length) out['跳级50'] = finalSkipped;
   if (done100.length) out['结案100'] = done100;
   if (disabled.length) out['已关闭'] = disabled;
+  if (departed.length) out['已退场'] = departed;
 
-  if (active && !disabledSet.has(active.character)) {
+  if (active && !disabledSet.has(active.character) && !departedSet.has(active.character)) {
     const doneSameTier = (active.tier === 100 && done100.includes(active.character))
       || (active.tier === 50 && unlockedSet.has(active.character));
     if (!doneSameTier) {
@@ -1108,7 +1160,7 @@ function normalizeBondContainerObj(rawBond) {
     }
   }
 
-  if (pendingStart && !disabledSet.has(pendingStart.character) && !out['进行中']) {
+  if (pendingStart && !disabledSet.has(pendingStart.character) && !departedSet.has(pendingStart.character) && !out['进行中']) {
     const alreadyDone = (pendingStart.tier === 100 && done100.includes(pendingStart.character))
       || (pendingStart.tier === 50 && unlockedSet.has(pendingStart.character));
     if (!alreadyDone) {
@@ -1185,6 +1237,7 @@ export function computeBondMaintenance(
   const skippedSet = new Set(normalized['跳级50'] || []);
   const done100Set = new Set(normalized['结案100'] || []);
   const disabledSet = new Set(normalized['已关闭'] || []);
+  const departedSet = new Set(normalized['已退场'] || []);
 
   const hookInfo = parseBondEventHooks(eventHooks, board);
   const relations = readRelationsList(stat);
@@ -1220,7 +1273,7 @@ export function computeBondMaintenance(
   if (bondLockEnabled) {
     for (const rel of relations) {
       if (rel.affection <= BOND_LOCK_THRESHOLD) continue;
-      if (unlockedSet.has(rel.name) || skippedSet.has(rel.name) || done100Set.has(rel.name) || disabledSet.has(rel.name)) {
+      if (unlockedSet.has(rel.name) || skippedSet.has(rel.name) || done100Set.has(rel.name) || disabledSet.has(rel.name) || departedSet.has(rel.name)) {
         continue;
       }
       if (hookInfo.bypass50Set.has(rel.name)) continue;
@@ -1283,7 +1336,7 @@ export function computeBondMaintenance(
     );
     if (!alreadySettledThis) {
       const curDirUntil = parseFiniteNum(obj(board['导演状态'])['间章至消息数'], 0);
-      if (prevActive.tier === 50 && (unlockedSet.has(prevActive.character) || disabledSet.has(prevActive.character))) {
+      if (prevActive.tier === 50 && (unlockedSet.has(prevActive.character) || disabledSet.has(prevActive.character) || departedSet.has(prevActive.character))) {
         const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
         const wrapTarget = curCountNum + wrap;
         if (!skipBond50Wrap) {
@@ -1306,11 +1359,13 @@ export function computeBondMaintenance(
   const finalSkipped = Array.from(skippedSet).filter((n) => !unlockedSet.has(n));
   const finalDone100 = Array.from(done100Set);
   const finalDisabled = Array.from(disabledSet);
+  const finalDeparted = Array.from(departedSet);
 
   if (finalUnlocked.length) nextBond['解锁50'] = finalUnlocked;
   if (finalSkipped.length) nextBond['跳级50'] = finalSkipped;
   if (finalDone100.length) nextBond['结案100'] = finalDone100;
   if (finalDisabled.length) nextBond['已关闭'] = finalDisabled;
+  if (finalDeparted.length) nextBond['已退场'] = finalDeparted;
   if (normalized['进行中']) nextBond['进行中'] = normalized['进行中'];
   if (normalized['待开启']) nextBond['待开启'] = normalized['待开启'];
   if (nextSettledInterlude) nextBond['已结算间章'] = nextSettledInterlude;

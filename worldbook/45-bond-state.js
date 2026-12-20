@@ -30,10 +30,12 @@ const _bondUnlocked50 = _bondCleanNames(_bondNode['解锁50']);
 const _bondSkipped50 = _bondCleanNames(_bondNode['跳级50']);
 const _bondDone100 = _bondCleanNames(_bondNode['结案100']);
 const _bondDisabled = _bondCleanNames(_bondNode['已关闭']);
+const _bondDeparted = _bondCleanNames(_bondNode['已退场']);
 const _bondUnlocked50Set = new Set(_bondUnlocked50);
 const _bondSkipped50Set = new Set(_bondSkipped50);
 const _bondDone100Set = new Set(_bondDone100);
 const _bondDisabledSet = new Set(_bondDisabled);
+const _bondDepartedSet = new Set(_bondDeparted);
 const _bondHasUnlocked50Key = _hasBondNode && Object.prototype.hasOwnProperty.call(_bondNode, '解锁50');
 const _bondHasDone100Key = _hasBondNode && Object.prototype.hasOwnProperty.call(_bondNode, '结案100');
 const _bondHasUnlocked50Arr = _bondHasUnlocked50Key && Array.isArray(_bondNode['解锁50']);
@@ -97,7 +99,7 @@ const _bondActive = (() => {
   const raw = _obj(_bondNode['进行中']);
   const character = _txt(raw['角色']).trim();
   const tier = _parseBondTier(raw['档位']);
-  if (!character || !tier || _bondDisabledSet.has(character)) return null;
+  if (!character || !tier || _bondDisabledSet.has(character) || _bondDepartedSet.has(character)) return null;
   if (tier === 100 && _bondDone100Set.has(character)) return null;
   const rawType = _txt(raw['类型']).trim();
   const type = tier === 100 ? '终章' : (rawType === '溯心' ? '溯心' : '破冰');
@@ -126,7 +128,7 @@ const _bondPendingStart = (() => {
   const raw = _obj(_bondNode['待开启']);
   const character = _txt(raw['角色']).trim();
   const tier = _parseBondTier(raw['档位']);
-  if (!character || !tier || _bondDisabledSet.has(character)) return null;
+  if (!character || !tier || _bondDisabledSet.has(character) || _bondDepartedSet.has(character)) return null;
   if (tier === 100 && _bondDone100Set.has(character)) return null;
   if (_isBondHookTaken(character, tier)) return null;
   const msgRaw = _txt(raw['消息数']).trim();
@@ -146,7 +148,7 @@ const _bondInterludeCue = (() => {
   if (!_interludeActive || _eventYieldActive || _bondActive || _bondPendingStart || _storyArcActive || _storyArcPending || _isSkipRescanGen) return null;
   const candidates = [];
   for (const rel of _bondPresentList) {
-    if (_bondDisabledSet.has(rel.name)) continue;
+    if (_bondDisabledSet.has(rel.name) || _bondDepartedSet.has(rel.name)) continue;
     let tier = 0;
     let type = '';
     if (rel.affection >= 100 && !_bondDone100Set.has(rel.name) && !_isBondHookTaken(rel.name, 100)) {
@@ -198,6 +200,7 @@ const _bondPresentDiaryAnchors = (() => {
   }
   const out = [];
   for (const rel of _bondPresentList) {
+    if (_bondDepartedSet.has(rel.name)) continue;
     const rec = latestByChar[rel.name];
     if (!rec) continue;
     const tierTag = rec.tier === 100 ? '100终章' : (rec.tier === 50 ? '50破冰' : '羁绊');

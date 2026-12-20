@@ -75,6 +75,11 @@ const BOND_CALLBACK_KEYS = [
   'onRestoreChar',
   'onRemoveDisabledChar',
   'onToggleDisabledOpen',
+  'onRequestDepart',
+  'onConfirmDepart',
+  'onCancelDepart',
+  'onRestoreDepartedChar',
+  'onToggleDepartedOpen',
   'onManualUnlock50',
   'onRequestAbandon',
   'onConfirmAbandon',
@@ -108,8 +113,10 @@ export function renderBondView(
     searchQuery = '',
     awaySectionOpen = true,
     hiddenOpen = false,
+    departedOpen = false,
     disabledOpen = false,
     confirmDisableChar = '',
+    confirmDepartChar = '',
     confirmAbandon = false,
     rewardMenuOpen = false,
     editMode = false,
@@ -134,6 +141,11 @@ export function renderBondView(
     onRestoreChar,
     onRemoveDisabledChar,
     onToggleDisabledOpen,
+    onRequestDepart,
+    onConfirmDepart,
+    onCancelDepart,
+    onRestoreDepartedChar,
+    onToggleDepartedOpen,
     onManualUnlock50,
     onRequestAbandon,
     onConfirmAbandon,
@@ -151,11 +163,13 @@ export function renderBondView(
     active: null,
     pendingStart: null,
     characters: [],
+    departedCharacters: [],
     disabledCharacters: [],
     hasAnyTrackable: false,
   };
   const rewardPrefs = normalizeBondRewardPrefs(bond.rewardPrefs);
   const chars = Array.isArray(bond.characters) ? bond.characters : [];
+  const departedChars = Array.isArray(bond.departedCharacters) ? bond.departedCharacters : [];
   const disabledChars = Array.isArray(bond.disabledCharacters) ? bond.disabledCharacters : [];
 
   const slotState = {
@@ -189,6 +203,11 @@ export function renderBondView(
       onRestoreChar,
       onRemoveDisabledChar,
       onToggleDisabledOpen,
+      onRequestDepart,
+      onConfirmDepart,
+      onCancelDepart,
+      onRestoreDepartedChar,
+      onToggleDepartedOpen,
       onManualUnlock50,
       onRequestAbandon,
       onConfirmAbandon,
@@ -287,6 +306,37 @@ export function renderBondView(
       ),
     ]),
   ]);
+
+  const renderConfirmDepartBox = (charName) => {
+    const isAct = Boolean(bond.active && bond.active.character === charName);
+    const isPend = Boolean(bond.pendingStart && bond.pendingStart.character === charName);
+    const extraHint = isAct
+      ? '同步中止该角色当前进行中的羁绊任务；'
+      : (isPend ? '同步取消该角色的待开启预约；' : '');
+    return el('div', 'qh-bond-confirm is-depart', [
+      el(
+        'div',
+        'qh-bond-confirm-text',
+        `将「${charName}」标记为已退场？${extraHint}会保留已有 50/100 里程碑进度、跳过 50 硬锁与世界书回喂，并将对应羁绊日记柔灰归档；之后可在底部折叠区随时恢复。`,
+      ),
+      el('div', 'qh-bond-confirm-actions', [
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--danger',
+          '确认标记退场',
+          { type: 'button', 'data-bond-confirm-depart': charName },
+          { click: () => cb().onConfirmDepart?.(charName) },
+        ),
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--paper',
+          '取消',
+          { type: 'button' },
+          { click: () => cb().onCancelDepart?.() },
+        ),
+      ]),
+    ]);
+  };
 
   const buildActiveBanner = () => {
     if (bond.active) {
@@ -690,9 +740,12 @@ export function renderBondView(
 
     const listWrap = el('div', 'qh-bond-list');
     if (chars.length === 0) {
-      listWrap.append(
-        el('div', 'qh-bond-list-empty', '所有已结识角色的专属线均已关闭，可在下方折叠区随时恢复。'),
-      );
+      const emptyMsg = departedChars.length > 0 && disabledChars.length === 0
+        ? '当前活跃列表为空，已退场的角色可在下方折叠区随时恢复。'
+        : (departedChars.length === 0 && disabledChars.length > 0
+          ? '所有已结识角色的专属线均已关闭，可在下方折叠区随时恢复。'
+          : '当前没有活跃的角色线，可在下方折叠区随时恢复。');
+      listWrap.append(el('div', 'qh-bond-list-empty', emptyMsg));
     } else if (filtered.isSearching) {
       if (filtered.visibleChars.length === 0) {
         listWrap.append(
@@ -855,6 +908,70 @@ export function renderBondView(
         ])
       : null;
 
+    const departedSection = departedChars.length > 0
+      ? el('div', 'qh-bond-drawer-wrap qh-bond-departed-wrap', [
+          el(
+            'button',
+            'qh-bond-disabled-toggle qh-bond-departed-toggle' + (departedOpen ? ' is-open' : ''),
+            [
+              el('span', null, `已退场的角色（${departedChars.length}）`),
+              el('span', 'qh-bond-disabled-caret', departedOpen ? '▴' : '▾'),
+            ],
+            {
+              type: 'button',
+              'aria-expanded': departedOpen ? 'true' : 'false',
+              'data-bond-departed-toggle': '1',
+            },
+            { click: () => cb().onToggleDepartedOpen?.() },
+          ),
+          departedOpen
+            ? el(
+                'div',
+                'qh-bond-departed-list',
+                departedChars.map((dc) => {
+                  const isMissing = dc.inRelations === false;
+                  const msTag = dc.isDone100 ? '终章已定格' : (dc.isUnlocked50 ? '已破冰' : '');
+                  const noteClip = dc.latestBondNote
+                    ? (dc.latestBondNote.thought || dc.latestBondNote.attitude || '')
+                    : '';
+                  return el('div', 'qh-bond-departed-row' + (isMissing ? ' is-missing' : ''), [
+                    el('div', 'qh-bond-departed-main', [
+                      el('div', 'qh-bond-departed-head', [
+                        el('span', 'qh-bond-departed-name', dc.name),
+                        msTag ? el('span', 'qh-bond-departed-tag', msTag) : null,
+                        el(
+                          'span',
+                          'qh-bond-departed-meta',
+                          isMissing ? '已离册' : `好感 ${dc.affection}`,
+                        ),
+                      ]),
+                      noteClip
+                        ? el('div', 'qh-bond-departed-note', [
+                            el('span', 'qh-bond-departed-quote', `“${noteClip}”`),
+                            el(
+                              'button',
+                              'qh-bond-link-btn qh-bond-departed-diary-link',
+                              '翻看日记 →',
+                              { type: 'button', 'data-bond-departed-diary': dc.name },
+                              { click: () => cb().onJumpDiary?.(dc.latestBondNote.diaryIndex) },
+                            ),
+                          ])
+                        : null,
+                    ]),
+                    el(
+                      'button',
+                      'qh-btn qh-btn--sm qh-btn--paper',
+                      '恢复',
+                      { type: 'button', 'data-bond-restore-departed': dc.name },
+                      { click: () => cb().onRestoreDepartedChar?.(dc.name) },
+                    ),
+                  ]);
+                }),
+              )
+            : null,
+        ])
+      : null;
+
     const disabledSection = disabledChars.length > 0
       ? el('div', 'qh-bond-drawer-wrap qh-bond-disabled-wrap', [
           el(
@@ -909,7 +1026,7 @@ export function renderBondView(
       : null;
 
     const initialBanner = buildActiveBanner();
-    const initialListSlots = [listWrap, hiddenSection, disabledSection].filter(Boolean);
+    const initialListSlots = [listWrap, hiddenSection, departedSection, disabledSection].filter(Boolean);
     const bannerSlot = el('div', 'qh-bond-banner-slot', initialBanner ? [initialBanner] : []);
     const listSlot = el('div', 'qh-bond-list-slot', initialListSlots);
 
@@ -951,6 +1068,7 @@ export function renderBondView(
     const isThisActive = Boolean(bond.active && bond.active.character === c.name);
     const isThisPending = Boolean(bond.pendingStart && bond.pendingStart.character === c.name);
     const isConfirmDisable = confirmDisableChar === c.name;
+    const isConfirmDepart = confirmDepartChar === c.name;
 
     const headRow = el('div', 'qh-bond-detail-head', [
       el('div', 'qh-bond-detail-title-wrap', [
@@ -964,13 +1082,22 @@ export function renderBondView(
           ? el('div', 'qh-bond-detail-sub', [c.relation, c.identity].filter(Boolean).join(' · '))
           : null,
       ]),
-      el(
-        'button',
-        'qh-btn qh-btn--sm qh-btn--ghost-ink qh-bond-disable-btn',
-        '× 关闭角色线',
-        { type: 'button', title: '永久关闭该角色的专属任务线并解除 50 锁', 'data-bond-disable': c.name },
-        { click: () => cb().onRequestDisable?.(c.name) },
-      ),
+      el('div', 'qh-bond-detail-actions', [
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--ghost-ink qh-bond-depart-btn',
+          '标记退场',
+          { type: 'button', title: '归档为已退场角色（保留里程碑进度，可在底部随时恢复）', 'data-bond-depart': c.name },
+          { click: () => cb().onRequestDepart?.(c.name) },
+        ),
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--ghost-ink qh-bond-disable-btn',
+          '× 关闭角色线',
+          { type: 'button', title: '永久关闭该角色的专属任务线并解除 50 锁', 'data-bond-disable': c.name },
+          { click: () => cb().onRequestDisable?.(c.name) },
+        ),
+      ]),
     ]);
 
     const progressBox = el('div', 'qh-bond-progress-box', [
@@ -1139,6 +1266,7 @@ export function renderBondView(
     return el('div', 'qh-bond-detail', [
       headRow,
       isConfirmDisable ? renderConfirmDisableBox(c.name) : null,
+      isConfirmDepart ? renderConfirmDepartBox(c.name) : null,
       progressBox,
       milestones,
       actionNodes.length ? el('div', 'qh-bond-actions-box', actionNodes) : null,

@@ -13,6 +13,8 @@ import {
   disableCharacterBond,
   restoreCharacterBond,
   removeDisabledBondCharacter,
+  departCharacterBond,
+  restoreDepartedCharacterBond,
   manualUnlockBond50,
   abandonActiveBondQuest,
 } from '../actions.js';
@@ -83,6 +85,8 @@ export function switchTab(nextTab, { diaryIndex } = {}) {
   ui.confirmDeleteNote = '';
   ui.confirmIgnoreQuest = '';
   ui.confirmDisableBond = '';
+  ui.confirmDepartBond = '';
+  ui.confirmDepartDiary = '';
   ui.confirmAbandonBond = false;
   ui.confirmRemoveStoryArc = false;
   ui.bondRewardMenuOpen = false;
@@ -395,14 +399,17 @@ export function render(options = {}) {
         searchQuery: ui.bondSearchQuery,
         awaySectionOpen: ui.bondAwaySectionOpen,
         hiddenOpen: ui.bondHiddenOpen,
+        departedOpen: ui.bondDepartedOpen,
         disabledOpen: ui.bondDisabledOpen,
         confirmDisableChar: ui.confirmDisableBond,
+        confirmDepartChar: ui.confirmDepartBond,
         confirmAbandon: ui.confirmAbandonBond,
         rewardMenuOpen: ui.bondRewardMenuOpen,
         editMode: ui.questEditRewards,
         onSelectChar: (name) => {
           ui.selectedBondChar = name || '';
           ui.confirmDisableBond = '';
+          ui.confirmDepartBond = '';
           ui.confirmAbandonBond = false;
           if (compact) ui.mobileBondDetailOpen = true;
           render({ resetScroll: compact, resetRightScroll: !compact });
@@ -410,6 +417,7 @@ export function render(options = {}) {
         onBackMobileList: () => {
           ui.mobileBondDetailOpen = false;
           ui.confirmDisableBond = '';
+          ui.confirmDepartBond = '';
           render({ resetScroll: true });
         },
         onChangeViewMode: (mode) => {
@@ -573,6 +581,7 @@ export function render(options = {}) {
         },
         onRequestDisable: (name) => {
           ui.confirmDisableBond = ui.confirmDisableBond === name ? '' : name;
+          ui.confirmDepartBond = '';
           ui.confirmAbandonBond = false;
           render();
         },
@@ -624,12 +633,60 @@ export function render(options = {}) {
           ui.bondDisabledOpen = !ui.bondDisabledOpen;
           render();
         },
+        onRequestDepart: (name) => {
+          ui.confirmDepartBond = ui.confirmDepartBond === name ? '' : name;
+          ui.confirmDisableBond = '';
+          ui.confirmAbandonBond = false;
+          render();
+        },
+        onCancelDepart: () => {
+          ui.confirmDepartBond = '';
+          render();
+        },
+        onConfirmDepart: (name) => {
+          void run(
+            `已将「${name}」归档为已退场`,
+            (s) => {
+              const liveChat = chatArray();
+              return departCharacterBond(s, name, {
+                chat: liveChat,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+              });
+            },
+            {
+              redraw: false,
+              after: () => {
+                ui.confirmDepartBond = '';
+                if (ui.selectedBondChar === name) ui.selectedBondChar = '';
+                ui.mobileBondDetailOpen = false;
+              },
+            },
+          );
+        },
+        onRestoreDepartedChar: (name) => {
+          void run(
+            `已恢复「${name}」的退场归档`,
+            (s) => restoreDepartedCharacterBond(s, name),
+            {
+              redraw: false,
+              after: () => {
+                ui.selectedBondChar = name;
+              },
+            },
+          );
+        },
+        onToggleDepartedOpen: () => {
+          ui.bondDepartedOpen = !ui.bondDepartedOpen;
+          render();
+        },
         onManualUnlock50: (name) => {
           void run(`已解除「${name}」50 锁`, (s) => manualUnlockBond50(s, name), { redraw: false });
         },
         onRequestAbandon: () => {
           ui.confirmAbandonBond = !ui.confirmAbandonBond;
           ui.confirmDisableBond = '';
+          ui.confirmDepartBond = '';
           render();
         },
         onCancelAbandon: () => {
@@ -762,14 +819,56 @@ export function render(options = {}) {
         selectedIndex: ui.selectedDiaryIndex,
         compact,
         mobileIndexOpen: ui.mobileDiaryIndexOpen,
+        confirmDepartChar: ui.confirmDepartDiary,
         onSelectIndex: (idx) => {
           ui.selectedDiaryIndex = idx;
           ui.mobileDiaryIndexOpen = false;
+          ui.confirmDepartDiary = '';
           render();
         },
         onToggleMobileIndex: () => {
           ui.mobileDiaryIndexOpen = !ui.mobileDiaryIndexOpen;
           render();
+        },
+        onRequestDepart: (name) => {
+          ui.confirmDepartDiary = ui.confirmDepartDiary === name ? '' : name;
+          render();
+        },
+        onCancelDepart: () => {
+          ui.confirmDepartDiary = '';
+          render();
+        },
+        onConfirmDepart: (name) => {
+          void run(
+            `已将「${name}」归档为已退场`,
+            (s) => {
+              const liveChat = chatArray();
+              return departCharacterBond(s, name, {
+                chat: liveChat,
+                chatCount: effectiveChatCount(liveChat),
+                progressCount: progressChatCount(liveChat),
+              });
+            },
+            {
+              redraw: false,
+              after: () => {
+                ui.confirmDepartDiary = '';
+                if (ui.selectedBondChar === name) ui.selectedBondChar = '';
+              },
+            },
+          );
+        },
+        onRestoreDepartedChar: (name) => {
+          void run(
+            `已恢复「${name}」的退场归档`,
+            (s) => restoreDepartedCharacterBond(s, name),
+            {
+              redraw: false,
+              after: () => {
+                ui.confirmDepartDiary = '';
+              },
+            },
+          );
         },
       });
     } else if (ui.activeTab === 'settings') {

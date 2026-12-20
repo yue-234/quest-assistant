@@ -101,7 +101,7 @@
 
 #### 其他
 - **【规划备忘与 `v3.12.0` 正式打包验证】**（`09d00a1` ~ 本次发版）【需更新世界书】【需更新脚本】：
-  - 补充 [docs/story-arc-redesign.md](docs/story-arc-redesign.md) 架构设计记录、[docs/roadmap.md](docs/roadmap.md) 后续演进规划与 [tests/cases/09-story-arc.mjs](tests/cases/09-story-arc.mjs) 剧情篇章专项测试套件。
+  - 补充 [docs/archive/v3.12-story-arc-redesign.md](docs/archive/v3.12-story-arc-redesign.md) 架构设计记录、[docs/roadmap.md](docs/roadmap.md) 后续演进规划与 [tests/cases/09-story-arc.mjs](tests/cases/09-story-arc.mjs) 剧情篇章专项测试套件。
   - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.12.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用与目录说明；重新运行 `node build.mjs` 生成 `v3.12.0` 全套正式产物（自动清理测试版与旧版 `v3.11.0` 交付文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`130` 项通过、`0` 失败）。
 
 ---

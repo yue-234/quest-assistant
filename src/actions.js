@@ -70,6 +70,8 @@ export {
   disableCharacterBond,
   restoreCharacterBond,
   removeDisabledBondCharacter,
+  departCharacterBond,
+  restoreDepartedCharacterBond,
   manualUnlockBond50,
   abandonActiveBondQuest,
   hasPendingMaintenance,
