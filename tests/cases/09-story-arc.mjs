@@ -1365,7 +1365,7 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const nPlus1Upd = renderEjs(brushStat, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
   assert.match(nPlus1Plot, /刚擦肩过客（灰兜帽与半张车票｜灰绒兜帽少女｜档案名：泽露特｜/);
   assert.match(nPlus1Plot, /自然错身断开，不尾随、不安排二次撞见/);
-  assert.match(nPlus1Plot, /仅顺手帮小忙、寒暄或闲聊时，按轻量插曲或熟人客串收尾/);
+  assert.match(nPlus1Plot, /仅寒暄、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理/);
   assert.match(nPlus1Upd, /离开、未搭理或仅顺手轻帮、寒暄客串收尾时不立项、不改动 `\/关系列表`，保持 `前兆` 不变/);
 
   // Turn N+1 Swipe（13 条消息，尾楼为 AI => curTurnBase=12 <= 12，仍保活）

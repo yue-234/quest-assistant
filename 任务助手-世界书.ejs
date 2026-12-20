@@ -1215,8 +1215,8 @@ const _storyRelSummary = (heroName, onlyAbsent = false) => {
   const rel = relKey ? _obj(relRoot[relKey]) : {};
   if (!Object.keys(rel).length || rel['_隐藏'] === true) return '';
   if (onlyAbsent && rel['在场'] === true) return '';
-  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
-  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40).replace(/[。.;；]+$/, '');
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80).replace(/[。.;；]+$/, '');
   const bits = [];
   if (outfit) bits.push(`着装：${outfit}`);
   if (bg) bits.push(`背景：${bg}`);
@@ -1609,8 +1609,8 @@ const _storyArcPickRoll = (() => {
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
 const _storyArcPickPersona = _storyArcPickRoll.personaLabel;
 const _storyArcPickCustomGender = _storyArcPickRoll.customGender;
-const _encounterTownSparks = ['市井人情', '器物怪谈', '风物见闻', '旅途插曲'];
-const _encounterWildSparks = ['行旅痕迹', '地貌异象', '生态偶见', '营地风声'];
+const _encounterTownSparks = ['街巷人情', '器物怪谈', '风物见闻', '旅途插曲'];
+const _encounterWildSparks = ['旅人痕迹', '地貌异象', '生态偶见', '营地风声'];
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');
@@ -3505,11 +3505,11 @@ const _storyArcHasAnyUpdateWork = Boolean(
   || _storyArcNeedClearOmen,
 );
 const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、赌约、比试或突发风波直接切入场面';
-const _encounterAmbientGiftRule = '顺手小事 1~3 回合轻快收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口聊起一段邻城奇闻与偏门风土（传闻不记入待办，少言角色不强行多话）；真正出力冒风险时照常结算货币、材料、赊账面子或人情';
+const _encounterAmbientGiftRule = '顺手小事 1~3 回合收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口提起一则邻城奇闻与偏门风土（传闻不列为任务，少言角色不强行攀谈）；真正出力冒风险时照常结算货币、材料、交易便利或人情';
 const _storySeasonArcGuide = (season) => (season >= _storyMaxSeasons
-  ? '本季为最终收官季，承接前两季经历与 <user> 曾留下的影响，在终局给出尘埃落定的最终归宿（成名、自立、归隐、分道或立场异化走向对立都顺着既有因果自然收束），完结后不再续季'
-  : '承接前序经历与真实时间跨度，展现该角色独自前行后的新处境与明显变化（不重复旧困境）；走向完全开放，叙旧同行、各自走上不同道路或立场分歧都顺势展开，不强行制造崩盘或扭转性格');
-const _storySameSeasonGuide = '距上次结案时间不长，保持该角色当前阶段的阅历、实力与既有关联展开新风波（不重复已解决的旧困境，不强行写出跨年式的脱胎换骨或仓促退隐）';
+  ? '本季为收官季，承接前序经历与 <user> 留下的影响，在终局明确最终归宿（成名、自立、归隐、分道或因立场分歧走向对立，都按既有因果自然收束），完结后不再续季'
+  : '承接前序经历与时间跨度，展现该角色独自前行后的新处境与变化（不重复旧困境）；叙旧同行、分道发展或立场分歧都顺势展开，不强行制造决裂或扭转性格');
+const _storySameSeasonGuide = '距上次结案时间不长，保持该角色当前阶段的阅历、实力与既有关联展开新风波（不重复已解决的旧困境，不强行写出跨年式的大幅蜕变或仓促退隐）';
 const _storyArcActivePriorLine = (() => {
   if (!_emitPlot || !_storyArcEffectiveActive) return '';
   const sa = _storyArcEffectiveActive;
@@ -3517,7 +3517,7 @@ const _storyArcActivePriorLine = (() => {
   if (!prior.picked.length && sa.season < 2) return '';
   const priorBit = prior.picked.length ? `${_fmtPriorArcs(prior.picked)}。` : '';
   const actPromoted = sa.season >= 2 && (prior.maxSeason === 0 || sa.season > prior.maxSeason);
-  return `${priorBit}${actPromoted ? `本篇为第${sa.season}季${sa.season >= _storyMaxSeasons ? '（收官季）' : ''}：${_storySeasonArcGuide(sa.season)}` : _storySameSeasonGuide}；有近期世界动态或新闻近况时顺势承接不吃书`;
+  return `${priorBit}${actPromoted ? `本篇为第${sa.season}季：${_storySeasonArcGuide(sa.season)}` : _storySameSeasonGuide}；近期世界动态或新闻已有该角色近况时顺势衔接，不与既有事实冲突`;
 })();
 const _storyArcPendingPlotLine = (() => {
   if (!_emitPlot || !_storyArcPendingEffective) return '';
@@ -3534,12 +3534,12 @@ const _storyArcPendingPlotLine = (() => {
     const heroHere = Boolean(rel && rel['_隐藏'] !== true && rel['在场'] === true);
     const relSummary = _storyRelSummary(sp.roleName, false);
     const sourceClause = sp.source === '世界书'
-      ? '；如上下文尚未加载该角色原版世界书设定或 `/关系列表` 档案，禁止凭空编造过往，先以当地传闻或打听线索过渡、暂不立项'
-      : (!sp.source ? '；如上下文已加载该角色原版世界书设定则严格沿用，否则承接 `/关系列表` 档案与往期结局自然续写' : '');
+      ? '；如果上下文尚未加载该角色原版世界书设定或 `/关系列表` 档案，禁止凭空编造过往，先以当地传闻或打听线索过渡、暂不立项'
+      : (!sp.source ? '；如果上下文已加载该角色原版世界书设定，严格沿用；已有 `/关系列表` 档案时承接档案与往期结局续写；两者都缺失时先借传闻或打听线索过渡、暂不立项' : '');
     const priorIntro = spPrior.picked.length
       ? `往期回顾：${_fmtPriorArcs(spPrior.picked)}${gapLabel ? `（距上次结案${gapLabel}）` : ''}。`
       : '';
-    return `剧情篇章启幕（${spTag}｜${sp.roleName}${sp.source ? `｜${sp.source}` : ''}${sp.theme ? `｜倾向：${sp.theme}` : ''}）: ${priorIntro}${relSummary ? `当前档案参考（未公开细节不强行点破）：${relSummary}。` : ''}${heroHere ? '该角色当前在场，顺势并肩开启新篇章（不强行写成异乡久别重逢）' : '以顺路重逢或近况线索汇合自然开启新篇章'}（\`起势\`→\`变局\`→\`终局\`，不套用常规委托骨架、微词条与 6 栏收益，不写入 \`/任务列表\`）；${spPromote ? _storySeasonArcGuide(sp.season) : _storySameSeasonGuide}；近期世界动态、区域词条或新闻已有该角色近况时顺势承接不吃书${sourceClause}；留给 <user> 介入空间，不在同轮结案`;
+    return `剧情篇章启幕（${spTag}｜${sp.roleName}${sp.source ? `｜${sp.source}` : ''}${sp.theme ? `｜倾向：${sp.theme}` : ''}）: ${priorIntro}${relSummary ? `当前档案参考（未公开细节不强行点破）：${relSummary}。` : ''}${heroHere ? '该角色当前在场，顺势并肩开启新篇章（不强行写成异乡久别重逢）' : '以顺路重逢或近况线索汇合自然开启新篇章'}（\`起势\`→\`变局\`→\`终局\`，不套用常规委托骨架、微词条与 6 栏收益，不写入 \`/任务列表\`）；${spPromote ? _storySeasonArcGuide(sp.season) : _storySameSeasonGuide}；近期世界动态、区域词条或新闻已有该角色近况时顺势衔接，不与既有事实冲突${sourceClause}；留给 <user> 介入空间，不在同轮结案`;
   }
   const genderClause = _storyArcPickCustomGender
     ? `指定倾向未另行指定时，性别与气质按「${_storyArcPickCustomGender}」塑造`
@@ -3571,7 +3571,7 @@ const _storyArcOmenPlotLine = (() => {
   const soPriorBit = soPrior.picked.length ? `；往期回顾：${_fmtPriorArcs(soPrior.picked)}` : '';
   const soSeasonTag = so.season >= 2 ? `｜第${so.season}季${so.season >= _storyMaxSeasons ? '·收官季' : ''}` : '';
   if (_storyArcOmenJustMet) {
-    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅顺手帮小忙、寒暄或闲聊时，按轻量插曲或熟人客串收尾，${_encounterAmbientGiftRule}，不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
+    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅寒暄、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理（${_encounterAmbientGiftRule}），不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
   }
   if (_storyArcOmenWoken) {
     const absHint = _storyRelAbsentHint(so.heroName);
@@ -3589,7 +3589,8 @@ const _encounterPlotLine = (() => {
   if (_encounterKind === 'town_reunion' && _storyReunionTarget) {
     const rt = _storyReunionTarget;
     const seasonTag = `第${rt.nextSeason}季${rt.nextSeason >= _storyMaxSeasons ? '·收官季' : ''}`;
-    return `旅途擦肩（老熟人重逢｜${seasonTag}｜${rt.hero}）: 距上次分别已过${rt.elapsedLabel}，在当前异乡场所与曾分道独行的「${rt.hero}」自然重逢。往期回顾：${rt.priorText}${rt.relHint ? `；当前档案参考（未公开细节不强行点破）：${rt.relHint}` : ''}。${_storySeasonArcGuide(rt.nextSeason)}；近期世界动态、区域词条或新闻已有该角色近况时顺势承接不吃书。结尾留出寒暄后各自告辞的空间（仅寒暄或顺手小忙视为熟人客串，不强行求助、绑定同行或拉成长篇），不写入 \`/任务列表\`；文末如有行动选项，至多 1~2 项涉及该重逢，其余保持 <user> 原本动向`;
+    const reunionTone = `展现该角色独自前行后的新处境与变化（不重复旧困境，${rt.nextSeason >= _storyMaxSeasons ? '后续正式启幕时将作为收官季展开，' : ''}走向保持开放）`;
+    return `旅途擦肩（老熟人重逢｜${seasonTag}｜${rt.hero}）: 距上次分别已过${rt.elapsedLabel}，在当前异乡场所与曾分道独行的「${rt.hero}」自然重逢。往期回顾：${rt.priorText}${rt.relHint ? `；当前档案参考（未公开细节不强行点破）：${rt.relHint}` : ''}。${reunionTone}；近期世界动态、区域词条或新闻已有该角色近况时顺势衔接，不与既有事实冲突。结尾留出寒暄后各自告辞的空间（仅寒暄或顺手小忙视为熟人客串，不强行求助、绑定同行或拉成长篇），不写入 \`/任务列表\`；文末有行动选项时，至多 1~2 项涉及该重逢，其余保持 <user> 原本动向`;
   }
   if (_encounterKind === 'town_passerby') {
     const origGenderClause = _storyArcPickCustomGender
@@ -3602,7 +3603,7 @@ const _encounterPlotLine = (() => {
     const sparkPool = isWildSc ? _encounterWildSparks : _encounterTownSparks;
     const sparkIdx = (Math.floor(_encPickRoll * sparkPool.length) + _storySwipeOffset) % sparkPool.length;
     const spark = sparkPool[sparkIdx] || sparkPool[0];
-    return `旅途偶遇（${isWildSc ? '野外场景奇遇' : '城镇轻奇遇'}）: 当前处于${isWildSc ? '野外赶路或探索间隙，顺着当地地貌与生态' : '当地日常间隙，顺着当下场所'}自然安排 1 处轻量场景奇遇（侧重方向：${spark}）；只呈现眼前可见的景物、痕迹或小插曲，不强行预设长线主角、不强行求助或绑定同行，不写入 \`/任务列表\` 与任务情报板，不套用委托骨架、微词条与收益表。<user> 绕开即自然翻篇；${_encounterAmbientGiftRule}；仅当 <user> 主动深挖且事态明显扩大时，后续再按「剧情追加」落为板上任务。文末如有行动选项，至多 1~2 项涉及该插曲，其余保持 <user> 原本的${isWildSc ? '行进或探索' : '日常或旅途'}动向`;
+    return `旅途偶遇（${isWildSc ? '野外场景奇遇' : '城镇轻奇遇'}）: 当前处于${isWildSc ? '野外赶路或探索间隙，顺着当地地貌与生态' : '当地日常间隙，顺着当下场所'}自然安排 1 处轻量场景奇遇（侧重方向：${spark}）；只呈现眼前可见的景物、痕迹或小插曲，不预设长线主角、不强行求助或绑定同行，本轮不写入 \`/任务列表\` 与任务情报板，不套用委托骨架、微词条与收益表。<user> 绕开时自然略过；${_encounterAmbientGiftRule}；仅当 <user> 主动深挖且事态明显扩大时，后续再转为正式委托。文末有行动选项时，至多 1~2 项涉及该插曲，其余保持 <user> 原本的${isWildSc ? '行进或探索' : '日常或旅途'}动向`;
   }
   return '';
 })();
@@ -3643,8 +3644,8 @@ const _saRelBgTail = (() => {
   const hasBgProp = Object.prototype.hasOwnProperty.call(rel, '背景故事');
   const hasBg = hasBgProp && Boolean(_txt(rel['背景故事']).trim());
   return hasBg
-    ? `；并在保留原有内容的前提下，用 \`replace\` 向 \`/关系列表/${ptr}/背景故事\` 末尾追加 1 句本次经历、变化或后续去向（不新增非原版字段）`
-    : `；并用 \`${hasBgProp ? 'replace' : 'insert'}\` 向 \`/关系列表/${ptr}/背景故事\` 写入 1 句本次经历、变化或后续去向（不新增非原版字段）`;
+    ? `；并在保留原有内容的前提下，用 \`replace\` 向 \`/关系列表/${ptr}/背景故事\` 末尾追加 1 句本次经历、变化或后续去向`
+    : `；并用 \`${hasBgProp ? 'replace' : 'insert'}\` 向 \`/关系列表/${ptr}/背景故事\` 写入 1 句本次经历、变化或后续去向`;
 })();
 const _storyArcHasBgUpdate = Boolean(_saRelBgTail);
 const _storyArcUpdatePatchGuide = (() => {
@@ -3704,7 +3705,7 @@ const _storyArcUpdatePatchGuide = (() => {
     if (sp.roleName && sp.source === '原创') {
       parts.push(`收到围绕往季原创主角「${sp.roleName}」的续开预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：本轮在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     } else if (sp.roleName && isOldHero && !sp.source) {
-      parts.push(`收到围绕往季主角「${sp.roleName}」的续开预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：如上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}（\`来源\` 依是否命中原版世界书设定填 \`世界书\` 或 \`原创\`），并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；否则保留 \`待开启\``);
+      parts.push(`收到围绕往季主角「${sp.roleName}」的续开预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}（\`来源\` 按是否命中原版世界书设定填 \`世界书\` 或 \`原创\`），并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；否则保留 \`待开启\``);
     } else if (sp.roleName) {
       parts.push(`收到围绕角色「${sp.roleName}」的启幕预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
@@ -3727,7 +3728,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: initObj });
-    const srcHint = !om.source ? '（`来源` 依上下文是否命中原版世界书设定填 `世界书` 或 `原创`）' : '';
+    const srcHint = !om.source ? '（`来源` 按上下文是否命中原版世界书设定填 `世界书` 或 `原创`）' : '';
     if (_storyArcOmenWoken) {
       parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
     } else if (_storyArcOmenJustMet) {
@@ -3748,7 +3749,7 @@ const _storyArcUpdatePatchGuide = (() => {
       '主角名': rt.hero,
       '称呼': rt.hero,
       '地点': _region.name || '<当前区域>',
-      '引子': '<40~75字本次异乡重逢可见近况与初印象，不点破暗中隐情>',
+      '引子': '<40~75字本次异乡重逢的可见近况与当下状态，不点破暗中隐情>',
       '特征词': ['<2~4字可见外貌或物件词>', '<2~4字可见特征词>'],
       '消息数': _curTurnBase,
       '锁定': false,
@@ -4671,7 +4672,7 @@ _%>
       前情: <%- _sa.recaps.join('；') %>
 <% } _%>
 <% if (_storyArcActivePriorLine) { _%>
-      前季回顾: <%- _storyArcActivePriorLine %>
+      往期回顾: <%- _storyArcActivePriorLine %>
 <% } _%>
 <% if (_storyArcStagePaceHint) { _%>
       本拍节奏: <%- _storyArcStagePaceHint %>
@@ -4873,7 +4874,7 @@ _%>
 <% } else if (_emitPlot && _storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %><% if (_storyArcActivePriorLine) { %>｜前季回顾：<%- _storyArcActivePriorLine %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
+<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %><% if (_storyArcActivePriorLine) { %>｜往期回顾：<%- _storyArcActivePriorLine %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
 <% } else if (_emitPlot && _storyArcPendingPlotLine) { _%>
 <%- _ind %>    <%- _storyArcPendingPlotLine %>
 <% } else if (_emitPlot && _storyArcOmenPlotLine) { _%>

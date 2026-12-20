@@ -91,8 +91,8 @@ const _storyRelSummary = (heroName, onlyAbsent = false) => {
   const rel = relKey ? _obj(relRoot[relKey]) : {};
   if (!Object.keys(rel).length || rel['_隐藏'] === true) return '';
   if (onlyAbsent && rel['在场'] === true) return '';
-  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
-  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40).replace(/[。.;；]+$/, '');
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80).replace(/[。.;；]+$/, '');
   const bits = [];
   if (outfit) bits.push(`着装：${outfit}`);
   if (bg) bits.push(`背景：${bg}`);
@@ -485,8 +485,8 @@ const _storyArcPickRoll = (() => {
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
 const _storyArcPickPersona = _storyArcPickRoll.personaLabel;
 const _storyArcPickCustomGender = _storyArcPickRoll.customGender;
-const _encounterTownSparks = ['市井人情', '器物怪谈', '风物见闻', '旅途插曲'];
-const _encounterWildSparks = ['行旅痕迹', '地貌异象', '生态偶见', '营地风声'];
+const _encounterTownSparks = ['街巷人情', '器物怪谈', '风物见闻', '旅途插曲'];
+const _encounterWildSparks = ['旅人痕迹', '地貌异象', '生态偶见', '营地风声'];
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');
