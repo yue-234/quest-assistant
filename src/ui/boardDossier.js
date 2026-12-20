@@ -157,6 +157,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   ]);
 
   const toolsCell = el('div', 'qh-region-tools-cell', [
+    quietManageBtn,
     el(
       'button',
       'qh-focus-toggle' + (customizeActive ? ' is-active' : ''),
@@ -185,7 +186,6 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
         },
       },
     ),
-    quietManageBtn,
   ]);
 
   const primaryCell = el('div', 'qh-region-primary-cell');
