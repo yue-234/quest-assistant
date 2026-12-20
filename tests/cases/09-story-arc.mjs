@@ -1232,21 +1232,29 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   }
   assert.ok(elfHitLoc, '异族聚落非酒馆场所（如咏灵心池）应纳入旅途擦肩池');
 
-  // 野外大区（板区冻结在旧城红叶镇，玩家位于风X草原，_isWildRegion/_isIsolatedLoc 均为 true）同样纳入 35% 旅途池
-  let wildHitLoc = '';
-  for (let i = 0; i < cnTags.length; i += 1) {
-    const wName = `风${cnTags[i]}草原`;
-    const wp = renderEjs(mkBaseTownStat('红叶镇', undefined, wName), {
+  // 野外大区（板区冻结在旧城红叶镇，位于风X草原，_isIsolatedLoc 为 true）：统一收口至 6 回合节拍槽野外场景奇遇，绝不刷城镇人物擦肩
+  let wildSceneHit = '';
+  const wildChat6 = [
+    { is_user: false, is_system: false, mes: '开场白' },
+    { is_user: true, is_system: false, mes: '出发去草原' },
+    { is_user: false, is_system: false, mes: '踏上风声呼啸的草坡' },
+    { is_user: true, is_system: false, mes: '继续往前走' },
+    { is_user: false, is_system: false, mes: '远处地平线泛起微光' },
+    { is_user: true, is_system: false, mes: '在草原篝火旁歇脚看风景' },
+  ];
+  for (let i = 0; i < 60; i += 1) {
+    const wp = renderEjs(mkBaseTownStat('红叶镇', undefined, '风痕草原'), {
       source: plotSrc,
-      chat: [{ is_user: true, mes: '在草原篝火旁歇脚看风景' }],
-      chatId: 'save_alpha',
+      chat: wildChat6,
+      chatId: `wild_beat_${i}`,
     });
-    if (wp.includes('旅途擦肩（原创过客）:')) {
-      wildHitLoc = wName;
+    assert.doesNotMatch(wp, /旅途擦肩（原创过客）:/, '野外开放域不再刷城镇原创过客人物擦肩');
+    if (wp.includes('旅途偶遇（野外场景奇遇）:')) {
+      wildSceneHit = `wild_beat_${i}`;
       break;
     }
   }
-  assert.ok(wildHitLoc, '野外大区冻结态（_isWildRegion/_isIsolatedLoc 为真）应不再连坐，可命中 35% 旅途擦肩');
+  assert.ok(wildSceneHit, '野外大区（风痕草原）在节拍槽应能稳定命中野外场景奇遇');
 
   const privateRoomBlocked = renderEjs(mkBaseTownStat(hitTown, undefined, `${hitTown}-红枫酒馆-二楼客房`), {
     source: plotSrc,
@@ -1357,7 +1365,8 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
   const nPlus1Upd = renderEjs(brushStat, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
   assert.match(nPlus1Plot, /刚擦肩过客（灰兜帽与半张车票｜灰绒兜帽少女｜档案名：泽露特｜/);
   assert.match(nPlus1Plot, /自然错身断开，不尾随、不安排二次撞见/);
-  assert.match(nPlus1Upd, /未介入时保持前兆不变/);
+  assert.match(nPlus1Plot, /仅顺手帮小忙、寒暄或闲聊时，按轻量插曲或熟人客串收尾/);
+  assert.match(nPlus1Upd, /离开、未搭理或仅顺手轻帮、寒暄客串收尾时不立项、不改动 `\/关系列表`，保持 `前兆` 不变/);
 
   // Turn N+1 Swipe（13 条消息，尾楼为 AI => curTurnBase=12 <= 12，仍保活）
   const nPlus1SwipeChat = [...nPlus1Chat, { is_user: false, is_system: false, mes: '待重roll的回复' }];
@@ -2659,4 +2668,160 @@ test('#025 Phase 1（模块 B）：独行者阶梯长 CD 续季、同阶段续�
     ui.storyLauncherOpen = prevOpen;
     ui.storyHistoryOpen = prevHist;
   }
+});
+
+test('#025 Phase 2（模块 A）：全局唯一偶遇槽、65% 城镇节拍槽解死锁、野外双域划分、抗 Swipe 与收紧聊天唤醒', () => {
+  const mkTownStat = (boardRegion, worldLoc = boardRegion, storyNode = null) => ({
+    世界: { 地点: worldLoc, 时间: '复兴纪元490年-6月-15日-10:00' },
+    事件: {
+      任务情报板: {
+        区域键: boardRegion,
+        区域: boardRegion,
+        更新日: '复兴纪元490年-6月-15日',
+        余波: { [boardRegion]: ['[绿]【市集安稳】一切平稳。'] },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '磨坊修缮', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '采集草药', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '夜巡粮仓', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+        ...(storyNode ? { 剧情: storyNode } : {}),
+      },
+    },
+  });
+  const mkChat = (rounds, lastUser = '沿着街边慢慢逛', lastAi = '微风吹过广场。') => {
+    const arr = [{ is_user: false, is_system: false, mes: '开场白' }];
+    for (let i = 0; i < rounds; i += 1) {
+      const isLast = i === rounds - 1;
+      arr.push({ is_user: true, is_system: false, mes: isLast ? lastUser : `对话${i}` });
+      if (!isLast) arr.push({ is_user: false, is_system: false, mes: i === rounds - 2 ? lastAi : `回复${i}` });
+    }
+    return arr;
+  };
+
+  // 1) 找到 1 个首访 35% 未命中但节拍槽命中的城镇种子：验证 65% 首访未中城镇也能在节拍槽刷出城镇轻奇遇且 update 严格 +0 字符
+  // mkChat(6) => 12 条消息，turnIdx=6 => 6 % 6 = 0（开放槽）；mkChat(5) => 10 条消息，turnIdx=5 => 5 % 6 = 5（硬留白槽）
+  const townStatMissFirst = mkTownStat('银湾城');
+  const baseChat = mkChat(6, '在街角看摊贩摆货');
+  let beatTownSeed = '';
+  for (let i = 0; i < 120; i += 1) {
+    const cid = `town_scene_seed_${i}`;
+    const p = renderEjs(townStatMissFirst, { source: plotSrc, chat: baseChat, chatId: cid });
+    if (p.includes('旅途偶遇（城镇轻奇遇）:')) {
+      beatTownSeed = cid;
+      break;
+    }
+  }
+  assert.ok(beatTownSeed, '首访 35% 未命中的常规城镇应在 6 回合节拍槽正常刷出城镇轻奇遇（不再成死城）');
+  const blankSlotPlot = renderEjs(townStatMissFirst, { source: plotSrc, chat: mkChat(5, '在街角看摊贩摆货'), chatId: beatTownSeed });
+  assert.doesNotMatch(blankSlotPlot, /旅途偶遇（城镇轻奇遇）:/, '周期桶后 2 槽（4/5 槽）必须硬留白，物理防连刷');
+  const beatTownPlot = renderEjs(townStatMissFirst, { source: plotSrc, chat: baseChat, chatId: beatTownSeed });
+  const beatTownUpd = renderEjs(townStatMissFirst, { source: updateSrc, chat: baseChat, chatId: beatTownSeed });
+  assert.match(beatTownPlot, /随手相助可给当地特色饮品/, '城镇轻奇遇应注入共享氛围型回礼常量');
+  assert.doesNotMatch(beatTownUpd, /剧情篇章更新|旅途偶遇|擦肩/, '场景随机奇遇 update 侧必须严格零落盘、+0 字符');
+  const beatTownIdleUpd = renderEjs(townStatMissFirst, { source: updateSrc, chat: mkChat(6, '去看看公告板有什么任务'), chatId: beatTownSeed });
+  assert.equal(beatTownUpd, beatTownIdleUpd, 'town_scene 的 update 输出应与纯空闲轮完全字节一致');
+
+  // 2) 双域划分与硬屏蔽：城外荒野/埋骨圣所归野外；翡翠森林镇-大街/无尽树海-第一前哨站归城镇；山洞/古墓/下水道全禁
+  let wildSeed = '';
+  for (let i = 0; i < 120; i += 1) {
+    const cid = `wild_only_seed_${i}`;
+    const p = renderEjs(mkTownStat('红叶镇', '红叶镇-城外荒野'), { source: plotSrc, chat: baseChat, chatId: cid });
+    if (p.includes('旅途偶遇（野外场景奇遇）:')) {
+      wildSeed = cid;
+      break;
+    }
+  }
+  assert.ok(wildSeed, '红叶镇-城外荒野 应归野外开放探索域');
+  const boneSanctuaryPlot = renderEjs(mkTownStat('红叶镇', '埋骨圣所'), { source: plotSrc, chat: baseChat, chatId: wildSeed });
+  assert.match(boneSanctuaryPlot, /旅途偶遇（野外场景奇遇）:/, '埋骨圣所 不得被硬屏蔽词误伤，应归野外开放探索域');
+  const wildUpd = renderEjs(mkTownStat('红叶镇', '埋骨圣所'), { source: updateSrc, chat: baseChat, chatId: wildSeed });
+  assert.doesNotMatch(wildUpd, /剧情篇章更新|擦肩/, '野外场景奇遇 update 侧严格 +0 字符');
+
+  const elfStreetPlot = renderEjs(mkTownStat('翡翠森林镇', '翡翠森林镇-大街', { 已偶遇区: ['翡翠森林镇'] }), { source: plotSrc, chat: baseChat, chatId: beatTownSeed });
+  assert.match(elfStreetPlot, /旅途偶遇（城镇轻奇遇）:/, '翡翠森林镇-大街 应归常规城镇域');
+  const outpostPlot = renderEjs(mkTownStat('第一前哨站', '无尽树海-第一前哨站', { 已偶遇区: ['第一前哨站'] }), { source: plotSrc, chat: baseChat, chatId: beatTownSeed });
+  assert.match(outpostPlot, /旅途偶遇（城镇轻奇遇）:/, '无尽树海-第一前哨站 应归常规城镇域');
+
+  for (const blockedLoc of ['王都-下水道', '红叶镇-山洞', '北境-古墓']) {
+    const bp = renderEjs(mkTownStat('红叶镇', blockedLoc), { source: plotSrc, chat: baseChat, chatId: wildSeed });
+    assert.doesNotMatch(bp, /旅途偶遇|旅途擦肩/, `${blockedLoc} 应被硬屏蔽拦截全部偶遇`);
+  }
+
+  // 3) 挂着非擦肩传统前兆命中节拍槽时，_storyArcOmenEffective 仍优先且 update 绝不丢立项 Patch
+  const tradOmenStat = mkTownStat('银湾城', '银湾城', {
+    已偶遇区: ['银湾城'],
+    前兆: { id: 'arc_trad1', 标题: '旧港口异动', 等级: 'B', 来源: '原创', 主角名: '卡伦', 地点: '银湾城', 引子: '码头仓库夜里传来异响。', 锁定: false },
+  });
+  const tradPlot = renderEjs(tradOmenStat, { source: plotSrc, chat: baseChat, chatId: beatTownSeed });
+  const tradUpd = renderEjs(tradOmenStat, { source: updateSrc, chat: baseChat, chatId: beatTownSeed });
+  assert.match(tradPlot, /剧情前兆（旧港口异动/, '挂传统前兆命中节拍槽时 plot 须优先展示传统前兆');
+  assert.doesNotMatch(tradPlot, /旅途偶遇（城镇轻奇遇）:/, '挂传统前兆时不与场景奇遇冲突重叠');
+  assert.match(tradUpd, /前兆「旧港口异动」在 <user> 明确介入并触发启幕当轮正式立项/, '传统前兆立项 Patch 绝不得被零落盘场景奇遇压掉');
+
+  // 4) 抗 Swipe 连续两条 user 消息拦截 + AI 含「公告板」字样时 Swipe 不丢失偶遇槽
+  const consecUserChat = [...baseChat, { is_user: true, is_system: false, mes: '再往前走两步' }];
+  assert.doesNotMatch(
+    renderEjs(townStatMissFirst, { source: plotSrc, chat: consecUserChat, chatId: beatTownSeed }),
+    /旅途偶遇/,
+    '连续两条 user 消息首生成应拦住节拍槽防连刷',
+  );
+  const consecSwipeChat = [...consecUserChat, { is_user: false, is_system: false, mes: '旧AI回复' }];
+  assert.doesNotMatch(
+    renderEjs(townStatMissFirst, { source: plotSrc, chat: consecSwipeChat, chatId: beatTownSeed, generateType: 'swipe' }),
+    /旅途偶遇/,
+    '连续两条 user 消息右滑 Swipe 同样应拦住节拍槽',
+  );
+  const boardWordSwipeChat = [...baseChat, { is_user: false, is_system: false, mes: '街角酒馆里有人聊起公会公告板上的悬赏' }];
+  assert.match(
+    renderEjs(townStatMissFirst, { source: plotSrc, chat: boardWordSwipeChat, chatId: beatTownSeed, generateType: 'swipe' }),
+    /旅途偶遇（城镇轻奇遇）:/,
+    '初版 AI 含「公告板」字样但玩家发言未看榜时，Swipe 不得丢失偶遇槽',
+  );
+  assert.doesNotMatch(
+    renderEjs(townStatMissFirst, { source: plotSrc, chat: mkChat(6, '去看看公会公告板'), chatId: beatTownSeed }),
+    /旅途偶遇/,
+    '玩家发言明确看公告板时应礼让不刷偶遇',
+  );
+
+  // 5) 旧城带已满 20 消息冷却且未锁定的旧擦肩前兆时，节拍槽仍可触发 town_reunion（_storyCanReplaceOmenBase 解除死锁）
+  const oldTownReunionStat = mkTownStat('银湾城', '银湾城', {
+    已偶遇区: ['银湾城'],
+    前兆: { id: 'arc_old_b', 标题: '旧路人', 形态: '擦肩', 主角名: '旧过客', 称呼: '旅人', 地点: '银湾城', 引子: '旧遇。', 消息数: 10, 锁定: false },
+    已完结: [
+      { id: 'arc_s1', 标题: '霜港旧约', 主角名: '赛琳', 来源: '世界书', 季数: 1, 地点: '盐霜镇', 结局: '北上独行', 结案日: '复兴纪元488年-6月-1日', 结案消息数: 10 },
+    ],
+  });
+  oldTownReunionStat.关系列表 = { 赛琳: { 好感度: 55, 在场: false, 命定契约: false } };
+  const lateChat = mkChat(42, '在老城区集市闲逛');
+  let oldTownReunionHit = false;
+  for (let i = 0; i < 120; i += 1) {
+    const p = renderEjs(oldTownReunionStat, { source: plotSrc, chat: lateChat, chatId: `old_reunion_${i}` });
+    if (p.includes('老熟人重逢｜第2季｜赛琳')) {
+      oldTownReunionHit = true;
+      break;
+    }
+  }
+  assert.ok(oldTownReunionHit, '旧城带已满 20 消息 CD 的同城旧擦肩前兆时，城镇节拍槽应能触发老熟人重逢并替换旧前兆');
+
+  // 6) Turn N+2 收紧 _storyArcOmenChatWoken：提角色名/特征词道别不强开三拍，带寻人词仍正常唤醒
+  const omenFarewellStat = mkTownStat('银湾城', '银湾城', {
+    已偶遇区: ['银湾城'],
+    前兆: {
+      id: 'arc_f1', 标题: '灰兜帽与车票', 等级: 'C', 来源: '原创', 形态: '擦肩',
+      主角名: '泽露特', 称呼: '灰绒兜帽少女', 地点: '银湾城', 引子: '在驿站门口擦肩而过。',
+      特征词: ['兜帽', '车票'], 消息数: 10, 锁定: false,
+    },
+  });
+  const farewellChat = mkChat(7, '多谢泽露特刚才的指路，后会有期'); // 14 条非系统消息，Turn N+2
+  assert.doesNotMatch(
+    renderEjs(omenFarewellStat, { source: plotSrc, chat: farewellChat, chatId: 'farewell_01' }),
+    /重逢启幕/,
+    'Turn N+2 仅提角色名道别（无寻人动词）不得强行唤醒三拍剧情篇章',
+  );
+  const seekNameChat = mkChat(7, '去打听一下泽露特的下落');
+  assert.match(
+    renderEjs(omenFarewellStat, { source: plotSrc, chat: seekNameChat, chatId: 'farewell_01' }),
+    /重逢启幕（灰兜帽与车票/,
+    'Turn N+2 明确带寻人动词+角色名时仍须正常唤醒重逢启幕',
+  );
 });

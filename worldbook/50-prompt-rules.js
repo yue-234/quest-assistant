@@ -58,13 +58,14 @@ const _storyArcOmenChatWoken = Boolean(
   && _storyArcOmen.kind === '擦肩'
   && _lastUserMsgRaw
   && (
-    (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
-    || (_storyArcOmen.title.length >= 4 && _lastUserMsgRaw.includes(_storyArcOmen.title))
-    || (_storyArcOmen.alias.length >= 3 && _lastUserMsgRaw.includes(_storyArcOmen.alias))
+    (_storyArcOmen.title.length >= 4 && _lastUserMsgRaw.includes(_storyArcOmen.title))
     || (
-      _storyArcOmen.clues.length > 0
-      && _storySeekRe.test(_lastUserMsgRaw)
-      && _storyArcOmen.clues.some((c) => _lastUserMsgRaw.includes(c))
+      _storySeekRe.test(_lastUserMsgRaw)
+      && (
+        (_storyArcOmen.heroName.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+        || (_storyArcOmen.alias.length >= 3 && _lastUserMsgRaw.includes(_storyArcOmen.alias))
+        || (_storyArcOmen.clues.length > 0 && _storyArcOmen.clues.some((c) => _lastUserMsgRaw.includes(c)))
+      )
     )
   ),
 );
@@ -114,20 +115,43 @@ const _storyArcAftershockPromotesToOmen = Boolean(
   && !_storyArcYieldActive,
 );
 const _isContinueGen = ['continue', 'append', 'appendFinal'].includes(_genType);
-const _storyBlockedLocRe = /(卧室|客房|套房|房间|浴室|书房|寝室|私室|闺房|地牢|地下城|地城|密室|牢房|监狱|墓穴|陵寝|地宫|深渊|禁地|洞窟|洞穴|矿洞|矿坑|密道|暗道|下水道|地下水渠|地下室|暗牢|地窖|绝壁|秘境|裂隙|虚空)/;
-const _storyBlockedLoc = _effectiveQuietSpace || _noLocation || Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
+const _userCheckBoardRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|任务板|情报板|公会委托|什么任务|什么委托|有什么任务|有什么委托|接点委托|接个委托|看看委托|看下委托|打听委托|打听任务)/;
+const _userAskingBoardInUserMsg = Boolean(_lastUserMsgRaw && _userCheckBoardRe.test(_lastUserMsgRaw));
+const _storyBlockedLocRe = /(卧室|客房|套房|房间|浴室|书房|寝室|私室|闺房|地牢|地下城|地城|密室|牢房|监狱|墓穴|陵寝|地宫|深渊|禁地|洞窟|洞穴|山洞|古墓|矿洞|矿坑|密道|暗道|下水道|地下水渠|地下室|暗牢|地窖|绝壁|秘境|裂隙|虚空)/;
+const _encounterHardBlockedLoc = _effectiveQuietSpace || _noLocation || Boolean(_rawWorldLoc && _storyBlockedLocRe.test(_rawWorldLoc));
+const _encounterInWild = !_encounterHardBlockedLoc && _isIsolatedLoc;
+const _encounterInTown = !_encounterHardBlockedLoc && !_isIsolatedLoc;
 const _storyUrgentInMsg = Boolean(
   _lastUserMsgRaw
   && /(战斗|攻击|动手|打斗|交手|砍杀|刺杀|搏杀|厮杀|拔剑|拔刀|逃跑|追杀|躲避|潜行|偷袭|暗杀|潜入|急救|包扎|疗伤|审讯|拷问|睡觉|入睡|就寝|冥想|修炼|整理背包)/.test(_lastUserMsgRaw),
 );
-const _storyCanReplaceOmen = !_storyArcOmen || (
+const _storyCanReplaceOmenBase = !_storyArcOmen || (
   _storyArcOmen.kind === '擦肩'
   && !_storyArcOmen.locked
-  && !_storyArcOmen.sameRegion
   && !_storyArcOmenJustMet
   && !_storyArcOmenWoken
   && (_storyArcOmen.msgCount === null || _curTurnBase >= _storyArcOmen.msgCount + _storyEncounterCooldownMsgs)
 );
+const _storyCanReplaceOmen = _storyCanReplaceOmenBase && (!_storyArcOmen || !_storyArcOmen.sameRegion);
+const _isConsecutiveUserMsg = (() => {
+  let idx = _chatList.length - 1;
+  if (_lastNonSysIsAssistant === true) {
+    while (idx >= 0) {
+      const m = _chatList[idx];
+      idx -= 1;
+      if (m && typeof m === 'object' && !m.is_system) break;
+    }
+  }
+  let seen = 0;
+  let allUser = true;
+  for (; idx >= 0 && seen < 2; idx -= 1) {
+    const m = _chatList[idx];
+    if (!m || typeof m !== 'object' || m.is_system) continue;
+    seen += 1;
+    if (m.is_user !== true) allUser = false;
+  }
+  return seen === 2 && allUser;
+})();
 // _storySaveSalt 已前移至 38-story-state.js 供故事原型与 35% 偶遇抽签共用
 const _isStoryHeroInSet = (nameSet, rawName) => {
   if (!nameSet || !nameSet.size) return false;
@@ -215,11 +239,11 @@ const _storyTownRng = _makeRng(
   `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
 );
 const _storyTownHit = _storyTownRng() < _storyNewTownOmenChance;
-const _storyArcEncounterDue = Boolean(
+const _encounterCommonOk = Boolean(
   _hasQb
   && _qbMode === 'maintain'
   && !_isContinueGen
-  && !_storyBlockedLoc
+  && !_encounterHardBlockedLoc
   && Boolean(_lastUserMsgRaw && _lastUserMsgRaw.trim())
   && !_interludeActive
   && !_storyArcYieldActive
@@ -229,18 +253,55 @@ const _storyArcEncounterDue = Boolean(
   && !_qbHasStoryOrLocalActive
   && !_bondTargetForRules
   && !_dueLead
-  && !_storyRegionAlreadyMet
-  && _storyCanReplaceOmen
   && !_storyUrgentInMsg
-  && _storyTownHit,
+  && !_userAskingBoardInUserMsg
+  && !_storyArcOmenJustMet
+  && !_storyArcOmenWoken,
 );
+const _encTurnIdx = Math.floor(_curTurnBase / 2);
+const _encWinRounds = Math.max(4, Number(_storyArcCfg.encounterWindowRounds) || 6);
+const _encEpoch = Math.floor(_encTurnIdx / _encWinRounds);
+const _encEpRng = _makeRng(`enc_beat|${_storySaveSalt}|${_encEpoch}`);
+const _encActiveSlot = Math.floor(_encEpRng() * Math.max(1, _encWinRounds - 2));
+const _encRoll = _encEpRng();
+const _encPickRoll = _encEpRng();
+const _encBeatGuardOk = Boolean(
+  !_isConsecutiveUserMsg
+  && _curTurnBase >= 4
+  && !(_storyArcOmen && _storyArcOmen.kind === '擦肩' && _storyArcOmen.msgCount !== null && _curTurnBase < _storyArcOmen.msgCount + 6),
+);
+const _encBeatOpen = _encBeatGuardOk && (_encTurnIdx % _encWinRounds) === _encActiveSlot;
 const _encounterRoute = (() => {
-  if (!_storyArcEncounterDue) return { kind: '', target: null };
-  if (_storyReunionCandidates.length > 0 && _storyTownRng() < _storyEncRates.reunion) {
-    const idx = (Math.floor(_storyTownRng() * _storyReunionCandidates.length) + _storySwipeOffset) % _storyReunionCandidates.length;
-    return { kind: 'town_reunion', target: _storyReunionCandidates[idx] || _storyReunionCandidates[0] };
+  if (!_encounterCommonOk) return { kind: '', target: null };
+  // 优先级 1：城镇首访人物槽（35% 确定性抽签，内部分流老熟人重逢 / 原创过客）
+  if (_encounterInTown && !_storyRegionAlreadyMet && _storyCanReplaceOmen && _storyTownHit) {
+    if (_storyReunionCandidates.length > 0 && _storyTownRng() < _storyEncRates.reunion) {
+      const idx = (Math.floor(_storyTownRng() * _storyReunionCandidates.length) + _storySwipeOffset) % _storyReunionCandidates.length;
+      return { kind: 'town_reunion', target: _storyReunionCandidates[idx] || _storyReunionCandidates[0] };
+    }
+    return { kind: 'town_passerby', target: null };
   }
-  return { kind: 'town_passerby', target: null };
+  // 优先级 2：统一节拍槽（野外开放探索域 + 未命中优先级 1 的全部常规城镇）
+  if (_encBeatOpen) {
+    if (_encounterInWild) {
+      if (_encRoll < _storyEncRates.wildScene) return { kind: 'wild_scene', target: null };
+      return { kind: '', target: null };
+    }
+    if (_encounterInTown) {
+      if (_storyReunionCandidates.length > 0 && _storyCanReplaceOmenBase) {
+        if (_encRoll < _storyEncRates.reunion) {
+          const idx = (Math.floor(_encPickRoll * _storyReunionCandidates.length) + _storySwipeOffset) % _storyReunionCandidates.length;
+          return { kind: 'town_reunion', target: _storyReunionCandidates[idx] || _storyReunionCandidates[0] };
+        }
+        if (_encRoll < _storyEncRates.reunion + _storyEncRates.townScene) {
+          return { kind: 'town_scene', target: null };
+        }
+        return { kind: '', target: null };
+      }
+      if (_encRoll < _storyEncRates.townScene) return { kind: 'town_scene', target: null };
+    }
+  }
+  return { kind: '', target: null };
 })();
 const _encounterKind = _encounterRoute.kind;
 const _storyReunionTarget = _encounterRoute.target;
@@ -280,6 +341,7 @@ const _storyArcHasAnyUpdateWork = Boolean(
   || _storyArcNeedClearOmen,
 );
 const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、赌约、比试或突发风波直接切入场面';
+const _encounterAmbientGiftRule = '顺手小事 1~3 回合轻快收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口聊起一段邻城奇闻与偏门风土（传闻不记入待办，少言角色不强行多话）；真正出力冒风险时照常结算货币、材料、赊账面子或人情';
 const _storySeasonArcGuide = (season) => (season >= _storyMaxSeasons
   ? '本季为最终收官季，承接前两季经历与 <user> 曾留下的影响，在终局给出尘埃落定的最终归宿（成名、自立、归隐、分道或立场异化走向对立都顺着既有因果自然收束），完结后不再续季'
   : '承接前序经历与真实时间跨度，展现该角色独自前行后的新处境与明显变化（不重复旧困境）；走向完全开放，叙旧同行、各自走上不同道路或立场分歧都顺势展开，不强行制造崩盘或扭转性格');
@@ -345,7 +407,7 @@ const _storyArcOmenPlotLine = (() => {
   const soPriorBit = soPrior.picked.length ? `；往期回顾：${_fmtPriorArcs(soPrior.picked)}` : '';
   const soSeasonTag = so.season >= 2 ? `｜第${so.season}季${so.season >= _storyMaxSeasons ? '·收官季' : ''}` : '';
   if (_storyArcOmenJustMet) {
-    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 \`/任务列表\`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回`;
+    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅顺手帮小忙、寒暄或闲聊时，按轻量插曲或熟人客串收尾，${_encounterAmbientGiftRule}，不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
   }
   if (_storyArcOmenWoken) {
     const absHint = _storyRelAbsentHint(so.heroName);
@@ -370,6 +432,13 @@ const _encounterPlotLine = (() => {
       ? `性别与气质按「${_storyArcPickCustomGender}」塑造，种族与出身贴合当地风土`
       : `${_storyArcPickPersona}，种族与出身贴合当地风土`;
     return `旅途擦肩（原创过客）: 当前处于当地日常或旅途间隙，顺着当下场所自然安排 1 位原创过客（${origGenderClause}）擦肩；可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 \`/任务列表\`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本的日常或旅途动向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情`;
+  }
+  if (_encounterKind === 'town_scene' || _encounterKind === 'wild_scene') {
+    const isWildSc = _encounterKind === 'wild_scene';
+    const sparkPool = isWildSc ? _encounterWildSparks : _encounterTownSparks;
+    const sparkIdx = (Math.floor(_encPickRoll * sparkPool.length) + _storySwipeOffset) % sparkPool.length;
+    const spark = sparkPool[sparkIdx] || sparkPool[0];
+    return `旅途偶遇（${isWildSc ? '野外场景奇遇' : '城镇轻奇遇'}）: 当前处于${isWildSc ? '野外赶路或探索间隙，顺着当地地貌与生态' : '当地日常间隙，顺着当下场所'}自然安排 1 处轻量场景奇遇（侧重方向：${spark}）；只呈现眼前可见的景物、痕迹或小插曲，不强行预设长线主角、不强行求助或绑定同行，不写入 \`/任务列表\` 与任务情报板，不套用委托骨架、微词条与收益表。<user> 绕开即自然翻篇；${_encounterAmbientGiftRule}；仅当 <user> 主动深挖且事态明显扩大时，后续再按「剧情追加」落为板上任务。文末如有行动选项，至多 1~2 项涉及该插曲，其余保持 <user> 原本的${isWildSc ? '行进或探索' : '日常或旅途'}动向`;
   }
   return '';
 })();
@@ -497,6 +566,8 @@ const _storyArcUpdatePatchGuide = (() => {
     const srcHint = !om.source ? '（`来源` 依上下文是否命中原版世界书设定填 `世界书` 或 `原创`）' : '';
     if (_storyArcOmenWoken) {
       parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
+    } else if (_storyArcOmenJustMet) {
+      parts.push(`擦肩过客「${om.title}」仅在 <user> 主动深挖隐情、约定同行追查或事态明显扩大时正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`；离开、未搭理或仅顺手轻帮、寒暄客串收尾时不立项、不改动 \`/关系列表\`，保持 \`前兆\` 不变`);
     } else {
       parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
     }
@@ -1030,7 +1101,6 @@ const _raceWindowLine = _trackedRaceTitles.length
 const _loreAllCategories = ['风貌', '食宿', '民风', '奇闻', '人情'];
 const _loreUsedCatSet = new Set(_localLoreContemporary.map((x) => (_loreAllCategories.includes(x.category) ? x.category : '风貌')));
 const _loreAvailCategories = _loreAllCategories.filter((c) => !_loreUsedCatSet.has(c));
-const _userCheckBoardRe = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|任务板|情报板|公会委托|什么任务|什么委托|有什么任务|有什么委托|接点委托|接个委托|看看委托|看下委托|打听委托|打听任务)/;
 const _userAskingBoard = !_isIsolatedLoc && !_effectiveQuietSpace && !_noLocation && !!_lastMsgRaw && _userCheckBoardRe.test(_lastMsgRaw);
 const _qbQuietBoardCatalog = _effectiveQuietSpace
   || _noLocation
