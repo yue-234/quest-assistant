@@ -14,9 +14,9 @@ const _emitUpdate = _wbRole !== 'plot';
 // 项目地址：https://github.com/yue-234/quest-assistant
 // 下面 @data 与 @shared-bundle 由 build.mjs 从 shared/ 自动编译注入，请勿手工修改重复逻辑。
 // @data-begin
-const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":2,"storyRaceAdvanceDays":3,"aftershockCooldown":4,"interludeMessages":6,"bond50InterludeExtend":8,"bond50InterludeWrap":2,"storyArc":{"maxActive":1,"awayAdvanceDays":10,"pendingExpireMessages":6,"encounterCooldownMessages":20,"maxCompleted":12,"newTownOmenChance":0.35},"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":0,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14,"maxLorePerRegion":4,"maxLoreTotalPerRegion":12,"loreEraYears":15,"notesLimits":{"剧情任务":{"maxSources":10,"maxItems":16},"本地主线":{"maxSources":8,"maxItems":10}}}};
+const _data = {"questBoard":{"rescanFp":100,"storyAdvanceDays":5,"raceAdvanceDays":2,"storyRaceAdvanceDays":3,"aftershockCooldown":4,"interludeMessages":6,"bond50InterludeExtend":8,"bond50InterludeWrap":2,"storyArc":{"maxActive":1,"awayAdvanceDays":10,"pendingExpireMessages":6,"encounterCooldownMessages":20,"maxCompleted":36,"maxSeasons":3,"newTownOmenChance":0.35,"reunionCooldownDays":[365,730],"reunionCooldownMessages":[60,100],"encounterWindowRounds":6,"encounterRates":{"reunion":0.35,"townScene":0.3,"wildScene":0.45}},"categories":{"剧情任务":{"max":2,"rewardSlots":6,"qualityShift":0,"crossRegion":true},"本地主线":{"max":2,"rewardSlots":3,"qualityShift":0,"crossRegion":false},"支线任务":{"max":3,"rewardSlots":2,"qualityShift":0,"crossRegion":false}},"maxItems":7,"maxIgnored":12,"maxAftermathPerScope":3,"maxTempAftermathPerScope":2,"regionRevisitDays":14,"maxLorePerRegion":4,"maxLoreTotalPerRegion":12,"loreEraYears":15,"notesLimits":{"剧情任务":{"maxSources":10,"maxItems":16},"本地主线":{"maxSources":8,"maxItems":10}}}};
 // @data-end
-const _qa=(()=>{var fe=Object.defineProperty;var gt=Object.getOwnPropertyDescriptor;var Et=Object.getOwnPropertyNames;var _t=Object.prototype.hasOwnProperty;var xt=(e,t)=>{for(var r in t)fe(e,r,{get:t[r],enumerable:!0})},bt=(e,t,r,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of Et(t))!_t.call(e,n)&&n!==r&&fe(e,n,{get:()=>t[n],enumerable:!(s=gt(t,n))||s.enumerable});return e};var St=e=>bt(fe({},"__esModule",{value:!0}),e);var rr={};xt(rr,{CLAIMED_MARK_RE:()=>nt,DATA:()=>V,DIARY_CORE_STOP_RE:()=>H,GENERIC_QUEST_SLOT_ID_RE:()=>Ie,LIFE_TIER_QUALITY_MAP:()=>it,LOST_MARK_RE:()=>ot,MACRO_REGION_SUFFIX:()=>L,OLD_MICRO_ALIASES:()=>Re,OLD_SKELETON_ALIASES:()=>De,PRIVATE_UNDERWORLD_CUE_RE:()=>ae,PROVINCE_REGION_SUFFIX:()=>B,QUEST_TOWN_SEEDS:()=>Ke,QUEST_WILD_SEEDS:()=>Ze,QUIET_ZONES_KEY:()=>Ce,STORY_GENDER_KEY:()=>dt,buildWorldbookMicroDefs:()=>Ye,buildWorldbookSkeletonDefs:()=>Xe,classifyLoreNote:()=>Oe,classifyQuestChannel:()=>st,classifyQuietSpace:()=>Ae,cleanRewardText:()=>at,diarySharedCoreScore:()=>ue,diarySplitCoreBonus:()=>Ne,effectiveChatCount:()=>K,isClosedTaskStatus:()=>rt,isDirectProvinceChild:()=>se,isGenericQuestSlotId:()=>ke,isIsolatedLoc:()=>Qe,isProvincePlace:()=>oe,isQuietSpace:()=>Ge,isRescanRerollRetry:()=>mt,isWildRegion:()=>W,lastNonSystemIsAssistant:()=>Te,matchDiaryEntry:()=>pt,matchFormalTaskWith:()=>lt,normGeo:()=>S,normalizeDay:()=>ye,normalizeQuietZones:()=>Me,normalizeRawLoreItems:()=>Pe,normalizeStoryGenderPref:()=>yt,parseEraYmd:()=>ee,parseLifeTier:()=>ut,progressChatCount:()=>le,rescanFresh:()=>ft,resolveMicroTag:()=>je,resolveRegionText:()=>q,resolveSkeletonTag:()=>ze,sameRegion:()=>we,splitLoc:()=>w,stripTaskTitleWith:()=>ct,validMD:()=>pe,ymdOrd:()=>de});var V={questBoard:{rescanFp:100,storyAdvanceDays:5,raceAdvanceDays:2,storyRaceAdvanceDays:3,aftershockCooldown:4,interludeMessages:6,bond50InterludeExtend:8,bond50InterludeWrap:2,storyArc:{maxActive:1,awayAdvanceDays:10,pendingExpireMessages:6,encounterCooldownMessages:20,maxCompleted:12,newTownOmenChance:.35},categories:{剧情任务:{max:2,rewardSlots:6,qualityShift:0,crossRegion:!0},本地主线:{max:2,rewardSlots:3,qualityShift:0,crossRegion:!1},支线任务:{max:3,rewardSlots:2,qualityShift:0,crossRegion:!1}},maxItems:7,maxIgnored:12,maxAftermathPerScope:3,maxTempAftermathPerScope:2,regionRevisitDays:14,maxLorePerRegion:4,maxLoreTotalPerRegion:12,loreEraYears:15,notesLimits:{剧情任务:{maxSources:10,maxItems:16},本地主线:{maxSources:8,maxItems:10}}}};var J=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):"";var At=[0,31,59,90,120,151,181,212,243,273,304,334];function pe(e,t){return e>=1&&e<=12&&t>=1&&t<=31}function de(e,t,r){return e*365+At[t-1]+r}function ye(e){let t=J(e).trim();if(!t)return"";let r=t.match(/^(.*?)(\d+)\s*年.*?(\d{1,2})\s*月.*?(\d{1,2})\s*日/);if(r)return`${(r[1]||"").replace(/[\s-]+$/g,"")}${Number(r[2])}年-${Number(r[3])}月-${Number(r[4])}日`;let s=t.match(/^(.*?)(\d{1,2})\s*月.*?(\d{1,2})\s*日/);if(s)return`${(s[1]||"").replace(/[\s-]+$/g,"")}${Number(s[2])}月-${Number(s[3])}日`;let n=t.match(/^(.*?)(\d{1,6})[-/.](\d{1,2})[-/.](\d{1,2})(?=$|[\sT\-–—,，(（])/);if(n){let l=(n[1]||"").replace(/[\s-]+$/g,""),a=String(Number(n[3])).padStart(2,"0"),f=String(Number(n[4])).padStart(2,"0");return`${l}${n[2]}-${a}-${f}`}let c=t.replace(/[\sT\-–—,，]+(?:星期|周|礼拜)[一二三四五六日天].*$/,"").replace(/[\sT\-–—,，]+\d{1,2}:\d{2}(?::\d{2})?.*$/,"").replace(/[\s\-–—,，]+(?:凌晨|拂晓|黎明|清晨|早晨|早上|上午|正午|中午|午后|下午|傍晚|黄昏|晚上|夜晚|深夜|午夜).*$/,"").trim()||t.split(/\s+/)[0].split("T")[0];return c.length>32?c.slice(0,32):c}function ee(e){let t=J(e).trim();if(!t||/(?:^|[^a-zA-Z0-9_])[vV]\d+\.\d+(?:\.\d+)?/.test(t)||/(?:^|[^\d])-\s*\d+\s*年/.test(t)||/^\s*-\d+[-/.]/.test(t))return null;let r=ye(t);if(!r)return null;let s="",n=0,o=0,c=0,l=r.match(/^(.*?)(\d+)年-(\d{1,2})月-(\d{1,2})日$/);if(l)s=l[1]||"",n=Number(l[2]),o=Number(l[3]),c=Number(l[4]);else{let f=r.match(/^(.*?)(\d{1,6})-(\d{1,2})-(\d{1,2})$/);if(!f)return null;s=f[1]||"",n=Number(f[2]),o=Number(f[3]),c=Number(f[4])}return/(?:^|[^\d])-\s*$/.test(s)||!pe(o,c)?null:{era:s.replace(/[\s\-·•・]+/g,""),y:n,mo:o,d:c,ord:de(n,o,c)}}function Oe(e,t,r=V.questBoard.loreEraYears||15){let s=e&&typeof e=="object"?e.date??e.日期??e.记录日??"":e,n=ee(s),o=ee(t),c=Math.max(1,Number(r)||15)*365;if(!n||!o)return{layer:"undated",deltaDays:null,yearsAbs:0,sameEra:!1,crossEra:!1,isSameDay:!1,shortFuture:!1,noteYmd:n};if(n.era&&o.era&&n.era!==o.era)return{layer:"past",deltaDays:null,yearsAbs:0,sameEra:!1,crossEra:!0,isSameDay:!1,shortFuture:!1,noteYmd:n};let l=o.ord-n.ord,a=Math.abs(l),f=a>=365?Math.max(1,Math.round(a/365)):0,p=l===0;return a<c?{layer:"contemporary",deltaDays:l,yearsAbs:f,sameEra:!0,crossEra:!1,isSameDay:p,shortFuture:l<0,noteYmd:n}:{layer:l>0?"past":"future",deltaDays:l,yearsAbs:f,sameEra:!0,crossEra:!1,isSameDay:!1,shortFuture:!1,noteYmd:n}}function me(e){return!e||typeof e!="object"||Array.isArray(e)?!1:!!(J(e.标题??e.title).trim()||J(e.正文??e.内容??e.body).trim())}function Pe(e){if(Array.isArray(e))return e.filter(me);if(!e||typeof e!="object")return[];if(me(e))return[e];let t=Object.keys(e);return(t.length>1&&t.every(s=>/^\d+$/.test(s))?t.slice().sort((s,n)=>Number(s)-Number(n)):t).map(s=>e[s]).filter(me)}var Ce="quest_helper_quiet_zones_v1";function O(e){return String(e??"").trim().toLowerCase().replace(/（/g,"(").replace(/）/g,")").replace(/[•・]/g,"·").replace(/\s+/g,"")}function te(e){return String(e??"").replace(/[\r\n\t]+/g," ").replace(/\*{2,}|[`<>「」『』]/g,"").replace(/\s{2,}/g," ").trim().slice(0,24).trim()}function Me(e){let t=[];if(Array.isArray(e))t=e;else if(typeof e=="string"){let n=e.trim();if(!n)return[];if(n[0]==="[")try{let o=JSON.parse(n);Array.isArray(o)&&(t=o)}catch{t=[]}else t=n.split(/[\r\n,，;；]+/)}let r=new Set,s=[];for(let n of t){let o=te(n);if(!o)continue;let c=O(o);if(!(!c||r.has(c))&&(r.add(c),s.push(o),s.length>=30))break}return s}var b=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):String(e??""),he=/(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|外层|中层|浅层|深层|边缘|中层区域|浅层区域|深层区域|雨林中层区域|雨林浅层区域|雨林深层区域|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|城门内|城门外|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山口|狩猎小屋|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/,Q=/^(?:白石修道院|苍籁剧场|凛冬大学)$/,Dt=/^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/,L=/(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/,B=/(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/,Ee=/(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/,X=/(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|峡湾|海湾|群岛)$/,_e=/^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|巨大海船|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/,Rt=/^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/,Tt=/^(?:冒险区域|极危区域|高危区域|中危区域|低危区域|高危地区|中危地区|低危地区|高危|遗迹|巨型遗迹|？？？区域)$/,ge=/^(?:臭鱼窝)$/,Le=/(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)(?:大厅|柜台|前台|分部|分会)?$/,$e=/^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城?)$/,U=/^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/,ne=/^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|黑方舟|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/,It=/(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/,xe=/(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/,Be=/(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/,re=/(?:向日葵之居|图书馆之梦|虚空回廊|虚空万藏|白梦之庭|禁忌书库|迷宫书库|真理图书馆|纯白庭院|黄金摇篮|摇篮之梦|源石摇篮|UNN演播室|银钥之门|银钥秘匣|遥远的幻梦境|幻梦境|拉曼查原野|夜梦咖啡馆|雪下小屋|荒废神国|诸神之国度|神国|世界之外|位面之外|现世之外|界外|虚海|空间夹缝|次元夹缝|时空夹缝|时间夹缝|虚空夹缝|虚空之中|星界|(?:意识|精神|心象|灵魂|系统|命定|个人|私人|专属|随身|独立|隐藏|折叠|储物|口袋|梦境|次元|异|亚|纯白|空白|秘境)空间|(?:次|半|亚|异|独立|私人|专属)位面|小世界|掌中界|里世界|镜中界|梦境世界|梦界|心象风景|心象世界)/i,Fe=/^(?:(?:我的|私人|个人|专属|秘密|温馨|静谧|临时|独立)的?)?(?:卧室|主卧|次卧|客房|套房|房间|浴室|书房|寝室|私室|闺房|宿舍|休息室|自宅|私宅|私邸|私人别墅|私人小屋|个人居所|专属房间|茶室|海滨咖啡馆|咖啡馆|茶楼)$/,be=/[（(][^）)]*[）)]$/,kt=/(?:外围|外层|浅层|中层|深层|边缘|内部|核心区)$/;function Se(e){let t=b(e).trim().replace(/\s+/g,"");if(!t)return"";let r=t.replace(be,"").trim(),s=r.replace(kt,"").trim();return s.length>=2&&(r=s),r}function S(e){return b(e).trim().toLowerCase().replace(/\s+/g,"")}function w(e){let t=b(e).split(/[-－—>＞/／,，、;；·•・\n]+/).map(s=>s.trim()).filter(Boolean),r=[];for(let s of t){let n=r.length?`${r[r.length-1]}·${s}`:"",o=n?n.replace(be,"").trim():"";r.length&&($e.test(n)||o&&$e.test(o))?r[r.length-1]=n:r.push(s)}return r}function oe(e,t=""){let r=b(e&&e.name).trim()||b(t).trim(),s=Array.isArray(e&&e.labels)?e.labels:[];return s.some(n=>_e.test(b(n).trim()))||r&&Ee.test(r)&&!B.test(r)?!1:r&&B.test(r)?!0:s.some(n=>Rt.test(b(n).trim()))}var Ue=new WeakMap,We=new WeakMap;function ve(e){if(!Array.isArray(e)||!e.length)return null;let t=Ue.get(e);if(!t){let r=Object.create(null),s=new Map,n=new Map;for(let o of e){if(!o||(o.id&&(r[o.id]=o),o.is_geographic===!1))continue;let c=S(o.id),l=S(o.name);c&&!s.has(c)&&s.set(c,o),l&&!n.has(l)&&n.set(l,o)}t={byId:r,byIdNorm:s,byNameNorm:n},Ue.set(e,t)}return t}function Y(e,t,r){let s=ve(e);if(!s)return null;let n=S(t),o=S(r);return n&&s.byIdNorm.get(n)||o&&s.byNameNorm.get(o)||null}function Nt(e,t=null){if(typeof e!="string")return{key:"",name:"",raw:""};let r=e.trim();if(!r)return{key:"",name:"",raw:""};let s=w(r);if(!s.length)return{key:S(r),name:r,raw:r};let n=s.map(S).filter(Boolean),o=i=>/(?:核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区)$/.test(i),c=i=>i>0&&s.slice(0,i).every(x=>L.test(x)),l=s.length===2&&L.test(s[0]),a=i=>{let x=s[i];return!x||i===0||Q.test(x)||o(x)||i===1&&L.test(s[0])||c(i)?!1:he.test(x)},f=Array.isArray(t&&t.places)?t.places:[];if(f.length){let x=ve(f).byId,D=(h,E)=>{let g=h,y=new Set;for(;g&&g.parent&&!y.has(g.parent);){if(g.parent===E)return!0;y.add(g.parent),g=x[g.parent]}return!1},_=h=>{let E=b(h&&h.name).trim();return E&&Q.test(E)?!0:Array.isArray(h&&h.labels)&&h.labels.some(g=>Dt.test(b(g).trim()))},u=(h,E)=>{let g=s[h],y=n[h];if(!y)return null;let A=!l&&!c(h)&&he.test(g)&&!o(g),P=null,v=-1;for(let k of E){if(!k||k.is_geographic===!1)continue;let C=b(k.name).trim(),M=S(C),z=S(k.id),N=_(k),j=!l&&!!C&&!N&&he.test(C)&&!o(C),$=N&&(y===M||y===z);if(j&&!c(h)||A&&!$&&!(h===0&&y===M))continue;let G=-1;y===M||y===z?G=N?5:4:!A&&M&&(C.length>=2&&y.includes(M)||C.length>=3&&M.includes(y))?G=3:!A&&Array.isArray(k.keywords)&&k.keywords.some(ht=>{let Z=S(ht);return Z&&(y===Z||Z.length>=2&&y.includes(Z))})&&(G=2),(G>v||G===v&&P&&C.length>b(P.name).trim().length)&&(v=G,P=k)}return P?{place:P,rank:v}:null},d=null,R=-1,T=null;for(let h=0;h<s.length&&!(h>0&&a(h));h+=1){let E=u(h,f);if(E){if(E.rank>=4){d=E.place,R=h;break}(!T||E.rank>T.rank)&&(T={place:E.place,idx:h,rank:E.rank})}}if(!d&&T&&(d=T.place,R=T.idx),d){let h="",E=!1;for(let y=R+1;y<s.length;y+=1){let A=f.filter(N=>N&&N.is_geographic!==!1&&D(N,d.id)),P=A.length?u(y,A):null;if(P){d=P.place,h="",E=!1;continue}if(a(y))break;let v=Array.isArray(d&&d.labels)?d.labels:[],k=oe(d)||L.test(b(d.name).trim())||v.some(N=>/^(?:冒险区域|超巨型雨林)$/.test(b(N).trim()));if(k&&(!h||E)){let N=f.filter($=>$&&$.is_geographic!==!1&&$.id!==d.id&&(!$.parent||!x[$.parent])&&!D(d,$.id)),j=N.length?u(y,N):null;if(j&&j.rank>=4){d=j.place,h="",E=!1;continue}}let C=s[y].replace(/地下?城/g,""),M=!!C&&Ee.test(C)||ne.test(s[y]),z=X.test(s[y])||U.test(s[y]);if(k&&!h&&(M||z)){h=s[y],E=z&&!M;continue}if(k&&h&&E&&M){h=s[y],E=!1;continue}if(!(L.test(s[y])||B.test(s[y])||o(s[y])))break}if(h)return{key:S(h),name:h,raw:r};let g=b(d.name).trim()||b(d.id).trim();return{key:b(d.id).trim()||S(g),name:g,raw:r}}}let p=0;for(let i=1;i<s.length&&!(a(i)||i>=4&&!L.test(s[i-1])&&!B.test(s[i-1])&&!Q.test(s[i]));i+=1)p=i;let m=s[p];return{key:S(m),name:m,raw:r}}function q(e,t=null){let r=typeof e=="string"&&t&&typeof t=="object"&&Array.isArray(t.places)?t.places:null,s=r?We.get(r):null;if(r&&!s&&(s=new Map,We.set(r,s)),s&&s.has(e))return s.get(e);let n=Nt(e,t);return s&&s.set(e,n),n}function W(e,t=null){if(!e||!e.key&&!e.name)return!1;let r=b(e.name).trim(),s=b(e.key).trim(),n=r.replace(/\s+/g,""),o=Se(n),c=Array.isArray(t&&t.places)?t.places:[],l=c.length?Y(c,s,r):null,a=Array.isArray(l&&l.labels)?l.labels.map(m=>b(m).trim()):[],f=ge.test(n)||!!o&&ge.test(o),p=U.test(n)||!!o&&U.test(o);if(!f){if(ne.test(n)||Q.test(n)||a.some(i=>_e.test(i)))return!1;let m=n.replace(/地下?城/g,"");if(m&&xe.test(m)&&!p)return!1}return p||a.some(m=>Tt.test(m))?!0:a.includes("地块")?!1:!!n&&X.test(n)||!!o&&X.test(o)}function Ae(e,{region:t=null,geoData:r=null,godNationName:s="",customZones:n=null}={}){let o=b(e).trim();if(!o)return{quiet:!1,reason:"",matched:""};let c=t&&(t.key||t.name)?t:q(o,r),l=w(o),a=l.length?l:[o],f=O(o),p=O(c&&c.name),m=O(c&&c.key),i=a.map(O).filter(Boolean),x=a.map(E=>b(E).trim().replace(be,"")).filter(Boolean),D=x.map(O).filter(Boolean);if(Array.isArray(n)&&n.length){let E=new Set([o,c&&c.name,c&&c.key,...a,...x].map(g=>O(te(g))).filter(Boolean));for(let g of n){let y=te(g),A=O(y);if(A&&E.has(A))return{quiet:!0,reason:"custom",matched:y}}}let _=b(s).trim(),u=O(_);if(u.length>=2&&(f===u||p===u||i.includes(u)||D.includes(u)))return{quiet:!0,reason:"god_nation",matched:_};if(re.test(o)){let E=o.match(re);return{quiet:!0,reason:"special",matched:E?E[0]:o}}for(let E of a)if(re.test(E)){let g=E.match(re);return{quiet:!0,reason:"special",matched:g?g[0]:E}}let d=Array.isArray(r&&r.places)?r.places:[],R=()=>{for(let E of a){let g=E.replace(/\s+/g,""),y=Se(g);if(U.test(g)||y&&U.test(y)||ne.test(g)||Q.test(g)||L.test(g)||B.test(g))return!0;if(d.length){let P=Y(d,"",E);if(P&&P.is_geographic!==!1)return!0}let A=g.replace(/地下?城/g,"");if(A&&(Ee.test(A)||xe.test(A))||/(?:城区|港区|港口区|商业区|街区)$/.test(g)||X.test(g)||y&&X.test(y))return!0}return!1};if(d.length){let E="";for(let g of d){if(!g||g.is_geographic!==!1)continue;let y=O(g.name),A=O(g.id);if(y&&(y===f||y===p||y===m||i.includes(y))||A&&(A===f||A===p||A===m||i.includes(A))){E=b(g.name).trim()||b(g.id).trim();break}}if(E&&!R())return{quiet:!0,reason:"non_geo",matched:E}}let T=a[a.length-1].replace(/\s+/g,""),h=o.replace(/\s+/g,"");return(Fe.test(h)||a.length===1&&Fe.test(T))&&!R()?{quiet:!0,reason:"private",matched:T||o}:{quiet:!1,reason:"",matched:""}}function Ge(e,t={}){return Ae(e,t).quiet}function Qe(e,t=null,r=null){let s=b(e).trim(),n=t&&(t.key||t.name)?t:q(s,r),o=s?w(s):[],c=o.length?o:s?[s]:[];if(W(n,r)){let a=c.length?c[c.length-1].replace(/\s+/g,""):"";if(a&&Le.test(a))return!1;if(c.length>=2&&a&&!Be.test(a)){let f=c[c.length-2].replace(/\s+/g,"");if(f&&Le.test(f))return!1}return!0}let l=Array.isArray(r&&r.places)?r.places:[];for(let a=c.length-1;a>=0;a-=1){let f=c[a],p=f.replace(/\s+/g,""),m=Se(p);if(U.test(p)||m&&U.test(m))return!0;if(ne.test(p)||Q.test(p))return!1;if(l.length&&!ge.test(p)){let _=Y(l,"",f);if(_&&Array.isArray(_.labels)&&_.labels.some(u=>_e.test(b(u).trim())))return!1}let i=f.replace(/地下?城/g,""),x=Be.test(f),D=!!i&&It.test(i);if(x&&!D)return!0;if(D&&!x)return!1;if(x&&D)return!xe.test(i)}return!1}function se(e,t,r,s=null){if(!e||!e.key&&!e.name||!t&&!r)return!1;let n=q(r||t,s),o={key:b(t).trim()||n.key,name:b(r).trim()||n.name};if(W(e,s)!==W(o,s))return!1;let c=Array.isArray(s&&s.places)?s.places:[];if(c.length){let m=Y(c,e.key,e.name),i=Y(c,t,r);if(m&&i&&m.id!==i.id)return m.parent===i.id&&oe(i,r||i.name)}let l=b(r||n.name).trim();if(!l||!B.test(l))return!1;let a=S(l),f=S(e.name);if(!f||f===a)return!1;let p=w(e.raw||"").map(S).filter(Boolean);for(let m=0;m+1<p.length;m+=1)if(p[m]===a&&p[m+1]===f)return!0;return!1}function we(e,t,r,s=null){if(!e.key&&!e.name||!t&&!r)return!0;let n=S(e.key),o=S(e.name),c=S(t),l=S(r);if(n&&(c===n||l===n)||o&&(c===o||l===o))return!0;let a=q(r||t,s),f=S(a.key),p=S(a.name);if(n&&f&&f===n||o&&p&&p===o)return!0;let m={key:b(t).trim()||a.key,name:b(r).trim()||a.name};return W(e,s)!==W(m,s)?!1:!!(o&&(l&&l.endsWith(o)||c&&c.endsWith(o))||se(e,t,r,s)||a.name&&se({...a,raw:b(r||t)},e.key,e.name,s))}var qe=[{tag:"正面强攻",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["隐秘行动"],summary:"锁定敌对据点或营寨，正面突破与决战解除目标"},{tag:"悬赏狩猎",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["活捉审问"],summary:"追踪会转移或藏匿的强敌猎物，寻踪设伏猎杀"},{tag:"围点打援",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["速战速决","严防破损","成品验收","现场调试"],summary:"围住据点作饵，真正胜负落在野战伏击援军"},{tag:"断后掩护",group:"combat",mystery:!1,aftershockHost:!1,channel:"public",deadlinePolicy:"required",incompatMicros:["速战速决","严防破损","成品验收","现场加工","现场调试","隐秘行动","平衡势力","契约漏洞"],summary:"卡住要道拖住追兵，为己方撤离争取安全时限"},{tag:"斩首行动",group:"combat",mystery:!1,aftershockHost:!0,channel:"private",deadlinePolicy:"optional",incompatMicros:["坚守阵地","连续作战","成品验收","现场加工","现场调试","舆论掌控"],summary:"绕开外围大群兵力直扑指挥中枢，击垮核心瓦解敌军"},{tag:"珍稀采集",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["成品验收","现场调试","拦截报信","平衡势力","契约漏洞"],summary:"深入险地采集罕见素材，应对守巢生物与环境条件"},{tag:"打造试制",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["拦截报信","活捉审问"],summary:"研制锻造炼金工艺，筹备原料并完成实地试测"},{tag:"工程修筑",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["活捉审问","击倒头目","拦截报信"],summary:"勘测并修通水渠、矿道、法阵或码头等多节点工程"},{tag:"活体驯养",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["严守工序","成品验收","现场调试","核实真伪","契约漏洞"],summary:"保活捕获魔兽或特殊魔法植物，治伤安抚并完成驯服交付"},{tag:"重振产业",group:"craft",mystery:!1,aftershockHost:!1,channel:"either",deadlinePolicy:"none",incompatMicros:["速战速决","击倒头目","坚守阵地","利用地形","隐秘行动","收尾清理"],summary:"接手荒废工坊、矿区或产线，招人复工重通产销"},{tag:"灾变探索",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["核实真伪","平衡势力","活捉审问","舆论掌控","成品验收","契约漏洞","击倒头目"],summary:"自然异变或古迹失控，揭露规律逆转控制源头"},{tag:"护送突围",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["核实真伪","契约漏洞","严守工序","现场加工","成品验收","现场调试"],summary:"线路布防与准备度考验，沿途护送突围到位"},{tag:"异常处置",group:"explore",mystery:!1,aftershockHost:!0,channel:"field",deadlinePolicy:"optional",incompatMicros:["活捉审问","舆论掌控","契约漏洞"],summary:"失控造物、封印或仪式处置，控制、转移或终止"},{tag:"多方竞速",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["严防破损","核实真伪","遵守禁忌","活捉审问","收尾清理","契约漏洞","主次取舍","严守工序","现场加工"],summary:"限时争夺同一时间窗口与共享筹码"},{tag:"协同守防",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["核实真伪","隐秘行动","遵守禁忌","收尾清理","资源调度","现场加工"],summary:"应对周期袭扰或围剿，协调人手物资守住防线"},{tag:"悬疑反转",group:"mystery",mystery:!0,aftershockHost:!1,channel:"clue",deadlinePolicy:"optional",incompatMicros:["严防破损","控制损失","资源调度","主次取舍","成品验收","现场加工","严守工序","现场调试","坚守阵地"],summary:"微矛盾铺垫，调查推进触发旧线索重解"},{tag:"骗局反制",group:"mystery",mystery:!0,aftershockHost:!1,channel:"private",deadlinePolicy:"optional",incompatMicros:["平衡势力","遵守禁忌","控制损失","收尾清理","资源调度","坚守阵地","连续作战","现场加工","严守工序","现场调试"],summary:"识破委托或交易骗局，暗中留证反向反制"},{tag:"违约追讨",group:"mystery",mystery:!1,aftershockHost:!1,channel:"either",deadlinePolicy:"optional",incompatMicros:["收尾清理","资源调度","契约漏洞","主次取舍","现场加工","严守工序","现场调试","坚守阵地"],summary:"围绕违约条款、往来账目与抵押物追偿追讨"},{tag:"拼图寻踪",group:"mystery",mystery:!1,aftershockHost:!1,channel:"clue",deadlinePolicy:"optional",incompatMicros:["收尾清理","舆论掌控","主次取舍","坚守阵地","现场加工","严守工序","成品验收","现场调试"],summary:"多点核验本区与近郊旧物及失踪记录，拼合完整链条"},{tag:"旧案重查",group:"mystery",mystery:!0,aftershockHost:!1,channel:"clue",deadlinePolicy:"none",incompatMicros:["严防破损","平衡势力","控制损失","收尾清理","资源调度","坚守阵地","现场加工","严守工序","成品验收","现场调试"],summary:"重查本区既定旧案或通缉，取证推翻原有裁决"},{tag:"阵营调停",group:"mystery",mystery:!1,aftershockHost:!1,channel:"private",deadlinePolicy:"optional",incompatMicros:["隐秘行动","收尾清理","资源调度","击倒头目","速战速决","坚守阵地","拦截报信","现场加工","严守工序","成品验收","现场调试"],summary:"多方势力对峙利益置换，促成可执行停火盟约"}],He=[{tag:"攻打弱点",group:"combat",role:"performance",phase:"span",publicSummary:!1,aftershockBanned:!1,summary:"敌方带硬甲、阵眼或蓄力破绽，常规强攻受阻、击破弱点有防护瓦解反馈，不限唯一打法",mutex:[]},{tag:"连续作战",group:"combat",role:"performance",phase:"span",publicSummary:!1,aftershockBanned:!1,summary:"多波次连续交锋缺少安全休整，演出连续消耗与紧迫拉锯，撑住不溃",mutex:["速战速决","拦截报信"]},{tag:"击倒头目",group:"combat",role:"performance",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"有鲜明辨识度的压阵头目坐镇指挥，正面击倒或制服引发其余敌人动摇溃散",mutex:["隐秘行动"]},{tag:"速战速决",group:"combat",role:"performance",phase:"late",publicSummary:!1,aftershockBanned:!0,summary:"敌方蓄势呼援或场地逼近临界，演出紧迫变化并抢在失控前快速突破",mutex:["隐秘行动","连续作战","资源调度","坚守阵地","利用地形","拦截报信","现场加工","严守工序","现场调试"]},{tag:"坚守阵地",group:"combat",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"守住划定阵位或界线不退让，退离不算圆满",mutex:["速战速决","隐秘行动"]},{tag:"利用地形",group:"combat",role:"performance",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"战场存在可借势地势或环境机关，演出地形牵制与触发连锁反馈，不限唯一打法",mutex:["严防破损","速战速决","严守工序"]},{tag:"拦截报信",group:"combat",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"盯死并拦住试图突围报信或带信逃窜的目标",mutex:["连续作战","速战速决","隐秘行动"]},{tag:"成品验收",group:"craft",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!1,summary:"成品或工事由委托方当场试测与查验，演出实测反馈与在场反应",mutex:["现场加工","现场调试"]},{tag:"现场加工",group:"craft",role:"tactical",phase:"early",publicSummary:!0,aftershockBanned:!0,summary:"原料离开原产地后极快失活，必须在危险现场就地初步加工定型",mutex:["速战速决","隐秘行动","成品验收"]},{tag:"严守工序",group:"craft",role:"tactical",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"严格按步骤与冷却间隔施工制作，跳步抢工留暗伤",mutex:["速战速决","利用地形","主次取舍"]},{tag:"现场调试",group:"craft",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!1,summary:"成品需要装入既有旧设施或使用人身上实装磨合",mutex:["速战速决","成品验收"]},{tag:"严防破损",group:"common",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!0,summary:"脆弱器物或娇贵素材防碰撞余波，损毁品相按普通完成处理",mutex:["控制损失","隐秘行动","核实真伪","活捉审问","利用地形"]},{tag:"遵守禁忌",group:"common",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"场所、仪式或行规含明示禁忌，触犯一次就失圆满",mutex:["隐秘行动","活捉审问","主次取舍"]},{tag:"控制损失",group:"common",role:"tactical",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"预设人手、人质、货物或据点损耗上限，超限失圆满",mutex:["严防破损","核实真伪","隐秘行动","活捉审问","主次取舍"]},{tag:"收尾清理",group:"common",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!0,summary:"平息主事态后留出事后收尾段落，完成救治、封锁、清迹或封口防泄密",mutex:["舆论掌控","资源调度","主次取舍"]},{tag:"资源调度",group:"common",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"委托方有限人手载具补给多线合理分配",mutex:["收尾清理","主次取舍","速战速决"]},{tag:"主次取舍",group:"common",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"两个互斥短时间窗冲突，保主兼顾次项",mutex:["控制损失","遵守禁忌","收尾清理","资源调度","契约漏洞","严守工序"]},{tag:"核实真伪",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"关键物证、线索或货品印记交叉验真，防误信伪件",mutex:["严防破损","隐秘行动","平衡势力","控制损失"]},{tag:"隐秘行动",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"避开警戒潜入，或封存显眼强装换用常规装具混入",mutex:["严防破损","核实真伪","平衡势力","遵守禁忌","活捉审问","控制损失","舆论掌控","击倒头目","速战速决","坚守阵地","拦截报信","现场加工"]},{tag:"平衡势力",group:"mystery",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"多方互持筹码牵制，单边消灭一方会断绝渠道",mutex:["隐秘行动","核实真伪","活捉审问","契约漏洞"]},{tag:"活捉审问",group:"mystery",role:"tactical",phase:"early",publicSummary:!0,aftershockBanned:!1,summary:"留住关键目标性命与神智并问出可核验情报",mutex:["隐秘行动","平衡势力","遵守禁忌","控制损失","严防破损"]},{tag:"舆论掌控",group:"mystery",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"控制目击者口径与外界风声，防恶名失控或败露行迹",mutex:["隐秘行动","收尾清理","契约漏洞"]},{tag:"契约漏洞",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"文书含模糊附加条件与违约罚则，核对规避",mutex:["平衡势力","舆论掌控","主次取舍"]}],De={正面讨伐:"正面强攻",稀材采猎:"珍稀采集",匠造试制:"打造试制",护送破局:"护送突围",收容干预:"异常处置",防线共建:"协同守防",契约追索:"违约追讨",错案翻查:"旧案重查"},Re={弱点破袭:"攻打弱点",连战续航:"连续作战",强敌截击:"击倒头目",速战止损:"速战速决",原料保真:"严防破损",原料完好:"严防破损",试制验收:"成品验收",精密保护:"严防破损",规则禁忌:"遵守禁忌",限损代价:"控制损失",善后稳控:"收尾清理",择时取舍:"主次取舍",真伪查证:"核实真伪",派系制衡:"平衡势力",活捉问讯:"活捉审问",舆论声誉:"舆论掌控",隐蔽潜入:"隐秘行动"};function ze(e){let t=String(e??"").trim().replace(/^[【\[]\s*|\s*[】\]]$/g,"").trim();return De[t]||t}function je(e){let t=String(e??"").trim().replace(/^[【\[]\s*|\s*[】\]]$/g,"").trim();return Re[t]||t}var Ot=["正面强攻","悬赏狩猎","围点打援","断后掩护","斩首行动","珍稀采集","打造试制","工程修筑","活体驯养","重振产业","悬疑反转","多方竞速","灾变探索","护送突围","阵营调停","骗局反制","违约追讨","拼图寻踪","异常处置","协同守防","旧案重查"],Pt=["攻打弱点","连续作战","击倒头目","速战速决","坚守阵地","利用地形","拦截报信","成品验收","现场加工","严守工序","现场调试","严防破损","核实真伪","隐秘行动","平衡势力","遵守禁忌","活捉审问","控制损失","收尾清理","舆论掌控","资源调度","契约漏洞","主次取舍"],Ct={正面强攻:{genDesc:"锁定敌对据点、营寨或巢穴，通过正面突破与头目决战解除目标",beatDesc:"【正面强攻】针对目标据点或营寨展开正面进攻，前段先交代敌方分布、布防与可见突破口；围绕突破外围防线、击破守卫与首领决战推进，不擅自改为雇主骗局"},悬赏狩猎:{genDesc:"追踪会转移或藏匿的危险猎物或高威胁目标，通过踪迹排查与地形设伏完成击杀（目标至少经历一次追迹转移，不写成死守巢穴的据点战）",beatDesc:"【悬赏狩猎】追踪机动性强或藏匿中的危险目标，初段给出目击范围、痕迹特征与可循踪迹（目标受惊或受伤后会转移躲藏）；围绕追迹围堵、地形设伏与终局猎杀推进"},围点打援:{genDesc:"围困或佯攻敌方据点逼出外援，真正胜负落在野战伏击援军与切断外援逼降",beatDesc:"【围点打援】先切断据点对外联络或摆出围攻姿态做诱饵，明确援军动向与路线；围绕伏击行进中的援军主力、断绝外援并转回逼降或攻破据点，不把主战局写成强攻坚垒本身"},断后掩护:{genDesc:"以少数人手卡住要道拖住追击主力，为己方队伍、货物或目标争取撤离时间，按时安全脱身就算成功（不追求全歼追兵）",beatDesc:"【断后掩护】初段明确撤离方路线、追兵规模与需要拖足的安全时限，选定险要地形布防；推进中节节阻击、破坏追击通道并顶住绕后试探，达到撤离时限后立即脱离接触收尾"},斩首行动:{genDesc:"绕开外围大群兵力，直插敌方指挥官或核心施法者所在处瓦解整支敌军（不靠逐层清剿杂兵取胜）",beatDesc:"【斩首行动】先侦查敌营换防空窗、传令动线与首脑落脚处，点明外围兵力悬殊的同时留出 1~2 处可切入的薄弱缺口（不把全部路线用暗哨和陷阱堵死）；通过渗透潜行、伪装混入或高速穿插直扑指挥核心，击垮核心人物使外围群龙无首后趁乱撤出"},珍稀采集:{genDesc:"深入危险生态或矿脉获取指定罕见素材，应对采集条件、守巢生物或工具限制（探索与战斗只为保质取得素材服务）",beatDesc:"【珍稀采集】前往特定险地获取稀缺素材，出发前交代素材习性、环境限制与伴生危险；围绕抵近产区、压制干扰源并安全采收交付或带回推进"},打造试制:{genDesc:"研制特殊锻造、炼金或附魔器物，筹备关键原料并经受工坊试测与实地检验",beatDesc:"【打造试制】围绕紧迫需求打造或修复关键器物，初段写清配方缺口、工艺难点与所需材料；随筹备关键原料、推进工坊制作并完成实地试测后交付"},工程修筑:{genDesc:"勘测并修复或修筑水渠、矿道、法阵网络、秘密码头等大型工程设施，打通多处节点并排查连锁隐患",beatDesc:"【工程修筑】初段明确工程全段走向、损毁或施工瓶颈及牵一发而动全身的节点风险；随分段排障、协调人手物资施工与全线贯通试测推进，不缩水成单件道具制造"},活体驯养:{genDesc:"保活捕获或接收高危活体魔兽、战兽或特殊魔法植物，处理应激与伤病并完成驯服交付（不能直接击杀交付尸体）",beatDesc:"【活体驯养】开场给出目标习性、弱点与保活要求；随设法活捉或转运、治疗伤病并压制狂躁应激，在交付前完成基本听令或成活验收"},重振产业:{genDesc:"接手荒废工坊、停摆矿区或地下黑市作坊，找回散落工匠与人手、打通周边原料与销路恢复稳定产出",beatDesc:"【重振产业】初段盘点旧产线缺口、滞销或断供瓶颈及流失的关键匠人去向；在当地及周边请回技术人手、打通供料与销路并化解竞争方阻挠，最终让产业恢复稳定运转"},悬疑反转:{genDesc:"认知错位、旧线索重解（初段仅露可察觉的微矛盾，不提前说破；写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案）",beatDesc:"【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍"},多方竞速:{genDesc:"时间窗口与共享筹码争夺（公开竞夺抢先出手，摘要写明紧迫态势，时限通常 3~10 天）",beatDesc:"【多方竞速】接取时直接明示存在竞争方争抢同一时间窗口与共享筹码（无需幕后黑手），拖延会逐步错失先机并折损报酬，围绕竞夺与让步取舍展开"},灾变探索:{genDesc:"自然异变、未知古迹或机制失控（无阴谋欺诈，重在规律揭露、控制恶化与逆转灾源；现场留有异常迹象）",beatDesc:"【灾变探索】自然异变、未知古迹或机制失控（无阴谋欺诈），抵达现场时先写出异常运行迹象与强行拆解的反噬征兆，供 <user> 预先察觉风险，围绕揭露规律、控制恶化与逆转灾源推进"},护送突围:{genDesc:"线路布防与准备度考验，护送人员、货队或密送目标沿途突围到位（摘要写明可见路况隐患、物资缺口或接应节点，不泄露伏击安排）",beatDesc:"【护送突围】出发前通过委托人或路况风声带出沿途难点与可准备事项（不泄露伏击安排）；进入途中行进节点时再遭遇截击或接应变故；排除关键盲区且核心目标无损时圆满，强行突围留有损毁按普通完成处理"},阵营调停:{genDesc:"两方以上势力因地盘、利益或旧怨对峙，促成可执行停火、分账或盟约（单纯武力压服一方会破坏履约基础，只能改变各方席位）",beatDesc:"【阵营调停】初段先说明委托方公开诉求、已破裂旧约及可联络的关联势力或中间人线索（其余各方立场在后续接触时显现），点明单靠武力压服无法保证履约；围绕利益置换、担保与排除干扰促成可执行协议，<user> 自行决定立场或担保代价"},骗局反制:{genDesc:"识破委托或交易骗局，伪装周旋并暗中留证反向反制（暴露或鲁莽动手会破坏身份与证据链）",beatDesc:"【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）；围绕顺势周旋、暗中留存反证或借外力反制完成反杀，暴露后强攻虽然可以平息事态但会失去核心筹码"},违约追讨:{genDesc:"围绕违约条款、往来账目或地下债务与抵押物追偿追讨（贸然动手会冻结资产或导致目标逃走）",beatDesc:"【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向），点明贸然动手会导致债务方逃走或转移资产；围绕债权顺位周旋、截断资产转移并达成追偿或抵债方案"},拼图寻踪:{genDesc:"在多处旧物、失踪记录或废档残片间互相校验、排除假线索还原真相链条（盲目暴力容易伤及知情者或损毁残件）",beatDesc:"【拼图寻踪】初段交出首批残片、证词与明确的待查缺口及可走访经手人，不限制查访顺序；多点交叉核验并筛除假线索，还原完整链条后在追回目标与保全关联人之间取舍"},异常处置:{genDesc:"失控造物、封印或危险仪式处置（盲目强攻会引爆失控，重在查明维持条件并完成封印、转移、篡夺或销毁抉择）",beatDesc:"【异常处置】抵达现场时先写出收容或封印边界、维持条件、侵蚀迹象与强攻反噬征兆；围绕筹备替补材料或处置者、周旋争夺控制权的各方，最终完成重设、转移、夺控或终止"},协同守防:{genDesc:"面对周期袭扰或围剿，协调己方与合作势力分摊人手与工期守住据点、城镇或营地防线（单场胜负不解决防线缺口）",beatDesc:"【协同守防】接取时明确交代防线缺口、后续袭扰逼近态势及各方人手与物资短缺（袭扰按时间窗或推进节点触发），说明单靠一场胜负无法终结周期威胁；围绕协调分摊争议与实战守防完成稳固"},旧案重查:{genDesc:"重查既定旧案、寻找缺席证人与关键卷宗以推翻既有裁决或通缉令（打倒底层执行者无法改变上级裁决）",beatDesc:"【旧案重查】初段公开既定原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销上级裁决或悬赏；随取证与多方周旋迫使裁决方重审，公开推翻原判或替目标洗清罪名并承担后续反扑余波"}},Mt={攻打弱点:{genDesc:"敌方有明显硬甲、护盾或蓄力破绽，演出强攻受阻与击破弱点时的防线瓦解反馈；不限唯一打法，仅盲目硬拼导致战利品损毁、己方重创或力竭险胜时不圆满",plotDesc:"交锋初期自然显露敌方硬甲、阵眼或蓄力破绽，正面攻击受阻时写出弹开、受挫或反震等物理反馈，击破弱点时演出防护瓦解、受创僵直与敌我直观反应（不代写一击毙命），不限唯一打法，干净压制同样圆满，仅因盲目硬拼导致战利品损毁、己方重创或力竭险胜时不圆满",updDesc:"盲目硬拼导致战利品损毁、己方重创或力竭险胜"},连续作战:{genDesc:"存在多波次敌袭或接力追击且缺少安全休整，演出连续消耗与波次衔接的紧迫拉锯，撑住连续交锋不溃退才圆满",plotDesc:"进场前交代敌方分波增援或接力堵截态势（不写游戏化回合数或血量），交锋间隙重点呈现体力与补给承压、同伴呼应（如有）及下一波迫近的紧迫节奏，连续击退各波攻势就算圆满，中途溃退或撤出战区休整后再战不圆满",updDesc:"中途溃退或撤出战区休整后再战"},击倒头目:{genDesc:"现场或必经节点有鲜明辨识度的敌方头目坐镇指挥（不写成摘要里的唯一明面目标），演出压阵调度与溃散连锁，正面击倒或制服才圆满，绕避或放走仅算普通完成",plotDesc:"沿途或现场出现有辨识度的压阵头目（写出外貌或装束特征、习惯举止与临场指挥带动手下变阵的压迫感，不拔高生命层级），正面击倒或彻底制服就算圆满，并演出其余敌人随之动摇溃散，绕行躲避或放任对方逃脱时不圆满",updDesc:"绕开压阵头目，或未能制服放任逃脱"},速战速决:{genDesc:"战局随缠斗逼近呼援、蓄势或崩坏临界点，演出临界逼近的紧迫变化与突进张力，抢在失控前突破压制才圆满，久拖失控时不圆满",plotDesc:"开战时呈现呼援逼近、目标蓄势或场地崩坏的可见临界征兆，随交锋逐层强化异动与在场各方紧迫反应，抢在临界前突击打断或突破压制就算圆满，缠斗拖延导致敌方合围、目标狂暴或场地失控后仍可苦战收尾，但不圆满",updDesc:"缠斗拖延导致敌方合围、目标狂暴或场地失控"},坚守阵地:{genDesc:"划定不可退让的阵地、桥头或仪式点位，中途被逼退越线或失去据守位置时不圆满；摘要写明守位要求",plotDesc:"接取或进场时明确划定需要守住的阵位与不可跨越的界线，敌方会轮番冲击或诱使拉扯脱离阵位，即便打跑敌人但中途整体被迫撤出点位或让敌人越过防线时仅按普通完成处理",updDesc:"阵线被突破或被迫退离指定守位"},利用地形:{genDesc:"战场存在可借势的险要地势或环境要素，演出地形牵制与触发后的战局连锁反馈；不强求唯一解法，仅反被地势压制、误伤或毁损关键目标与战利品时不圆满",plotDesc:"接近战区前客观呈现可借势的地势、易燃物或环境机关（不替 <user> 自动触发），演出敌方借地势牵制，环境触发时写出战局连锁变化与在场反应，不限唯一打法，正面干净压制同样圆满，仅因忽视地形隐患反被压制、误触反伤或毁坏关键目标与战利品时不圆满",updDesc:"忽视地形隐患反被压制、误触反伤，或毁坏关键目标与战利品"},拦截报信:{genDesc:"战局陷入劣势后会有敌方哨兵、信使或目标企图突围出去通风报信，漏跑任何报信者时不圆满",plotDesc:"开战或现场阶段点出敌方留有传讯渠道、警戒哨位或逃窜退路，临近崩盘时会有人携带情报或信号突围，即便打赢主体但放走报信者引来后续风声或大军追查时仅按普通完成处理",updDesc:"放走报信哨兵、信使或带着关键消息的逃犯"},成品验收:{genDesc:"成品或工事要经委托方当场试测与查验，交付时演出实测反馈与在场反应，性能不达标或敷衍交货时不圆满；摘要写明验收要求",plotDesc:"接取时交代完工后要当场实测验收，交付阶段完整呈现验收过程，具体写出委托方或行家上手试测、查验做工与承压表现，并按成品品质给出符合身份的在场反应（挑剔、认可或赞叹），达标就算圆满，敷衍交货或实测未达标时不圆满",updDesc:"敷衍交货，或当场实测与负荷验收未达标"},现场加工:{genDesc:"原料离开产地或泉眼极快失活变质，需要在危险原产地支起器具当场完成初步加工或定型，运回城里再做不算圆满；摘要写明就地加工要求",plotDesc:"接取时在摘要写明原料离开原产地后极快变质的特性，需要携带便携工具赶到危险现场边应对环境或敌袭干扰边就地完成初步加工或定型，虽然已抢出材料但延误至回城再处理导致品质大跌时仅普通完成",updDesc:"未能就地完成初步加工或定型，延误至离场后材料失活降质"},严守工序:{genDesc:"制作或施工存在严格前后步骤与冷却静置间隔，外部催促或干扰诱使跳步抢工时虽然能够交货但留下暗伤，仅算普通完成；摘要写明工序要求",plotDesc:"接取或开工时交代清晰不可省略的关键步骤与静置间隔要求，途中遭遇时间压力或干扰源诱使合并跳步，只有步步做到位且守足间隔才算圆满，跳过或强行催熟哪怕表面完工也只算普通完成",updDesc:"抢工跳步、并序或缩短关键间隔留下暗伤"},现场调试:{genDesc:"成品或构件不只是自身合格，还需要装入委托方现有的老旧设施、阵基或使用人身上完成实际负荷磨合；单件合格但对接排斥不算圆满；摘要写明调试要求",plotDesc:"接取时交代交付物需要嵌入既有旧设施、城防机关或适配特定穿戴者协同运转，尾声安装阶段会出现排异或功率不稳，完成现场调校至兼容顺畅才算圆满，只交出未经过实装磨合的成品不圆满",updDesc:"未完成现场实装调试或与既有系统排斥运行不稳"},严防破损:{genDesc:"目标脆弱（含易碎器物、娇贵素材与特殊标本）且带完好度，强攻碰撞或烈性余波跌破阈值时第 1 栏失效；摘要写明护物或保存要求",plotDesc:"交付或接触前明示目标脆弱特性与忌讳（怕震、怕火、怕水、忌污染），碰撞或强攻余波都会损伤品相，全程无损交接才圆满",updDesc:"目标或素材品相受损跌破阈值"},核实真伪:{genDesc:"关键物证、藏宝线索、货物印记或证词需要交叉验真，错信伪造物或损毁原件时第 1 栏失效",plotDesc:"呈现物证、货品或说辞时客观给出可交叉比对的细节出入（日期、印章、质地或说辞矛盾），不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认，误信伪造件、漏验或损毁原件不圆满",updDesc:"错信伪造物证或损毁原件"},隐秘行动:{genDesc:"核心区防备严密或忌讳暴露自身来历，需要潜行渗透或封存自带显眼强装、改换敌方与常规装具混入，强闯暴露、动用独门特征招致警报或追查时第 1 栏失效",plotDesc:"接近核心区前同时呈现正面戒备（严密岗哨、惊动后销毁或转移目标的迹象）与 1~2 处可用缺口（如换防间隙、视线盲区或补给通道，不把每条路线都布满陷阱与交叉警戒堵死），<user> 借漏洞潜入、引开守卫，或暂存显眼强装改换常规或敌方装具混入时顺势走通，不临时增设暗哨或盘查阻拦，强行突入暴露或留下独门印记引发警报追查时按普通完成处理",updDesc:"触发警报、强行突入暴露或留下显眼个人装备印记招致追查"},平衡势力:{genDesc:"多方互持筹码，基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道），单边强压消灭一方会断绝渠道或引来围攻并划除第 1 栏",plotDesc:"初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道",updDesc:"消灭一方或毁约断绝渠道"},遵守禁忌:{genDesc:"场所、仪式或帮规行规含明示禁忌，触犯一次就按普通完成划除第 1 栏；摘要写明禁忌要求",plotDesc:"进场或启动前经由委托方嘱咐、告示碑文、黑市行规或守卫明确告知具体禁忌项（如禁火、禁名、禁越界、限时静默），禁止事后追认未告知禁忌，触犯一次仍可改用其他方式收尾但失去圆满资格",updDesc:"触犯明示禁忌"},活捉审问:{genDesc:"需要留住关键目标性命与神智并问出可核验情报，误杀或逼死时第 1 栏失效；摘要写明活捉要求",plotDesc:"接取或锁定目标前明确交代需要活捉目标及待问出的关键情报，失手击杀、毒杀或逼死虽然仍可收尾，但断掉核心情报",updDesc:"关键目标死亡或失去供述能力"},控制损失:{genDesc:"预设己方人手、人质、货物或据点设施的损耗上限，急于强闯超限时第 1 栏失效；摘要写明损耗底线",plotDesc:"接取或进场时明确交代需要保全的对象（如人质、护卫、财物或据点设施）与承受底线，急于强闯或鲁莽交火会迅速突破上限，超限后虽然仍可完结但不圆满",updDesc:"保全对象损耗或伤亡超出底线"},收尾清理:{genDesc:"平息主事态后留出事后收尾段落，处理未了现场（救治安抚、封锁交接或清理痕迹防泄密）并呈现善后与旁人反应，直接离场时不圆满；摘要写明收尾要求",plotDesc:"接取时交代收尾清理要求，主威胁平息当轮不急于转场，先写出事发现场狼藉、伤员、残痕或受惊目击者等余波，按角色与团队风格处理救治封锁或清理痕迹封口，并带出旁人与同行者（如有）的事后反应，未处理隐患直接离场时不圆满",updDesc:"未处理现场隐患直接离场（留有骚乱、泄密或追查风险）"},舆论掌控:{genDesc:"过程受外界见证者与消息口径左右，引发适得其反的恶评、暴露身份或违背圈内信誉时第 1 栏失效",plotDesc:"现场点出在场目击者、记录官、酒馆线人或消息渠道，提示行动风声与外界口径会直接传开，无论正派维护声望还是地下势力掩盖真实身份、掌控舆论或栽赃避嫌，引发失控恶名、身份败露或言行矛盾就不算圆满",updDesc:"舆论失控、败露核心行径或引发恶评"},资源调度:{genDesc:"委托方提供的有限人手、载具或调拨额度需要多线调配，断供失衡时第 1 栏失效",plotDesc:"出发或交涉前由委托方交代可动用的有限人手、载具、补给或调拨额度，重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付），强行透支导致关键环节断供不圆满",updDesc:"关键资源断供失衡"},契约漏洞:{genDesc:"文书或约定含附加条件与违约罚则，遗漏核对并触发罚则时第 1 栏失效",plotDesc:"交涉前在正文中客观呈现契约附件的异样细节或经手人的异常催促（不直接写出隐藏条款内容，也不替 <user> 当场点破），由 <user> 主动追问、翻看或委托同行成员核对确认，遗漏条款触发违约罚则不圆满",updDesc:"遗漏条款触发违约罚则"},主次取舍:{genDesc:"存在两个互斥短窗口，需要选定主目标并兼顾次项，拖延导致两边落空时第 1 栏失效",plotDesc:"冲突来临前明确呈现两个短时间窗各自的剩余时间与路程冲突（多人团队中由领队与专职成员分工调度，只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人），无法无损兼得，需要选定或配合守住主窗口并尽力补救次项，犹豫拖延导致主窗口落空不圆满",updDesc:"主窗口落空或两边失守"}};function Xe(){let e=new Map(qe.map(t=>[t.tag,t]));return Ot.map(t=>{let r=e.get(t),s=Ct[t];return{tag:r.tag,group:r.group,mystery:r.mystery,aftershockHost:r.aftershockHost,channel:r.channel,deadlinePolicy:r.deadlinePolicy,incompatMicros:r.incompatMicros,genDesc:s.genDesc,beatDesc:s.beatDesc}})}function Ye(){let e=new Map(He.map(t=>[t.tag,t]));return Pt.map(t=>{let r=e.get(t),s=Mt[t];return{tag:r.tag,group:r.group,role:r.role,phase:r.phase,publicSummary:r.publicSummary,aftershockBanned:r.aftershockBanned,mutex:r.mutex,genDesc:s.genDesc,plotDesc:s.plotDesc,updDesc:s.updDesc}})}var Ke=[{text:"习性刁钻的城外奇异猎物",ch:"public",group:"combat"},{text:"挑剔名厨重金求购的稀有魔物食材",ch:"public",group:"craft"},{text:"城郊公开竞技赛与优胜赏金",ch:"public",group:"combat"},{text:"孤僻工匠悬赏征求的罕见原料",ch:"public",group:"craft"},{text:"多支队伍争抢的高额公开悬赏",ch:"public",group:"combat"},{text:"让当地束手无策的荒诞魔物滋扰",ch:"public",group:"combat",stance:"order"},{text:"寻访失传古老法术的公开悬赏",ch:"public",group:"explore"},{text:"跨越数十年的旧物寻回委托",ch:"public",group:"common",stance:"order"},{text:"走失在郊野的珍稀驯养魔宠",ch:"public",group:"craft"},{text:"冒名顶替者的通缉与城外追捕",ch:"public",group:"mystery"},{text:"惹出麻烦的陌生过客私下出资善后",ch:"private",group:"common",stance:"order"},{text:"异族访客私下托办的传统仪式事务",ch:"private",group:"common",stance:"order"},{text:"城外两方地下势力争抢的走私货物",ch:"private",group:"combat",stance:"underworld"},{text:"神秘酒客设下的黎明前重金赌约",ch:"private",group:"explore"},{text:"不收金币只以物易物的过境行商",ch:"private",group:"common"},{text:"频发异常的古旧魔法器物",ch:"private",group:"explore"},{text:"性情孤僻的城郊非人邻居",ch:"private",group:"common"},{text:"当地居民反复出现的同一梦境",ch:"private",group:"mystery"},{text:"私下流传的城外失落秘藏残图",ch:"private",group:"explore"},{text:"条款苛刻的离奇遗嘱风波",ch:"private",group:"mystery"}],Ze=[{text:"会模仿人声引诱旅人的荒野魔兽",group:"combat"},{text:"特定天象才显形的半埋古迹",group:"explore"},{text:"为争夺成熟魔果激战的两群魔物",group:"combat"},{text:"翻覆在荒野、散落稀有货物的无主商车",group:"common"},{text:"行为反常的失控古代魔导造物",group:"combat"},{text:"荒野隐居者遗留的奇特小屋与笔记",group:"common"},{text:"藏着冷门魔法手记的废弃高塔",group:"explore"},{text:"险地出产的罕见魔物食材",group:"craft"},{text:"留有未知符文与遗物的无主营地",group:"explore"},{text:"稀有魔物迁徙遗落的完整蜕壳",group:"craft"}];var F=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):"";var Lt=/(?:已完成|完成|已完结|完结|已结案|结案|已失败|失败|已结束|已终止|已取消|已放弃|放弃|已作废)/,$t=/(?:进行中|推进中|执行中|探索中|调查中|追踪中|筹备中|补救中|潜伏中|交涉中|审理中|处理中|待推进|待继续|待进行|待触发|待处理|待执行|待探索|待调查|未开始|尚未开始|暂未开始)/,Bt=/(?:未完成|尚未完成|暂未完成|待完成|仍未完成|还未完成|未全部完成|未完结|尚未完结|未结束|尚未结束|未结案|尚未结案|未达成|尚未达成)/,Ve=/(?:(?:待|等待|尚未|暂未|(?<!无)需返回|(?<!无)需前往|(?<!无)需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回|待回|等待回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/,Je=/(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:圆满|完美|顺利|彻底)?(?:完成|达成|完结|结案|结束)|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:全部|圆满|完美|顺利|彻底)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止|作废)|彻底失败|全线失败|已取消|已放弃|已终止|已作废)/,Ft=/(?:彻底失败|全线失败|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:彻底)?(?:失败|取消|放弃|终止|作废)|已失败|已放弃|已取消|已终止|已作废)/,et=/(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|分支|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/,Ut=/(?:未能|无法|不能|不可|无需|不必|未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:全部|彻底)?(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g,Wt=/(?:进度|阶段|目标|小目标|子目标|节点|步骤|环节|收集|讨伐|清剿|清理|击杀|调查|线索|完成度|任务|第)\s*[:：(\[（【]?\s*$/,vt=/^\s*[\]）】)]?\s*(?:已完成|完成|达成|阶段|目标|小目标|子目标|节点|步骤|环节|项|个|处)/,Gt=/(?:日期|结案于|完成于|截止|至|于)\s*[:：(\[（【]?\s*$/;function Qt(e){for(let t of e.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)){let r=Number(t[1]);if(Number.isFinite(r)&&r>=0&&r<100)return!0}for(let t of e.matchAll(/(?<![\d/.-])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[/.-]\d|\s*[日号])/g)){let r=Number(t[1]),s=Number(t[2]);if(!Number.isFinite(r)||!Number.isFinite(s)||s<2||r>=s)continue;let n=e.slice(0,t.index),o=e.slice(t.index+t[0].length);if(!Gt.test(n)&&(Wt.test(n)||vt.test(o)||s<=10))return!0}return!1}function rt(e){let t=F(e).trim();if(!t||$t.test(t))return!1;let r=t.replace(Ut,"");return Ft.test(r)&&!Ve.test(t)&&(!et.test(t)||Je.test(r))?!0:Bt.test(t)||Ve.test(t)||Qt(t)||et.test(t)&&!Je.test(r)?!1:Lt.test(r)}var wt=/(?:私下|秘密|暗中|隐秘|密托|私托)/,qt=/(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/,Ht=/(?:公告板|公告栏|公告牌|告示板|告示栏|告示牌|布告板|布告栏|布告牌|委托板|委托栏|悬赏榜|悬赏栏|悬赏板|揭榜|公开招募|公开悬赏|公会柜台|公会前台|行会柜台|行会前台|市政布告)/,zt=/(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/,ae=/(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/,jt=/(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/,Xt=/(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;function st(e,t="",r=""){let s=F(e).trim()||"委托",n=F(t),o=F(r),c=wt.test(s),l=qt.test(s)&&!c,a=Ht.test(n),f=zt.test(n)||Xt.test(o),p=(ae.test(n)||ae.test(o))&&!a,m=jt.test(n)&&!a,i=(l||a&&!c)&&!f&&!p&&!m;return{channelType:i?"public":"private",channelLabel:i?"公开告示":"非公开线索",isPublic:i,tag:i?"公开":n?"非公开":`非公开·${s}`}}var nt=/(?:[✓✔☑]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|[✓✔☑])\s*[\]】）)]|\[\s*\d+\s*[✓✔☑]\s*\])/,ot=/(?:[✕✗✘]|[\[【（(]\s*(?:已失效|已错失|已作废|[✕✗✘×])\s*[\]】）)]|\[\s*\d+\s*[✕✗✘×]\s*\]|^\s*×(?!\s*\d)|(?:\s+×|(?<!\d)×)\s*$)/;function at(e){return F(e).replace(/^\s*\[\s*\d+\s*[✓✔☑✕✗✘×□☐]?\s*\]\s*/g,"").replace(/(?:\s*(?:[✓✔☑✕✗✘]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])|(?:\s+×|(?<!\d)×))+\s*$/g,"").replace(/^\s*(?:[✓✔☑✕✗✘]|×(?!\s*\d)|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])+\s*/g,"").trim()}function ct(e,t){return(typeof t=="function"?t(e):F(e).trim()).replace(/^\s*(?:[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|(?:EX|[SABCD])\s*级|[1-6一二三四五六]\s*阶(?!段))\s*[\]】]\s*)+/i,"").replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|(?:EX|[SABCD])\s*级|[1-6一二三四五六]\s*阶(?!段))\s*[\]】]))+\s*$/ig,"").replace(/【/g,"[").replace(/】/g,"]").replace(/[\s·•・:：—\-－,，、。!！?？「」『』《》“”‘’"']+/g,"").trim().toLowerCase()}function lt(e,t,r){if(!t||!Array.isArray(e)||!e.length)return null;let s=e.find(o=>o.key===t);if(s)return s;let n=r(t);if(n){let o=e.find(c=>r(c.key)===n);if(o)return o;if(n.length>=4){let c=e.find(l=>{let a=r(l.key);return a.length<4||!a.includes(n)&&!n.includes(a)?!1:Math.min(a.length,n.length)/Math.max(a.length,n.length)>=.75});if(c)return c}}return null}var it=Object.freeze({1:"普通",2:"优良",3:"稀有",4:"史诗",5:"传说",6:"神话",7:"神话"}),tt={一:1,二:2,三:3,四:4,五:5,六:6,七:7},Yt=[[/神祇|登神(?!长阶)|成神/,7],[/神话|半神/,6],[/传说/,5],[/史诗/,4],[/精英/,3],[/中坚/,2],[/普通/,1]];function ut(e,t=null){if(typeof e=="number"&&Number.isFinite(e)&&e>=1)return Math.min(7,Math.floor(e));let r=F(e).trim();if(r){let s=r.match(/第?\s*([一二三四五六七])\s*[层阶]/);if(s)return tt[s[1]];let n=r.match(/第?\s*([1-7])\s*[层阶]/);if(n)return Number(n[1]);if(/^[1-7]$/.test(r))return Number(r);for(let[o,c]of Yt)if(o.test(r))return c;if(/^[一二三四五六七]$/.test(r))return tt[r]}if(t!=null&&t!==""){let s=typeof t=="number"?t:(()=>{let n=F(t).replace(/[,，]/g,"").match(/(-?\d+)/);return n?Number(n[1]):NaN})();if(Number.isFinite(s)&&s>=1)return Math.min(7,Math.floor((Math.floor(s)-1)/4)+1)}return 0}var I=e=>{if(e==null||typeof e=="boolean"||typeof e=="string"&&e.trim()==="")return null;let t=Number(e);return Number.isFinite(t)?t:null};function Te(e){if(!Array.isArray(e)||!e.length)return null;for(let t=e.length-1;t>=0;t-=1){let r=e[t];if(!(!r||r.is_system))return r.is_user===!1}return null}function Kt(e){if(!Array.isArray(e))return 0;let t=0;for(let r=0;r<e.length;r+=1){let s=e[r];s&&s.is_system&&s.is_user===!0&&(t+=1)}return t}function K(e,t=null){let r=I(t);if(Array.isArray(e)&&(r===null||e.length===r)){let s=0;for(let n=0;n<e.length;n+=1){let o=e[n];o&&!o.is_system&&(s+=1)}return s}return r}function le(e,t=null,r=null){let s=I(r);if(s!==null)return Math.floor(s);if(Array.isArray(e)){let o=K(e)??0,c=Kt(e);return o+c*2}let n=I(t);return n!==null?Math.floor(n):null}function ce(e,t,r){return e<=t?!0:e===t+1?r!==!0:!1}function Zt(e,t={}){if(!e||typeof e!="object"||Array.isArray(e)||!Object.keys(e).length)return{hasBounds:!1,fresh:!1,consumed:!1};let r=typeof t.lastIsAssistant=="boolean"?t.lastIsAssistant:Te(t.chat),s=I(e.消息数??e.messageCount),n=I(K(t.chat,t.chatCount)),o=I(e.进度??e.progress),c=I(le(t.chat,null,t.progressCount)),l=I(e.楼层??e.floor),a=I(t.floor),f=s!==null&&n!==null,p=o!==null&&c!==null,m=l!==null&&a!==null;if(!(s!==null||l!==null||o!==null))return{hasBounds:!1,fresh:!1,consumed:!0};if(p){let x=ce(c,o,r);return{hasBounds:!0,fresh:x,consumed:!x}}if(m&&(!f||n<=s)&&!ce(a,l,r))return{hasBounds:!0,fresh:!1,consumed:!0};if(f){let x=ce(n,s,r);return{hasBounds:!0,fresh:x,consumed:!x}}if(m){let x=ce(a,l,r);return{hasBounds:!0,fresh:x,consumed:!x}}return{hasBounds:!0,fresh:!1,consumed:!1}}function ft(e,t={}){return Zt(e,t).fresh}function mt(e,t={}){if(!e||typeof e!="object"||Array.isArray(e)||!Object.keys(e).length)return!1;let r=I(e.进度??e.progress),s=I(e.消息数??e.messageCount),n=I(e.楼层??e.floor);if(r===null&&s===null&&n===null||!Array.isArray(t.chat)||!t.chat.length)return!1;let o=-1,c=!1;for(let l=t.chat.length-1;l>=0;l-=1){let a=t.chat[l];if(!(!a||a.is_system))if(o<0){if(a.is_user!==!1)return!1;o=l}else{c=a.is_user===!0;break}}if(o<0||!c)return!1;if(r!==null){let l=I(le(t.chat,null,t.progressCount));if(l===null)return!1;let a=l-r;return a===1||a===2}if(s!==null){let l=I(K(t.chat,t.chatCount));if(l===null)return!1;let a=l-s;return a===1||a===2}if(n!==null){let l=o-n;return l===1||l===2}return!1}var H=/(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g,Ie=/^(?:(?:q|rcpt|d|t|c|r|p|b|n|no|num|id|item|slot|task|quest|board|main|side|story|mission|diary|entry|loc|evt|ev)[_-]?\d+|(?:task|quest|board|main|side|story|loc|evt)[_-]?[a-z]?\d+|\d+|(?:任务|委托|编号)[_-]?\d+)$/i;function ke(e){let t=String(e??"").trim();return!t||Ie.test(t)}function ue(e,t){if(!e||!t||e.length<3||t.length<3)return 0;let r=0;for(let s=0;s<e.length;s+=1)for(let n=e.length-s;n>=3&&!(n<=r);n-=1){let o=e.slice(s,s+n);if(/[的之与和在]/.test(o)||!t.includes(o))continue;let c=o.replace(H,"");if(c.length>=3||o.length>=4&&c.length>=2){r=n;break}}return r}function ie(e){return e.replace(H,"\0").split("\0").filter(Boolean)}function Ne(e,t){if(!e||!t)return 0;let r=ie(e).filter(a=>a.length>=2),s=ie(t).filter(a=>a.length>=2),n=r.reduce((a,f)=>a+f.length,0),o=s.reduce((a,f)=>a+f.length,0);if(n<4||o<4)return 0;let c=s.map(a=>new Array(a.length)),l=0;for(let a=0;a<r.length;a+=1){let f=r[a],p=0;for(;p<=f.length-2;){let m=f.slice(p,p+2),i=-1,x=-1;for(let D=0;D<s.length&&i<0;D+=1){let _=s[D],u=0;for(;u<=_.length-2;){let d=_.indexOf(m,u);if(d<0)break;if(!c[D][d]&&!c[D][d+1]){i=D,x=d;break}u=d+1}}i>=0?(c[i][x]=!0,c[i][x+1]=!0,l+=1,p+=2):p+=1}}return l>=2?l*2:0}function Vt(e,t){if(!e||!t)return!1;if((e.includes(t)||t.includes(e))&&(e.length<=t.length?e:t).replace(H,"").length>=2||ue(e,t)>0)return!0;let r=ie(e),s=ie(t),n=r.join(""),o=s.join("");if(!n||!o)return!1;for(let a=0;a<r.length;a+=1){let f=r[a];for(let p=0;p<=f.length-2;p+=1){let m=f.slice(p,p+2);if(s.some(i=>i.includes(m)))return!0}}let c=new Set(o),l=new Set;for(let a of n)c.has(a)&&l.add(a);return l.size>=2}function pt(e,t,r,s){if(!Array.isArray(e)||!e.length)return null;let n=s&&typeof s=="object"?s:{},o=typeof n.stripBackendTags=="function"?n.stripBackendTags:_=>String(_??"").trim(),c=typeof n.stripTaskTitle=="function"?n.stripTaskTitle:_=>String(_??"").trim().toLowerCase(),l=!!n.trustCustomId,a=String(t??"").trim(),f=String(r??"").trim(),p=o(f)||f,m=c(p),i=[];for(let _=0;_<e.length;_+=1){let u=e[_];if(!u||typeof u!="object"||Array.isArray(u))continue;let d=String(u.questId??"").trim(),R=String(u.displayTitle||u.title||"").trim(),T=typeof u.norm=="string"?u.norm:c(R);i.push({entry:u,questId:d,title:String(u.title??"").trim(),displayTitle:R,norm:T})}if(!i.length)return null;let x=_=>{if(_.length>1&&a){let u=_.find(d=>d.questId&&d.questId===a);if(u)return u.entry}return _[0].entry},D=_=>{let u=null,d=0;for(let R=0;R<i.length;R+=1){let T=i[R],h=_(m,T.norm);(h>d||h>0&&h===d&&a&&T.questId===a&&(!u||u.questId!==a))&&(d=h,u=T)}return u?u.entry:null};if(p||m){let _=i.filter(u=>p&&(u.displayTitle===p||u.title===p)||m&&u.norm&&u.norm===m);if(_.length)return x(_)}if(a&&!ke(a)){let _=i.find(u=>!u.questId||u.questId!==a?!1:l||m.length<2||u.norm.length<2?!0:Vt(m,u.norm));if(_)return _.entry}if(m.length>=3){let _=i.filter(u=>!u.norm||u.norm.length<3||!m.includes(u.norm)&&!u.norm.includes(m)?!1:(m.length<=u.norm.length?m:u.norm).replace(H,"").length>=2);if(_.length){let u=0;for(let d=0;d<_.length;d+=1){let R=Math.min(m.length,_[d].norm.length);R>u&&(u=R)}return x(_.filter(d=>Math.min(m.length,d.norm.length)===u))}return D(ue)||D(Ne)}return null}var dt="quest_helper_story_gender_v1";var gr=Object.freeze([{id:"random",label:"随机",badge:"默认",raw:""},{id:"female",label:"女性",raw:"女性"},{id:"male",label:"男性",raw:"男性"},{id:"neutral",label:"中性",raw:"中性"}]),Jt=/^(?:随机|不限|任意|默认|auto|random|default)$/i,er=/^(?:女|女性|female)$/i,tr=/^(?:男|男性|male)$/i;function yt(e){let t=String(e??"").replace(/[\r\n\t]+/g," ").replace(/\*{2,}|[`<>「」『』]/g,"").replace(/\s{2,}/g," ").trim().slice(0,16).trim();return!t||Jt.test(t)?{mode:"random",value:""}:er.test(t)?{mode:"female",value:"女性"}:tr.test(t)?{mode:"male",value:"男性"}:{mode:"custom",value:t}}return St(rr);})();
+const _qa=(()=>{var me=Object.defineProperty;var At=Object.getOwnPropertyDescriptor;var Dt=Object.getOwnPropertyNames;var Rt=Object.prototype.hasOwnProperty;var Tt=(e,t)=>{for(var r in t)me(e,r,{get:t[r],enumerable:!0})},It=(e,t,r,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of Dt(t))!Rt.call(e,n)&&n!==r&&me(e,n,{get:()=>t[n],enumerable:!(s=At(t,n))||s.enumerable});return e};var Nt=e=>It(me({},"__esModule",{value:!0}),e);var lr={};Tt(lr,{ARC_ID_RE:()=>ie,CLAIMED_MARK_RE:()=>ct,DATA:()=>J,DIARY_CORE_STOP_RE:()=>z,GENERIC_QUEST_SLOT_ID_RE:()=>Ne,LIFE_TIER_QUALITY_MAP:()=>mt,LOST_MARK_RE:()=>lt,MACRO_REGION_SUFFIX:()=>L,OLD_MICRO_ALIASES:()=>Te,OLD_SKELETON_ALIASES:()=>Re,PRIVATE_UNDERWORLD_CUE_RE:()=>ae,PROVINCE_REGION_SUFFIX:()=>B,QUEST_TOWN_SEEDS:()=>Je,QUEST_WILD_SEEDS:()=>et,QUIET_ZONES_KEY:()=>$e,STORY_GENDER_KEY:()=>_t,buildWorldbookMicroDefs:()=>Ve,buildWorldbookSkeletonDefs:()=>Ze,classifyLoreNote:()=>Pe,classifyQuestChannel:()=>at,classifyQuietSpace:()=>De,cleanRewardText:()=>it,diarySharedCoreScore:()=>fe,diarySplitCoreBonus:()=>Me,effectiveChatCount:()=>Z,formatElapsedSpan:()=>Ce,getStorySeasonCooldown:()=>xt,isClosedTaskStatus:()=>ot,isDirectProvinceChild:()=>se,isGenericQuestSlotId:()=>ke,isIsolatedLoc:()=>He,isProvincePlace:()=>oe,isQuietSpace:()=>we,isRescanRerollRetry:()=>yt,isWildRegion:()=>W,lastNonSystemIsAssistant:()=>Ie,matchDiaryEntry:()=>ht,matchFormalTaskWith:()=>ft,normGeo:()=>A,normalizeDay:()=>he,normalizeQuietZones:()=>Be,normalizeRawLoreItems:()=>Le,normalizeStoryGenderPref:()=>St,parseEraYmd:()=>q,parseLifeTier:()=>pt,parseOptionalStorySource:()=>gt,pickPriorStoryArcs:()=>Et,progressChatCount:()=>le,rescanFresh:()=>dt,resolveMicroTag:()=>Ke,resolveRegionText:()=>H,resolveSkeletonTag:()=>Xe,sameEraGapDays:()=>Oe,sameRegion:()=>ze,splitLoc:()=>w,stripTaskTitleWith:()=>ut,validMD:()=>de,ymdOrd:()=>ye});var J={questBoard:{rescanFp:100,storyAdvanceDays:5,raceAdvanceDays:2,storyRaceAdvanceDays:3,aftershockCooldown:4,interludeMessages:6,bond50InterludeExtend:8,bond50InterludeWrap:2,storyArc:{maxActive:1,awayAdvanceDays:10,pendingExpireMessages:6,encounterCooldownMessages:20,maxCompleted:36,maxSeasons:3,newTownOmenChance:.35,reunionCooldownDays:[365,730],reunionCooldownMessages:[60,100],encounterWindowRounds:6,encounterRates:{reunion:.35,townScene:.3,wildScene:.45}},categories:{剧情任务:{max:2,rewardSlots:6,qualityShift:0,crossRegion:!0},本地主线:{max:2,rewardSlots:3,qualityShift:0,crossRegion:!1},支线任务:{max:3,rewardSlots:2,qualityShift:0,crossRegion:!1}},maxItems:7,maxIgnored:12,maxAftermathPerScope:3,maxTempAftermathPerScope:2,regionRevisitDays:14,maxLorePerRegion:4,maxLoreTotalPerRegion:12,loreEraYears:15,notesLimits:{剧情任务:{maxSources:10,maxItems:16},本地主线:{maxSources:8,maxItems:10}}}};var ee=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):"";var kt=[0,31,59,90,120,151,181,212,243,273,304,334];function de(e,t){return e>=1&&e<=12&&t>=1&&t<=31}function ye(e,t,r){return e*365+kt[t-1]+r}function he(e){let t=ee(e).trim();if(!t)return"";let r=t.match(/^(.*?)(\d+)\s*年.*?(\d{1,2})\s*月.*?(\d{1,2})\s*日/);if(r)return`${(r[1]||"").replace(/[\s-]+$/g,"")}${Number(r[2])}年-${Number(r[3])}月-${Number(r[4])}日`;let s=t.match(/^(.*?)(\d{1,2})\s*月.*?(\d{1,2})\s*日/);if(s)return`${(s[1]||"").replace(/[\s-]+$/g,"")}${Number(s[2])}月-${Number(s[3])}日`;let n=t.match(/^(.*?)(\d{1,6})[-/.](\d{1,2})[-/.](\d{1,2})(?=$|[\sT\-–—,，(（])/);if(n){let l=(n[1]||"").replace(/[\s-]+$/g,""),a=String(Number(n[3])).padStart(2,"0"),i=String(Number(n[4])).padStart(2,"0");return`${l}${n[2]}-${a}-${i}`}let c=t.replace(/[\sT\-–—,，]+(?:星期|周|礼拜)[一二三四五六日天].*$/,"").replace(/[\sT\-–—,，]+\d{1,2}:\d{2}(?::\d{2})?.*$/,"").replace(/[\s\-–—,，]+(?:凌晨|拂晓|黎明|清晨|早晨|早上|上午|正午|中午|午后|下午|傍晚|黄昏|晚上|夜晚|深夜|午夜).*$/,"").trim()||t.split(/\s+/)[0].split("T")[0];return c.length>32?c.slice(0,32):c}function q(e){let t=ee(e).trim();if(!t||/(?:^|[^a-zA-Z0-9_])[vV]\d+\.\d+(?:\.\d+)?/.test(t)||/(?:^|[^\d])-\s*\d+\s*年/.test(t)||/^\s*-\d+[-/.]/.test(t))return null;let r=he(t);if(!r)return null;let s="",n=0,o=0,c=0,l=r.match(/^(.*?)(\d+)年-(\d{1,2})月-(\d{1,2})日$/);if(l)s=l[1]||"",n=Number(l[2]),o=Number(l[3]),c=Number(l[4]);else{let i=r.match(/^(.*?)(\d{1,6})-(\d{1,2})-(\d{1,2})$/);if(!i)return null;s=i[1]||"",n=Number(i[2]),o=Number(i[3]),c=Number(i[4])}return/(?:^|[^\d])-\s*$/.test(s)||!de(o,c)?null:{era:s.replace(/[\s\-·•・]+/g,""),y:n,mo:o,d:c,ord:ye(n,o,c)}}function Oe(e,t){let r=q(e),s=q(t);if(!r||!s||r.era&&s.era&&r.era!==s.era)return null;let n=s.ord-r.ord;return n>=0?n:null}function Ce(e){let t=Number(e);if(!Number.isFinite(t)||t<=0)return"";let r=Math.floor(t);if(r<60)return`约${r}天`;if(r<365)return`约${Math.min(11,Math.max(2,Math.round(r/30)))}个月`;let s=Math.max(1,Math.round(r/365*2)/2);return Math.floor(s)===s?`约${s}年`:`约${Math.floor(s)}年半`}function Pe(e,t,r=J.questBoard.loreEraYears||15){let s=e&&typeof e=="object"?e.date??e.日期??e.记录日??"":e,n=q(s),o=q(t),c=Math.max(1,Number(r)||15)*365;if(!n||!o)return{layer:"undated",deltaDays:null,yearsAbs:0,sameEra:!1,crossEra:!1,isSameDay:!1,shortFuture:!1,noteYmd:n};if(n.era&&o.era&&n.era!==o.era)return{layer:"past",deltaDays:null,yearsAbs:0,sameEra:!1,crossEra:!0,isSameDay:!1,shortFuture:!1,noteYmd:n};let l=o.ord-n.ord,a=Math.abs(l),i=a>=365?Math.max(1,Math.round(a/365)):0,m=l===0;return a<c?{layer:"contemporary",deltaDays:l,yearsAbs:i,sameEra:!0,crossEra:!1,isSameDay:m,shortFuture:l<0,noteYmd:n}:{layer:l>0?"past":"future",deltaDays:l,yearsAbs:i,sameEra:!0,crossEra:!1,isSameDay:!1,shortFuture:!1,noteYmd:n}}function pe(e){return!e||typeof e!="object"||Array.isArray(e)?!1:!!(ee(e.标题??e.title).trim()||ee(e.正文??e.内容??e.body).trim())}function Le(e){if(Array.isArray(e))return e.filter(pe);if(!e||typeof e!="object")return[];if(pe(e))return[e];let t=Object.keys(e);return(t.length>1&&t.every(s=>/^\d+$/.test(s))?t.slice().sort((s,n)=>Number(s)-Number(n)):t).map(s=>e[s]).filter(pe)}var $e="quest_helper_quiet_zones_v1";function M(e){return String(e??"").trim().toLowerCase().replace(/（/g,"(").replace(/）/g,")").replace(/[•・]/g,"·").replace(/\s+/g,"")}function te(e){return String(e??"").replace(/[\r\n\t]+/g," ").replace(/\*{2,}|[`<>「」『』]/g,"").replace(/\s{2,}/g," ").trim().slice(0,24).trim()}function Be(e){let t=[];if(Array.isArray(e))t=e;else if(typeof e=="string"){let n=e.trim();if(!n)return[];if(n[0]==="[")try{let o=JSON.parse(n);Array.isArray(o)&&(t=o)}catch{t=[]}else t=n.split(/[\r\n,，;；]+/)}let r=new Set,s=[];for(let n of t){let o=te(n);if(!o)continue;let c=M(o);if(!(!c||r.has(c))&&(r.add(c),s.push(o),s.length>=30))break}return s}var _=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):String(e??""),ge=/(?:区|街|巷|道|路|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|外层|中层|浅层|深层|边缘|中层区域|浅层区域|深层区域|雨林中层区域|雨林浅层区域|雨林深层区域|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|城门内|城门外|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山口|狩猎小屋|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/,Q=/^(?:白石修道院|苍籁剧场|凛冬大学)$/,Mt=/^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/,L=/(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/,B=/(?:省|行省|州|郡|领|核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区|半岛|盆地|沃土|湿地|草原|沙漠|山脉|雪原|峡湾|群岛|防线|边境带|沿海带|海峡|海岸|之境|之森)$/,Ee=/(?:城|镇|村|港|堡|院|殿|塔|湖|岛|场|山庄|修道院)$/,X=/(?:森林|密林|古林|雷林|树海|林海|林带|林间|云海|沙海|荒海|冻海|林|峡谷|山谷|幽谷|谷原|谷|沼泽|荒原|荒野|荒漠|沙漠|大漠|戈壁|雪原|冰原|冰脊|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|岭|峰|秘境|遗迹|废墟|禁地|深渊|地城|地下城|陵寝|圣所|峡湾|海湾|群岛)$/,_e=/^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|巨大海船|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/,Ot=/^(?:省|州|郡|领|领地|区域)$|(?:行省|省份|自治区|地块|半岛|平原|草原|湿地|沙漠|山脉|峡湾|雪原|森林|海岸|海岛|海峡|防线|极危区域|高危区域|中危区域|低危区域|低危地区)/,Ct=/^(?:冒险区域|极危区域|高危区域|中危区域|低危区域|高危地区|中危地区|低危地区|高危|遗迹|巨型遗迹|？？？区域)$/,xe=/^(?:臭鱼窝)$/,Fe=/(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)(?:大厅|柜台|前台|分部|分会)?$/,Ue=/^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城?)$/,U=/^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/,ne=/^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|黑方舟|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望)$/,Pt=/(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/,Se=/(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/,We=/(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/,re=/(?:向日葵之居|图书馆之梦|虚空回廊|虚空万藏|白梦之庭|禁忌书库|迷宫书库|真理图书馆|纯白庭院|黄金摇篮|摇篮之梦|源石摇篮|UNN演播室|银钥之门|银钥秘匣|遥远的幻梦境|幻梦境|拉曼查原野|夜梦咖啡馆|雪下小屋|荒废神国|诸神之国度|神国|世界之外|位面之外|现世之外|界外|虚海|空间夹缝|次元夹缝|时空夹缝|时间夹缝|虚空夹缝|虚空之中|星界|(?:意识|精神|心象|灵魂|系统|命定|个人|私人|专属|随身|独立|隐藏|折叠|储物|口袋|梦境|次元|异|亚|纯白|空白|秘境)空间|(?:次|半|亚|异|独立|私人|专属)位面|小世界|掌中界|里世界|镜中界|梦境世界|梦界|心象风景|心象世界)/i,ve=/^(?:(?:我的|私人|个人|专属|秘密|温馨|静谧|临时|独立)的?)?(?:卧室|主卧|次卧|客房|套房|房间|浴室|书房|寝室|私室|闺房|宿舍|休息室|自宅|私宅|私邸|私人别墅|私人小屋|个人居所|专属房间|茶室|海滨咖啡馆|咖啡馆|茶楼)$/,be=/[（(][^）)]*[）)]$/,Lt=/(?:外围|外层|浅层|中层|深层|边缘|内部|核心区)$/;function Ae(e){let t=_(e).trim().replace(/\s+/g,"");if(!t)return"";let r=t.replace(be,"").trim(),s=r.replace(Lt,"").trim();return s.length>=2&&(r=s),r}function A(e){return _(e).trim().toLowerCase().replace(/\s+/g,"")}function w(e){let t=_(e).split(/[-－—>＞/／,，、;；·•・\n]+/).map(s=>s.trim()).filter(Boolean),r=[];for(let s of t){let n=r.length?`${r[r.length-1]}·${s}`:"",o=n?n.replace(be,"").trim():"";r.length&&(Ue.test(n)||o&&Ue.test(o))?r[r.length-1]=n:r.push(s)}return r}function oe(e,t=""){let r=_(e&&e.name).trim()||_(t).trim(),s=Array.isArray(e&&e.labels)?e.labels:[];return s.some(n=>_e.test(_(n).trim()))||r&&Ee.test(r)&&!B.test(r)?!1:r&&B.test(r)?!0:s.some(n=>Ot.test(_(n).trim()))}var Ge=new WeakMap,qe=new WeakMap;function Qe(e){if(!Array.isArray(e)||!e.length)return null;let t=Ge.get(e);if(!t){let r=Object.create(null),s=new Map,n=new Map;for(let o of e){if(!o||(o.id&&(r[o.id]=o),o.is_geographic===!1))continue;let c=A(o.id),l=A(o.name);c&&!s.has(c)&&s.set(c,o),l&&!n.has(l)&&n.set(l,o)}t={byId:r,byIdNorm:s,byNameNorm:n},Ge.set(e,t)}return t}function K(e,t,r){let s=Qe(e);if(!s)return null;let n=A(t),o=A(r);return n&&s.byIdNorm.get(n)||o&&s.byNameNorm.get(o)||null}function $t(e,t=null){if(typeof e!="string")return{key:"",name:"",raw:""};let r=e.trim();if(!r)return{key:"",name:"",raw:""};let s=w(r);if(!s.length)return{key:A(r),name:r,raw:r};let n=s.map(A).filter(Boolean),o=p=>/(?:核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区)$/.test(p),c=p=>p>0&&s.slice(0,p).every(x=>L.test(x)),l=s.length===2&&L.test(s[0]),a=p=>{let x=s[p];return!x||p===0||Q.test(x)||o(x)||p===1&&L.test(s[0])||c(p)?!1:ge.test(x)},i=Array.isArray(t&&t.places)?t.places:[];if(i.length){let x=Qe(i).byId,b=(u,f)=>{let h=u,y=new Set;for(;h&&h.parent&&!y.has(h.parent);){if(h.parent===f)return!0;y.add(h.parent),h=x[h.parent]}return!1},R=u=>{let f=_(u&&u.name).trim();return f&&Q.test(f)?!0:Array.isArray(u&&u.labels)&&u.labels.some(h=>Mt.test(_(h).trim()))},T=(u,f)=>{let h=s[u],y=n[u];if(!y)return null;let D=!l&&!c(u)&&ge.test(h)&&!o(h),O=null,v=-1;for(let N of f){if(!N||N.is_geographic===!1)continue;let C=_(N.name).trim(),P=A(C),Y=A(N.id),k=R(N),j=!l&&!!C&&!k&&ge.test(C)&&!o(C),$=k&&(y===P||y===Y);if(j&&!c(u)||D&&!$&&!(u===0&&y===P))continue;let G=-1;y===P||y===Y?G=k?5:4:!D&&P&&(C.length>=2&&y.includes(P)||C.length>=3&&P.includes(y))?G=3:!D&&Array.isArray(N.keywords)&&N.keywords.some(bt=>{let V=A(bt);return V&&(y===V||V.length>=2&&y.includes(V))})&&(G=2),(G>v||G===v&&O&&C.length>_(O.name).trim().length)&&(v=G,O=N)}return O?{place:O,rank:v}:null},S=null,E=-1,d=null;for(let u=0;u<s.length&&!(u>0&&a(u));u+=1){let f=T(u,i);if(f){if(f.rank>=4){S=f.place,E=u;break}(!d||f.rank>d.rank)&&(d={place:f.place,idx:u,rank:f.rank})}}if(!S&&d&&(S=d.place,E=d.idx),S){let u="",f=!1;for(let y=E+1;y<s.length;y+=1){let D=i.filter(k=>k&&k.is_geographic!==!1&&b(k,S.id)),O=D.length?T(y,D):null;if(O){S=O.place,u="",f=!1;continue}if(a(y))break;let v=Array.isArray(S&&S.labels)?S.labels:[],N=oe(S)||L.test(_(S.name).trim())||v.some(k=>/^(?:冒险区域|超巨型雨林)$/.test(_(k).trim()));if(N&&(!u||f)){let k=i.filter($=>$&&$.is_geographic!==!1&&$.id!==S.id&&(!$.parent||!x[$.parent])&&!b(S,$.id)),j=k.length?T(y,k):null;if(j&&j.rank>=4){S=j.place,u="",f=!1;continue}}let C=s[y].replace(/地下?城/g,""),P=!!C&&Ee.test(C)||ne.test(s[y]),Y=X.test(s[y])||U.test(s[y]);if(N&&!u&&(P||Y)){u=s[y],f=Y&&!P;continue}if(N&&u&&f&&P){u=s[y],f=!1;continue}if(!(L.test(s[y])||B.test(s[y])||o(s[y])))break}if(u)return{key:A(u),name:u,raw:r};let h=_(S.name).trim()||_(S.id).trim();return{key:_(S.id).trim()||A(h),name:h,raw:r}}}let m=0;for(let p=1;p<s.length&&!(a(p)||p>=4&&!L.test(s[p-1])&&!B.test(s[p-1])&&!Q.test(s[p]));p+=1)m=p;let g=s[m];return{key:A(g),name:g,raw:r}}function H(e,t=null){let r=typeof e=="string"&&t&&typeof t=="object"&&Array.isArray(t.places)?t.places:null,s=r?qe.get(r):null;if(r&&!s&&(s=new Map,qe.set(r,s)),s&&s.has(e))return s.get(e);let n=$t(e,t);return s&&s.set(e,n),n}function W(e,t=null){if(!e||!e.key&&!e.name)return!1;let r=_(e.name).trim(),s=_(e.key).trim(),n=r.replace(/\s+/g,""),o=Ae(n),c=Array.isArray(t&&t.places)?t.places:[],l=c.length?K(c,s,r):null,a=Array.isArray(l&&l.labels)?l.labels.map(g=>_(g).trim()):[],i=xe.test(n)||!!o&&xe.test(o),m=U.test(n)||!!o&&U.test(o);if(!i){if(ne.test(n)||Q.test(n)||a.some(p=>_e.test(p)))return!1;let g=n.replace(/地下?城/g,"");if(g&&Se.test(g)&&!m)return!1}return m||a.some(g=>Ct.test(g))?!0:a.includes("地块")?!1:!!n&&X.test(n)||!!o&&X.test(o)}function De(e,{region:t=null,geoData:r=null,godNationName:s="",customZones:n=null}={}){let o=_(e).trim();if(!o)return{quiet:!1,reason:"",matched:""};let c=t&&(t.key||t.name)?t:H(o,r),l=w(o),a=l.length?l:[o],i=M(o),m=M(c&&c.name),g=M(c&&c.key),p=a.map(M).filter(Boolean),x=a.map(f=>_(f).trim().replace(be,"")).filter(Boolean),b=x.map(M).filter(Boolean);if(Array.isArray(n)&&n.length){let f=new Set([o,c&&c.name,c&&c.key,...a,...x].map(h=>M(te(h))).filter(Boolean));for(let h of n){let y=te(h),D=M(y);if(D&&f.has(D))return{quiet:!0,reason:"custom",matched:y}}}let R=_(s).trim(),T=M(R);if(T.length>=2&&(i===T||m===T||p.includes(T)||b.includes(T)))return{quiet:!0,reason:"god_nation",matched:R};if(re.test(o)){let f=o.match(re);return{quiet:!0,reason:"special",matched:f?f[0]:o}}for(let f of a)if(re.test(f)){let h=f.match(re);return{quiet:!0,reason:"special",matched:h?h[0]:f}}let S=Array.isArray(r&&r.places)?r.places:[],E=()=>{for(let f of a){let h=f.replace(/\s+/g,""),y=Ae(h);if(U.test(h)||y&&U.test(y)||ne.test(h)||Q.test(h)||L.test(h)||B.test(h))return!0;if(S.length){let O=K(S,"",f);if(O&&O.is_geographic!==!1)return!0}let D=h.replace(/地下?城/g,"");if(D&&(Ee.test(D)||Se.test(D))||/(?:城区|港区|港口区|商业区|街区)$/.test(h)||X.test(h)||y&&X.test(y))return!0}return!1};if(S.length){let f="";for(let h of S){if(!h||h.is_geographic!==!1)continue;let y=M(h.name),D=M(h.id);if(y&&(y===i||y===m||y===g||p.includes(y))||D&&(D===i||D===m||D===g||p.includes(D))){f=_(h.name).trim()||_(h.id).trim();break}}if(f&&!E())return{quiet:!0,reason:"non_geo",matched:f}}let d=a[a.length-1].replace(/\s+/g,""),u=o.replace(/\s+/g,"");return(ve.test(u)||a.length===1&&ve.test(d))&&!E()?{quiet:!0,reason:"private",matched:d||o}:{quiet:!1,reason:"",matched:""}}function we(e,t={}){return De(e,t).quiet}function He(e,t=null,r=null){let s=_(e).trim(),n=t&&(t.key||t.name)?t:H(s,r),o=s?w(s):[],c=o.length?o:s?[s]:[];if(W(n,r)){let a=c.length?c[c.length-1].replace(/\s+/g,""):"";if(a&&Fe.test(a))return!1;if(c.length>=2&&a&&!We.test(a)){let i=c[c.length-2].replace(/\s+/g,"");if(i&&Fe.test(i))return!1}return!0}let l=Array.isArray(r&&r.places)?r.places:[];for(let a=c.length-1;a>=0;a-=1){let i=c[a],m=i.replace(/\s+/g,""),g=Ae(m);if(U.test(m)||g&&U.test(g))return!0;if(ne.test(m)||Q.test(m))return!1;if(l.length&&!xe.test(m)){let R=K(l,"",i);if(R&&Array.isArray(R.labels)&&R.labels.some(T=>_e.test(_(T).trim())))return!1}let p=i.replace(/地下?城/g,""),x=We.test(i),b=!!p&&Pt.test(p);if(x&&!b)return!0;if(b&&!x)return!1;if(x&&b)return!Se.test(p)}return!1}function se(e,t,r,s=null){if(!e||!e.key&&!e.name||!t&&!r)return!1;let n=H(r||t,s),o={key:_(t).trim()||n.key,name:_(r).trim()||n.name};if(W(e,s)!==W(o,s))return!1;let c=Array.isArray(s&&s.places)?s.places:[];if(c.length){let g=K(c,e.key,e.name),p=K(c,t,r);if(g&&p&&g.id!==p.id)return g.parent===p.id&&oe(p,r||p.name)}let l=_(r||n.name).trim();if(!l||!B.test(l))return!1;let a=A(l),i=A(e.name);if(!i||i===a)return!1;let m=w(e.raw||"").map(A).filter(Boolean);for(let g=0;g+1<m.length;g+=1)if(m[g]===a&&m[g+1]===i)return!0;return!1}function ze(e,t,r,s=null){if(!e.key&&!e.name||!t&&!r)return!0;let n=A(e.key),o=A(e.name),c=A(t),l=A(r);if(n&&(c===n||l===n)||o&&(c===o||l===o))return!0;let a=H(r||t,s),i=A(a.key),m=A(a.name);if(n&&i&&i===n||o&&m&&m===o)return!0;let g={key:_(t).trim()||a.key,name:_(r).trim()||a.name};return W(e,s)!==W(g,s)?!1:!!(o&&(l&&l.endsWith(o)||c&&c.endsWith(o))||se(e,t,r,s)||a.name&&se({...a,raw:_(r||t)},e.key,e.name,s))}var Ye=[{tag:"正面强攻",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["隐秘行动"],summary:"锁定敌对据点或营寨，正面突破与决战解除目标"},{tag:"悬赏狩猎",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["活捉审问"],summary:"追踪会转移或藏匿的强敌猎物，寻踪设伏猎杀"},{tag:"围点打援",group:"combat",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["速战速决","严防破损","成品验收","现场调试"],summary:"围住据点作饵，真正胜负落在野战伏击援军"},{tag:"断后掩护",group:"combat",mystery:!1,aftershockHost:!1,channel:"public",deadlinePolicy:"required",incompatMicros:["速战速决","严防破损","成品验收","现场加工","现场调试","隐秘行动","平衡势力","契约漏洞"],summary:"卡住要道拖住追兵，为己方撤离争取安全时限"},{tag:"斩首行动",group:"combat",mystery:!1,aftershockHost:!0,channel:"private",deadlinePolicy:"optional",incompatMicros:["坚守阵地","连续作战","成品验收","现场加工","现场调试","舆论掌控"],summary:"绕开外围大群兵力直扑指挥中枢，击垮核心瓦解敌军"},{tag:"珍稀采集",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["成品验收","现场调试","拦截报信","平衡势力","契约漏洞"],summary:"深入险地采集罕见素材，应对守巢生物与环境条件"},{tag:"打造试制",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["拦截报信","活捉审问"],summary:"研制锻造炼金工艺，筹备原料并完成实地试测"},{tag:"工程修筑",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["活捉审问","击倒头目","拦截报信"],summary:"勘测并修通水渠、矿道、法阵或码头等多节点工程"},{tag:"活体驯养",group:"craft",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["严守工序","成品验收","现场调试","核实真伪","契约漏洞"],summary:"保活捕获魔兽或特殊魔法植物，治伤安抚并完成驯服交付"},{tag:"重振产业",group:"craft",mystery:!1,aftershockHost:!1,channel:"either",deadlinePolicy:"none",incompatMicros:["速战速决","击倒头目","坚守阵地","利用地形","隐秘行动","收尾清理"],summary:"接手荒废工坊、矿区或产线，招人复工重通产销"},{tag:"灾变探索",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"optional",incompatMicros:["核实真伪","平衡势力","活捉审问","舆论掌控","成品验收","契约漏洞","击倒头目"],summary:"自然异变或古迹失控，揭露规律逆转控制源头"},{tag:"护送突围",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["核实真伪","契约漏洞","严守工序","现场加工","成品验收","现场调试"],summary:"线路布防与准备度考验，沿途护送突围到位"},{tag:"异常处置",group:"explore",mystery:!1,aftershockHost:!0,channel:"field",deadlinePolicy:"optional",incompatMicros:["活捉审问","舆论掌控","契约漏洞"],summary:"失控造物、封印或仪式处置，控制、转移或终止"},{tag:"多方竞速",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["严防破损","核实真伪","遵守禁忌","活捉审问","收尾清理","契约漏洞","主次取舍","严守工序","现场加工"],summary:"限时争夺同一时间窗口与共享筹码"},{tag:"协同守防",group:"explore",mystery:!1,aftershockHost:!0,channel:"public",deadlinePolicy:"required",incompatMicros:["核实真伪","隐秘行动","遵守禁忌","收尾清理","资源调度","现场加工"],summary:"应对周期袭扰或围剿，协调人手物资守住防线"},{tag:"悬疑反转",group:"mystery",mystery:!0,aftershockHost:!1,channel:"clue",deadlinePolicy:"optional",incompatMicros:["严防破损","控制损失","资源调度","主次取舍","成品验收","现场加工","严守工序","现场调试","坚守阵地"],summary:"微矛盾铺垫，调查推进触发旧线索重解"},{tag:"骗局反制",group:"mystery",mystery:!0,aftershockHost:!1,channel:"private",deadlinePolicy:"optional",incompatMicros:["平衡势力","遵守禁忌","控制损失","收尾清理","资源调度","坚守阵地","连续作战","现场加工","严守工序","现场调试"],summary:"识破委托或交易骗局，暗中留证反向反制"},{tag:"违约追讨",group:"mystery",mystery:!1,aftershockHost:!1,channel:"either",deadlinePolicy:"optional",incompatMicros:["收尾清理","资源调度","契约漏洞","主次取舍","现场加工","严守工序","现场调试","坚守阵地"],summary:"围绕违约条款、往来账目与抵押物追偿追讨"},{tag:"拼图寻踪",group:"mystery",mystery:!1,aftershockHost:!1,channel:"clue",deadlinePolicy:"optional",incompatMicros:["收尾清理","舆论掌控","主次取舍","坚守阵地","现场加工","严守工序","成品验收","现场调试"],summary:"多点核验本区与近郊旧物及失踪记录，拼合完整链条"},{tag:"旧案重查",group:"mystery",mystery:!0,aftershockHost:!1,channel:"clue",deadlinePolicy:"none",incompatMicros:["严防破损","平衡势力","控制损失","收尾清理","资源调度","坚守阵地","现场加工","严守工序","成品验收","现场调试"],summary:"重查本区既定旧案或通缉，取证推翻原有裁决"},{tag:"阵营调停",group:"mystery",mystery:!1,aftershockHost:!1,channel:"private",deadlinePolicy:"optional",incompatMicros:["隐秘行动","收尾清理","资源调度","击倒头目","速战速决","坚守阵地","拦截报信","现场加工","严守工序","成品验收","现场调试"],summary:"多方势力对峙利益置换，促成可执行停火盟约"}],je=[{tag:"攻打弱点",group:"combat",role:"performance",phase:"span",publicSummary:!1,aftershockBanned:!1,summary:"敌方带硬甲、阵眼或蓄力破绽，常规强攻受阻、击破弱点有防护瓦解反馈，不限唯一打法",mutex:[]},{tag:"连续作战",group:"combat",role:"performance",phase:"span",publicSummary:!1,aftershockBanned:!1,summary:"多波次连续交锋缺少安全休整，演出连续消耗与紧迫拉锯，撑住不溃",mutex:["速战速决","拦截报信"]},{tag:"击倒头目",group:"combat",role:"performance",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"有鲜明辨识度的压阵头目坐镇指挥，正面击倒或制服引发其余敌人动摇溃散",mutex:["隐秘行动"]},{tag:"速战速决",group:"combat",role:"performance",phase:"late",publicSummary:!1,aftershockBanned:!0,summary:"敌方蓄势呼援或场地逼近临界，演出紧迫变化并抢在失控前快速突破",mutex:["隐秘行动","连续作战","资源调度","坚守阵地","利用地形","拦截报信","现场加工","严守工序","现场调试"]},{tag:"坚守阵地",group:"combat",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"守住划定阵位或界线不退让，退离不算圆满",mutex:["速战速决","隐秘行动"]},{tag:"利用地形",group:"combat",role:"performance",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"战场存在可借势地势或环境机关，演出地形牵制与触发连锁反馈，不限唯一打法",mutex:["严防破损","速战速决","严守工序"]},{tag:"拦截报信",group:"combat",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"盯死并拦住试图突围报信或带信逃窜的目标",mutex:["连续作战","速战速决","隐秘行动"]},{tag:"成品验收",group:"craft",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!1,summary:"成品或工事由委托方当场试测与查验，演出实测反馈与在场反应",mutex:["现场加工","现场调试"]},{tag:"现场加工",group:"craft",role:"tactical",phase:"early",publicSummary:!0,aftershockBanned:!0,summary:"原料离开原产地后极快失活，必须在危险现场就地初步加工定型",mutex:["速战速决","隐秘行动","成品验收"]},{tag:"严守工序",group:"craft",role:"tactical",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"严格按步骤与冷却间隔施工制作，跳步抢工留暗伤",mutex:["速战速决","利用地形","主次取舍"]},{tag:"现场调试",group:"craft",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!1,summary:"成品需要装入既有旧设施或使用人身上实装磨合",mutex:["速战速决","成品验收"]},{tag:"严防破损",group:"common",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!0,summary:"脆弱器物或娇贵素材防碰撞余波，损毁品相按普通完成处理",mutex:["控制损失","隐秘行动","核实真伪","活捉审问","利用地形"]},{tag:"遵守禁忌",group:"common",role:"performance",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"场所、仪式或行规含明示禁忌，触犯一次就失圆满",mutex:["隐秘行动","活捉审问","主次取舍"]},{tag:"控制损失",group:"common",role:"tactical",phase:"span",publicSummary:!0,aftershockBanned:!1,summary:"预设人手、人质、货物或据点损耗上限，超限失圆满",mutex:["严防破损","核实真伪","隐秘行动","活捉审问","主次取舍"]},{tag:"收尾清理",group:"common",role:"performance",phase:"late",publicSummary:!0,aftershockBanned:!0,summary:"平息主事态后留出事后收尾段落，完成救治、封锁、清迹或封口防泄密",mutex:["舆论掌控","资源调度","主次取舍"]},{tag:"资源调度",group:"common",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"委托方有限人手载具补给多线合理分配",mutex:["收尾清理","主次取舍","速战速决"]},{tag:"主次取舍",group:"common",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"两个互斥短时间窗冲突，保主兼顾次项",mutex:["控制损失","遵守禁忌","收尾清理","资源调度","契约漏洞","严守工序"]},{tag:"核实真伪",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!0,summary:"关键物证、线索或货品印记交叉验真，防误信伪件",mutex:["严防破损","隐秘行动","平衡势力","控制损失"]},{tag:"隐秘行动",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"避开警戒潜入，或封存显眼强装换用常规装具混入",mutex:["严防破损","核实真伪","平衡势力","遵守禁忌","活捉审问","控制损失","舆论掌控","击倒头目","速战速决","坚守阵地","拦截报信","现场加工"]},{tag:"平衡势力",group:"mystery",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"多方互持筹码牵制，单边消灭一方会断绝渠道",mutex:["隐秘行动","核实真伪","活捉审问","契约漏洞"]},{tag:"活捉审问",group:"mystery",role:"tactical",phase:"early",publicSummary:!0,aftershockBanned:!1,summary:"留住关键目标性命与神智并问出可核验情报",mutex:["隐秘行动","平衡势力","遵守禁忌","控制损失","严防破损"]},{tag:"舆论掌控",group:"mystery",role:"tactical",phase:"late",publicSummary:!1,aftershockBanned:!1,summary:"控制目击者口径与外界风声，防恶名失控或败露行迹",mutex:["隐秘行动","收尾清理","契约漏洞"]},{tag:"契约漏洞",group:"mystery",role:"tactical",phase:"early",publicSummary:!1,aftershockBanned:!1,summary:"文书含模糊附加条件与违约罚则，核对规避",mutex:["平衡势力","舆论掌控","主次取舍"]}],Re={正面讨伐:"正面强攻",稀材采猎:"珍稀采集",匠造试制:"打造试制",护送破局:"护送突围",收容干预:"异常处置",防线共建:"协同守防",契约追索:"违约追讨",错案翻查:"旧案重查"},Te={弱点破袭:"攻打弱点",连战续航:"连续作战",强敌截击:"击倒头目",速战止损:"速战速决",原料保真:"严防破损",原料完好:"严防破损",试制验收:"成品验收",精密保护:"严防破损",规则禁忌:"遵守禁忌",限损代价:"控制损失",善后稳控:"收尾清理",择时取舍:"主次取舍",真伪查证:"核实真伪",派系制衡:"平衡势力",活捉问讯:"活捉审问",舆论声誉:"舆论掌控",隐蔽潜入:"隐秘行动"};function Xe(e){let t=String(e??"").trim().replace(/^[【\[]\s*|\s*[】\]]$/g,"").trim();return Re[t]||t}function Ke(e){let t=String(e??"").trim().replace(/^[【\[]\s*|\s*[】\]]$/g,"").trim();return Te[t]||t}var Bt=["正面强攻","悬赏狩猎","围点打援","断后掩护","斩首行动","珍稀采集","打造试制","工程修筑","活体驯养","重振产业","悬疑反转","多方竞速","灾变探索","护送突围","阵营调停","骗局反制","违约追讨","拼图寻踪","异常处置","协同守防","旧案重查"],Ft=["攻打弱点","连续作战","击倒头目","速战速决","坚守阵地","利用地形","拦截报信","成品验收","现场加工","严守工序","现场调试","严防破损","核实真伪","隐秘行动","平衡势力","遵守禁忌","活捉审问","控制损失","收尾清理","舆论掌控","资源调度","契约漏洞","主次取舍"],Ut={正面强攻:{genDesc:"锁定敌对据点、营寨或巢穴，通过正面突破与头目决战解除目标",beatDesc:"【正面强攻】针对目标据点或营寨展开正面进攻，前段先交代敌方分布、布防与可见突破口；围绕突破外围防线、击破守卫与首领决战推进，不擅自改为雇主骗局"},悬赏狩猎:{genDesc:"追踪会转移或藏匿的危险猎物或高威胁目标，通过踪迹排查与地形设伏完成击杀（目标至少经历一次追迹转移，不写成死守巢穴的据点战）",beatDesc:"【悬赏狩猎】追踪机动性强或藏匿中的危险目标，初段给出目击范围、痕迹特征与可循踪迹（目标受惊或受伤后会转移躲藏）；围绕追迹围堵、地形设伏与终局猎杀推进"},围点打援:{genDesc:"围困或佯攻敌方据点逼出外援，真正胜负落在野战伏击援军与切断外援逼降",beatDesc:"【围点打援】先切断据点对外联络或摆出围攻姿态做诱饵，明确援军动向与路线；围绕伏击行进中的援军主力、断绝外援并转回逼降或攻破据点，不把主战局写成强攻坚垒本身"},断后掩护:{genDesc:"以少数人手卡住要道拖住追击主力，为己方队伍、货物或目标争取撤离时间，按时安全脱身就算成功（不追求全歼追兵）",beatDesc:"【断后掩护】初段明确撤离方路线、追兵规模与需要拖足的安全时限，选定险要地形布防；推进中节节阻击、破坏追击通道并顶住绕后试探，达到撤离时限后立即脱离接触收尾"},斩首行动:{genDesc:"绕开外围大群兵力，直插敌方指挥官或核心施法者所在处瓦解整支敌军（不靠逐层清剿杂兵取胜）",beatDesc:"【斩首行动】先侦查敌营换防空窗、传令动线与首脑落脚处，点明外围兵力悬殊的同时留出 1~2 处可切入的薄弱缺口（不把全部路线用暗哨和陷阱堵死）；通过渗透潜行、伪装混入或高速穿插直扑指挥核心，击垮核心人物使外围群龙无首后趁乱撤出"},珍稀采集:{genDesc:"深入危险生态或矿脉获取指定罕见素材，应对采集条件、守巢生物或工具限制（探索与战斗只为保质取得素材服务）",beatDesc:"【珍稀采集】前往特定险地获取稀缺素材，出发前交代素材习性、环境限制与伴生危险；围绕抵近产区、压制干扰源并安全采收交付或带回推进"},打造试制:{genDesc:"研制特殊锻造、炼金或附魔器物，筹备关键原料并经受工坊试测与实地检验",beatDesc:"【打造试制】围绕紧迫需求打造或修复关键器物，初段写清配方缺口、工艺难点与所需材料；随筹备关键原料、推进工坊制作并完成实地试测后交付"},工程修筑:{genDesc:"勘测并修复或修筑水渠、矿道、法阵网络、秘密码头等大型工程设施，打通多处节点并排查连锁隐患",beatDesc:"【工程修筑】初段明确工程全段走向、损毁或施工瓶颈及牵一发而动全身的节点风险；随分段排障、协调人手物资施工与全线贯通试测推进，不缩水成单件道具制造"},活体驯养:{genDesc:"保活捕获或接收高危活体魔兽、战兽或特殊魔法植物，处理应激与伤病并完成驯服交付（不能直接击杀交付尸体）",beatDesc:"【活体驯养】开场给出目标习性、弱点与保活要求；随设法活捉或转运、治疗伤病并压制狂躁应激，在交付前完成基本听令或成活验收"},重振产业:{genDesc:"接手荒废工坊、停摆矿区或地下黑市作坊，找回散落工匠与人手、打通周边原料与销路恢复稳定产出",beatDesc:"【重振产业】初段盘点旧产线缺口、滞销或断供瓶颈及流失的关键匠人去向；在当地及周边请回技术人手、打通供料与销路并化解竞争方阻挠，最终让产业恢复稳定运转"},悬疑反转:{genDesc:"认知错位、旧线索重解（初段仅露可察觉的微矛盾，不提前说破；写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案）",beatDesc:"【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍"},多方竞速:{genDesc:"时间窗口与共享筹码争夺（公开竞夺抢先出手，摘要写明紧迫态势，时限通常 3~10 天）",beatDesc:"【多方竞速】接取时直接明示存在竞争方争抢同一时间窗口与共享筹码（无需幕后黑手），拖延会逐步错失先机并折损报酬，围绕竞夺与让步取舍展开"},灾变探索:{genDesc:"自然异变、未知古迹或机制失控（无阴谋欺诈，重在规律揭露、控制恶化与逆转灾源；现场留有异常迹象）",beatDesc:"【灾变探索】自然异变、未知古迹或机制失控（无阴谋欺诈），抵达现场时先写出异常运行迹象与强行拆解的反噬征兆，供 <user> 预先察觉风险，围绕揭露规律、控制恶化与逆转灾源推进"},护送突围:{genDesc:"线路布防与准备度考验，护送人员、货队或密送目标沿途突围到位（摘要写明可见路况隐患、物资缺口或接应节点，不泄露伏击安排）",beatDesc:"【护送突围】出发前通过委托人或路况风声带出沿途难点与可准备事项（不泄露伏击安排）；进入途中行进节点时再遭遇截击或接应变故；排除关键盲区且核心目标无损时圆满，强行突围留有损毁按普通完成处理"},阵营调停:{genDesc:"两方以上势力因地盘、利益或旧怨对峙，促成可执行停火、分账或盟约（单纯武力压服一方会破坏履约基础，只能改变各方席位）",beatDesc:"【阵营调停】初段先说明委托方公开诉求、已破裂旧约及可联络的关联势力或中间人线索（其余各方立场在后续接触时显现），点明单靠武力压服无法保证履约；围绕利益置换、担保与排除干扰促成可执行协议，<user> 自行决定立场或担保代价"},骗局反制:{genDesc:"识破委托或交易骗局，伪装周旋并暗中留证反向反制（暴露或鲁莽动手会破坏身份与证据链）",beatDesc:"【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）；围绕顺势周旋、暗中留存反证或借外力反制完成反杀，暴露后强攻虽然可以平息事态但会失去核心筹码"},违约追讨:{genDesc:"围绕违约条款、往来账目或地下债务与抵押物追偿追讨（贸然动手会冻结资产或导致目标逃走）",beatDesc:"【违约追讨】接取时提供争议条款、明面账目及抵押物初步追查线索（不直接透露最终去向），点明贸然动手会导致债务方逃走或转移资产；围绕债权顺位周旋、截断资产转移并达成追偿或抵债方案"},拼图寻踪:{genDesc:"在多处旧物、失踪记录或废档残片间互相校验、排除假线索还原真相链条（盲目暴力容易伤及知情者或损毁残件）",beatDesc:"【拼图寻踪】初段交出首批残片、证词与明确的待查缺口及可走访经手人，不限制查访顺序；多点交叉核验并筛除假线索，还原完整链条后在追回目标与保全关联人之间取舍"},异常处置:{genDesc:"失控造物、封印或危险仪式处置（盲目强攻会引爆失控，重在查明维持条件并完成封印、转移、篡夺或销毁抉择）",beatDesc:"【异常处置】抵达现场时先写出收容或封印边界、维持条件、侵蚀迹象与强攻反噬征兆；围绕筹备替补材料或处置者、周旋争夺控制权的各方，最终完成重设、转移、夺控或终止"},协同守防:{genDesc:"面对周期袭扰或围剿，协调己方与合作势力分摊人手与工期守住据点、城镇或营地防线（单场胜负不解决防线缺口）",beatDesc:"【协同守防】接取时明确交代防线缺口、后续袭扰逼近态势及各方人手与物资短缺（袭扰按时间窗或推进节点触发），说明单靠一场胜负无法终结周期威胁；围绕协调分摊争议与实战守防完成稳固"},旧案重查:{genDesc:"重查既定旧案、寻找缺席证人与关键卷宗以推翻既有裁决或通缉令（打倒底层执行者无法改变上级裁决）",beatDesc:"【旧案重查】初段公开既定原判结论、卷宗矛盾点与缺席证人线索，点明仅打倒执行者无法撤销上级裁决或悬赏；随取证与多方周旋迫使裁决方重审，公开推翻原判或替目标洗清罪名并承担后续反扑余波"}},Wt={攻打弱点:{genDesc:"敌方有明显硬甲、护盾或蓄力破绽，演出强攻受阻与击破弱点时的防线瓦解反馈；不限唯一打法，仅盲目硬拼导致战利品损毁、己方重创或力竭险胜时不圆满",plotDesc:"交锋初期自然显露敌方硬甲、阵眼或蓄力破绽，正面攻击受阻时写出弹开、受挫或反震等物理反馈，击破弱点时演出防护瓦解、受创僵直与敌我直观反应（不代写一击毙命），不限唯一打法，干净压制同样圆满，仅因盲目硬拼导致战利品损毁、己方重创或力竭险胜时不圆满",updDesc:"盲目硬拼导致战利品损毁、己方重创或力竭险胜"},连续作战:{genDesc:"存在多波次敌袭或接力追击且缺少安全休整，演出连续消耗与波次衔接的紧迫拉锯，撑住连续交锋不溃退才圆满",plotDesc:"进场前交代敌方分波增援或接力堵截态势（不写游戏化回合数或血量），交锋间隙重点呈现体力与补给承压、同伴呼应（如有）及下一波迫近的紧迫节奏，连续击退各波攻势就算圆满，中途溃退或撤出战区休整后再战不圆满",updDesc:"中途溃退或撤出战区休整后再战"},击倒头目:{genDesc:"现场或必经节点有鲜明辨识度的敌方头目坐镇指挥（不写成摘要里的唯一明面目标），演出压阵调度与溃散连锁，正面击倒或制服才圆满，绕避或放走仅算普通完成",plotDesc:"沿途或现场出现有辨识度的压阵头目（写出外貌或装束特征、习惯举止与临场指挥带动手下变阵的压迫感，不拔高生命层级），正面击倒或彻底制服就算圆满，并演出其余敌人随之动摇溃散，绕行躲避或放任对方逃脱时不圆满",updDesc:"绕开压阵头目，或未能制服放任逃脱"},速战速决:{genDesc:"战局随缠斗逼近呼援、蓄势或崩坏临界点，演出临界逼近的紧迫变化与突进张力，抢在失控前突破压制才圆满，久拖失控时不圆满",plotDesc:"开战时呈现呼援逼近、目标蓄势或场地崩坏的可见临界征兆，随交锋逐层强化异动与在场各方紧迫反应，抢在临界前突击打断或突破压制就算圆满，缠斗拖延导致敌方合围、目标狂暴或场地失控后仍可苦战收尾，但不圆满",updDesc:"缠斗拖延导致敌方合围、目标狂暴或场地失控"},坚守阵地:{genDesc:"划定不可退让的阵地、桥头或仪式点位，中途被逼退越线或失去据守位置时不圆满；摘要写明守位要求",plotDesc:"接取或进场时明确划定需要守住的阵位与不可跨越的界线，敌方会轮番冲击或诱使拉扯脱离阵位，即便打跑敌人但中途整体被迫撤出点位或让敌人越过防线时仅按普通完成处理",updDesc:"阵线被突破或被迫退离指定守位"},利用地形:{genDesc:"战场存在可借势的险要地势或环境要素，演出地形牵制与触发后的战局连锁反馈；不强求唯一解法，仅反被地势压制、误伤或毁损关键目标与战利品时不圆满",plotDesc:"接近战区前客观呈现可借势的地势、易燃物或环境机关（不替 <user> 自动触发），演出敌方借地势牵制，环境触发时写出战局连锁变化与在场反应，不限唯一打法，正面干净压制同样圆满，仅因忽视地形隐患反被压制、误触反伤或毁坏关键目标与战利品时不圆满",updDesc:"忽视地形隐患反被压制、误触反伤，或毁坏关键目标与战利品"},拦截报信:{genDesc:"战局陷入劣势后会有敌方哨兵、信使或目标企图突围出去通风报信，漏跑任何报信者时不圆满",plotDesc:"开战或现场阶段点出敌方留有传讯渠道、警戒哨位或逃窜退路，临近崩盘时会有人携带情报或信号突围，即便打赢主体但放走报信者引来后续风声或大军追查时仅按普通完成处理",updDesc:"放走报信哨兵、信使或带着关键消息的逃犯"},成品验收:{genDesc:"成品或工事要经委托方当场试测与查验，交付时演出实测反馈与在场反应，性能不达标或敷衍交货时不圆满；摘要写明验收要求",plotDesc:"接取时交代完工后要当场实测验收，交付阶段完整呈现验收过程，具体写出委托方或行家上手试测、查验做工与承压表现，并按成品品质给出符合身份的在场反应（挑剔、认可或赞叹），达标就算圆满，敷衍交货或实测未达标时不圆满",updDesc:"敷衍交货，或当场实测与负荷验收未达标"},现场加工:{genDesc:"原料离开产地或泉眼极快失活变质，需要在危险原产地支起器具当场完成初步加工或定型，运回城里再做不算圆满；摘要写明就地加工要求",plotDesc:"接取时在摘要写明原料离开原产地后极快变质的特性，需要携带便携工具赶到危险现场边应对环境或敌袭干扰边就地完成初步加工或定型，虽然已抢出材料但延误至回城再处理导致品质大跌时仅普通完成",updDesc:"未能就地完成初步加工或定型，延误至离场后材料失活降质"},严守工序:{genDesc:"制作或施工存在严格前后步骤与冷却静置间隔，外部催促或干扰诱使跳步抢工时虽然能够交货但留下暗伤，仅算普通完成；摘要写明工序要求",plotDesc:"接取或开工时交代清晰不可省略的关键步骤与静置间隔要求，途中遭遇时间压力或干扰源诱使合并跳步，只有步步做到位且守足间隔才算圆满，跳过或强行催熟哪怕表面完工也只算普通完成",updDesc:"抢工跳步、并序或缩短关键间隔留下暗伤"},现场调试:{genDesc:"成品或构件不只是自身合格，还需要装入委托方现有的老旧设施、阵基或使用人身上完成实际负荷磨合；单件合格但对接排斥不算圆满；摘要写明调试要求",plotDesc:"接取时交代交付物需要嵌入既有旧设施、城防机关或适配特定穿戴者协同运转，尾声安装阶段会出现排异或功率不稳，完成现场调校至兼容顺畅才算圆满，只交出未经过实装磨合的成品不圆满",updDesc:"未完成现场实装调试或与既有系统排斥运行不稳"},严防破损:{genDesc:"目标脆弱（含易碎器物、娇贵素材与特殊标本）且带完好度，强攻碰撞或烈性余波跌破阈值时第 1 栏失效；摘要写明护物或保存要求",plotDesc:"交付或接触前明示目标脆弱特性与忌讳（怕震、怕火、怕水、忌污染），碰撞或强攻余波都会损伤品相，全程无损交接才圆满",updDesc:"目标或素材品相受损跌破阈值"},核实真伪:{genDesc:"关键物证、藏宝线索、货物印记或证词需要交叉验真，错信伪造物或损毁原件时第 1 栏失效",plotDesc:"呈现物证、货品或说辞时客观给出可交叉比对的细节出入（日期、印章、质地或说辞矛盾），不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认，误信伪造件、漏验或损毁原件不圆满",updDesc:"错信伪造物证或损毁原件"},隐秘行动:{genDesc:"核心区防备严密或忌讳暴露自身来历，需要潜行渗透或封存自带显眼强装、改换敌方与常规装具混入，强闯暴露、动用独门特征招致警报或追查时第 1 栏失效",plotDesc:"接近核心区前同时呈现正面戒备（严密岗哨、惊动后销毁或转移目标的迹象）与 1~2 处可用缺口（如换防间隙、视线盲区或补给通道，不把每条路线都布满陷阱与交叉警戒堵死），<user> 借漏洞潜入、引开守卫，或暂存显眼强装改换常规或敌方装具混入时顺势走通，不临时增设暗哨或盘查阻拦，强行突入暴露或留下独门印记引发警报追查时按普通完成处理",updDesc:"触发警报、强行突入暴露或留下显眼个人装备印记招致追查"},平衡势力:{genDesc:"多方互持筹码，基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道），单边强压消灭一方会断绝渠道或引来围攻并划除第 1 栏",plotDesc:"初段接触或交涉中显露各方互握的筹码与牵制关系（压制一方会导致另一方断供或敌对），基于委托诉求或 <user> 自身利益才维持各方共存并留有可行的让步、交换或担保路径，消灭一方或毁约会断绝渠道",updDesc:"消灭一方或毁约断绝渠道"},遵守禁忌:{genDesc:"场所、仪式或帮规行规含明示禁忌，触犯一次就按普通完成划除第 1 栏；摘要写明禁忌要求",plotDesc:"进场或启动前经由委托方嘱咐、告示碑文、黑市行规或守卫明确告知具体禁忌项（如禁火、禁名、禁越界、限时静默），禁止事后追认未告知禁忌，触犯一次仍可改用其他方式收尾但失去圆满资格",updDesc:"触犯明示禁忌"},活捉审问:{genDesc:"需要留住关键目标性命与神智并问出可核验情报，误杀或逼死时第 1 栏失效；摘要写明活捉要求",plotDesc:"接取或锁定目标前明确交代需要活捉目标及待问出的关键情报，失手击杀、毒杀或逼死虽然仍可收尾，但断掉核心情报",updDesc:"关键目标死亡或失去供述能力"},控制损失:{genDesc:"预设己方人手、人质、货物或据点设施的损耗上限，急于强闯超限时第 1 栏失效；摘要写明损耗底线",plotDesc:"接取或进场时明确交代需要保全的对象（如人质、护卫、财物或据点设施）与承受底线，急于强闯或鲁莽交火会迅速突破上限，超限后虽然仍可完结但不圆满",updDesc:"保全对象损耗或伤亡超出底线"},收尾清理:{genDesc:"平息主事态后留出事后收尾段落，处理未了现场（救治安抚、封锁交接或清理痕迹防泄密）并呈现善后与旁人反应，直接离场时不圆满；摘要写明收尾要求",plotDesc:"接取时交代收尾清理要求，主威胁平息当轮不急于转场，先写出事发现场狼藉、伤员、残痕或受惊目击者等余波，按角色与团队风格处理救治封锁或清理痕迹封口，并带出旁人与同行者（如有）的事后反应，未处理隐患直接离场时不圆满",updDesc:"未处理现场隐患直接离场（留有骚乱、泄密或追查风险）"},舆论掌控:{genDesc:"过程受外界见证者与消息口径左右，引发适得其反的恶评、暴露身份或违背圈内信誉时第 1 栏失效",plotDesc:"现场点出在场目击者、记录官、酒馆线人或消息渠道，提示行动风声与外界口径会直接传开，无论正派维护声望还是地下势力掩盖真实身份、掌控舆论或栽赃避嫌，引发失控恶名、身份败露或言行矛盾就不算圆满",updDesc:"舆论失控、败露核心行径或引发恶评"},资源调度:{genDesc:"委托方提供的有限人手、载具或调拨额度需要多线调配，断供失衡时第 1 栏失效",plotDesc:"出发或交涉前由委托方交代可动用的有限人手、载具、补给或调拨额度，重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付），强行透支导致关键环节断供不圆满",updDesc:"关键资源断供失衡"},契约漏洞:{genDesc:"文书或约定含附加条件与违约罚则，遗漏核对并触发罚则时第 1 栏失效",plotDesc:"交涉前在正文中客观呈现契约附件的异样细节或经手人的异常催促（不直接写出隐藏条款内容，也不替 <user> 当场点破），由 <user> 主动追问、翻看或委托同行成员核对确认，遗漏条款触发违约罚则不圆满",updDesc:"遗漏条款触发违约罚则"},主次取舍:{genDesc:"存在两个互斥短窗口，需要选定主目标并兼顾次项，拖延导致两边落空时第 1 栏失效",plotDesc:"冲突来临前明确呈现两个短时间窗各自的剩余时间与路程冲突（多人团队中由领队与专职成员分工调度，只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人），无法无损兼得，需要选定或配合守住主窗口并尽力补救次项，犹豫拖延导致主窗口落空不圆满",updDesc:"主窗口落空或两边失守"}};function Ze(){let e=new Map(Ye.map(t=>[t.tag,t]));return Bt.map(t=>{let r=e.get(t),s=Ut[t];return{tag:r.tag,group:r.group,mystery:r.mystery,aftershockHost:r.aftershockHost,channel:r.channel,deadlinePolicy:r.deadlinePolicy,incompatMicros:r.incompatMicros,genDesc:s.genDesc,beatDesc:s.beatDesc}})}function Ve(){let e=new Map(je.map(t=>[t.tag,t]));return Ft.map(t=>{let r=e.get(t),s=Wt[t];return{tag:r.tag,group:r.group,role:r.role,phase:r.phase,publicSummary:r.publicSummary,aftershockBanned:r.aftershockBanned,mutex:r.mutex,genDesc:s.genDesc,plotDesc:s.plotDesc,updDesc:s.updDesc}})}var Je=[{text:"习性刁钻的城外奇异猎物",ch:"public",group:"combat"},{text:"挑剔名厨重金求购的稀有魔物食材",ch:"public",group:"craft"},{text:"城郊公开竞技赛与优胜赏金",ch:"public",group:"combat"},{text:"孤僻工匠悬赏征求的罕见原料",ch:"public",group:"craft"},{text:"多支队伍争抢的高额公开悬赏",ch:"public",group:"combat"},{text:"让当地束手无策的荒诞魔物滋扰",ch:"public",group:"combat",stance:"order"},{text:"寻访失传古老法术的公开悬赏",ch:"public",group:"explore"},{text:"跨越数十年的旧物寻回委托",ch:"public",group:"common",stance:"order"},{text:"走失在郊野的珍稀驯养魔宠",ch:"public",group:"craft"},{text:"冒名顶替者的通缉与城外追捕",ch:"public",group:"mystery"},{text:"惹出麻烦的陌生过客私下出资善后",ch:"private",group:"common",stance:"order"},{text:"异族访客私下托办的传统仪式事务",ch:"private",group:"common",stance:"order"},{text:"城外两方地下势力争抢的走私货物",ch:"private",group:"combat",stance:"underworld"},{text:"神秘酒客设下的黎明前重金赌约",ch:"private",group:"explore"},{text:"不收金币只以物易物的过境行商",ch:"private",group:"common"},{text:"频发异常的古旧魔法器物",ch:"private",group:"explore"},{text:"性情孤僻的城郊非人邻居",ch:"private",group:"common"},{text:"当地居民反复出现的同一梦境",ch:"private",group:"mystery"},{text:"私下流传的城外失落秘藏残图",ch:"private",group:"explore"},{text:"条款苛刻的离奇遗嘱风波",ch:"private",group:"mystery"}],et=[{text:"会模仿人声引诱旅人的荒野魔兽",group:"combat"},{text:"特定天象才显形的半埋古迹",group:"explore"},{text:"为争夺成熟魔果激战的两群魔物",group:"combat"},{text:"翻覆在荒野、散落稀有货物的无主商车",group:"common"},{text:"行为反常的失控古代魔导造物",group:"combat"},{text:"荒野隐居者遗留的奇特小屋与笔记",group:"common"},{text:"藏着冷门魔法手记的废弃高塔",group:"explore"},{text:"险地出产的罕见魔物食材",group:"craft"},{text:"留有未知符文与遗物的无主营地",group:"explore"},{text:"稀有魔物迁徙遗落的完整蜕壳",group:"craft"}];var F=e=>typeof e=="string"?e:typeof e=="number"&&Number.isFinite(e)?String(e):"";var vt=/(?:已完成|完成|已完结|完结|已结案|结案|已失败|失败|已结束|已终止|已取消|已放弃|放弃|已作废)/,Gt=/(?:进行中|推进中|执行中|探索中|调查中|追踪中|筹备中|补救中|潜伏中|交涉中|审理中|处理中|待推进|待继续|待进行|待触发|待处理|待执行|待探索|待调查|未开始|尚未开始|暂未开始)/,qt=/(?:未完成|尚未完成|暂未完成|待完成|仍未完成|还未完成|未全部完成|未完结|尚未完结|未结束|尚未结束|未结案|尚未结案|未达成|尚未达成)/,tt=/(?:(?:待|等待|尚未|暂未|(?<!无)需返回|(?<!无)需前往|(?<!无)需回)[^\s，,。；;！!？?、()（）【】\[\]]{0,10}(?:提交|交付|结算|领取|领奖|验收|审核|复命|汇报|交割|兑现|上报|结案)|(?:待返回|等待返回|待回|等待回)[^\s，,。；;！!？?、()（）【】\[\]]{0,6}(?:公会|行会|委托人|委托方))/,rt=/(?:(?:全部|所有|全数|全线|全程|总|整体|最终|最后一)(?:阶段|目标|步骤|环节|条件|任务|委托)?(?:均|都)?(?:已)?(?:圆满|完美|顺利|彻底)?(?:完成|达成|完结|结案|结束)|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:全部|圆满|完美|顺利|彻底)?(?:完成|完结|结案|结束|彻底失败|失败|取消|放弃|终止|作废)|彻底失败|全线失败|已取消|已放弃|已终止|已作废)/,Qt=/(?:彻底失败|全线失败|(?:(?<![子小分中后初首]|前置|前期|初期|分支)(?:任务|委托)|整体|主线|支线|本案)(?:已)?(?:彻底)?(?:失败|取消|放弃|终止|作废)|已失败|已放弃|已取消|已终止|已作废)/,st=/(?:部分完成|初步完成|阶段性完成|分阶段完成|半完成|暂告段落|阶段[一二三四五六七八九十\d]+|第[一二三四五六七八九十\d]+[阶步环幕章轮段]|[一二三四五六七八九十\d]+阶段|(?:[Pp]|Phase|Stage)\s*\d+|(?:第[一二三四五六七八九十\d]+|首[个项步次]?|子|小|分|分支|前置|前期|初期|初步|先期|前半|中段)(?:阶段|目标|小目标|子目标|任务|步骤|环节|节点|条件|进度|调查|勘查|准备|筹备|侦察|交涉)|当前目标|(?:当前|本|此|该)(?:阶段|小目标|子目标|步骤|环节|节点)|(?:前往|进入|转入|转向|继续|推进至?|开启|解锁第?)(?:下一|下个|后续|第二|第三|第四|第五|第\d+|新|备选))/,wt=/(?:未能|无法|不能|不可|无需|不必|未|尚未|暂未|并未|没有|没|不|勿|避免|防止|阻止|以免)\s*(?:全部|彻底)?(?:完成|完结|结案|结束|失败|取消|放弃|终止|作废)/g,Ht=/(?:进度|阶段|目标|小目标|子目标|节点|步骤|环节|收集|讨伐|清剿|清理|击杀|调查|线索|完成度|任务|第)\s*[:：(\[（【]?\s*$/,zt=/^\s*[\]）】)]?\s*(?:已完成|完成|达成|阶段|目标|小目标|子目标|节点|步骤|环节|项|个|处)/,Yt=/(?:日期|结案于|完成于|截止|至|于)\s*[:：(\[（【]?\s*$/;function jt(e){for(let t of e.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)){let r=Number(t[1]);if(Number.isFinite(r)&&r>=0&&r<100)return!0}for(let t of e.matchAll(/(?<![\d/.-])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[/.-]\d|\s*[日号])/g)){let r=Number(t[1]),s=Number(t[2]);if(!Number.isFinite(r)||!Number.isFinite(s)||s<2||r>=s)continue;let n=e.slice(0,t.index),o=e.slice(t.index+t[0].length);if(!Yt.test(n)&&(Ht.test(n)||zt.test(o)||s<=10))return!0}return!1}function ot(e){let t=F(e).trim();if(!t||Gt.test(t))return!1;let r=t.replace(wt,"");return Qt.test(r)&&!tt.test(t)&&(!st.test(t)||rt.test(r))?!0:qt.test(t)||tt.test(t)||jt(t)||st.test(t)&&!rt.test(r)?!1:vt.test(r)}var Xt=/(?:私下|秘密|暗中|隐秘|密托|私托)/,Kt=/(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/,Zt=/(?:公告板|公告栏|公告牌|告示板|告示栏|告示牌|布告板|布告栏|布告牌|委托板|委托栏|悬赏榜|悬赏栏|悬赏板|揭榜|公开招募|公开悬赏|公会柜台|公会前台|行会柜台|行会前台|市政布告)/,Vt=/(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/,ae=/(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/,Jt=/(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/,er=/(?:私下|暗中|避人|避开耳目|人多眼杂|不想声张|不宜声张|不可声张|切勿声张|不宜外传|不可外泄|暗地|密谈|私托|悄悄打听|暗访|偷偷)/;function at(e,t="",r=""){let s=F(e).trim()||"委托",n=F(t),o=F(r),c=Xt.test(s),l=Kt.test(s)&&!c,a=Zt.test(n),i=Vt.test(n)||er.test(o),m=(ae.test(n)||ae.test(o))&&!a,g=Jt.test(n)&&!a,p=(l||a&&!c)&&!i&&!m&&!g;return{channelType:p?"public":"private",channelLabel:p?"公开告示":"非公开线索",isPublic:p,tag:p?"公开":n?"非公开":`非公开·${s}`}}var ct=/(?:[✓✔☑]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|[✓✔☑])\s*[\]】）)]|\[\s*\d+\s*[✓✔☑]\s*\])/,lt=/(?:[✕✗✘]|[\[【（(]\s*(?:已失效|已错失|已作废|[✕✗✘×])\s*[\]】）)]|\[\s*\d+\s*[✕✗✘×]\s*\]|^\s*×(?!\s*\d)|(?:\s+×|(?<!\d)×)\s*$)/;function it(e){return F(e).replace(/^\s*\[\s*\d+\s*[✓✔☑✕✗✘×□☐]?\s*\]\s*/g,"").replace(/(?:\s*(?:[✓✔☑✕✗✘]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])|(?:\s+×|(?<!\d)×))+\s*$/g,"").replace(/^\s*(?:[✓✔☑✕✗✘]|×(?!\s*\d)|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|已失效|已错失|已作废|[✓✔☑✕✗✘×])\s*[\]】）)])+\s*/g,"").trim()}function ut(e,t){return(typeof t=="function"?t(e):F(e).trim()).replace(/^\s*(?:[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|(?:EX|[SABCD])\s*级|[1-6一二三四五六]\s*阶(?!段))\s*[\]】]\s*)+/i,"").replace(/(?:\s*(?:[（(][^）)]*[）)]|[\[【]\s*(?:\d+\s*[✓✔☑✕✗✘×□☐]|已兑现|已失效|★?已锁定|待演进(?:[:：][^\]】]*)?|主线|支线|剧情|委托|悬赏|紧急|限时|日常|个人|团队|本地主线|剧情任务|支线任务|(?:EX|[SABCD])\s*级|[1-6一二三四五六]\s*阶(?!段))\s*[\]】]))+\s*$/ig,"").replace(/【/g,"[").replace(/】/g,"]").replace(/[\s·•・:：—\-－,，、。!！?？「」『』《》“”‘’"']+/g,"").trim().toLowerCase()}function ft(e,t,r){if(!t||!Array.isArray(e)||!e.length)return null;let s=e.find(o=>o.key===t);if(s)return s;let n=r(t);if(n){let o=e.find(c=>r(c.key)===n);if(o)return o;if(n.length>=4){let c=e.find(l=>{let a=r(l.key);return a.length<4||!a.includes(n)&&!n.includes(a)?!1:Math.min(a.length,n.length)/Math.max(a.length,n.length)>=.75});if(c)return c}}return null}var mt=Object.freeze({1:"普通",2:"优良",3:"稀有",4:"史诗",5:"传说",6:"神话",7:"神话"}),nt={一:1,二:2,三:3,四:4,五:5,六:6,七:7},tr=[[/神祇|登神(?!长阶)|成神/,7],[/神话|半神/,6],[/传说/,5],[/史诗/,4],[/精英/,3],[/中坚/,2],[/普通/,1]];function pt(e,t=null){if(typeof e=="number"&&Number.isFinite(e)&&e>=1)return Math.min(7,Math.floor(e));let r=F(e).trim();if(r){let s=r.match(/第?\s*([一二三四五六七])\s*[层阶]/);if(s)return nt[s[1]];let n=r.match(/第?\s*([1-7])\s*[层阶]/);if(n)return Number(n[1]);if(/^[1-7]$/.test(r))return Number(r);for(let[o,c]of tr)if(o.test(r))return c;if(/^[一二三四五六七]$/.test(r))return nt[r]}if(t!=null&&t!==""){let s=typeof t=="number"?t:(()=>{let n=F(t).replace(/[,，]/g,"").match(/(-?\d+)/);return n?Number(n[1]):NaN})();if(Number.isFinite(s)&&s>=1)return Math.min(7,Math.floor((Math.floor(s)-1)/4)+1)}return 0}var I=e=>{if(e==null||typeof e=="boolean"||typeof e=="string"&&e.trim()==="")return null;let t=Number(e);return Number.isFinite(t)?t:null};function Ie(e){if(!Array.isArray(e)||!e.length)return null;for(let t=e.length-1;t>=0;t-=1){let r=e[t];if(!(!r||r.is_system))return r.is_user===!1}return null}function rr(e){if(!Array.isArray(e))return 0;let t=0;for(let r=0;r<e.length;r+=1){let s=e[r];s&&s.is_system&&s.is_user===!0&&(t+=1)}return t}function Z(e,t=null){let r=I(t);if(Array.isArray(e)&&(r===null||e.length===r)){let s=0;for(let n=0;n<e.length;n+=1){let o=e[n];o&&!o.is_system&&(s+=1)}return s}return r}function le(e,t=null,r=null){let s=I(r);if(s!==null)return Math.floor(s);if(Array.isArray(e)){let o=Z(e)??0,c=rr(e);return o+c*2}let n=I(t);return n!==null?Math.floor(n):null}function ce(e,t,r){return e<=t?!0:e===t+1?r!==!0:!1}function sr(e,t={}){if(!e||typeof e!="object"||Array.isArray(e)||!Object.keys(e).length)return{hasBounds:!1,fresh:!1,consumed:!1};let r=typeof t.lastIsAssistant=="boolean"?t.lastIsAssistant:Ie(t.chat),s=I(e.消息数??e.messageCount),n=I(Z(t.chat,t.chatCount)),o=I(e.进度??e.progress),c=I(le(t.chat,null,t.progressCount)),l=I(e.楼层??e.floor),a=I(t.floor),i=s!==null&&n!==null,m=o!==null&&c!==null,g=l!==null&&a!==null;if(!(s!==null||l!==null||o!==null))return{hasBounds:!1,fresh:!1,consumed:!0};if(m){let x=ce(c,o,r);return{hasBounds:!0,fresh:x,consumed:!x}}if(g&&(!i||n<=s)&&!ce(a,l,r))return{hasBounds:!0,fresh:!1,consumed:!0};if(i){let x=ce(n,s,r);return{hasBounds:!0,fresh:x,consumed:!x}}if(g){let x=ce(a,l,r);return{hasBounds:!0,fresh:x,consumed:!x}}return{hasBounds:!0,fresh:!1,consumed:!1}}function dt(e,t={}){return sr(e,t).fresh}function yt(e,t={}){if(!e||typeof e!="object"||Array.isArray(e)||!Object.keys(e).length)return!1;let r=I(e.进度??e.progress),s=I(e.消息数??e.messageCount),n=I(e.楼层??e.floor);if(r===null&&s===null&&n===null||!Array.isArray(t.chat)||!t.chat.length)return!1;let o=-1,c=!1;for(let l=t.chat.length-1;l>=0;l-=1){let a=t.chat[l];if(!(!a||a.is_system))if(o<0){if(a.is_user!==!1)return!1;o=l}else{c=a.is_user===!0;break}}if(o<0||!c)return!1;if(r!==null){let l=I(le(t.chat,null,t.progressCount));if(l===null)return!1;let a=l-r;return a===1||a===2}if(s!==null){let l=I(Z(t.chat,t.chatCount));if(l===null)return!1;let a=l-s;return a===1||a===2}if(n!==null){let l=o-n;return l===1||l===2}return!1}var z=/(?:的|之|与|和|在|调查|追查|委托|任务|事件|案件|风波|危机|阴谋|传闻|后续|余震|异动|秘密|真相|暗账|试炼|护送|救援|清理|探索)/g,Ne=/^(?:(?:q|rcpt|d|t|c|r|p|b|n|no|num|id|item|slot|task|quest|board|main|side|story|mission|diary|entry|loc|evt|ev)[_-]?\d+|(?:task|quest|board|main|side|story|loc|evt)[_-]?[a-z]?\d+|\d+|(?:任务|委托|编号)[_-]?\d+)$/i,ie=/^arc_[0-9a-f]{4,}$/i;function ke(e){let t=String(e??"").trim();return!t||Ne.test(t)}function fe(e,t){if(!e||!t||e.length<3||t.length<3)return 0;let r=0;for(let s=0;s<e.length;s+=1)for(let n=e.length-s;n>=3&&!(n<=r);n-=1){let o=e.slice(s,s+n);if(/[的之与和在]/.test(o)||!t.includes(o))continue;let c=o.replace(z,"");if(c.length>=3||o.length>=4&&c.length>=2){r=n;break}}return r}function ue(e){return e.replace(z,"\0").split("\0").filter(Boolean)}function Me(e,t){if(!e||!t)return 0;let r=ue(e).filter(a=>a.length>=2),s=ue(t).filter(a=>a.length>=2),n=r.reduce((a,i)=>a+i.length,0),o=s.reduce((a,i)=>a+i.length,0);if(n<4||o<4)return 0;let c=s.map(a=>new Array(a.length)),l=0;for(let a=0;a<r.length;a+=1){let i=r[a],m=0;for(;m<=i.length-2;){let g=i.slice(m,m+2),p=-1,x=-1;for(let b=0;b<s.length&&p<0;b+=1){let R=s[b],T=0;for(;T<=R.length-2;){let S=R.indexOf(g,T);if(S<0)break;if(!c[b][S]&&!c[b][S+1]){p=b,x=S;break}T=S+1}}p>=0?(c[p][x]=!0,c[p][x+1]=!0,l+=1,m+=2):m+=1}}return l>=2?l*2:0}function nr(e,t){if(!e||!t)return!1;if((e.includes(t)||t.includes(e))&&(e.length<=t.length?e:t).replace(z,"").length>=2||fe(e,t)>0)return!0;let r=ue(e),s=ue(t),n=r.join(""),o=s.join("");if(!n||!o)return!1;for(let a=0;a<r.length;a+=1){let i=r[a];for(let m=0;m<=i.length-2;m+=1){let g=i.slice(m,m+2);if(s.some(p=>p.includes(g)))return!0}}let c=new Set(o),l=new Set;for(let a of n)c.has(a)&&l.add(a);return l.size>=2}function ht(e,t,r,s){if(!Array.isArray(e)||!e.length)return null;let n=s&&typeof s=="object"?s:{},o=typeof n.stripBackendTags=="function"?n.stripBackendTags:E=>String(E??"").trim(),c=typeof n.stripTaskTitle=="function"?n.stripTaskTitle:E=>String(E??"").trim().toLowerCase(),l=!!n.trustCustomId,a=new Set,i=new Set;if(n.excludeTitles){let E=n.excludeTitles instanceof Set||Array.isArray(n.excludeTitles)?n.excludeTitles:[];for(let d of E){let u=String(d??"").trim();if(!u)continue;a.add(u);let f=o(u)||u;a.add(f);let h=c(f);h&&i.add(h)}}let m=String(t??"").trim(),g=!!(m&&ie.test(m)),p=String(r??"").trim(),x=o(p)||p,b=c(x),R=[];for(let E=0;E<e.length;E+=1){let d=e[E];if(!d||typeof d!="object"||Array.isArray(d))continue;let u=String(d.questId??"").trim();if(g&&u&&ie.test(u)&&u!==m)continue;let f=String(d.displayTitle||d.title||"").trim(),h=String(d.title??"").trim(),y=typeof d.norm=="string"?d.norm:c(f);!(g&&u===m)&&(a.size||i.size)&&(f&&a.has(f)||h&&a.has(h)||y&&i.has(y))||R.push({entry:d,questId:u,title:h,displayTitle:f,norm:y})}if(!R.length)return null;let T=E=>{if(E.length>1&&m){let d=E.find(u=>u.questId&&u.questId===m);if(d)return d.entry}return E[0].entry},S=E=>{let d=null,u=0;for(let f=0;f<R.length;f+=1){let h=R[f],y=E(b,h.norm);(y>u||y>0&&y===u&&m&&h.questId===m&&(!d||d.questId!==m))&&(u=y,d=h)}return d?d.entry:null};if(x||b){let E=R.filter(d=>x&&(d.displayTitle===x||d.title===x)||b&&d.norm&&d.norm===b);if(E.length)return T(E)}if(m&&!ke(m)){let E=R.find(d=>!d.questId||d.questId!==m?!1:l||b.length<2||d.norm.length<2?!0:nr(b,d.norm));if(E)return E.entry}if(b.length>=3){let E=R.filter(d=>!d.norm||d.norm.length<3||!b.includes(d.norm)&&!d.norm.includes(b)?!1:(b.length<=d.norm.length?b:d.norm).replace(z,"").length>=2);if(E.length){let d=0;for(let u=0;u<E.length;u+=1){let f=Math.min(b.length,E[u].norm.length);f>d&&(d=f)}return T(E.filter(u=>Math.min(b.length,u.norm.length)===d))}return S(fe)||S(Me)}return null}function gt(e){let t=typeof e=="string"?e.trim():"";return t?/世界书|原版|已有|既有|lore|worldbook/i.test(t)?"世界书":/原创|新角|新建|路人|original/i.test(t)?"原创":"":""}function xt(e,t={}){let r=t&&typeof t=="object"?t:{},s=Math.max(1,Math.floor(Number(r.maxSeasons)||3)),n=Math.max(0,Math.floor(Number(e)||0));if(n>=s)return{nextSeason:s,reqDays:1/0,reqMsgs:1/0,retired:!0};let o=Math.max(0,n-1),c=(l,a)=>{if(Array.isArray(l)&&l.length>0){let i=Number(l[Math.min(o,l.length-1)]);if(Number.isFinite(i)&&i>=0)return i}else if(l!=null&&l!==""){let i=Number(l);if(Number.isFinite(i)&&i>=0)return i}return a[Math.min(o,a.length-1)]};return{nextSeason:n+1,reqDays:c(r.reunionCooldownDays,[365,730]),reqMsgs:c(r.reunionCooldownMessages,[60,100]),retired:!1}}function Et(e){return!Array.isArray(e)||!e.length?[]:e.length<=3?e.slice():[e[0],e[e.length-2],e[e.length-1]]}var _t="quest_helper_story_gender_v1";var Dr=Object.freeze([{id:"random",label:"随机",badge:"默认",raw:""},{id:"female",label:"女性",raw:"女性"},{id:"male",label:"男性",raw:"男性"},{id:"neutral",label:"中性",raw:"中性"}]),or=/^(?:随机|不限|任意|默认|auto|random|default)$/i,ar=/^(?:女|女性|female)$/i,cr=/^(?:男|男性|male)$/i;function St(e){let t=String(e??"").replace(/[\r\n\t]+/g," ").replace(/\*{2,}|[`<>「」『』]/g,"").replace(/\s{2,}/g," ").trim().slice(0,16).trim();return!t||or.test(t)?{mode:"random",value:""}:ar.test(t)?{mode:"female",value:"女性"}:cr.test(t)?{mode:"male",value:"男性"}:{mode:"custom",value:t}}return Nt(lr);})();
 
 const _int = (v) => { const m = String(v ?? '').replace(/[,，]/g, '').match(/-?\d+/); return m ? Number(m[0]) : 0; };
 const _obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -1083,15 +1083,17 @@ const _diaryIndexMeta = _rawDiaryArr
     const lastNode = [lastDate, lastTag].filter(Boolean).join('·');
     const hasSequelKey = Object.prototype.hasOwnProperty.call(d, '续篇');
     const hasSequelArr = hasSequelKey && Array.isArray(d['续篇']);
-    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), lastNode, hasSequelKey, hasSequelArr };
+    const region = _txt(d['区域'] || d['地点'] || d.region).trim();
+    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), region, lastNode, hasSequelKey, hasSequelArr };
   })
   .filter((x) => x.questId || x.title);
-const _findDiaryMeta = (id, title) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {
+const _findDiaryMeta = (id, title, opts) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {
   stripBackendTags: _stripBackendTags,
   stripTaskTitle: _stripTaskTitle,
+  ...(opts && typeof opts === 'object' ? opts : {}),
 });
-const _findDiaryIdx = (id, title) => {
-  const m = _findDiaryMeta(id, title);
+const _findDiaryIdx = (id, title, opts) => {
+  const m = _findDiaryMeta(id, title, opts);
   return m ? m.idx : -1;
 };
 const _findRaceStage = (id, title, rawKey = '', extraKeys = []) => {
@@ -1148,7 +1150,8 @@ const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
 const _storyPendingExpireMsgs = Number(_storyArcCfg.pendingExpireMessages) || 6;
 const _storyEncounterCooldownMsgs = Number(_storyArcCfg.encounterCooldownMessages) || 20;
-const _storyMaxCompleted = Number(_storyArcCfg.maxCompleted) || 12;
+const _storyMaxCompleted = Number(_storyArcCfg.maxCompleted) || 36;
+const _storyMaxSeasons = Math.max(1, Math.floor(Number(_storyArcCfg.maxSeasons) || 3));
 const _storyNewTownOmenChance = Number.isFinite(Number(_storyArcCfg.newTownOmenChance))
   ? Number(_storyArcCfg.newTownOmenChance)
   : 0.35;
@@ -1172,6 +1175,54 @@ const _normStoryStage = (raw) => {
   return '起势';
 };
 const _normStorySource = (raw) => (/世界书|既有|原版|同伴/.test(_txt(raw).trim()) ? '世界书' : '原创');
+const _parseStorySeason = (raw) => {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 1) return Math.min(_storyMaxSeasons, Math.floor(n));
+  return 1;
+};
+const _storyHeroSepRe = /[·•・‧･.\s]/;
+const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
+const _resolveStoryRelKey = (relRoot, heroName) => {
+  const name = _txt(heroName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const root = _obj(relRoot);
+  if (
+    Object.prototype.hasOwnProperty.call(root, name)
+    && root[name]
+    && typeof root[name] === 'object'
+    && !Array.isArray(root[name])
+  ) {
+    return name;
+  }
+  if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    let hit = '';
+    for (const k of Object.keys(root)) {
+      if (!k || _storyArcUnsafeKeys.has(k)) continue;
+      const v = root[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      if (k.length <= name.length || !k.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
+      if (hit) return '';
+      hit = k;
+    }
+    return hit;
+  }
+  return '';
+};
+const _storyRelSummary = (heroName, onlyAbsent = false) => {
+  const relRoot = _obj(_sd['关系列表']);
+  const relKey = _resolveStoryRelKey(relRoot, heroName);
+  const rel = relKey ? _obj(relRoot[relKey]) : {};
+  if (!Object.keys(rel).length || rel['_隐藏'] === true) return '';
+  if (onlyAbsent && rel['在场'] === true) return '';
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const bits = [];
+  if (outfit) bits.push(`着装：${outfit}`);
+  if (bg) bits.push(`背景：${bg}`);
+  return bits.join('；');
+};
+const _storyRelAbsentHint = (heroName) => _storyRelSummary(heroName, true);
 const _storySameLoc = (loc) => {
   const s = _txt(loc).trim();
   if (!s || (!_region.key && !_region.name)) return false;
@@ -1188,16 +1239,77 @@ const _storyArcCompleted = (() => {
     const title = _stripBackendTags(_txt(r['标题']).trim()) || _txt(r['标题']).trim();
     const hero = _txt(r['主角名'] || r['主角']).trim();
     if (!title && !hero) continue;
+    const cmRaw = _txt(r['结案消息数']).trim();
+    const closedMsgCount = cmRaw !== '' && Number.isFinite(Number(cmRaw)) ? Math.floor(Number(cmRaw)) : null;
     out.push({
       id: _txt(r['id'] || r['编号']).trim(),
       title,
       hero,
+      source: _qa.parseOptionalStorySource(r['来源']),
+      season: _parseStorySeason(r['季数']),
+      location: _txt(r['地点'] || r['区域']).trim(),
       ending: _txt(r['结局']).trim(),
       date: _normalizeDay(r['结案日'] || r['日期']) || _txt(r['结案日'] || r['日期']).trim(),
+      closedMsgCount,
     });
   }
   return out.slice(-_storyMaxCompleted);
 })();
+
+const _storyCompletedFullNames = (() => {
+  const set = new Set();
+  for (const c of _storyArcCompleted) {
+    if (c.hero && _storyHeroSepRe.test(c.hero)) set.add(c.hero);
+  }
+  return [...set];
+})();
+const _canonStoryHeroKey = (rawName) => {
+  const name = _txt(rawName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const rk = _resolveStoryRelKey(_sd['关系列表'], name);
+  if (rk) return rk;
+  if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    let hit = '';
+    for (const full of _storyCompletedFullNames) {
+      if (full.length <= name.length || !full.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(full.slice(name.length, name.length + 1))) continue;
+      if (hit) return name;
+      hit = full;
+    }
+    if (hit) return hit;
+  }
+  return name;
+};
+const _storyCompletedBuckets = (() => {
+  const map = new Map();
+  for (const c of _storyArcCompleted) {
+    const key = _canonStoryHeroKey(c.hero);
+    if (!key) continue;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(c);
+  }
+  return map;
+})();
+const _collectHeroPriorArcs = (heroName, excludeId = '') => {
+  const key = _canonStoryHeroKey(heroName);
+  if (!key) return { heroKey: '', all: [], picked: [], maxSeason: 0, latest: null };
+  const rows = (_storyCompletedBuckets.get(key) || []).filter((c) => !excludeId || !c.id || c.id !== excludeId);
+  if (!rows.length) return { heroKey: key, all: [], picked: [], maxSeason: 0, latest: null };
+  let maxSeason = 1;
+  for (const r of rows) {
+    if (r.season > maxSeason) maxSeason = r.season;
+  }
+  return {
+    heroKey: key,
+    all: rows,
+    picked: _qa.pickPriorStoryArcs(rows),
+    maxSeason,
+    latest: rows[rows.length - 1],
+  };
+};
+const _fmtPriorArcs = (rows) => (Array.isArray(rows) ? rows : [])
+  .map((r) => `第${r.season || 1}季「${r.title}」${r.ending ? `（${r.ending}）` : ''}`)
+  .join('；');
 
 const _storyArcActive = (() => {
   const raw = _storyArcNode['进行中'];
@@ -1210,6 +1322,7 @@ const _storyArcActive = (() => {
   const id = _txt(r['id'] || r['编号']).trim() || 'arc_cur';
   const rank = _txt(r['等级']).trim() || 'B';
   const stage = _normStoryStage(r['阶段']);
+  const season = _parseStorySeason(r['季数']);
   const location = _txt(r['地点']).trim();
   const updatedRaw = _txt(r['更新日']).trim();
   const updatedDay = _normalizeDay(updatedRaw) || updatedRaw;
@@ -1225,6 +1338,7 @@ const _storyArcActive = (() => {
     title: title || `${heroName}的篇章`,
     rank,
     stage,
+    season,
     location,
     sameRegion: _storySameLoc(location),
     updatedDay,
@@ -1254,7 +1368,9 @@ const _storyArcPending = (() => {
   const roleName = _txt(r['角色名'] || r['角色']).trim();
   const theme = _txt(r['题材倾向'] || r['方向']).trim();
   if (!roleName && !theme && msgCount === null) return null;
-  return { roleName, theme, msgCount };
+  const season = _parseStorySeason(r['季数']);
+  const source = _qa.parseOptionalStorySource(r['来源']);
+  return { roleName, theme, msgCount, season, source };
 })();
 
 const _storyArcOmen = (() => {
@@ -1268,6 +1384,8 @@ const _storyArcOmen = (() => {
   if (!title && !hook) return null;
   const location = _txt(r['地点']).trim();
   const kind = _txt(r['形态']).trim();
+  const season = _parseStorySeason(r['季数']);
+  const source = season >= 2 ? _qa.parseOptionalStorySource(r['来源']) : _normStorySource(r['来源']);
   const alias = _txt(r['称呼']).trim();
   const rawClues = Array.isArray(r['特征词'])
     ? r['特征词']
@@ -1285,8 +1403,9 @@ const _storyArcOmen = (() => {
     id: _txt(r['id'] || r['编号']).trim(),
     title: title || (kind === '擦肩' ? (alias || '旅途偶遇') : (heroName ? `${heroName}的传闻` : '未知前兆')),
     rank: _txt(r['等级']).trim() || 'B',
-    source: _normStorySource(r['来源']),
+    source,
     kind,
+    season,
     heroName,
     alias,
     location,
@@ -1303,8 +1422,23 @@ const _storyArcOmen = (() => {
 const _storyArcVisitedRegions = Array.isArray(_storyArcNode['已偶遇区'])
   ? _storyArcNode['已偶遇区'].map((x) => _txt(x).trim()).filter(Boolean).slice(-12)
   : [];
-const _storyRegionAlreadyMet = (() => {
-  if (_storyArcVisitedRegions.some((loc) => _storySameLoc(loc))) return true;
+const _storyHistMeta = (() => {
+  const recentReunionHeroes = new Set();
+  const recentActiveIds = new Set();
+  const addReunionHero = (rawName) => {
+    const s = _txt(rawName).trim();
+    if (!s) return;
+    recentReunionHeroes.add(s);
+    const ck = _canonStoryHeroKey(s);
+    if (ck) recentReunionHeroes.add(ck);
+  };
+  if (_storyArcOmen && _storyArcOmen.kind === '擦肩' && _storyArcOmen.season >= 2 && _storyArcOmen.heroName) {
+    addReunionHero(_storyArcOmen.heroName);
+  }
+  let regionAlreadyMet = _storyArcVisitedRegions.some((loc) => _storySameLoc(loc));
+  if (regionAlreadyMet && _storyArcCompleted.length === 0) {
+    return { regionAlreadyMet: true, recentReunionHeroes, recentActiveIds };
+  }
   let startIdx = _chatList.length - 1;
   if (_lastNonSysIsAssistant === true) {
     while (startIdx >= 0) {
@@ -1322,50 +1456,24 @@ const _storyRegionAlreadyMet = (() => {
     if (!hs || typeof hs !== 'object') continue;
     scanned += 1;
     const hStory = _obj(_obj(_obj(hs['事件'])['任务情报板'])['剧情']);
-    const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
-    if (hDoneLen !== _storyArcCompleted.length) continue;
     const hOm = _obj(hStory['前兆']);
-    if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) return true;
+    if (_txt(hOm['形态']).trim() === '擦肩' && _parseStorySeason(hOm['季数']) >= 2) {
+      addReunionHero(hOm['主角名'] || hOm['主角']);
+    }
     const hAct = _obj(hStory['进行中']);
-    if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) return true;
-  }
-  return false;
-})();
-
-const _storyHeroSepRe = /[·•・‧･.\s]/;
-const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
-const _storyRelAbsentHint = (heroName) => {
-  const name = _txt(heroName).trim();
-  if (!name || _storyArcUnsafeKeys.has(name)) return '';
-  const relRoot = _obj(_sd['关系列表']);
-  let relKey = '';
-  if (
-    Object.prototype.hasOwnProperty.call(relRoot, name)
-    && relRoot[name]
-    && typeof relRoot[name] === 'object'
-    && !Array.isArray(relRoot[name])
-  ) {
-    relKey = name;
-  } else if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
-    for (const k of Object.keys(relRoot)) {
-      if (!k || _storyArcUnsafeKeys.has(k)) continue;
-      const v = relRoot[k];
-      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
-      if (k.length <= name.length || !k.startsWith(name)) continue;
-      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
-      if (relKey) { relKey = ''; break; }
-      relKey = k;
+    const hActId = _txt(hAct['id'] || hAct['编号']).trim();
+    if (hActId) recentActiveIds.add(hActId);
+    if (!regionAlreadyMet) {
+      const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
+      if (hDoneLen === _storyArcCompleted.length) {
+        if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) regionAlreadyMet = true;
+        else if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) regionAlreadyMet = true;
+      }
     }
   }
-  const rel = relKey ? _obj(relRoot[relKey]) : {};
-  if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
-  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
-  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
-  const bits = [];
-  if (outfit) bits.push(`着装：${outfit}`);
-  if (bg) bits.push(`背景：${bg}`);
-  return bits.join('；');
-};
+  return { regionAlreadyMet, recentReunionHeroes, recentActiveIds };
+})();
+const _storyRegionAlreadyMet = _storyHistMeta.regionAlreadyMet;
 
 const _storyArcTitleSet = new Set();
 const _storyArcNormTitleSet = new Set();
@@ -1389,7 +1497,19 @@ const _isStoryArcTitle = (title) => {
 };
 
 const _storyArcClimax = Boolean(_storyArcActive && _storyArcActive.stage === '终局' && !_storyArcActive.away);
-const _storyArcDiaryMeta = _storyArcActive ? _findDiaryMeta(_storyArcActive.id, _storyArcActive.title) : null;
+const _storyArcActivePrior = _storyArcActive
+  ? _collectHeroPriorArcs(_storyArcActive.hero.name, _storyArcActive.id)
+  : { heroKey: '', all: [], picked: [], maxSeason: 0, latest: null };
+const _storyArcPriorDiaryExclude = _storyArcActivePrior.all.length
+  ? new Set(_storyArcActivePrior.all.map((c) => c.title).filter(Boolean))
+  : null;
+const _storyArcDiaryMeta = _storyArcActive
+  ? _findDiaryMeta(
+      _storyArcActive.id,
+      _storyArcActive.title,
+      _storyArcPriorDiaryExclude ? { excludeTitles: _storyArcPriorDiaryExclude } : undefined,
+    )
+  : null;
 const _storyArcUsedIds = new Set([
   ...(_storyArcActive ? [_storyArcActive.id] : []),
   ...(_storyArcOmen && _storyArcOmen.id ? [_storyArcOmen.id] : []),
@@ -1489,6 +1609,8 @@ const _storyArcPickRoll = (() => {
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
 const _storyArcPickPersona = _storyArcPickRoll.personaLabel;
 const _storyArcPickCustomGender = _storyArcPickRoll.customGender;
+const _encounterTownSparks = ['市井人情', '器物怪谈', '风物见闻', '旅途插曲'];
+const _encounterWildSparks = ['行旅痕迹', '地貌异象', '生态偶见', '营地风声'];
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');
@@ -3171,9 +3293,92 @@ const _storyCanReplaceOmen = !_storyArcOmen || (
   && (_storyArcOmen.msgCount === null || _curTurnBase >= _storyArcOmen.msgCount + _storyEncounterCooldownMsgs)
 );
 // _storySaveSalt 已前移至 38-story-state.js 供故事原型与 35% 偶遇抽签共用
-const _storyTownHit = _makeRng(
+const _isStoryHeroInSet = (nameSet, rawName) => {
+  if (!nameSet || !nameSet.size) return false;
+  const s = _txt(rawName).trim();
+  if (!s) return false;
+  if (nameSet.has(s)) return true;
+  const ck = _canonStoryHeroKey(s);
+  if (ck && nameSet.has(ck)) return true;
+  for (const item of nameSet) {
+    if (item && _canonStoryHeroKey(item) === ck) return true;
+  }
+  return false;
+};
+const _isStoryHeroDeparted = (rawName) => _isStoryHeroInSet(_bondDepartedSet, rawName);
+const _isStoryHeroHookBlocked = (rawName) => _isStoryHeroInSet(_storyArcHookBlockedChars, rawName);
+const _isStoryHeroRetired = (rawName, targetSeason = 0) => {
+  const prior = _collectHeroPriorArcs(rawName);
+  if (!prior.all.length) return false;
+  return prior.maxSeason >= _storyMaxSeasons || (targetSeason > 0 && targetSeason > _storyMaxSeasons);
+};
+const _storyEncRatesCfg = _obj(_storyArcCfg.encounterRates);
+const _storyEncRates = {
+  reunion: Number.isFinite(Number(_storyEncRatesCfg.reunion)) ? Number(_storyEncRatesCfg.reunion) : 0.35,
+  townScene: Number.isFinite(Number(_storyEncRatesCfg.townScene)) ? Number(_storyEncRatesCfg.townScene) : 0.30,
+  wildScene: Number.isFinite(Number(_storyEncRatesCfg.wildScene)) ? Number(_storyEncRatesCfg.wildScene) : 0.45,
+};
+const _storyReunionCandidates = (() => {
+  if (!_storyArcCompleted.length) return [];
+  const relRoot = _obj(_sd['关系列表']);
+  const bondActiveKey = _bondActive ? _canonStoryHeroKey(_bondActive.character) : '';
+  const bondPendingKey = _bondPendingStart ? _canonStoryHeroKey(_bondPendingStart.character) : '';
+  const out = [];
+  for (const [heroKey, rows] of _storyCompletedBuckets.entries()) {
+    if (!rows.length) continue;
+    const latest = rows[rows.length - 1];
+    let maxSeason = 1;
+    for (const r of rows) {
+      if (r.season > maxSeason) maxSeason = r.season;
+    }
+    const cd = _qa.getStorySeasonCooldown(maxSeason, _storyArcCfg);
+    if (cd.retired) continue;
+    const rk = _resolveStoryRelKey(relRoot, heroKey) || _resolveStoryRelKey(relRoot, latest.hero);
+    const rel = rk ? _obj(relRoot[rk]) : null;
+    if (rel && (rel['在场'] === true || rel['命定契约'] === true || rel['_隐藏'] === true)) continue;
+    if (_isStoryHeroInSet(_bondDone100Set, heroKey) || _isStoryHeroInSet(_bondDone100Set, latest.hero)) continue;
+    if (_isStoryHeroDeparted(heroKey) || _isStoryHeroDeparted(latest.hero)) continue;
+    if (heroKey && (heroKey === bondActiveKey || heroKey === bondPendingKey)) continue;
+    if (_isStoryHeroHookBlocked(heroKey) || _isStoryHeroHookBlocked(latest.hero)) continue;
+    if (_storyHistMeta.recentReunionHeroes.has(heroKey) || _storyHistMeta.recentReunionHeroes.has(latest.hero)) continue;
+    let effLoc = latest.location;
+    if (!effLoc) {
+      const dm = _findDiaryMeta(latest.id, latest.title);
+      if (dm && dm.region) effLoc = dm.region;
+    }
+    if (effLoc && _storySameLoc(effLoc)) continue;
+    const gapDays = _qa.sameEraGapDays(latest.date, _day);
+    if (gapDays === null || gapDays < cd.reqDays) continue;
+    const msgOk = latest.closedMsgCount !== null
+      ? (_curTurnBase - latest.closedMsgCount >= cd.reqMsgs)
+      : (_curTurnBase >= cd.reqMsgs && (!latest.id || !_storyHistMeta.recentActiveIds.has(latest.id)));
+    if (!msgOk) continue;
+    const picked = _qa.pickPriorStoryArcs(rows);
+    let source = latest.source;
+    if (!source) {
+      for (let j = rows.length - 1; j >= 0; j -= 1) {
+        if (rows[j].source) { source = rows[j].source; break; }
+      }
+    }
+    out.push({
+      heroKey,
+      hero: rk || latest.hero,
+      source,
+      maxSeason,
+      nextSeason: cd.nextSeason,
+      gapDays,
+      elapsedLabel: _qa.formatElapsedSpan(gapDays) || `约${gapDays}天`,
+      priorRows: picked,
+      priorText: _fmtPriorArcs(picked),
+      relHint: _storyRelAbsentHint(rk || latest.hero),
+    });
+  }
+  return out;
+})();
+const _storyTownRng = _makeRng(
   `story_omen|${_region.key || _region.name || 'world'}|${_storySaveSalt}|${_storyArcCompleted.length}`,
-)() < _storyNewTownOmenChance;
+);
+const _storyTownHit = _storyTownRng() < _storyNewTownOmenChance;
 const _storyArcEncounterDue = Boolean(
   _hasQb
   && _qbMode === 'maintain'
@@ -3193,6 +3398,17 @@ const _storyArcEncounterDue = Boolean(
   && !_storyUrgentInMsg
   && _storyTownHit,
 );
+const _encounterRoute = (() => {
+  if (!_storyArcEncounterDue) return { kind: '', target: null };
+  if (_storyReunionCandidates.length > 0 && _storyTownRng() < _storyEncRates.reunion) {
+    const idx = (Math.floor(_storyTownRng() * _storyReunionCandidates.length) + _storySwipeOffset) % _storyReunionCandidates.length;
+    return { kind: 'town_reunion', target: _storyReunionCandidates[idx] || _storyReunionCandidates[0] };
+  }
+  return { kind: 'town_passerby', target: null };
+})();
+const _encounterKind = _encounterRoute.kind;
+const _storyReunionTarget = _encounterRoute.target;
+const _encounterWritesOmen = _encounterKind === 'town_passerby' || _encounterKind === 'town_reunion';
 const _storyArcEffectiveActive = _storyArcActive && !_storyArcYieldActive ? _storyArcActive : null;
 const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
   ? `当前优先进行中的主线事件链或角色终章，剧情篇章「${_storyArcActive.title}」暂缓推进，不展开当拍内容`
@@ -3200,7 +3416,11 @@ const _storyArcYieldNotice = _storyArcActive && _storyArcYieldActive
 const _storyArcPendingEffective = (
   !_storyArcYieldActive
   && _storyArcPending
-  && !(_storyArcPending.roleName && _storyArcHookBlockedChars.has(_storyArcPending.roleName))
+  && !(_storyArcPending.roleName && (
+    _isStoryHeroHookBlocked(_storyArcPending.roleName)
+    || _isStoryHeroDeparted(_storyArcPending.roleName)
+    || _isStoryHeroRetired(_storyArcPending.roleName, _storyArcPending.season)
+  ))
 )
   ? _storyArcPending
   : null;
@@ -3208,24 +3428,121 @@ const _storyArcOmenEffective = Boolean(
   !_storyArcYieldActive
   && _storyArcOmenRelevant
   && !_storyArcNeedClearOmen
-  && !_storyArcEncounterDue
+  && !_encounterWritesOmen
   && !_storyArcAftershockPromotesToOmen
-  && !(_storyArcOmen && _storyArcOmen.heroName && _storyArcHookBlockedChars.has(_storyArcOmen.heroName)),
+  && !(_storyArcOmen && _storyArcOmen.heroName && (
+    _isStoryHeroHookBlocked(_storyArcOmen.heroName)
+    || _isStoryHeroDeparted(_storyArcOmen.heroName)
+    || _isStoryHeroRetired(_storyArcOmen.heroName, _storyArcOmen.season)
+  )),
 );
 const _storyArcHasAnyUpdateWork = Boolean(
   _storyArcEffectiveActive
   || _storyArcPendingEffective
   || _storyArcOmenEffective
-  || _storyArcEncounterDue
+  || _encounterWritesOmen
   || _storyArcNeedClearOmen,
 );
+const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、赌约、比试或突发风波直接切入场面';
+const _storySeasonArcGuide = (season) => (season >= _storyMaxSeasons
+  ? '本季为最终收官季，承接前两季经历与 <user> 曾留下的影响，在终局给出尘埃落定的最终归宿（成名、自立、归隐、分道或立场异化走向对立都顺着既有因果自然收束），完结后不再续季'
+  : '承接前序经历与真实时间跨度，展现该角色独自前行后的新处境与明显变化（不重复旧困境）；走向完全开放，叙旧同行、各自走上不同道路或立场分歧都顺势展开，不强行制造崩盘或扭转性格');
+const _storySameSeasonGuide = '距上次结案时间不长，保持该角色当前阶段的阅历、实力与既有关联展开新风波（不重复已解决的旧困境，不强行写出跨年式的脱胎换骨或仓促退隐）';
+const _storyArcActivePriorLine = (() => {
+  if (!_emitPlot || !_storyArcEffectiveActive) return '';
+  const sa = _storyArcEffectiveActive;
+  const prior = _storyArcActivePrior;
+  if (!prior.picked.length && sa.season < 2) return '';
+  const priorBit = prior.picked.length ? `${_fmtPriorArcs(prior.picked)}。` : '';
+  const actPromoted = sa.season >= 2 && (prior.maxSeason === 0 || sa.season > prior.maxSeason);
+  return `${priorBit}${actPromoted ? `本篇为第${sa.season}季${sa.season >= _storyMaxSeasons ? '（收官季）' : ''}：${_storySeasonArcGuide(sa.season)}` : _storySameSeasonGuide}；有近期世界动态或新闻近况时顺势承接不吃书`;
+})();
+const _storyArcPendingPlotLine = (() => {
+  if (!_emitPlot || !_storyArcPendingEffective) return '';
+  const sp = _storyArcPendingEffective;
+  const spPrior = sp.roleName ? _collectHeroPriorArcs(sp.roleName) : { all: [], picked: [], maxSeason: 0, latest: null };
+  if (sp.roleName && (spPrior.picked.length > 0 || sp.season >= 2)) {
+    const spPromote = sp.season > spPrior.maxSeason || (spPrior.maxSeason === 0 && sp.season >= 2);
+    const spTag = spPromote ? `第${sp.season}季${sp.season >= _storyMaxSeasons ? '·收官季' : ''}` : '同阶段续篇';
+    const gapDays = spPrior.latest ? _qa.sameEraGapDays(spPrior.latest.date, _day) : null;
+    const gapLabel = gapDays !== null ? _qa.formatElapsedSpan(gapDays) : '';
+    const relRoot = _obj(_sd['关系列表']);
+    const rk = _resolveStoryRelKey(relRoot, sp.roleName);
+    const rel = rk ? _obj(relRoot[rk]) : null;
+    const heroHere = Boolean(rel && rel['_隐藏'] !== true && rel['在场'] === true);
+    const relSummary = _storyRelSummary(sp.roleName, false);
+    const sourceClause = sp.source === '世界书'
+      ? '；如上下文尚未加载该角色原版世界书设定或 `/关系列表` 档案，禁止凭空编造过往，先以当地传闻或打听线索过渡、暂不立项'
+      : (!sp.source ? '；如上下文已加载该角色原版世界书设定则严格沿用，否则承接 `/关系列表` 档案与往期结局自然续写' : '');
+    const priorIntro = spPrior.picked.length
+      ? `往期回顾：${_fmtPriorArcs(spPrior.picked)}${gapLabel ? `（距上次结案${gapLabel}）` : ''}。`
+      : '';
+    return `剧情篇章启幕（${spTag}｜${sp.roleName}${sp.source ? `｜${sp.source}` : ''}${sp.theme ? `｜倾向：${sp.theme}` : ''}）: ${priorIntro}${relSummary ? `当前档案参考（未公开细节不强行点破）：${relSummary}。` : ''}${heroHere ? '该角色当前在场，顺势并肩开启新篇章（不强行写成异乡久别重逢）' : '以顺路重逢或近况线索汇合自然开启新篇章'}（\`起势\`→\`变局\`→\`终局\`，不套用常规委托骨架、微词条与 6 栏收益，不写入 \`/任务列表\`）；${spPromote ? _storySeasonArcGuide(sp.season) : _storySameSeasonGuide}；近期世界动态、区域词条或新闻已有该角色近况时顺势承接不吃书${sourceClause}；留给 <user> 介入空间，不在同轮结案`;
+  }
+  const genderClause = _storyArcPickCustomGender
+    ? `指定倾向未另行指定时，性别与气质按「${_storyArcPickCustomGender}」塑造`
+    : `指定倾向未指定性别或年龄时，主角设定为${_storyArcPickPersona}`;
+  const origGenderClause = _storyArcPickCustomGender
+    ? `性别与气质按「${_storyArcPickCustomGender}」塑造，种族与出身贴合当地风土`
+    : `${_storyArcPickPersona}，种族与出身贴合当地风土`;
+  if (sp.roleName) {
+    return _emitUpdate
+      ? `剧情篇章启幕（指定世界书角色：${sp.roleName}${sp.theme ? `｜倾向：${sp.theme}` : ''}）: 上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 \`/任务列表\`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项`
+      : `剧情篇章启幕（待立项｜指定世界书角色：${sp.roleName}${sp.theme ? `｜倾向：${sp.theme}` : ''}）: 先核对上下文是否已有「${sp.roleName}」的原版世界书设定或 \`/关系列表\` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（\`起势\`→\`变局\`→\`终局\`，不篡改过往、不硬套原创原型、不写 \`/任务列表\`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定`;
+  }
+  if (sp.theme) {
+    return _emitUpdate
+      ? `剧情篇章启幕（原创主角｜倾向：${sp.theme}）: 以 1 位原创主角自然启幕三拍成长弧光（按指定倾向在当地西幻风土中展开；${genderClause}；由具体场面直接切入；不写 \`/任务列表\`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间`
+      : `剧情篇章启幕（待立项｜原创主角｜倾向：${sp.theme}）: 在当前区域以 1 位原创主角自然启幕三拍成长弧光（\`起势\`→\`变局\`→\`终局\`；按指定倾向在当地西幻风土中展开；${genderClause}；由具体场面直接切入；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 \`/任务列表\`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案`;
+  }
+  return _emitUpdate
+    ? `剧情篇章启幕（原创主角）: 以 1 位原创主角（${origGenderClause}）自然启幕三拍成长弧光（可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}；不写 \`/任务列表\`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间`
+    : `剧情篇章启幕（待立项｜原创主角）: 在当前区域以 1 位原创主角（${origGenderClause}）自然启幕三拍成长弧光（\`起势\`→\`变局\`→\`终局\`；可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 \`/任务列表\`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案`;
+})();
+const _storyArcOmenPlotLine = (() => {
+  if (!_emitPlot || !_storyArcOmenEffective || !_storyArcOmen) return '';
+  const so = _storyArcOmen;
+  const soRoleLabel = (so.alias && so.heroName && so.alias !== so.heroName)
+    ? `${so.alias}｜档案名：${so.heroName}`
+    : (so.alias || so.heroName || '路人');
+  const soPrior = so.heroName ? _collectHeroPriorArcs(so.heroName) : { picked: [] };
+  const soPriorBit = soPrior.picked.length ? `；往期回顾：${_fmtPriorArcs(soPrior.picked)}` : '';
+  const soSeasonTag = so.season >= 2 ? `｜第${so.season}季${so.season >= _storyMaxSeasons ? '·收官季' : ''}` : '';
+  if (_storyArcOmenJustMet) {
+    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 \`/任务列表\`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回`;
+  }
+  if (_storyArcOmenWoken) {
+    const absHint = _storyRelAbsentHint(so.heroName);
+    const crossLocBit = so.location && !so.sameRegion
+      ? '；当前已不在初遇地点，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹'
+      : '';
+    const absHintBit = absHint ? `；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：${absHint}` : '';
+    const seasonGuideBit = so.season >= 2 ? `；${_storySeasonArcGuide(so.season)}` : '';
+    return `重逢启幕（${so.title}｜${so.rank}级｜${soRoleLabel}${soSeasonTag}｜初遇：${so.location || '先前区域'}）: ${so.hook}${soPriorBit}${crossLocBit}${absHintBit}${seasonGuideBit}。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（\`起势\`→\`变局\`→\`终局\`，不写入 \`/任务列表\`），留给 <user> 介入空间，不在同轮结案`;
+  }
+  return `剧情前兆（${so.title}｜${so.rank}级｜${so.heroName || '未知人物'}${soSeasonTag}${so.location && !so.sameRegion ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 \`/任务列表\`）`;
+})();
+const _encounterPlotLine = (() => {
+  if (!_emitPlot || !_encounterKind) return '';
+  if (_encounterKind === 'town_reunion' && _storyReunionTarget) {
+    const rt = _storyReunionTarget;
+    const seasonTag = `第${rt.nextSeason}季${rt.nextSeason >= _storyMaxSeasons ? '·收官季' : ''}`;
+    return `旅途擦肩（老熟人重逢｜${seasonTag}｜${rt.hero}）: 距上次分别已过${rt.elapsedLabel}，在当前异乡场所与曾分道独行的「${rt.hero}」自然重逢。往期回顾：${rt.priorText}${rt.relHint ? `；当前档案参考（未公开细节不强行点破）：${rt.relHint}` : ''}。${_storySeasonArcGuide(rt.nextSeason)}；近期世界动态、区域词条或新闻已有该角色近况时顺势承接不吃书。结尾留出寒暄后各自告辞的空间（仅寒暄或顺手小忙视为熟人客串，不强行求助、绑定同行或拉成长篇），不写入 \`/任务列表\`；文末如有行动选项，至多 1~2 项涉及该重逢，其余保持 <user> 原本动向`;
+  }
+  if (_encounterKind === 'town_passerby') {
+    const origGenderClause = _storyArcPickCustomGender
+      ? `性别与气质按「${_storyArcPickCustomGender}」塑造，种族与出身贴合当地风土`
+      : `${_storyArcPickPersona}，种族与出身贴合当地风土`;
+    return `旅途擦肩（原创过客）: 当前处于当地日常或旅途间隙，顺着当下场所自然安排 1 位原创过客（${origGenderClause}）擦肩；可参考方向：${_storyArcPickArchetype.desc}；${_storyArcOrigToneRule}。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 \`/任务列表\`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本的日常或旅途动向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情`;
+  }
+  return '';
+})();
 const _storyArcRewardClause = _qbRewardScale === 'generous'
   ? '阶段收获按实际战利品、秘藏、渠道或人情自然结算（遵循同级委托基准与委托人或势力财力）；仅完整走完终局并达成高完成度结局时，终局核心单件品质可+1 档、最高神话，禁止生成「唯一」品质及声望、经验、积分等虚构数值'
   : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值';
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创主角按当地风土自由塑造，命运走向随经历与 <user> 的影响自然分流（圆梦成长、并肩挚友、现实妥协、反英雄或分道都可以）；终局以区域或世界词条记录后续格局变化');
-const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、赌约、比试或突发风波直接切入场面';
 const _storyArcStagePaceMap = {
   '起势': '确立主角眼前处境、明面动向与行事习惯，推进至少一处实际进展或初步默契，同时显露前方关键阻力或悬念，未明言的隐情自然留白、不急于一次说破',
   '变局': '主角原有做法因变故或强敌受挫、付出代价或信念动摇，逼出新的破局思路与艰难取舍，避免只靠打退敌人草率过关或反复停滞',
@@ -3244,19 +3561,44 @@ const _storyArcDiaryContinueHint = (() => {
   const nodeHint = _storyArcDiaryMeta.lastNode ? `最近已记：${_storyArcDiaryMeta.lastNode}；` : '';
   return `日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
 })();
+const _saRelBgTail = (() => {
+  if (!_emitUpdate || !_storyArcEffectiveActive) return '';
+  const sa = _storyArcEffectiveActive;
+  if (sa.stage !== '终局' && !sa.pendingWrap) return '';
+  const relRoot = _obj(_sd['关系列表']);
+  const rk = _resolveStoryRelKey(relRoot, sa.hero.name);
+  if (!rk || _isStoryHeroDeparted(rk)) return '';
+  const rel = _obj(relRoot[rk]);
+  if (!Object.keys(rel).length || rel['_隐藏'] === true) return '';
+  const ptr = _escPtr(rk);
+  const hasBgProp = Object.prototype.hasOwnProperty.call(rel, '背景故事');
+  const hasBg = hasBgProp && Boolean(_txt(rel['背景故事']).trim());
+  return hasBg
+    ? `；并在保留原有内容的前提下，用 \`replace\` 向 \`/关系列表/${ptr}/背景故事\` 末尾追加 1 句本次经历、变化或后续去向（不新增非原版字段）`
+    : `；并用 \`${hasBgProp ? 'replace' : 'insert'}\` 向 \`/关系列表/${ptr}/背景故事\` 写入 1 句本次经历、变化或后续去向（不新增非原版字段）`;
+})();
+const _storyArcHasBgUpdate = Boolean(_saRelBgTail);
 const _storyArcUpdatePatchGuide = (() => {
   if (!_emitUpdate || !_storyArcHasAnyUpdateWork) return '';
   const parts = [];
   if (_storyArcEffectiveActive) {
     const sa = _storyArcEffectiveActive;
+    const baseDone = {
+      id: sa.id,
+      '标题': sa.title,
+      '主角名': sa.hero.name,
+      '来源': sa.hero.source,
+      '季数': sa.season,
+      '地点': _region.name || sa.location || '',
+    };
     if (sa.pendingWrap) {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字自然分道或收束结局，附后续去向>', '结案日': _day };
+      const doneItem = { ...baseDone, '结局': '<20~45字自然分道或收束结局，附后续去向>', '结案日': _day, '结案消息数': _curTurnBase };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
-      parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}`);
+      parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}${_saRelBgTail}`);
     } else {
-      const doneItem = { id: sa.id, '标题': sa.title, '主角名': sa.hero.name, '结局': '<20~45字终局定格与后续去向>', '结案日': _day };
+      const doneItem = { ...baseDone, '结局': '<20~45字终局定格与后续去向>', '结案日': _day, '结案消息数': _curTurnBase };
       const donePatch = _storyArcHasCompletedArr
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
@@ -3264,18 +3606,25 @@ const _storyArcUpdatePatchGuide = (() => {
       if (_storyArcAwayDue) {
         parts.push(`本轮触发分道演进（已分道满 ${_storyAwayAdvanceDays} 日）：即使正文未直接见面，结合设定推进主角独自行动后的局势与心态，更新 \`现状\`、\`主角/印象\` 与 \`更新日\`（${_day || '当前日期'}），${sa.stage === '终局' ? '处于终局且彻底失控时可独自落幕并按下方终局结案归档' : '起势与变局不判失败、不移除进行中'}；荒野或隔绝环境不强行安排信使`);
       }
-      parts.push(`终局正式落幕时：执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并归档 ${donePatch}，同轮至少写入 1 条区域或世界词条记录主角归宿与格局变动，并按当前奖励尺度结算终局回报`);
+      parts.push(`终局正式落幕时：执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并归档 ${donePatch}，同轮至少写入 1 条区域或世界词条记录主角归宿与格局变动，并按当前奖励尺度结算终局回报${_saRelBgTail}`);
       if (_storyArcDiaryContinueHint) parts.push(_storyArcDiaryContinueHint);
     }
   } else if (_storyArcPendingEffective) {
+    const sp = _storyArcPendingEffective;
+    const spPrior = sp.roleName ? _collectHeroPriorArcs(sp.roleName) : { all: [] };
+    const isOldHero = Boolean(sp.roleName && (spPrior.all.length > 0 || sp.season >= 2));
+    const targetSource = !sp.roleName
+      ? '原创'
+      : (sp.source || (isOldHero ? '<世界书|原创>' : '世界书'));
     const targetObj = {
       id: _storyArcNewId,
       '标题': '<4~8字篇章名，取核心物件、人物称谓或旅途短语，不拼「的/与/和」，不写单场琐事或隐情>',
       '等级': '<C~S>',
       '阶段': '起势',
+      ...(sp.season >= 2 ? { '季数': sp.season } : {}),
       '地点': _region.name || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': _storyArcPendingEffective.roleName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': _storyArcPendingEffective.roleName ? '世界书' : '原创', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': sp.roleName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': targetSource, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
@@ -3283,10 +3632,14 @@ const _storyArcUpdatePatchGuide = (() => {
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: targetObj });
     const clearOmenOnStart = _storyArcHasOmenKey && !_storyArcNeedClearOmen;
-    if (_storyArcPendingEffective.roleName) {
-      parts.push(`收到围绕角色「${_storyArcPendingEffective.roleName}」的启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
+    if (sp.roleName && sp.source === '原创') {
+      parts.push(`收到围绕往季原创主角「${sp.roleName}」的续开预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：本轮在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+    } else if (sp.roleName && isOldHero && !sp.source) {
+      parts.push(`收到围绕往季主角「${sp.roleName}」的续开预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：如上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}（\`来源\` 依是否命中原版世界书设定填 \`世界书\` 或 \`原创\`），并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；否则保留 \`待开启\``);
+    } else if (sp.roleName) {
+      parts.push(`收到围绕角色「${sp.roleName}」的启幕预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：如果上下文已有该角色原版世界书设定或 \`/关系列表\` 档案，本轮正式立项写入 ${activePatch}，并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}；没有原设定时不立项、保留 \`待开启\``);
     } else {
-      parts.push(`收到原创剧情篇章启幕预约${_storyArcPendingEffective.theme ? `（倾向：${_storyArcPendingEffective.theme}）` : ''}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
+      parts.push(`收到原创剧情篇章启幕预约${sp.theme ? `（倾向：${sp.theme}）` : ''}：本轮按上文剧情启幕设定在当前区域立项并写入 ${activePatch}，同步执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/待开启" }\`${clearOmenOnStart ? ' 及 `{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }`' : ''}`);
     }
   } else if (_storyArcOmenEffective) {
     const om = _storyArcOmen;
@@ -3295,22 +3648,45 @@ const _storyArcUpdatePatchGuide = (() => {
       '标题': om.title,
       '等级': om.rank || 'B',
       '阶段': '起势',
+      ...(om.season >= 2 ? { '季数': om.season } : {}),
       '地点': _region.name || om.location || '<当前区域>',
       '更新日': _day || '<当前日期>',
-      '主角': { '姓名': om.heroName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': om.source, '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
+      '主角': { '姓名': om.heroName || '<主角名，无隐瞒时同 /关系列表 键名，有隐瞒时写对外化名或称呼>', '来源': om.source || '<世界书|原创>', '身份': '<6~16字外人可见称呼或装扮，有隐瞒时只写表面身份>', '执念': '<≤50字贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）>', '印象': '（≤50字，对 <user> 的初印象）' },
       '现状': '<≤90字当前风波、对手或奇遇及眼前的转机与抉择>',
       '纪要': [],
       '分道': false,
       '待收束': false,
     };
     const activePatch = JSON.stringify({ op: _storyArcHasActiveKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/进行中', value: initObj });
+    const srcHint = !om.source ? '（`来源` 依上下文是否命中原版世界书设定填 `世界书` 或 `原创`）' : '';
     if (_storyArcOmenWoken) {
-      parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
+      parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
     } else {
-      parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
+      parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
     }
   }
-  if (_storyArcEncounterDue) {
+  if (_encounterKind === 'town_reunion' && _storyReunionTarget) {
+    const rt = _storyReunionTarget;
+    const omenObj = {
+      id: _storyArcNewId,
+      '标题': '<4~8字篇章名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
+      '等级': '<C~S>',
+      ...(rt.source ? { '来源': rt.source } : {}),
+      '形态': '擦肩',
+      '季数': rt.nextSeason,
+      '主角名': rt.hero,
+      '称呼': rt.hero,
+      '地点': _region.name || '<当前区域>',
+      '引子': '<40~75字本次异乡重逢可见近况与初印象，不点破暗中隐情>',
+      '特征词': ['<2~4字可见外貌或物件词>', '<2~4字可见特征词>'],
+      '消息数': _curTurnBase,
+      '锁定': false,
+    };
+    const omenPatch = _hasStoryArcNode
+      ? JSON.stringify({ op: _storyArcHasOmenKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/前兆', value: omenObj })
+      : JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情', value: { '前兆': omenObj } });
+    parts.push(`本轮正文安排老熟人「${rt.hero}」异乡重逢出场后，写入轻量擦肩前兆 ${omenPatch}（仅写前兆，不提前创建进行中档案、不写入 \`/任务列表\`；如果本轮未安排重逢出场，跳过写入）`);
+  } else if (_encounterKind === 'town_passerby') {
     const omenObj = {
       id: _storyArcNewId,
       '标题': '<4~8字篇章名，取核心物件、地点或人物短语，不拼「的/与/和」，不点破隐情>',
@@ -4216,7 +4592,7 @@ _%>
 <% } else if (_storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.away) { %>｜分道<% } %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
+    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %><% if (_sa.location) { %>｜<%- _sa.location %><% } %>）:
       主角: <%- _sa.hero.name %>（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜后台执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜对 <user> 印象：<%- _sa.hero.impression %><% } %>
 <% if (_sa.situation) { _%>
       现状: <%- _sa.situation %>
@@ -4224,31 +4600,19 @@ _%>
 <% if (_sa.recaps.length) { _%>
       前情: <%- _sa.recaps.join('；') %>
 <% } _%>
+<% if (_storyArcActivePriorLine) { _%>
+      前季回顾: <%- _storyArcActivePriorLine %>
+<% } _%>
 <% if (_storyArcStagePaceHint) { _%>
       本拍节奏: <%- _storyArcStagePaceHint %>
 <% } _%>
       推进规则: 本篇以「<%- _sa.hero.name %>」的成长弧光为主轴，<user> 是局中关键参与者而非旁观者（不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写入 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或行动选项中点破；各角色按知情范围与当场可见言行反应（未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明）；每拍关键抉择、交锋或转机都留给 <user> 真实介入空间，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍（`起势`→`变局`→`终局`），不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮收到「自然收束」请求：用 1 回合自然写出分道或淡出并收束本篇<% } else if (_storyArcAwayDue) { %>；当前已分道满 <%- _storyAwayAdvanceDays %> 日：在城镇传闻、来信或重逢细节中自然透出「<%- _sa.hero.name %>」独自推进后的变化（荒野或隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；当前处于终局高潮：聚焦收束本篇，不主动引入无关本地委托招揽<% } %>
-<% } else if (_storyArcPendingEffective) {
-  const _sp = _storyArcPendingEffective;
-_%>
-    剧情篇章启幕（待立项｜<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>先核对上下文是否已有「<%- _sp.roleName %>」的原版世界书设定或 `/关系列表` 档案：如果已出现，贴合原设定自然启幕三拍成长弧光（`起势`→`变局`→`终局`，不篡改过往、不硬套原创原型、不写 `/任务列表`，不提前点破未公开隐情），留给 <user> 介入空间，不在同轮结案；如果上下文完全没有该角色设定，禁止凭空编造，仅在正文自然带出当地传闻或打听线索，等待后续触发原设定<% } else if (_sp.theme) { %>在当前区域以 1 位原创主角自然启幕三拍成长弧光（`起势`→`变局`→`终局`；按指定倾向在当地西幻风土中展开；<% if (_storyArcPickCustomGender) { %>指定倾向未另行指定时，性别与气质按「<%- _storyArcPickCustomGender %>」塑造；<% } else { %>指定倾向未指定性别或年龄时，主角设定为<%- _storyArcPickPersona %>；<% } %>由具体场面直接切入；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } else { %>在当前区域以 1 位原创主角（<% if (_storyArcPickCustomGender) { %>性别与气质按「<%- _storyArcPickCustomGender %>」塑造，种族与出身贴合当地风土<% } else { %><%- _storyArcPickPersona %>，种族与出身贴合当地风土<% } %>）自然启幕三拍成长弧光（`起势`→`变局`→`终局`；可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不套用常规委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`），先抛出主角明面处境与初次交汇点（有隐瞒时先亮公开一面，不在首轮自曝或由旁白、选项点破），留给 <user> 介入空间，不在同轮结案<% } %>
-<% } else if (_storyArcOmenEffective) {
-  const _so = _storyArcOmen;
-  const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
-    ? `${_so.alias}｜档案名：${_so.heroName}`
-    : (_so.alias || _so.heroName || '路人');
-_%>
-<% if (_storyArcOmenJustMet) { _%>
-    刚擦肩过客（<%- _so.title %>｜<%- _soRoleLabel %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入以该主角成长弧光为主轴的三拍剧情篇章（不写入 `/任务列表`）；如果 <user> 离开、转向别处或未搭理，自然错身断开，不尾随、不安排二次撞见，也不在文末行动选项中强行拉回
-<% } else if (_storyArcOmenWoken) {
-  const _absHint = _storyRelAbsentHint(_so.heroName);
-_%>
-    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _soRoleLabel %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，如果合理可按对方动向或驿路线索在当前区域自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。本轮顺接先前擦肩记忆，正式启幕三拍成长弧光（`起势`→`变局`→`终局`，不写入 `/任务列表`），留给 <user> 介入空间，不在同轮结案
-<% } else { _%>
-    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %><% if (_so.location && !_so.sameRegion) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，供 <user> 自主决定是否介入；<user> 休整或无意深入时不强行拉入，不写入 `/任务列表`）
-<% } _%>
-<% } else if (_storyArcEncounterDue) { _%>
-    旅途擦肩（原创过客）: 当前处于当地日常或旅途间隙，顺着当下场所自然安排 1 位原创过客（<% if (_storyArcPickCustomGender) { %>性别与气质按「<%- _storyArcPickCustomGender %>」塑造，种族与出身贴合当地风土<% } else { %><%- _storyArcPickPersona %>，种族与出身贴合当地风土<% } %>）擦肩；可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>。只借可见装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报出全名或隐情；结尾自然收住或错开，留出让 <user> 随时离开的空间，不强行求助或绑定同行，不写入 `/任务列表`。如果预设在正文后输出行动选项，至多 1~2 项涉及该过客，其余选项保持 <user> 原本的日常或旅途动向，禁止借其他角色视角安排跨场二次撞见，也不得在选项中泄露未公开姓名或隐情
+<% } else if (_storyArcPendingPlotLine) { _%>
+    <%- _storyArcPendingPlotLine %>
+<% } else if (_storyArcOmenPlotLine) { _%>
+    <%- _storyArcOmenPlotLine %>
+<% } else if (_encounterPlotLine) { _%>
+    <%- _encounterPlotLine %>
 <% } _%>
 <% if (_showCommissionRule) { _%>
     委托权责: <%- _commissionResourceRule %>
@@ -4439,28 +4803,13 @@ _%>
 <% } else if (_emitPlot && _storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
-<% } else if (_emitPlot && _storyArcPendingEffective) {
-  const _sp = _storyArcPendingEffective;
-_%>
-<%- _ind %>    剧情篇章启幕（<%- _sp.roleName ? `指定世界书角色：${_sp.roleName}` : '原创主角' %><% if (_sp.theme) { %>｜倾向：<%- _sp.theme %><% } %>）: <% if (_sp.roleName) { %>上下文已有该角色原设定时贴合原设定自然启幕三拍成长弧光（不篡改过往、不写 `/任务列表`、不提前点破未公开隐情），未出现原设定时仅写传闻、不立项<% } else if (_sp.theme) { %>以 1 位原创主角自然启幕三拍成长弧光（按指定倾向在当地西幻风土中展开；<% if (_storyArcPickCustomGender) { %>指定倾向未另行指定时，性别与气质按「<%- _storyArcPickCustomGender %>」塑造；<% } else { %>指定倾向未指定性别或年龄时，主角设定为<%- _storyArcPickPersona %>；<% } %>由具体场面直接切入；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } else { %>以 1 位原创主角（<% if (_storyArcPickCustomGender) { %>性别与气质按「<%- _storyArcPickCustomGender %>」塑造，种族与出身贴合当地风土<% } else { %><%- _storyArcPickPersona %>，种族与出身贴合当地风土<% } %>）自然启幕三拍成长弧光（可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；不写 `/任务列表`），有隐瞒时先亮公开一面、不在首轮自曝或由旁白与选项点破，留给 <user> 介入空间<% } %>
-<% } else if (_emitPlot && _storyArcOmenEffective) {
-  const _so = _storyArcOmen;
-  const _soRoleLabel = (_so.alias && _so.heroName && _so.alias !== _so.heroName)
-    ? `${_so.alias}｜档案名：${_so.heroName}`
-    : (_so.alias || _so.heroName || '路人');
-_%>
-<% if (_storyArcOmenJustMet) { _%>
-<%- _ind %>    刚擦肩过客（<%- _so.title %>｜<%- _soRoleLabel %><% if (_so.location) { %>｜<%- _so.location %><% } %>）: <%- _so.hook %>。本轮仅作自然分岔——如果 <user> 主动搭话、试探、协助或追寻，顺势切入三拍剧情篇章（不写 `/任务列表`）；如果 <user> 离开或未搭理，自然错身断开，不尾随、不二次撞见，也不在行动选项中强行拉回
-<% } else if (_storyArcOmenWoken) {
-  const _absHint = _storyRelAbsentHint(_so.heroName);
-_%>
-<%- _ind %>    重逢启幕（<%- _so.title %>｜<%- _so.rank %>级｜<%- _soRoleLabel %>｜初遇：<%- _so.location || '先前区域' %>）: <%- _so.hook %><% if (_so.location && !_so.sameRegion) { %>；当前已不在初遇地点，可按动向或驿路线索自然重逢，或先借当地风声引出踪迹<% } %><% if (_absHint) { %>；后台档案参考（仅作衔接依据，未公开隐情不可提前点破）：<%- _absHint %><% } %>。顺接先前擦肩记忆正式启幕三拍成长弧光（不写 `/任务列表`），留给 <user> 介入空间，不在同轮结案
-<% } else { _%>
-<%- _ind %>    剧情前兆（<%- _so.title %>｜<%- _so.rank %>级｜<%- _so.heroName || '未知人物' %>）: <%- _so.hook %>（仅作背景风声或顺路偶遇，不强行拉入、不写 `/任务列表`）
-<% } _%>
-<% } else if (_emitPlot && _storyArcEncounterDue) { _%>
-<%- _ind %>    旅途擦肩（原创过客）: 当地日常或旅途间隙顺着当下场所自然安排 1 位原创过客（<% if (_storyArcPickCustomGender) { %>性别与气质按「<%- _storyArcPickCustomGender %>」塑造，种族与出身贴合当地风土<% } else { %><%- _storyArcPickPersona %>，种族与出身贴合当地风土<% } %>）擦肩；可参考方向：<%- _storyArcPickArchetype.desc %>；<%- _storyArcOrigToneRule %>；只借装扮、随身物件或 1~2 句顺口交谈留下记忆点，有隐瞒时先亮表面身份、不急于报全名或隐情，结尾留出离开空间、不强行求助或绑定同行、不写 `/任务列表`；文末如有行动选项，至多 1~2 项涉及该过客，其余保持原有日常或旅途动向，禁止跨场二次撞见或泄露未公开姓名与隐情
+<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %><% if (_storyArcActivePriorLine) { %>｜前季回顾：<%- _storyArcActivePriorLine %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
+<% } else if (_emitPlot && _storyArcPendingPlotLine) { _%>
+<%- _ind %>    <%- _storyArcPendingPlotLine %>
+<% } else if (_emitPlot && _storyArcOmenPlotLine) { _%>
+<%- _ind %>    <%- _storyArcOmenPlotLine %>
+<% } else if (_emitPlot && _encounterPlotLine) { _%>
+<%- _ind %>    <%- _encounterPlotLine %>
 <% } _%>
 <% if (_emitPlot && _showClueHighlightRule) { _%>
 <%- _ind %>    线索标注: <%- _clueHighlightRule %>
@@ -4495,7 +4844,7 @@ _%>
 <%- _ind %>    剧情篇章礼让: <%- _storyArcYieldNotice %>，跳过 `/事件/任务情报板/剧情` 更新
 <% } _%>
 <% } else if (_storyArcHasAnyUpdateWork) { _%>
-<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（禁止写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
+<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（<% if (_storyArcHasBgUpdate) { %>终局结案或收束当轮可按下方指引追加 `/关系列表` 原版既有 `背景故事`，禁止新增非原版字段，<% } %>禁止写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
 <% } _%>
 <% if (_qbShowDiaryRule) {
   const _recentDiaryTags = _diaryIndexMeta
@@ -4675,7 +5024,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 <%- _genLocalQuota %>本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 <%- _genLocalQuota %>本地主线 + 2~3 条支线任务<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_noLocation) { %>地点未记录（暂缓自动初始化，待写入实际地点后再同步）：<% } else if (_qbQuietFrozen) { %>特殊或私密空间常规停留（不生成本地任务，暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveQuietSpace) { %>特殊或私密空间常规停留（尚未初始化，离开进入常规区域前暂缓自动初始化）：<% } else if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进、结案或擦肩过客出场时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleRescan && !_storyArcAwayDue && !_storyArcEncounterDue && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'init' || _qbMode === 'relocate') && _region.name) { %>；即使本轮正文转入野外或特殊空间，`区域` 与 `区域键` 仍按「<%- _region.name %>」写入<% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外轻模式」为当前野外区域生成 2~3 条非公开机遇（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 <%- _genLocalQuota %>本地主线 + 2~3 条支线任务<% } else { %>当前没有需保留的旧任务，按当前区域全新生成 2 条本地主线 + 2~3 条支线任务<% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 2 条本地主线 + 2~3 条支线任务<% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 <%- _genLocalQuota %>本地主线 + 2~3 条支线任务<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_noLocation) { %>地点未记录（暂缓自动初始化，待写入实际地点后再同步）：<% } else if (_qbQuietFrozen) { %>特殊或私密空间常规停留（不生成本地任务，暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveQuietSpace) { %>特殊或私密空间常规停留（尚未初始化，离开进入常规区域前暂缓自动初始化）：<% } else if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTracked && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进、结案或擦肩过客出场时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleRescan && !_storyArcAwayDue && !_encounterWritesOmen && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'init' || _qbMode === 'relocate') && _region.name) { %>；即使本轮正文转入野外或特殊空间，`区域` 与 `区域键` 仍按「<%- _region.name %>」写入<% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`

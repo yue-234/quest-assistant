@@ -316,6 +316,7 @@ function findDiaryIndex(diaryEntries, questId, title, opts) {
     stripBackendTags: stripQuestBackendTags,
     stripTaskTitle,
     trustCustomId: !!(opts && opts.trustCustomId),
+    excludeTitles: opts && opts.excludeTitles,
   });
   return hit ? hit.index : -1;
 }

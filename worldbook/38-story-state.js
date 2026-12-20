@@ -26,7 +26,8 @@ const _storyArcCfg = _obj(_data.questBoard && _data.questBoard.storyArc);
 const _storyAwayAdvanceDays = Number(_storyArcCfg.awayAdvanceDays) || 10;
 const _storyPendingExpireMsgs = Number(_storyArcCfg.pendingExpireMessages) || 6;
 const _storyEncounterCooldownMsgs = Number(_storyArcCfg.encounterCooldownMessages) || 20;
-const _storyMaxCompleted = Number(_storyArcCfg.maxCompleted) || 12;
+const _storyMaxCompleted = Number(_storyArcCfg.maxCompleted) || 36;
+const _storyMaxSeasons = Math.max(1, Math.floor(Number(_storyArcCfg.maxSeasons) || 3));
 const _storyNewTownOmenChance = Number.isFinite(Number(_storyArcCfg.newTownOmenChance))
   ? Number(_storyArcCfg.newTownOmenChance)
   : 0.35;
@@ -50,6 +51,54 @@ const _normStoryStage = (raw) => {
   return '起势';
 };
 const _normStorySource = (raw) => (/世界书|既有|原版|同伴/.test(_txt(raw).trim()) ? '世界书' : '原创');
+const _parseStorySeason = (raw) => {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 1) return Math.min(_storyMaxSeasons, Math.floor(n));
+  return 1;
+};
+const _storyHeroSepRe = /[·•・‧･.\s]/;
+const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
+const _resolveStoryRelKey = (relRoot, heroName) => {
+  const name = _txt(heroName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const root = _obj(relRoot);
+  if (
+    Object.prototype.hasOwnProperty.call(root, name)
+    && root[name]
+    && typeof root[name] === 'object'
+    && !Array.isArray(root[name])
+  ) {
+    return name;
+  }
+  if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    let hit = '';
+    for (const k of Object.keys(root)) {
+      if (!k || _storyArcUnsafeKeys.has(k)) continue;
+      const v = root[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      if (k.length <= name.length || !k.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
+      if (hit) return '';
+      hit = k;
+    }
+    return hit;
+  }
+  return '';
+};
+const _storyRelSummary = (heroName, onlyAbsent = false) => {
+  const relRoot = _obj(_sd['关系列表']);
+  const relKey = _resolveStoryRelKey(relRoot, heroName);
+  const rel = relKey ? _obj(relRoot[relKey]) : {};
+  if (!Object.keys(rel).length || rel['_隐藏'] === true) return '';
+  if (onlyAbsent && rel['在场'] === true) return '';
+  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const bits = [];
+  if (outfit) bits.push(`着装：${outfit}`);
+  if (bg) bits.push(`背景：${bg}`);
+  return bits.join('；');
+};
+const _storyRelAbsentHint = (heroName) => _storyRelSummary(heroName, true);
 const _storySameLoc = (loc) => {
   const s = _txt(loc).trim();
   if (!s || (!_region.key && !_region.name)) return false;
@@ -66,16 +115,77 @@ const _storyArcCompleted = (() => {
     const title = _stripBackendTags(_txt(r['标题']).trim()) || _txt(r['标题']).trim();
     const hero = _txt(r['主角名'] || r['主角']).trim();
     if (!title && !hero) continue;
+    const cmRaw = _txt(r['结案消息数']).trim();
+    const closedMsgCount = cmRaw !== '' && Number.isFinite(Number(cmRaw)) ? Math.floor(Number(cmRaw)) : null;
     out.push({
       id: _txt(r['id'] || r['编号']).trim(),
       title,
       hero,
+      source: _qa.parseOptionalStorySource(r['来源']),
+      season: _parseStorySeason(r['季数']),
+      location: _txt(r['地点'] || r['区域']).trim(),
       ending: _txt(r['结局']).trim(),
       date: _normalizeDay(r['结案日'] || r['日期']) || _txt(r['结案日'] || r['日期']).trim(),
+      closedMsgCount,
     });
   }
   return out.slice(-_storyMaxCompleted);
 })();
+
+const _storyCompletedFullNames = (() => {
+  const set = new Set();
+  for (const c of _storyArcCompleted) {
+    if (c.hero && _storyHeroSepRe.test(c.hero)) set.add(c.hero);
+  }
+  return [...set];
+})();
+const _canonStoryHeroKey = (rawName) => {
+  const name = _txt(rawName).trim();
+  if (!name || _storyArcUnsafeKeys.has(name)) return '';
+  const rk = _resolveStoryRelKey(_sd['关系列表'], name);
+  if (rk) return rk;
+  if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
+    let hit = '';
+    for (const full of _storyCompletedFullNames) {
+      if (full.length <= name.length || !full.startsWith(name)) continue;
+      if (!_storyHeroSepHeadRe.test(full.slice(name.length, name.length + 1))) continue;
+      if (hit) return name;
+      hit = full;
+    }
+    if (hit) return hit;
+  }
+  return name;
+};
+const _storyCompletedBuckets = (() => {
+  const map = new Map();
+  for (const c of _storyArcCompleted) {
+    const key = _canonStoryHeroKey(c.hero);
+    if (!key) continue;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(c);
+  }
+  return map;
+})();
+const _collectHeroPriorArcs = (heroName, excludeId = '') => {
+  const key = _canonStoryHeroKey(heroName);
+  if (!key) return { heroKey: '', all: [], picked: [], maxSeason: 0, latest: null };
+  const rows = (_storyCompletedBuckets.get(key) || []).filter((c) => !excludeId || !c.id || c.id !== excludeId);
+  if (!rows.length) return { heroKey: key, all: [], picked: [], maxSeason: 0, latest: null };
+  let maxSeason = 1;
+  for (const r of rows) {
+    if (r.season > maxSeason) maxSeason = r.season;
+  }
+  return {
+    heroKey: key,
+    all: rows,
+    picked: _qa.pickPriorStoryArcs(rows),
+    maxSeason,
+    latest: rows[rows.length - 1],
+  };
+};
+const _fmtPriorArcs = (rows) => (Array.isArray(rows) ? rows : [])
+  .map((r) => `第${r.season || 1}季「${r.title}」${r.ending ? `（${r.ending}）` : ''}`)
+  .join('；');
 
 const _storyArcActive = (() => {
   const raw = _storyArcNode['进行中'];
@@ -88,6 +198,7 @@ const _storyArcActive = (() => {
   const id = _txt(r['id'] || r['编号']).trim() || 'arc_cur';
   const rank = _txt(r['等级']).trim() || 'B';
   const stage = _normStoryStage(r['阶段']);
+  const season = _parseStorySeason(r['季数']);
   const location = _txt(r['地点']).trim();
   const updatedRaw = _txt(r['更新日']).trim();
   const updatedDay = _normalizeDay(updatedRaw) || updatedRaw;
@@ -103,6 +214,7 @@ const _storyArcActive = (() => {
     title: title || `${heroName}的篇章`,
     rank,
     stage,
+    season,
     location,
     sameRegion: _storySameLoc(location),
     updatedDay,
@@ -132,7 +244,9 @@ const _storyArcPending = (() => {
   const roleName = _txt(r['角色名'] || r['角色']).trim();
   const theme = _txt(r['题材倾向'] || r['方向']).trim();
   if (!roleName && !theme && msgCount === null) return null;
-  return { roleName, theme, msgCount };
+  const season = _parseStorySeason(r['季数']);
+  const source = _qa.parseOptionalStorySource(r['来源']);
+  return { roleName, theme, msgCount, season, source };
 })();
 
 const _storyArcOmen = (() => {
@@ -146,6 +260,8 @@ const _storyArcOmen = (() => {
   if (!title && !hook) return null;
   const location = _txt(r['地点']).trim();
   const kind = _txt(r['形态']).trim();
+  const season = _parseStorySeason(r['季数']);
+  const source = season >= 2 ? _qa.parseOptionalStorySource(r['来源']) : _normStorySource(r['来源']);
   const alias = _txt(r['称呼']).trim();
   const rawClues = Array.isArray(r['特征词'])
     ? r['特征词']
@@ -163,8 +279,9 @@ const _storyArcOmen = (() => {
     id: _txt(r['id'] || r['编号']).trim(),
     title: title || (kind === '擦肩' ? (alias || '旅途偶遇') : (heroName ? `${heroName}的传闻` : '未知前兆')),
     rank: _txt(r['等级']).trim() || 'B',
-    source: _normStorySource(r['来源']),
+    source,
     kind,
+    season,
     heroName,
     alias,
     location,
@@ -181,8 +298,23 @@ const _storyArcOmen = (() => {
 const _storyArcVisitedRegions = Array.isArray(_storyArcNode['已偶遇区'])
   ? _storyArcNode['已偶遇区'].map((x) => _txt(x).trim()).filter(Boolean).slice(-12)
   : [];
-const _storyRegionAlreadyMet = (() => {
-  if (_storyArcVisitedRegions.some((loc) => _storySameLoc(loc))) return true;
+const _storyHistMeta = (() => {
+  const recentReunionHeroes = new Set();
+  const recentActiveIds = new Set();
+  const addReunionHero = (rawName) => {
+    const s = _txt(rawName).trim();
+    if (!s) return;
+    recentReunionHeroes.add(s);
+    const ck = _canonStoryHeroKey(s);
+    if (ck) recentReunionHeroes.add(ck);
+  };
+  if (_storyArcOmen && _storyArcOmen.kind === '擦肩' && _storyArcOmen.season >= 2 && _storyArcOmen.heroName) {
+    addReunionHero(_storyArcOmen.heroName);
+  }
+  let regionAlreadyMet = _storyArcVisitedRegions.some((loc) => _storySameLoc(loc));
+  if (regionAlreadyMet && _storyArcCompleted.length === 0) {
+    return { regionAlreadyMet: true, recentReunionHeroes, recentActiveIds };
+  }
   let startIdx = _chatList.length - 1;
   if (_lastNonSysIsAssistant === true) {
     while (startIdx >= 0) {
@@ -200,50 +332,24 @@ const _storyRegionAlreadyMet = (() => {
     if (!hs || typeof hs !== 'object') continue;
     scanned += 1;
     const hStory = _obj(_obj(_obj(hs['事件'])['任务情报板'])['剧情']);
-    const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
-    if (hDoneLen !== _storyArcCompleted.length) continue;
     const hOm = _obj(hStory['前兆']);
-    if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) return true;
+    if (_txt(hOm['形态']).trim() === '擦肩' && _parseStorySeason(hOm['季数']) >= 2) {
+      addReunionHero(hOm['主角名'] || hOm['主角']);
+    }
     const hAct = _obj(hStory['进行中']);
-    if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) return true;
-  }
-  return false;
-})();
-
-const _storyHeroSepRe = /[·•・‧･.\s]/;
-const _storyHeroSepHeadRe = /^[·•・‧･.\s]/;
-const _storyRelAbsentHint = (heroName) => {
-  const name = _txt(heroName).trim();
-  if (!name || _storyArcUnsafeKeys.has(name)) return '';
-  const relRoot = _obj(_sd['关系列表']);
-  let relKey = '';
-  if (
-    Object.prototype.hasOwnProperty.call(relRoot, name)
-    && relRoot[name]
-    && typeof relRoot[name] === 'object'
-    && !Array.isArray(relRoot[name])
-  ) {
-    relKey = name;
-  } else if (name.length >= 2 && !_storyHeroSepRe.test(name)) {
-    for (const k of Object.keys(relRoot)) {
-      if (!k || _storyArcUnsafeKeys.has(k)) continue;
-      const v = relRoot[k];
-      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
-      if (k.length <= name.length || !k.startsWith(name)) continue;
-      if (!_storyHeroSepHeadRe.test(k.slice(name.length, name.length + 1))) continue;
-      if (relKey) { relKey = ''; break; }
-      relKey = k;
+    const hActId = _txt(hAct['id'] || hAct['编号']).trim();
+    if (hActId) recentActiveIds.add(hActId);
+    if (!regionAlreadyMet) {
+      const hDoneLen = Array.isArray(hStory['已完结']) ? hStory['已完结'].length : 0;
+      if (hDoneLen === _storyArcCompleted.length) {
+        if (_txt(hOm['形态']).trim() === '擦肩' && _storySameLoc(hOm['地点'])) regionAlreadyMet = true;
+        else if (_txt(hAct['地点']).trim() && _storySameLoc(hAct['地点'])) regionAlreadyMet = true;
+      }
     }
   }
-  const rel = relKey ? _obj(relRoot[relKey]) : {};
-  if (!Object.keys(rel).length || rel['_隐藏'] === true || rel['在场'] === true) return '';
-  const outfit = _txt(rel['着装']).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
-  const bg = _txt(rel['背景故事']).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
-  const bits = [];
-  if (outfit) bits.push(`着装：${outfit}`);
-  if (bg) bits.push(`背景：${bg}`);
-  return bits.join('；');
-};
+  return { regionAlreadyMet, recentReunionHeroes, recentActiveIds };
+})();
+const _storyRegionAlreadyMet = _storyHistMeta.regionAlreadyMet;
 
 const _storyArcTitleSet = new Set();
 const _storyArcNormTitleSet = new Set();
@@ -267,7 +373,19 @@ const _isStoryArcTitle = (title) => {
 };
 
 const _storyArcClimax = Boolean(_storyArcActive && _storyArcActive.stage === '终局' && !_storyArcActive.away);
-const _storyArcDiaryMeta = _storyArcActive ? _findDiaryMeta(_storyArcActive.id, _storyArcActive.title) : null;
+const _storyArcActivePrior = _storyArcActive
+  ? _collectHeroPriorArcs(_storyArcActive.hero.name, _storyArcActive.id)
+  : { heroKey: '', all: [], picked: [], maxSeason: 0, latest: null };
+const _storyArcPriorDiaryExclude = _storyArcActivePrior.all.length
+  ? new Set(_storyArcActivePrior.all.map((c) => c.title).filter(Boolean))
+  : null;
+const _storyArcDiaryMeta = _storyArcActive
+  ? _findDiaryMeta(
+      _storyArcActive.id,
+      _storyArcActive.title,
+      _storyArcPriorDiaryExclude ? { excludeTitles: _storyArcPriorDiaryExclude } : undefined,
+    )
+  : null;
 const _storyArcUsedIds = new Set([
   ...(_storyArcActive ? [_storyArcActive.id] : []),
   ...(_storyArcOmen && _storyArcOmen.id ? [_storyArcOmen.id] : []),
@@ -367,6 +485,8 @@ const _storyArcPickRoll = (() => {
 const _storyArcPickArchetype = _storyArcPickRoll.archetype;
 const _storyArcPickPersona = _storyArcPickRoll.personaLabel;
 const _storyArcPickCustomGender = _storyArcPickRoll.customGender;
+const _encounterTownSparks = ['市井人情', '器物怪谈', '风物见闻', '旅途插曲'];
+const _encounterWildSparks = ['行旅痕迹', '地貌异象', '生态偶见', '营地风声'];
 const _storyArcHasCompletedKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '已完结');
 const _storyArcHasCompletedArr = _storyArcHasCompletedKey && Array.isArray(_storyArcNode['已完结']);
 const _storyArcHasActiveKey = _hasStoryArcNode && Object.prototype.hasOwnProperty.call(_storyArcNode, '进行中');

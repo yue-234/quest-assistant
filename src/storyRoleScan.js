@@ -1,6 +1,7 @@
 // 剧情篇章世界书角色隐形扫描目标解析与世界书条目匹配纯逻辑（零宿主副作用，便于单测）。
 
 import { effectiveChatCount, progressChatCount } from './state.js';
+import { lastNonSystemIsAssistant } from '../shared/chatCount.js';
 import { isStoryArcYielding, readStoryArcState } from './storyArc.js';
 
 export const STORY_ROLE_SCAN_INJECT_ID = 'qa_story_role_scan';
@@ -402,13 +403,16 @@ export function inspectStoryRoleWorldbook(roleName, bookEntriesList = []) {
  */
 export function resolveStoryRoleScanTarget(
   stat,
-  { chat = null, chatCount = null, progressCount = null, eventHooks = null } = {},
+  { chat = null, chatCount = null, progressCount = null, lastIsAssistant = null, eventHooks = null } = {},
 ) {
   if (!stat || typeof stat !== 'object') return null;
   if (isStoryArcYielding(stat, { eventHooks })) return null;
 
   const effCount = progressCount ?? chatCount ?? progressChatCount(chat) ?? effectiveChatCount(chat);
-  const sa = readStoryArcState(stat, { chatCount: effCount, eventHooks });
+  const effLastIsAssistant = typeof lastIsAssistant === 'boolean'
+    ? lastIsAssistant
+    : (Array.isArray(chat) ? lastNonSystemIsAssistant(chat) : null);
+  const sa = readStoryArcState(stat, { chatCount: effCount, lastIsAssistant: effLastIsAssistant, eventHooks });
 
   if (sa.active) {
     if (sa.active.away || sa.active.pendingWrap) return null;
@@ -418,11 +422,16 @@ export function resolveStoryRoleScanTarget(
   }
 
   if (sa.pending && !sa.pending.expired) {
+    if (sa.pending.source === '原创') return null;
     const roleName = cleanStr(sa.pending.roleName);
     return roleName ? { roleName, mode: 'pending' } : null;
   }
 
-  if (sa.omen && sa.omen.wakeActive && sa.omen.source === '世界书') {
+  if (
+    sa.omen
+    && (sa.omen.source === '世界书' || (sa.omen.season >= 2 && sa.omen.source === ''))
+    && (sa.omen.wakeActive || sa.omen.justMet)
+  ) {
     const roleName = cleanStr(sa.omen.heroName);
     return roleName ? { roleName, mode: 'omen' } : null;
   }

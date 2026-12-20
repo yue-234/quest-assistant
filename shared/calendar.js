@@ -91,6 +91,28 @@ export function parseEraYmd(raw) {
   return { era, y, mo, d, ord: ymdOrd(y, mo, d) };
 }
 
+/** 计算同纪元两个日期的非负天数差（任一缺年份、跨纪元或倒挂一律返回 null）。 */
+export function sameEraGapDays(fromDateRaw, toDateRaw) {
+  const fromYmd = parseEraYmd(fromDateRaw);
+  const toYmd = parseEraYmd(toDateRaw);
+  if (!fromYmd || !toYmd) return null;
+  if (fromYmd.era && toYmd.era && fromYmd.era !== toYmd.era) return null;
+  const diff = toYmd.ord - fromYmd.ord;
+  return diff >= 0 ? diff : null;
+}
+
+/** 将游戏内天数差换算为自然可读跨度（<60天按天、60..364天按月、>=365天按半年刻度）。 */
+export function formatElapsedSpan(days) {
+  const n = Number(days);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = Math.floor(n);
+  if (d < 60) return `约${d}天`;
+  if (d < 365) return `约${Math.min(11, Math.max(2, Math.round(d / 30)))}个月`;
+  const halfYears = Math.max(1, Math.round((d / 365) * 2) / 2);
+  if (Math.floor(halfYears) === halfYears) return `约${halfYears}年`;
+  return `约${Math.floor(halfYears)}年半`;
+}
+
 /** 旅途见闻双向跨时代分层纯函数：严格划分 contemporary / past / future / undated。 */
 export function classifyLoreNote(noteOrDate, curDateRaw, eraYears = DATA.questBoard.loreEraYears || 15) {
   const rawDate = (noteOrDate && typeof noteOrDate === 'object')

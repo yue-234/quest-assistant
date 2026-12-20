@@ -4,6 +4,7 @@ import { el } from '../panelViews.js';
 import {
   STORY_ARC_STAGES,
   buildStoryOmenEngageDraft,
+  buildStoryReunionDraft,
   buildStoryRoleInquiryDraft,
 } from '../storyArc.js';
 import {
@@ -172,7 +173,16 @@ function buildLauncherDrawer(sa, bond) {
   const blockedSet = new Set(sa.blockedCharacters || []);
   const activeBondChar = bond && bond.active ? bond.active.character : '';
   const pendingBondChar = bond && bond.pendingStart ? bond.pendingStart.character : '';
-  const relList = (sa.relationNames || []).slice(0, 14);
+  const departedSet = new Set(Array.isArray(bond && bond.departed) ? bond.departed : []);
+  const completedHeroes = Array.isArray(sa.completedHeroes) ? sa.completedHeroes : [];
+  const continuableHeroes = completedHeroes.filter((h) => !h.retired);
+  const shownOldKeys = new Set(continuableHeroes.map((h) => h.heroKey).concat(continuableHeroes.map((h) => h.heroName)));
+  const retiredKeys = new Set(
+    completedHeroes.filter((h) => h.retired).flatMap((h) => [h.heroKey, h.heroName]),
+  );
+  const relList = (sa.relationNames || [])
+    .filter((name) => !shownOldKeys.has(name))
+    .slice(0, 14);
 
   const roleInput = el('input', 'qh-story-input qh-story-role-input', null, {
     type: 'text',
@@ -192,12 +202,50 @@ function buildLauncherDrawer(sa, bond) {
     input: (ev) => { ui.storyThemeDraft = ev.target.value; },
   });
 
+  const oldHeroRow = continuableHeroes.length > 0
+    ? el('div', 'qh-story-rel-picks qh-story-old-picks', [
+        el('span', 'qh-story-rel-label', '续开往季主角：'),
+        ...continuableHeroes.map((h) => {
+          const disabled = Boolean(h.departed || h.conflictReason);
+          const selected = (ui.storyRoleDraft || '').trim() === h.heroName;
+          const suffix = h.isPromote
+            ? (h.targetSeason >= 3 ? '第3季·收官' : `第${h.targetSeason}季`)
+            : '续篇';
+          const spanLabel = h.reqDays >= 730 ? '2 年' : '1 年';
+          const tip = disabled
+            ? (h.conflictReason || '该角色当前暂不可预约')
+            : (h.isPromote
+              ? `已跨满时间，为「${h.heroName}」正式开启第 ${h.targetSeason} 季`
+              : `距上次结案尚未满 ${spanLabel}，当前开启同阶段续篇不升季；跨满时间后将正式升入第 ${h.maxSeason + 1} 季`);
+          return el(
+            'button',
+            'qh-story-rel-chip' + (selected ? ' is-selected' : '') + (disabled ? ' is-disabled' : ''),
+            `${h.heroName} · ${suffix}`,
+            { type: 'button', disabled, title: tip },
+            {
+              click: () => {
+                ui.storyRoleDraft = selected ? '' : h.heroName;
+                render();
+              },
+            },
+          );
+        }),
+      ])
+    : null;
+
   const relRow = relList.length > 0
     ? el('div', 'qh-story-rel-picks', [
         el('span', 'qh-story-rel-label', '快捷点选已有角色：'),
         ...relList.map((name) => {
-          const disabled = blockedSet.has(name) || activeBondChar === name || pendingBondChar === name;
+          const isRetired = retiredKeys.has(name);
+          const isDeparted = departedSet.has(name);
+          const disabled = isRetired || isDeparted || blockedSet.has(name) || activeBondChar === name || pendingBondChar === name;
           const selected = (ui.storyRoleDraft || '').trim() === name;
+          const tip = isRetired
+            ? '该角色三季剧情篇章已彻底收官'
+            : (isDeparted
+              ? '该角色已标记退场，需先在羁绊页恢复'
+              : (disabled ? '该角色当前正处于羁绊线或活跃事件链中' : `以「${name}」作为本篇主角`));
           return el(
             'button',
             'qh-story-rel-chip' + (selected ? ' is-selected' : '') + (disabled ? ' is-disabled' : ''),
@@ -205,7 +253,7 @@ function buildLauncherDrawer(sa, bond) {
             {
               type: 'button',
               disabled,
-              title: disabled ? '该角色当前正处于羁绊线或活跃事件链中' : `以「${name}」作为本篇主角`,
+              title: tip,
             },
             {
               click: () => {
@@ -304,7 +352,8 @@ function buildLauncherDrawer(sa, bond) {
 
   return el('div', 'qh-story-launcher', [
     el('div', 'qh-story-launcher-title', '启幕台 · 预约新剧情篇章'),
-    el('div', 'qh-story-launcher-tip', '剧情篇章围绕另一位核心人物的成长线展开（起势 → 变局 → 终局）；留空将在当前区域生成原创主角，也可指定世界书已有角色。'),
+    el('div', 'qh-story-launcher-tip', '剧情篇章围绕另一位核心人物的成长线展开（起势 → 变局 → 终局）；留空将在当前区域生成原创主角，也可指定世界书已有角色或续开往季主角。'),
+    oldHeroRow,
     relRow,
     el('div', 'qh-story-form-grid', [roleInput, themeInput]),
     genderNote,
@@ -312,18 +361,69 @@ function buildLauncherDrawer(sa, bond) {
   ]);
 }
 
-function buildCompletedDrawer(completed) {
+function buildCompletedDrawer(completed, sa = null, { allowLaunch = false } = {}) {
   if (!completed.length || !ui.storyHistoryOpen) return null;
+  const heroMap = new Map();
+  if (sa && Array.isArray(sa.completedHeroes)) {
+    for (const h of sa.completedHeroes) {
+      if (h && h.heroKey) heroMap.set(h.heroKey, h);
+    }
+  }
   return el('div', 'qh-story-history', [
     el('div', 'qh-story-history-title', `已完结篇章（${completed.length}）`),
-    ...completed.slice().reverse().map((item) => el('div', 'qh-story-history-row', [
-      el('div', 'qh-story-history-head', [
-        el('span', 'qh-story-history-name', item.title),
-        item.hero ? el('span', 'qh-story-history-hero', `主角：${item.hero}`) : null,
-        item.date ? el('span', 'qh-story-history-date', item.date) : null,
-      ]),
-      item.ending ? el('div', 'qh-story-history-ending', item.ending) : null,
-    ])),
+    ...completed.map((item, origIdx) => ({ item, origIdx })).reverse().map(({ item, origIdx }) => {
+      const seasonNum = Number(item.season) || 1;
+      const seasonTag = seasonNum >= 3 ? '第3季·收官' : `第${seasonNum}季`;
+      const heroInfo = item.heroKey ? heroMap.get(item.heroKey) : null;
+      const isLatestOfHero = Boolean(heroInfo && heroInfo.latestIndex === origIdx);
+      let actionNode = null;
+      if (allowLaunch && heroInfo && isLatestOfHero) {
+        if (heroInfo.retired) {
+          actionNode = el('button', 'qh-btn qh-btn--sm qh-btn--ghost-ink is-disabled', '已收官', {
+            type: 'button',
+            disabled: true,
+            title: '该角色三季剧情篇章已彻底收官',
+          });
+        } else if (heroInfo.departed || heroInfo.conflictReason) {
+          actionNode = el('button', 'qh-btn qh-btn--sm qh-btn--ghost-ink is-disabled', heroInfo.departed ? '已退场' : '暂不可开', {
+            type: 'button',
+            disabled: true,
+            title: heroInfo.conflictReason || '该角色当前暂不可预约',
+          });
+        } else {
+          const btnLabel = heroInfo.isPromote ? `开启第${heroInfo.targetSeason}季` : '开启续篇';
+          const spanLabel = heroInfo.reqDays >= 730 ? '2 年' : '1 年';
+          actionNode = el(
+            'button',
+            'qh-btn qh-btn--sm qh-btn--teal',
+            btnLabel,
+            {
+              type: 'button',
+              title: heroInfo.isPromote
+                ? `展开启幕台并预填「${heroInfo.heroName}」开启第 ${heroInfo.targetSeason} 季`
+                : `距上次结案尚未满 ${spanLabel}，当前开启同阶段续篇不升季`,
+            },
+            {
+              click: () => {
+                ui.storyRoleDraft = heroInfo.heroName;
+                ui.storyLauncherOpen = true;
+                render();
+              },
+            },
+          );
+        }
+      }
+      return el('div', 'qh-story-history-row', [
+        el('div', 'qh-story-history-head', [
+          el('span', 'qh-story-history-name', item.title),
+          el('span', 'qh-story-hero-source', seasonTag),
+          item.hero ? el('span', 'qh-story-history-hero', `主角：${item.hero}`) : null,
+          item.date ? el('span', 'qh-story-history-date', item.date) : null,
+          actionNode,
+        ]),
+        item.ending ? el('div', 'qh-story-history-ending', item.ending) : null,
+      ]);
+    }),
   ]);
 }
 
@@ -362,7 +462,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       'qh-story-head is-clickable',
       [
         el('div', 'qh-story-head-main', [
-          el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级`),
+          el('span', 'qh-story-kicker', `剧情篇章 · ${act.rank}级${act.season >= 2 ? ` · 第${act.season}季` : ''}`),
           el('span', 'qh-story-title', act.title),
           statusLabel ? el('span', `qh-story-status-pill ${statusCls}`, statusLabel) : null,
         ]),
@@ -555,7 +655,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el('div', 'qh-story-actions', actions),
         ]),
       );
-      const hist = buildCompletedDrawer(completed);
+      const hist = buildCompletedDrawer(completed, sa, { allowLaunch: false });
       if (hist) wrap.append(hist);
     }
     return wrap;
@@ -564,17 +664,24 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
   // 状态 2：待开启预约
   if (sa.pending) {
     const pend = sa.pending;
-    const inRel = Boolean(pend.roleName && (sa.relationNames || []).includes(pend.roleName));
-    const desc = pend.roleName
-      ? `已预约围绕「${pend.roleName}」启幕${pend.theme ? `（倾向：${pend.theme}）` : ''}`
-      : `已预约在当前区域开启新剧情篇章${pend.theme ? `（倾向：${pend.theme}）` : ''}`;
-    const scan = pend.roleName && ui.storyRoleScan && ui.storyRoleScan.roleName === pend.roleName
+    const isOrigOld = Boolean(pend.source === '原创');
+    const inRel = typeof pend.inRelations === 'boolean'
+      ? pend.inRelations
+      : Boolean(pend.roleName && (sa.relationNames || []).includes(pend.roleName));
+    const desc = !pend.roleName
+      ? `已预约在当前区域开启新剧情篇章${pend.theme ? `（倾向：${pend.theme}）` : ''}`
+      : (pend.isOldHero
+        ? (pend.isPromote
+          ? `已预约为「${pend.roleName}」续开第 ${pend.season} 季${pend.season >= 3 ? '（收官季）' : ''}${pend.theme ? `（倾向：${pend.theme}）` : ''}`
+          : `已预约为「${pend.roleName}」开启同阶段续篇${pend.theme ? `（倾向：${pend.theme}）` : ''}`)
+        : `已预约围绕「${pend.roleName}」启幕${pend.theme ? `（倾向：${pend.theme}）` : ''}`);
+    const scan = !isOrigOld && pend.roleName && ui.storyRoleScan && ui.storyRoleScan.roleName === pend.roleName
       ? ui.storyRoleScan
       : null;
     const scanAutoActive = Boolean(scan && scan.supported && (scan.status === 'active' || scan.status === 'constant'));
     const scanDisabled = Boolean(scan && scan.supported && scan.status === 'disabled');
     let scanNoteNode = null;
-    if (pend.roleName && scan && scan.supported) {
+    if (!isOrigOld && pend.roleName && scan && scan.supported) {
       if (scanAutoActive) {
         const label = scan.entryName || pend.roleName;
         scanNoteNode = el(
@@ -601,7 +708,17 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     if (scanDisabled) {
       actions.push(buildRecheckScanBtn(pend.roleName));
     }
-    if (pend.roleName && !inRel) {
+    if (isOrigOld && pend.roleName && !pend.heroPresent) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--teal',
+          '填入重逢引子',
+          { type: 'button', title: '往输入框填入一条打听往季主角近况的重逢引子句' },
+          { click: () => { void pushStoryDraftToInput(buildStoryReunionDraft(pend.roleName)); } },
+        ),
+      );
+    } else if (!isOrigOld && pend.roleName && !inRel) {
       actions.push(
         el(
           'button',
@@ -639,11 +756,18 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     return wrap;
   }
 
-  // 状态 3：存在轻量前兆（含旅途擦肩过客）
+  // 状态 3：存在轻量前兆（含旅途擦肩过客与老熟人重逢）
   if (sa.omen) {
     const om = sa.omen;
     const isBrush = om.kind === '擦肩';
-    const metaParts = [isBrush ? om.alias : om.heroName, om.location].filter(Boolean).join(' · ');
+    const isReunionBrush = isBrush && Number(om.season) >= 2;
+    const metaParts = [
+      isBrush && !isReunionBrush ? om.alias : (om.heroName || om.alias),
+      om.location,
+    ].filter(Boolean).join(' · ');
+    const kickerText = isReunionBrush
+      ? `老熟人重逢 · 第${om.season}季${om.season >= 3 ? '·收官' : ''} · ${om.rank}级`
+      : `${isBrush ? '旅途擦肩' : '剧情前兆'} · ${om.rank}级`;
     const actions = [];
     if (isBrush) {
       actions.push(
@@ -742,10 +866,26 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         },
       ),
     );
+    if (completed.length > 0) {
+      actions.push(
+        el(
+          'button',
+          'qh-btn qh-btn--sm qh-btn--ghost-ink',
+          ui.storyHistoryOpen ? '收起往期' : `往期 ${completed.length} 篇`,
+          { type: 'button' },
+          {
+            click: () => {
+              ui.storyHistoryOpen = !ui.storyHistoryOpen;
+              render();
+            },
+          },
+        ),
+      );
+    }
     wrap.append(
       el('div', 'qh-story-omen', [
         el('div', 'qh-story-head-main', [
-          el('span', 'qh-story-kicker', `${isBrush ? '旅途擦肩' : '剧情前兆'} · ${om.rank}级`),
+          el('span', 'qh-story-kicker', kickerText),
           el('span', 'qh-story-title', om.title),
           isBrush && om.wakeActive ? el('span', 'qh-story-stage-pill', '待重逢') : null,
           metaParts ? el('span', 'qh-story-omen-meta', metaParts) : null,
@@ -755,6 +895,8 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
       ]),
     );
     if (ui.storyLauncherOpen) wrap.append(buildLauncherDrawer(sa, bond));
+    const hist = buildCompletedDrawer(completed, sa, { allowLaunch: true });
+    if (hist) wrap.append(hist);
     return wrap;
   }
 
@@ -799,7 +941,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     ]),
   );
   if (ui.storyLauncherOpen) wrap.append(buildLauncherDrawer(sa, bond));
-  const hist = buildCompletedDrawer(completed);
+  const hist = buildCompletedDrawer(completed, sa, { allowLaunch: true });
   if (hist) wrap.append(hist);
   return wrap;
 }

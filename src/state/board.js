@@ -10,6 +10,7 @@ import {
 } from '../questPrefs.js';
 import { readBondState } from '../bond.js';
 import { isStoryArcTitle, readStoryArcState } from '../storyArc.js';
+import { lastNonSystemIsAssistant, progressChatCount } from '../../shared/chatCount.js';
 import { isEventChainHidden } from '../hiddenChains.js';
 import {
   obj,
@@ -704,8 +705,16 @@ export function questBoardState(stat, current = {}) {
     }
   }
 
+  const storyChat = current?.chat ?? current?.messages;
+  const storyLastIsAssistant = typeof current?.lastIsAssistant === 'boolean'
+    ? current.lastIsAssistant
+    : (Array.isArray(storyChat) ? lastNonSystemIsAssistant(storyChat) : null);
+  const storyChatCount = current?.progressCount
+    ?? current?.chatCount
+    ?? (Array.isArray(storyChat) ? progressChatCount(storyChat) : null);
   const storyArc = readStoryArcState(stat, {
-    chatCount: current?.progressCount ?? current?.chatCount ?? null,
+    chatCount: storyChatCount,
+    lastIsAssistant: storyLastIsAssistant,
     eventHooks: current?.eventHooks,
     diaryEntries,
   });

@@ -13,6 +13,7 @@ import {
   hasPendingMaintenance,
   maintainQuestBoard,
   startBondQuestRequest,
+  departCharacterBond,
   startStoryArcRequest,
   wakeStoryOmenRequest,
   cancelStoryArcRequest,
@@ -2323,4 +2324,339 @@ test('#023 原创主角性别偏好（方案 0 + B-ZeroSync）：锚点分层随
   assert.match(panelSrc, /可选题材、基调或人设倾向/, '启幕台题材倾向占位词应提示可直接写人设');
   const hostSrc = fs.readFileSync(path.join(__dirname, 'src', 'host.js'), 'utf8');
   assert.match(hostSrc, /win\.localStorage\.removeItem\(key\)/, 'host.writeStorage 应对 null/undefined 执行 removeItem 清理');
+});
+
+test('#025 Phase 1（模块 B）：独行者阶梯长 CD 续季、同阶段续篇、3 季收官、启幕台旧角承接、终局背景故事与交叉防雷', async () => {
+  const { sameEraGapDays, formatElapsedSpan } = await import('../../shared/calendar.js');
+  const { parseOptionalStorySource, getStorySeasonCooldown, pickPriorStoryArcs } = await import('../../shared/storySeason.js');
+  const { resolveStoryRoleScanTarget } = await import('../../src/storyRoleScan.js');
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+  const { ui } = await import('../../src/ui/panelStore.js');
+
+  // 1) 共享纯函数边界：同纪元跨度、半年刻度、老档空来源、阶梯 CD、前序记忆封顶 3 条
+  assert.equal(sameEraGapDays('复兴纪元488年-6月-12日', '复兴纪元489年-6月-12日'), 365);
+  assert.equal(sameEraGapDays('旧纪元488年-6月-12日', '复兴纪元489年-6月-12日'), null, '跨纪元不得算同纪元跨度');
+  assert.equal(sameEraGapDays('复兴纪元489年-6月-12日', '复兴纪元488年-6月-12日'), null, '时间倒挂应返回 null');
+  assert.equal(formatElapsedSpan(0), '');
+  assert.equal(formatElapsedSpan(45), '约45天');
+  assert.equal(formatElapsedSpan(360), '约11个月', '未满 1 年不得四舍五入为 12 个月');
+  assert.equal(formatElapsedSpan(365), '约1年');
+  assert.equal(formatElapsedSpan(548), '约1年半');
+  assert.equal(formatElapsedSpan(730), '约2年');
+
+  assert.equal(parseOptionalStorySource(''), '', '老档缺来源应保留空串不误判原创');
+  assert.equal(parseOptionalStorySource('世界书'), '世界书');
+  assert.equal(parseOptionalStorySource('原创'), '原创');
+
+  assert.deepEqual(getStorySeasonCooldown(1, { maxSeasons: 3, reunionCooldownDays: [365, 730], reunionCooldownMessages: [60, 100] }), {
+    nextSeason: 2, reqDays: 365, reqMsgs: 60, retired: false,
+  });
+  assert.deepEqual(getStorySeasonCooldown(2, { maxSeasons: 3, reunionCooldownDays: [365, 730], reunionCooldownMessages: [60, 100] }), {
+    nextSeason: 3, reqDays: 730, reqMsgs: 100, retired: false,
+  });
+  assert.equal(getStorySeasonCooldown(3, { maxSeasons: 3 }).retired, true);
+
+  assert.deepEqual(pickPriorStoryArcs(['a', 'b', 'c']), ['a', 'b', 'c'], '3 条以内应全取');
+  assert.deepEqual(pickPriorStoryArcs(['a', 'b', 'c', 'd', 'e']), ['a', 'd', 'e'], '超 3 条固定取最早 1 条 + 最近 2 条');
+
+  // 2) 未满跨度同阶段续篇 vs 满跨度正式升季 vs 3 季彻底收官 + 在场旧角并肩文案 + 4 条记录裁剪
+  const makeMultiCompletedStat = (curDate, { heroPresent = false, s3Done = false } = {}) => ({
+    世界: { 地点: '银湾城', 时间: `${curDate}-10:00` },
+    关系列表: {
+      '罗兰·维斯特': { 好感度: 55, 在场: heroPresent, 命定契约: false, 着装: '灰蓝海员大衣', 背景故事: '原维斯特家次子。' },
+      '神秘隐者': { 好感度: 10, 在场: false, _隐藏: true, 背景故事: '不应出现在启幕台芯片中。' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '银湾城',
+        区域: '银湾城',
+        更新日: curDate,
+        余波: { 银湾城: ['[绿]【港口安稳】货船往来如常。'] },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '码头修缮', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '送盐', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '巡仓', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+        剧情: {
+          已完结: [
+            { id: 'arc_0001', 标题: '断徽初行', 主角名: '罗兰', 来源: '原创', 季数: 1, 地点: '灰港城', 结局: '初遇立誓追查沉船', 结案日: '复兴纪元488年-1月-1日', 结案消息数: 10 },
+            { id: 'arc_0002', 标题: '港务暗流', 主角名: '罗兰·维斯特', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '查出中转仓漏洞', 结案日: '复兴纪元488年-2月-1日', 结案消息数: 20 },
+            { id: 'arc_0003', 标题: '北堤风声', 主角名: '罗兰·维斯特', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '平息码头斗殴', 结案日: '复兴纪元488年-3月-1日', 结案消息数: 30 },
+            { id: 'arc_0004', 标题: '盐仓旧账', 主角名: '罗兰·维斯特', 来源: '原创', 季数: s3Done ? 3 : 1, 地点: '盐霜镇', 结局: '接任港务协理', 结案日: '复兴纪元488年-4月-1日', 结案消息数: 40 },
+          ],
+        },
+      },
+    },
+  });
+
+  // 2a) 未满 365 天（仅过 60 天）手动开启：同阶段续篇，不升季
+  const shortGapStat = makeMultiCompletedStat('复兴纪元488年-6月-1日', { heroPresent: true });
+  const shortReq = startStoryArcRequest(shortGapStat, { roleName: '罗兰', chatCount: 60 });
+  assert.ok(!shortReq.error, `未满跨度应允许开启同阶段续篇：${shortReq.error}`);
+  assert.equal(shortReq.stat.事件.任务情报板.剧情.待开启.季数, undefined, '第 1 季同阶段续篇不得升季写入季数 2');
+  assert.equal(shortReq.stat.事件.任务情报板.剧情.待开启.来源, '原创');
+  assert.equal(shortReq.needsKeywordTrigger, false, '原创老角不触发世界书关键词提示');
+  const shortPlot = renderEjs(shortReq.stat, { source: plotSrc });
+  assert.match(shortPlot, /剧情篇章启幕（同阶段续篇｜罗兰｜原创）/, '未满跨度启幕 plot 应标注同阶段续篇');
+  assert.match(shortPlot, /该角色当前在场，顺势并肩开启新篇章/, '在场旧角手动续开应切换并肩文案');
+  assert.match(shortPlot, /断徽初行/, '超 3 条往期应保留最早 1 条');
+  assert.doesNotMatch(shortPlot, /港务暗流/, '超 3 条往期应裁剪中间旧记录');
+  assert.match(shortPlot, /北堤风声.*盐仓旧账/, '超 3 条往期应保留最近 2 条');
+  assert.match(shortPlot, /距上次结案时间不长/, '同阶段续篇应注入同阶段指引而非跨年升季定位');
+  assert.doesNotMatch(shortPlot, /最终收官季|独自前行后的新处境/, '同阶段续篇不得误喂 S2/S3 跨年成长定位');
+  assert.equal(resolveStoryRoleScanTarget(shortReq.stat, { chatCount: 60 }), null, '明确原创老角待开启不得触发世界书隐形扫描');
+
+  // 2b) 满 365 天手动开启：正式升入第 2 季
+  const longGapStat = makeMultiCompletedStat('复兴纪元489年-5月-1日', { heroPresent: false });
+  const promoteReq = startStoryArcRequest(longGapStat, { roleName: '罗兰', chatCount: 120 });
+  assert.ok(!promoteReq.error);
+  assert.equal(promoteReq.stat.事件.任务情报板.剧情.待开启.季数, 2, '跨满 365 天手动开启应升入第 2 季');
+  assert.match(promoteReq.draftText, /分道独行的罗兰/, '离场原创老角应提供重逢引子');
+  const promotePlot = renderEjs(promoteReq.stat, { source: plotSrc });
+  assert.match(promotePlot, /剧情篇章启幕（第2季｜罗兰｜原创）/, '满跨度启幕应标第2季');
+  assert.match(promotePlot, /独自前行后的新处境/, '满跨度升季应注入 S2 成长定位');
+  const promoteUpd = renderEjs(promoteReq.stat, { source: updateSrc });
+  assert.match(promoteUpd, /"季数":2/, 'update 侧待开启立项 Patch 须由 JS 写死季数 2');
+
+  // 2c) 第 3 季彻底收官：前端与世界书双向拦截
+  const retiredStat = makeMultiCompletedStat('复兴纪元492年-5月-1日', { s3Done: true });
+  const retiredReq = startStoryArcRequest(retiredStat, { roleName: '罗兰', chatCount: 300 });
+  assert.match(retiredReq.error || '', /已彻底收官/, '第 3 季完成后启幕台应拦截新开');
+  const forcedRetiredPend = JSON.parse(JSON.stringify(retiredStat));
+  forcedRetiredPend.事件.任务情报板.剧情.待开启 = { 角色名: '罗兰', 季数: 3, 消息数: 300 };
+  const retiredPlot = renderEjs(forcedRetiredPend, { source: plotSrc });
+  assert.doesNotMatch(retiredPlot, /剧情篇章启幕/, '世界书侧亦须拦截已满 3 季角色的待开启');
+
+  // 3) 自动重逢 town_reunion：世界书角色写来源、老档无来源省略来源、结案100/已退场排除、老档缺地点放行、50楼防复撞
+  const makeReunionStat = ({ source = '世界书', location = '盐霜镇', closedMsgCount = 10, bondNode = {}, relOverride = {} } = {}) => ({
+    世界: { 地点: '银湾城', 时间: '复兴纪元490年-6月-15日-10:00' },
+    关系列表: {
+      赛琳: { 好感度: 60, 在场: false, 命定契约: false, 着装: '银灰披风', 背景故事: '曾任边境斥候。', ...relOverride },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '银湾城',
+        区域: '银湾城',
+        更新日: '复兴纪元490年-6月-15日',
+        余波: { 银湾城: ['[绿]【港口安稳】一切平稳。'] },
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '修船', 方式: '委托', 预期收益: ['a', 'b', 'c'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'D', 标题: '送盐', 方式: '委托', 预期收益: ['a', 'b'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '巡仓', 方式: '委托', 预期收益: ['a', 'b'] },
+        ],
+        ...(Object.keys(bondNode).length ? { 羁绊: bondNode } : {}),
+        剧情: {
+          已完结: [
+            {
+              id: 'arc_old1',
+              标题: '霜港旧约',
+              主角名: '赛琳',
+              ...(source ? { 来源: source } : {}),
+              季数: 1,
+              ...(location ? { 地点: location } : {}),
+              结局: '独身北上追寻旧队线索',
+              结案日: '复兴纪元488年-6月-1日',
+              ...(closedMsgCount !== null ? { 结案消息数: closedMsgCount } : {}),
+            },
+          ],
+        },
+      },
+    },
+  });
+  const longChat = Array.from({ length: 80 }, (_, idx) => ({
+    is_user: idx % 2 === 0,
+    is_system: false,
+    mes: idx === 79 ? '在港口街边散步买面包' : `日常对话${idx}`,
+  }));
+  // 找一个确定性命中 town_reunion 的 chatId（首访 35% × 重逢 35%）
+  let hitChatId = '';
+  const wbReunionStat = makeReunionStat({ source: '世界书' });
+  for (let i = 0; i < 80; i += 1) {
+    const cid = `reunion_seed_${i}`;
+    const out = renderEjs(wbReunionStat, { source: plotSrc, chat: longChat, chatId: cid });
+    if (out.includes('老熟人重逢｜第2季｜赛琳')) {
+      hitChatId = cid;
+      break;
+    }
+  }
+  assert.ok(hitChatId, '应存在确定性命中 town_reunion 的种子');
+  const wbReunionUpd = renderEjs(wbReunionStat, { source: updateSrc, chat: longChat, chatId: hitChatId });
+  assert.match(wbReunionUpd, /"主角名":"赛琳"/, 'town_reunion omenObj 须显式写死主角名');
+  assert.match(wbReunionUpd, /"称呼":"赛琳"/, 'town_reunion omenObj 须显式写死称呼');
+  assert.match(wbReunionUpd, /"季数":2/, 'town_reunion omenObj 须写死季数 2');
+  assert.match(wbReunionUpd, /"来源":"世界书"/, '世界书角色自动重逢必须写入 来源:世界书（不得硬编码原创）');
+
+  // 老档无来源 + 无地点 + 无结案消息数：分叉 4 选 A 放行且省略 来源
+  const legacyReunionStat = makeReunionStat({ source: '', location: '', closedMsgCount: null });
+  const legacyUpd = renderEjs(legacyReunionStat, { source: updateSrc, chat: longChat, chatId: hitChatId });
+  assert.match(legacyUpd, /"主角名":"赛琳".*"季数":2|(?="季数":2).*"主角名":"赛琳"/);
+  assert.doesNotMatch(legacyUpd, /"来源":"原创"/, '老档缺来源自动重逢不得错写为原创');
+
+  // 结案 100（分叉 2 选 A）与 已退场 均排除出自动重逢
+  const done100Plot = renderEjs(makeReunionStat({ bondNode: { 结案100: ['赛琳'] } }), { source: plotSrc, chat: longChat, chatId: hitChatId });
+  assert.doesNotMatch(done100Plot, /老熟人重逢/, '结案100 角色应排除出自动重逢池');
+  const departedPlot = renderEjs(makeReunionStat({ bondNode: { 已退场: ['赛琳'] } }), { source: plotSrc, chat: longChat, chatId: hitChatId });
+  assert.doesNotMatch(departedPlot, /老熟人重逢/, '已退场角色严禁触发自动重逢');
+
+  // 近 50 楼历史含同主角重逢擦肩时阻止复撞，即使已完结非空且有已偶遇区也不提前 return 漏扫
+  const histReunionChat = longChat.slice();
+  histReunionChat[70] = {
+    is_user: false,
+    is_system: false,
+    mes: '旧楼',
+    stat: { 事件: { 任务情报板: { 剧情: { 前兆: { 形态: '擦肩', 季数: 2, 主角名: '赛琳', 地点: '风车镇' } } } } },
+  };
+  const blockedByHistPlot = renderEjs(wbReunionStat, { source: plotSrc, chat: histReunionChat, chatId: hitChatId });
+  assert.doesNotMatch(blockedByHistPlot, /老熟人重逢/, '近 50 楼已出现同主角续季擦肩时应阻止短期复撞');
+
+  // 4) Swipe 仅传 chat 不传 lastIsAssistant：board.js 与 storyRoleScan.js 刻度对齐保活重逢隐形扫描
+  const swipeOmenStat = {
+    世界: { 地点: '银湾城', 时间: '复兴纪元490年-6月-15日-10:00' },
+    事件: {
+      任务情报板: {
+        剧情: {
+          前兆: {
+            id: 'arc_r2', 标题: '银湾旧信', 等级: 'B', 形态: '擦肩', 季数: 2,
+            主角名: '赛琳', 称呼: '赛琳', 地点: '银湾城', 引子: '偶遇旧友。', 消息数: 10, 锁定: false,
+          },
+        },
+      },
+    },
+  };
+  // 13 条非系统消息且尾楼为 AI（0=开场白AI, 1=玩家, ..., 11=玩家, 12=AI 首版回复）：curTurnBase = 13 - 1 = 12 <= 10 + 2 -> justMet 为 true！
+  const swipeChat13 = Array.from({ length: 13 }, (_, idx) => ({
+    is_user: idx % 2 === 1,
+    is_system: false,
+    mes: idx === 12 ? '首版回复' : `消息${idx}`,
+  }));
+  const scanTarget = resolveStoryRoleScanTarget(swipeOmenStat, { chat: swipeChat13 });
+  assert.deepEqual(scanTarget, { roleName: '赛琳', mode: 'omen' }, '仅传 chat 且尾楼 AI 右滑时，老档空来源第 2 季重逢前兆应保活 justMet 隐形扫描');
+  const boardReadSwipe = readState(swipeOmenStat, { chat: swipeChat13 });
+  assert.equal(boardReadSwipe.questBoard.storyArc.omen.justMet, true, 'board.js readState 仅传 chat 时也应准确推导 lastIsAssistant 对齐 justMet');
+
+  // 5) computeStoryArcMaintenance：第 4.5 步重逢漏季数补回 + 刚立项拍待开启优先于前兆防倒退 + 不误顶同阶段续篇 + 结案 4 字段回填
+  const weakOmenStat = makeMultiCompletedStat('复兴纪元489年-6月-1日');
+  weakOmenStat.事件.任务情报板.剧情.前兆 = {
+    id: 'arc_w1', 标题: '银湾重逢', 形态: '擦肩', 主角名: '罗兰', 称呼: '罗兰', 地点: '银湾城', 引子: '偶遇。', 消息数: 90,
+  };
+  const mWeakOmen = computeStoryArcMaintenance(weakOmenStat, { chatCount: 92 });
+  assert.equal(mWeakOmen.nextStory.前兆.季数, 2, '第 4.5 步应为满跨度重逢却漏写季数的擦肩前兆自动补回季数 2');
+
+  const prevBothStat = makeMultiCompletedStat('复兴纪元489年-6月-1日');
+  prevBothStat.事件.任务情报板.剧情.前兆 = { id: 'arc_o1', 标题: '旧擦肩', 形态: '擦肩', 季数: 1, 主角名: '罗兰', 地点: '盐霜镇', 引子: '旧。', 消息数: 50 };
+  prevBothStat.事件.任务情报板.剧情.待开启 = { 角色名: '罗兰', 季数: 2, 来源: '原创', 消息数: 90 };
+  const newlyActiveWeakStat = makeMultiCompletedStat('复兴纪元489年-6月-1日');
+  newlyActiveWeakStat.事件.任务情报板.剧情.进行中 = {
+    id: 'arc_new2', 标题: '港湾新约', 等级: 'B', 阶段: '起势', 地点: '银湾城', 更新日: '复兴纪元489年-6月-1日',
+    主角: { 姓名: '罗兰·维斯特', 来源: '原创' }, 现状: '风波再起', 纪要: [], 分道: false, 待收束: false,
+  };
+  const mPromoteFix = computeStoryArcMaintenance(newlyActiveWeakStat, { prevStat: prevBothStat, chatCount: 92 });
+  assert.equal(mPromoteFix.nextStory.进行中.季数, 2, '刚立项拍应优先读 prevNode.待开启 补回丢失的季数 2');
+
+  // 同阶段续篇（prev 待开启无季数、maxCompleted=1）不得被误顶为 2
+  const prevSameSeason = makeMultiCompletedStat('复兴纪元488年-6月-1日');
+  prevSameSeason.事件.任务情报板.剧情.待开启 = { 角色名: '罗兰', 来源: '原创', 消息数: 50 };
+  const newlySameSeason = makeMultiCompletedStat('复兴纪元488年-6月-1日');
+  newlySameSeason.事件.任务情报板.剧情.进行中 = {
+    id: 'arc_same1', 标题: '同季续篇', 等级: 'B', 阶段: '起势', 地点: '银湾城', 更新日: '复兴纪元488年-6月-1日',
+    主角: { 姓名: '罗兰·维斯特', 来源: '原创' }, 现状: '风波', 纪要: [], 分道: false, 待收束: false,
+  };
+  const mSameFix = computeStoryArcMaintenance(newlySameSeason, { prevStat: prevSameSeason, chatCount: 52 });
+  assert.equal(mSameFix.nextStory.进行中.季数, undefined, '第 1 季同阶段续篇不得被误顶为第 2 季');
+
+  // 结案自动回填 季数/来源/地点/结案消息数
+  const prevActiveS2 = makeMultiCompletedStat('复兴纪元489年-6月-10日');
+  prevActiveS2.事件.任务情报板.剧情.进行中 = {
+    id: 'arc_s2', 标题: '海雾终章', 等级: 'A', 阶段: '终局', 季数: 2, 地点: '银湾城', 更新日: '复兴纪元489年-6月-10日',
+    主角: { 姓名: '罗兰·维斯特', 来源: '原创' }, 现状: '决断', 纪要: [], 分道: false, 待收束: false,
+  };
+  const justClosedS2 = makeMultiCompletedStat('复兴纪元489年-6月-12日');
+  justClosedS2.事件.任务情报板.剧情.已完结.push({ id: 'arc_s2', 标题: '海雾终章', 主角名: '罗兰·维斯特', 结局: '远航自立', 结案日: '复兴纪元489年-6月-12日' });
+  const mClosed = computeStoryArcMaintenance(justClosedS2, { prevStat: prevActiveS2, chatCount: 140 });
+  const lastDone = mClosed.nextStory.已完结[mClosed.nextStory.已完结.length - 1];
+  assert.equal(lastDone.季数, 2);
+  assert.equal(lastDone.来源, '原创');
+  assert.equal(lastDone.地点, '银湾城');
+  assert.equal(lastDone.结案消息数, 140);
+
+  // 6) 终局与自然收束补写 /关系列表/<主角>/背景故事 1 句（不动 L8/L26；_隐藏/已退场/起势/变局零注入）
+  const climaxStat = makeMultiCompletedStat('复兴纪元489年-6月-10日');
+  climaxStat.事件.任务情报板.剧情.进行中 = {
+    id: 'arc_c1', 标题: '银湾终章', 等级: 'A', 阶段: '终局', 季数: 2, 地点: '银湾城', 更新日: '复兴纪元489年-6月-10日',
+    主角: { 姓名: '罗兰', 来源: '原创' }, 现状: '决战前夜', 纪要: [], 分道: false, 待收束: false,
+  };
+  const climaxUpd = renderEjs(climaxStat, { source: updateSrc });
+  assert.match(climaxUpd, /本条目仅授权维护 `\/事件\/任务情报板` 与联动的 `\/任务列表`，不修改原卡无关或未授权变量/, 'L8 公共头不得被修改');
+  assert.match(climaxUpd, /剧情篇章更新: 仅维护 `\/事件\/任务情报板\/剧情`（终局结案或收束当轮可按下方指引追加 `\/关系列表` 原版既有 `背景故事`/, 'L101 应局部放行背景故事');
+  assert.match(climaxUpd, /\/关系列表\/罗兰·维斯特\/背景故事/, '终局应通过简称映射规范键并输出背景故事追加指引');
+
+  const midStageStat = JSON.parse(JSON.stringify(climaxStat));
+  midStageStat.事件.任务情报板.剧情.进行中.阶段 = '变局';
+  const midStageUpd = renderEjs(midStageStat, { source: updateSrc });
+  assert.doesNotMatch(midStageUpd, /\/关系列表\/.*\/背景故事/, '起势/变局轮严禁注入背景故事写入指引');
+
+  const depClimaxStat = JSON.parse(JSON.stringify(climaxStat));
+  depClimaxStat.事件.任务情报板.羁绊 = { 已退场: ['罗兰·维斯特'] };
+  const depClimaxUpd = renderEjs(depClimaxStat, { source: updateSrc });
+  assert.doesNotMatch(depClimaxUpd, /\/关系列表\/.*\/背景故事/, '已退场角色严禁注入背景故事写入指引');
+
+  // 7) 交叉防雷：startBondQuestRequest 全/简称互斥 + departCharacterBond 清理待开启/前兆续接 + 双端日记防串轨 + 状态 3 往期入口与重逢显名
+  const bondConflict = startBondQuestRequest(newlyActiveWeakStat, '罗兰', 50);
+  assert.match(bondConflict.error || '', /正在进行剧情篇章/, 'startBondQuestRequest 须用规范键拦截全/简称双开');
+
+  const depCleanStat = makeMultiCompletedStat('复兴纪元489年-6月-1日');
+  depCleanStat.事件.任务情报板.剧情.待开启 = { 角色名: '罗兰', 季数: 2, 消息数: 90 };
+  depCleanStat.事件.任务情报板.剧情.前兆 = { id: 'arc_o2', 标题: '重逢', 形态: '擦肩', 季数: 2, 主角名: '罗兰·维斯特', 地点: '银湾城', 引子: '偶遇。', 续接消息数: 90 };
+  const depRes = departCharacterBond(depCleanStat, '罗兰·维斯特');
+  assert.equal(depRes.stat.事件.任务情报板.剧情.待开启, undefined, '退场应同步清理未启动的剧情待开启');
+  assert.equal(depRes.stat.事件.任务情报板.剧情.前兆.续接消息数, undefined, '退场应同步清理前兆续接消息数');
+
+  // 双端日记防串轨：第 2 季标题与第 1 季相近、且 id 退化为 arc_cur 时仍不误挂第 1 季旧日记
+  const diaryCollisionStat = makeMultiCompletedStat('复兴纪元489年-6月-10日');
+  diaryCollisionStat.事件.任务情报板.任务日记 = [
+    { 任务id: 'arc_0004', 标题: '盐仓旧账', 类别: '剧情任务', 区域: '盐霜镇', 日期: '复兴纪元488年-4月-1日', 结局: '完成', 心情: '释然', 正文: '第1季盐仓往事。', 角注: '完结。' },
+  ];
+  diaryCollisionStat.事件.任务情报板.剧情.进行中 = {
+    id: 'arc_cur', 标题: '盐仓旧账·续', 等级: 'B', 阶段: '起势', 季数: 2, 地点: '银湾城', 更新日: '复兴纪元489年-6月-10日',
+    主角: { 姓名: '罗兰·维斯特', 来源: '原创' }, 现状: '新风波', 纪要: [], 分道: false, 待收束: false,
+  };
+  const diaryUiState = readState(diaryCollisionStat);
+  assert.equal(diaryUiState.questBoard.storyArc.active.diaryIndex, -1, '前端日记匹配应通过 excludeTitles 排除同主角旧季日记');
+  const diaryWbUpd = renderEjs(diaryCollisionStat, { source: updateSrc });
+  assert.doesNotMatch(diaryWbUpd, /日记续写索引：0/, '世界书侧 _findDiaryMeta 透传 excludeTitles 后不得把第 2 季续写挂到第 1 季日记');
+  // arc_cur 自己新写的日记仍能正常匹配（不误杀 arc_cur，且 excludeTitles 只排除旧标题「盐仓旧账」）
+  diaryCollisionStat.事件.任务情报板.任务日记.push({
+    任务id: 'arc_cur', 标题: '盐仓旧账·续', 类别: '剧情任务', 区域: '银湾城', 日期: '复兴纪元489年-6月-10日', 结局: '推进中', 心情: '警觉', 正文: '第2季开篇。', 角注: '继续。',
+  });
+  assert.equal(readState(diaryCollisionStat).questBoard.storyArc.active.diaryIndex, 1, 'arc_cur 不得被 ARC_ID_RE 误杀');
+
+  // 状态 3（老熟人重逢前兆）UI：显真名 + 季标 + 往期入口 + 启幕台旧角芯片与隐藏角色过滤
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  const prevOpen = ui.storyLauncherOpen;
+  const prevHist = ui.storyHistoryOpen;
+  globalThis.document = doc;
+  try {
+    ui.storyLauncherOpen = true;
+    ui.storyHistoryOpen = true;
+    const omenUiStat = makeMultiCompletedStat('复兴纪元489年-6月-1日');
+    omenUiStat.事件.任务情报板.剧情.前兆 = {
+      id: 'arc_r2', 标题: '银湾重逢', 等级: 'B', 形态: '擦肩', 季数: 2,
+      主角名: '罗兰·维斯特', 称呼: '灰蓝大衣旅人', 地点: '银湾城', 引子: '在码头重逢旧友。', 消息数: 80,
+    };
+    const omenState = readState(omenUiStat, { chatCount: 82 });
+    assert.ok(!omenState.questBoard.storyArc.relationNames.includes('神秘隐者'), '_隐藏角色不得出现在 relationNames 中');
+    const omenHtml = renderStoryBanner(omenState.questBoard.storyArc, { bond: omenState.questBoard.bond }).innerHTML || '';
+    assert.match(omenHtml, /老熟人重逢 · 第2季/, '状态 3 重逢擦肩应显示老熟人重逢与季标');
+    assert.match(omenHtml, /罗兰·维斯特/, '第 2 季重逢擦肩应直接展示真名而非仅 alias');
+    assert.match(omenHtml, /收起往期|往期 4 篇/, '状态 3 必须提供往期篇章入口');
+    assert.match(omenHtml, /续开往季主角：/, '启幕台应展示续开往季主角芯片行');
+    assert.match(omenHtml, /开启第2季/, '满跨度往期最新一条应显示开启第2季按钮');
+    assert.match(buildStoryOmenWakeDraft(omenState.questBoard.storyArc.omen), /重逢的罗兰·维斯特/, '第 2 季重逢打听句应直接带出真名');
+  } finally {
+    globalThis.document = prevDoc;
+    ui.storyLauncherOpen = prevOpen;
+    ui.storyHistoryOpen = prevHist;
+  }
 });

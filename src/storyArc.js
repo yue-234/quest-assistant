@@ -1,7 +1,10 @@
 // 剧情篇章（他者成长弧光 · 极简三拍）只读解析、防剧透视图与后台幂等维护推算。
 
 import { DATA } from './data.js';
-import { parseActiveBondTask, readBondNode } from './bond.js';
+import { parseActiveBondTask, parsePendingBondStart, readBondNode } from './bond.js';
+import { sameEraGapDays } from '../shared/calendar.js';
+import { lastNonSystemIsAssistant } from '../shared/chatCount.js';
+import { getStorySeasonCooldown, parseOptionalStorySource } from '../shared/storySeason.js';
 import {
   boardNode,
   normalizeDay,
@@ -53,9 +56,44 @@ function storyArcConfig() {
     maxActive: Number(cfg?.maxActive) || 1,
     awayAdvanceDays: Number(cfg?.awayAdvanceDays) || 10,
     pendingExpireMessages: Number(cfg?.pendingExpireMessages) || 6,
-    maxCompleted: Number(cfg?.maxCompleted) || 12,
+    encounterCooldownMessages: Number(cfg?.encounterCooldownMessages) || 20,
+    maxCompleted: Number(cfg?.maxCompleted) || 36,
+    maxSeasons: Math.max(1, Math.floor(Number(cfg?.maxSeasons) || 3)),
     newTownOmenChance: Number.isFinite(Number(cfg?.newTownOmenChance)) ? Number(cfg.newTownOmenChance) : 0.35,
+    reunionCooldownDays: cfg?.reunionCooldownDays,
+    reunionCooldownMessages: cfg?.reunionCooldownMessages,
   };
+}
+
+export function parseStorySeason(raw) {
+  const maxS = storyArcConfig().maxSeasons;
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 1) return Math.min(maxS, Math.floor(n));
+  return 1;
+}
+
+/** 归一化主角归并键：优先映射 /关系列表 规范键，否则允许 >=2 字无分隔符简称唯一匹配已完结带间隔号全名。 */
+export function canonicalStoryHeroKey(relRoot, completedRows, rawName) {
+  const name = safeStr(rawName).trim();
+  if (!name || STORY_ARC_UNSAFE_KEYS.has(name)) return '';
+  const rk = resolveHeroRelationKey(relRoot, name);
+  if (rk) return rk;
+  if (name.length >= 2 && !HERO_NAME_SEP_RE.test(name) && Array.isArray(completedRows)) {
+    const fullSet = new Set();
+    for (const c of completedRows) {
+      const h = safeStr(c && (c.hero ?? c['主角名'] ?? c['主角'])).trim();
+      if (h && HERO_NAME_SEP_RE.test(h)) fullSet.add(h);
+    }
+    let hit = '';
+    for (const full of fullSet) {
+      if (full.length <= name.length || !full.startsWith(name)) continue;
+      if (!HERO_NAME_SEP_HEAD_RE.test(full.slice(name.length, name.length + 1))) continue;
+      if (hit) return name;
+      hit = full;
+    }
+    if (hit) return hit;
+  }
+  return name;
 }
 
 export function normalizeStoryStage(raw) {
@@ -89,6 +127,7 @@ export function parseActiveStoryArc(raw) {
   const id = safeStr(r['id'] || r['编号']).trim() || 'arc_cur';
   const rank = safeStr(r['等级']).trim() || 'B';
   const stage = normalizeStoryStage(r['阶段']);
+  const season = parseStorySeason(r['季数']);
   const location = safeStr(r['地点']).trim();
   const updatedRaw = safeStr(r['更新日']).trim();
   const updatedDay = normalizeDay(updatedRaw) || updatedRaw;
@@ -101,6 +140,7 @@ export function parseActiveStoryArc(raw) {
     title: title || `${heroName}的篇章`,
     rank,
     stage,
+    season,
     location,
     updatedDay,
     hero: {
@@ -118,7 +158,7 @@ export function parseActiveStoryArc(raw) {
 }
 
 /** 解析轻量剧情前兆（支持旅途擦肩扩展字段与续接唤醒窗口）。 */
-export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
+export function parseStoryArcOmen(raw, { chatCount = null, lastIsAssistant = null, chat = null } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = obj(raw);
   const rawTitle = safeStr(r['标题']).trim();
@@ -127,6 +167,8 @@ export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
   const heroName = safeStr(r['主角名'] || r['主角']).trim();
   if (!title && !hook) return null;
   const kind = safeStr(r['形态']).trim();
+  const season = parseStorySeason(r['季数']);
+  const source = season >= 2 ? parseOptionalStorySource(r['来源']) : normalizeStorySource(r['来源']);
   const alias = safeStr(r['称呼']).trim();
   const rawClues = Array.isArray(r['特征词'])
     ? r['特征词']
@@ -143,14 +185,28 @@ export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
   const curCount = chatCount !== null && chatCount !== undefined && Number.isFinite(Number(chatCount))
     ? Math.floor(Number(chatCount))
     : null;
-  const wakeExpired = Boolean(curCount !== null && wakeMsgCount !== null && curCount > wakeMsgCount + expireSpan);
+  const effLastIsAssistant = typeof lastIsAssistant === 'boolean'
+    ? lastIsAssistant
+    : (Array.isArray(chat) ? lastNonSystemIsAssistant(chat) : null);
+  const curTurnBase = curCount !== null
+    ? (effLastIsAssistant === true ? Math.max(0, curCount - 1) : curCount)
+    : null;
+  const wakeExpired = Boolean(curTurnBase !== null && wakeMsgCount !== null && curTurnBase > wakeMsgCount + expireSpan);
   const wakeActive = Boolean(wakeMsgCount !== null && !wakeExpired);
+  const justMet = Boolean(
+    kind === '擦肩'
+    && !wakeActive
+    && msgCount !== null
+    && curTurnBase !== null
+    && curTurnBase <= msgCount + 2,
+  );
   return {
     id: safeStr(r['id'] || r['编号']).trim(),
     title: title || (kind === '擦肩' ? (alias || '旅途偶遇') : (heroName ? `${heroName}的传闻` : '未知前兆')),
     rank: safeStr(r['等级']).trim() || 'B',
-    source: normalizeStorySource(r['来源']),
+    source,
     kind,
+    season,
     heroName,
     alias,
     location: safeStr(r['地点']).trim(),
@@ -160,6 +216,7 @@ export function parseStoryArcOmen(raw, { chatCount = null } = {}) {
     wakeMsgCount,
     wakeExpired,
     wakeActive,
+    justMet,
     locked: r['锁定'] === true,
   };
 }
@@ -207,7 +264,9 @@ export function parseStoryArcPending(raw, { chatCount = null } = {}) {
     ? Math.floor(Number(chatCount))
     : null;
   const expired = Boolean(curCount !== null && msgCount !== null && curCount > msgCount + expireSpan);
-  return { roleName, theme, msgCount, expired };
+  const season = parseStorySeason(r['季数']);
+  const source = parseOptionalStorySource(r['来源']);
+  return { roleName, theme, msgCount, season, source, expired };
 }
 
 /** 解析已完结剧情篇章简史。 */
@@ -231,6 +290,9 @@ export function parseStoryArcCompleted(raw) {
       id: safeStr(r['id'] || r['编号']).trim(),
       title,
       hero,
+      source: parseOptionalStorySource(r['来源']),
+      season: parseStorySeason(r['季数']),
+      location: safeStr(r['地点'] || r['区域']).trim(),
       ending: safeStr(r['结局']).trim(),
       date: normalizeDay(rawDate) || rawDate,
       closedMsgCount: Number.isFinite(closedMsgNum) && closedMsgNum >= 0 ? Math.floor(closedMsgNum) : null,
@@ -281,12 +343,27 @@ export function buildStoryRoleInquiryDraft(roleName) {
   return `向旁人打听关于${name}的近况与动向。`;
 }
 
-/** 构造擦肩过客的无名安全打听句（严禁回退未公开真名）。 */
+/** 构造续开离场原创往季主角时的重逢引子句。 */
+export function buildStoryReunionDraft(roleName) {
+  const name = safeStr(roleName).trim();
+  if (!name) return '';
+  return `打听一下曾分道独行的${name}近来在哪一带活动。`;
+}
+
+/** 构造擦肩过客的无名安全打听句（第 1 季严禁回退未公开真名；第 2/3 季老熟人重逢直接带出角色名）。 */
 export function buildStoryOmenWakeDraft(omen) {
   if (!omen) return '';
   if (omen.kind !== '擦肩') return buildStoryOmenEngageDraft(omen);
-  const target = safeStr(omen.alias).trim() || '那位过客';
+  const isReunion = Number(omen.season) >= 2 && Boolean(safeStr(omen.heroName).trim());
+  const target = isReunion
+    ? safeStr(omen.heroName).trim()
+    : (safeStr(omen.alias).trim() || '那位过客');
   const loc = safeStr(omen.location).trim();
+  if (isReunion) {
+    return loc
+      ? `去打听一下先前在${loc}重逢的${target}的下落。`
+      : `去打听一下先前重逢的${target}的下落。`;
+  }
   return loc
     ? `去打听一下先前在${loc}遇见的${target}的下落。`
     : `去打听一下先前遇见的${target}的下落。`;
@@ -364,11 +441,17 @@ function collectStoryBlockedChars(stat, eventHooks) {
 }
 
 /** 构造前端可安全渲染的剧情篇章视图状态（严格剥离执念/印象/现状等幕后防剧透字段）。 */
-export function readStoryArcState(stat, { chatCount = null, eventHooks = null, diaryEntries = [] } = {}) {
+export function readStoryArcState(
+  stat,
+  { chatCount = null, lastIsAssistant = null, chat = null, eventHooks = null, diaryEntries = [] } = {},
+) {
   const node = readStoryArcNode(stat);
   const rawActive = parseActiveStoryArc(node['进行中']);
   const yielding = isStoryArcYielding(stat, { eventHooks });
-  const rawOmen = rawActive ? null : parseStoryArcOmen(node['前兆'], { chatCount });
+  const effLastIsAssistant = typeof lastIsAssistant === 'boolean'
+    ? lastIsAssistant
+    : (Array.isArray(chat) ? lastNonSystemIsAssistant(chat) : null);
+  const rawOmen = rawActive ? null : parseStoryArcOmen(node['前兆'], { chatCount, lastIsAssistant: effLastIsAssistant });
   const omen = rawOmen
     ? {
         ...rawOmen,
@@ -376,14 +459,137 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
       }
     : null;
   const parsedPending = rawActive ? null : parseStoryArcPending(node['待开启'], { chatCount });
-  const pending = parsedPending && (!parsedPending.expired || yielding) ? parsedPending : null;
-  const completed = parseStoryArcCompleted(node['已完结']);
+  const rawCompleted = parseStoryArcCompleted(node['已完结']);
   const blockedChars = collectStoryBlockedChars(stat, eventHooks);
+  const curDay = worldDay(stat);
+  const cfg = storyArcConfig();
 
   const relRoot = obj(obj(stat)['关系列表']);
   const relationNames = Object.keys(relRoot)
     .map((k) => safeStr(k).trim())
-    .filter((k) => k && !STORY_ARC_UNSAFE_KEYS.has(k) && relRoot[k] && typeof relRoot[k] === 'object' && !Array.isArray(relRoot[k]));
+    .filter((k) => (
+      k
+      && !STORY_ARC_UNSAFE_KEYS.has(k)
+      && relRoot[k]
+      && typeof relRoot[k] === 'object'
+      && !Array.isArray(relRoot[k])
+      && relRoot[k]['_隐藏'] !== true
+    ));
+
+  const completed = rawCompleted.map((c) => ({
+    ...c,
+    heroKey: canonicalStoryHeroKey(relRoot, rawCompleted, c.hero),
+  }));
+
+  const bondNode = readBondNode(stat);
+  const activeBond = parseActiveBondTask(bondNode['进行中']);
+  const pendingBond = parsePendingBondStart(bondNode['待开启']);
+  const curCountNum = chatCount !== null && chatCount !== undefined && Number.isFinite(Number(chatCount))
+    ? Math.floor(Number(chatCount))
+    : null;
+  const pendingBondExpired = Boolean(
+    pendingBond
+    && curCountNum !== null
+    && pendingBond.msgCount !== null
+    && curCountNum > pendingBond.msgCount + 2,
+  );
+  const activeBondKey = activeBond ? canonicalStoryHeroKey(relRoot, rawCompleted, activeBond.character) : '';
+  const pendingBondKey = pendingBond && !pendingBondExpired
+    ? canonicalStoryHeroKey(relRoot, rawCompleted, pendingBond.character)
+    : '';
+  const departedKeys = new Set(
+    (Array.isArray(bondNode['已退场']) ? bondNode['已退场'] : [])
+      .map((x) => canonicalStoryHeroKey(relRoot, rawCompleted, x))
+      .filter(Boolean),
+  );
+  const blockedKeys = new Set(
+    Array.from(blockedChars)
+      .map((x) => canonicalStoryHeroKey(relRoot, rawCompleted, x))
+      .filter(Boolean),
+  );
+
+  // 单源预计算旧主角承接态（供启幕台芯片行、往期行内按钮与状态 2 共用）
+  const bucketOrder = [];
+  const bucketMap = new Map();
+  for (let i = 0; i < completed.length; i += 1) {
+    const row = completed[i];
+    if (!row.heroKey) continue;
+    if (!bucketMap.has(row.heroKey)) {
+      bucketMap.set(row.heroKey, []);
+      bucketOrder.push(row.heroKey);
+    }
+    bucketMap.get(row.heroKey).push({ row, idx: i });
+  }
+  const completedHeroes = [];
+  const completedHeroMap = new Map();
+  for (const heroKey of bucketOrder) {
+    const list = bucketMap.get(heroKey);
+    const latestEntry = list[list.length - 1];
+    const latest = latestEntry.row;
+    let maxSeason = 1;
+    let source = '';
+    for (let j = list.length - 1; j >= 0; j -= 1) {
+      if (list[j].row.season > maxSeason) maxSeason = list[j].row.season;
+      if (!source && list[j].row.source) source = list[j].row.source;
+    }
+    const cd = getStorySeasonCooldown(maxSeason, cfg);
+    const gapDays = sameEraGapDays(latest.date, curDay);
+    const retired = cd.retired;
+    const isPromote = !retired && gapDays !== null && gapDays >= cd.reqDays;
+    const targetSeason = retired ? maxSeason : (isPromote ? cd.nextSeason : maxSeason);
+    const rk = resolveHeroRelationKey(relRoot, heroKey) || resolveHeroRelationKey(relRoot, latest.hero);
+    const relObj = rk ? obj(relRoot[rk]) : null;
+    const inRelations = Boolean(rk && relObj && relObj['_隐藏'] !== true);
+    const present = Boolean(inRelations && relObj['在场'] === true);
+    const departed = departedKeys.has(heroKey);
+    let conflictReason = '';
+    if (departed) conflictReason = '该角色已标记退场，需先在羁绊页恢复';
+    else if (activeBondKey && activeBondKey === heroKey) conflictReason = '该角色当前正在进行羁绊线';
+    else if (pendingBondKey && pendingBondKey === heroKey) conflictReason = '该角色已预约羁绊线';
+    else if (blockedKeys.has(heroKey)) conflictReason = '该角色当前正由活跃事件链占用';
+    const item = {
+      heroKey,
+      heroName: rk || latest.hero,
+      source,
+      maxSeason,
+      targetSeason,
+      isPromote,
+      gapDays,
+      reqDays: cd.reqDays,
+      retired,
+      departed,
+      conflictReason,
+      inRelations,
+      present,
+      latest,
+      latestIndex: latestEntry.idx,
+    };
+    completedHeroes.push(item);
+    completedHeroMap.set(heroKey, item);
+  }
+  completedHeroes.sort((a, b) => b.latestIndex - a.latestIndex);
+
+  let pending = null;
+  if (parsedPending && (!parsedPending.expired || yielding)) {
+    const pendKey = parsedPending.roleName ? canonicalStoryHeroKey(relRoot, rawCompleted, parsedPending.roleName) : '';
+    const priorHero = pendKey ? (completedHeroMap.get(pendKey) || null) : null;
+    const rk = parsedPending.roleName ? resolveHeroRelationKey(relRoot, parsedPending.roleName) : '';
+    const relObj = rk ? obj(relRoot[rk]) : null;
+    const inRelations = Boolean(rk && relObj && relObj['_隐藏'] !== true);
+    const heroPresent = Boolean(inRelations && relObj['在场'] === true);
+    const isOldHero = Boolean(priorHero || parsedPending.season >= 2);
+    const isPromote = Boolean(
+      isOldHero
+      && (priorHero ? parsedPending.season > priorHero.maxSeason : parsedPending.season >= 2),
+    );
+    pending = {
+      ...parsedPending,
+      inRelations,
+      heroPresent,
+      isOldHero,
+      isPromote,
+    };
+  }
 
   let active = null;
   if (rawActive) {
@@ -391,11 +597,19 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
     const heroRelKey = resolveHeroRelationKey(relRoot, rawActive.hero.name);
     const heroRel = heroRelKey ? obj(relRoot[heroRelKey]) : null;
     const heroHidden = Boolean(heroRel && heroRel['_隐藏'] === true);
+    const actHeroKey = canonicalStoryHeroKey(relRoot, rawCompleted, rawActive.hero.name);
+    const priorRows = actHeroKey
+      ? completed.filter((c) => c.heroKey === actHeroKey && (!c.id || c.id !== rawActive.id))
+      : [];
+    const excludeTitles = priorRows.length
+      ? new Set(priorRows.map((c) => c.title).filter(Boolean))
+      : null;
     active = {
       id: rawActive.id,
       title: rawActive.title,
       rank: rawActive.rank,
       stage: rawActive.stage,
+      season: rawActive.season,
       stageIndex,
       location: rawActive.location,
       updatedDay: rawActive.updatedDay,
@@ -410,17 +624,22 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
         present: Boolean(heroRel && heroRel['在场'] === true && !heroHidden),
       },
       recaps: rawActive.recaps,
-      diaryIndex: findDiaryIndex(diaryEntries, rawActive.id, rawActive.title),
+      diaryIndex: findDiaryIndex(
+        diaryEntries,
+        rawActive.id,
+        rawActive.title,
+        excludeTitles ? { excludeTitles } : undefined,
+      ),
     };
   }
 
   const sigParts = [];
   if (active) {
-    sigParts.push(`sa:act:${active.id}|${active.stage}|${active.location}|${active.recaps.length}|${active.away ? 1 : 0}|${active.updatedDay}|${active.pendingWrap ? 1 : 0}`);
+    sigParts.push(`sa:act:${active.id}|${active.stage}|${active.location}|${active.recaps.length}|${active.away ? 1 : 0}|${active.updatedDay}|${active.pendingWrap ? 1 : 0}${active.season >= 2 ? `|s${active.season}` : ''}`);
   } else if (pending) {
-    sigParts.push(`sa:pend:${pending.roleName}|${pending.theme}`);
+    sigParts.push(`sa:pend:${pending.roleName}|${pending.theme}${pending.season >= 2 ? `|s${pending.season}` : ''}`);
   } else if (omen && omen.kind !== '擦肩') {
-    sigParts.push(`sa:omen:${omen.id || omen.title}|${omen.locked ? 1 : 0}`);
+    sigParts.push(`sa:omen:${omen.id || omen.title}|${omen.locked ? 1 : 0}${omen.season >= 2 ? `|s${omen.season}` : ''}`);
   }
 
   return {
@@ -428,6 +647,7 @@ export function readStoryArcState(stat, { chatCount = null, eventHooks = null, d
     omen,
     pending,
     completed,
+    completedHeroes,
     relationNames,
     blockedCharacters: Array.from(blockedChars),
     progressToken: sigParts.join(';;'),
@@ -485,6 +705,9 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     ? Math.floor(Number(chatCount))
     : null;
   const curDay = worldDay(stat);
+  const cfg = storyArcConfig();
+  const relRoot = obj(obj(stat)['关系列表']);
+  const worldLoc = safeStr(obj(obj(stat)['世界'])['地点']).trim();
 
   // 1. 先判正常结案/自然收束结算（归档于 已完结，排除前端静默移除；仅在存在 curCount 时原子落地间章与一次性水印，防无计数循环）
   let settledThisTick = false;
@@ -523,6 +746,16 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
           if (!hasValidClosedMsg) {
             item['结案消息数'] = curCount;
           }
+          const seasonRaw = item['季数'];
+          if (!(Number.isFinite(Number(seasonRaw)) && Number(seasonRaw) >= 1)) {
+            item['季数'] = prevActive.season;
+          }
+          if (!parseOptionalStorySource(item['来源']) && prevActive.hero.source) {
+            item['来源'] = prevActive.hero.source;
+          }
+          if (!safeStr(item['地点'] || item['区域']).trim() && (prevActive.location || worldLoc)) {
+            item['地点'] = prevActive.location || worldLoc;
+          }
           break;
         }
       }
@@ -549,16 +782,54 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     storyChanged = true;
   }
 
-  // 3. 自动校准分道与阶段/现状变动时的 更新日
-  if (curActive && prevActive && curDay && isSameStoryArc(curActive, prevActive)) {
-    const enteredAway = !prevActive.away && curActive.away;
-    const progressed = prevActive.stage !== curActive.stage || prevActive.situation !== curActive.situation;
-    if ((enteredAway || progressed) && curActive.updatedDay !== curDay) {
-      if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
-        nextStory['进行中'] = {};
+  // 3. 自动校准分道与阶段/现状变动时的 更新日，并全链路防 季数 倒退
+  if (curActive) {
+    const actHeroKey = canonicalStoryHeroKey(relRoot, curCompleted, curActive.hero.name);
+    let maxCompletedSeason = 0;
+    if (actHeroKey) {
+      for (const c of curCompleted) {
+        if (c.id && curActive.id && c.id === curActive.id) continue;
+        if (canonicalStoryHeroKey(relRoot, curCompleted, c.hero) === actHeroKey && c.season > maxCompletedSeason) {
+          maxCompletedSeason = c.season;
+        }
       }
-      nextStory['进行中']['更新日'] = curDay;
-      storyChanged = true;
+    }
+    if (prevActive && isSameStoryArc(curActive, prevActive)) {
+      const enteredAway = !prevActive.away && curActive.away;
+      const progressed = prevActive.stage !== curActive.stage || prevActive.situation !== curActive.situation;
+      if (curDay && (enteredAway || progressed) && curActive.updatedDay !== curDay) {
+        if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
+          nextStory['进行中'] = {};
+        }
+        nextStory['进行中']['更新日'] = curDay;
+        storyChanged = true;
+      }
+      const floorSeason = Math.min(cfg.maxSeasons, Math.max(prevActive.season, maxCompletedSeason));
+      if (floorSeason > curActive.season) {
+        if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
+          nextStory['进行中'] = {};
+        }
+        nextStory['进行中']['季数'] = floorSeason;
+        storyChanged = true;
+      }
+    } else if (prevStat) {
+      // 刚立项拍：优先比对 prevNode['待开启']，未命中再回退 prevNode['前兆']
+      let intendedSeason = 1;
+      const prevPend = parseStoryArcPending(prevNode['待开启']);
+      const prevOmen = parseStoryArcOmen(prevNode['前兆']);
+      if (prevPend && prevPend.roleName && actHeroKey && canonicalStoryHeroKey(relRoot, curCompleted, prevPend.roleName) === actHeroKey) {
+        intendedSeason = prevPend.season;
+      } else if (prevOmen && prevOmen.heroName && actHeroKey && canonicalStoryHeroKey(relRoot, curCompleted, prevOmen.heroName) === actHeroKey) {
+        intendedSeason = prevOmen.season;
+      }
+      const floorSeason = Math.min(cfg.maxSeasons, Math.max(intendedSeason, maxCompletedSeason));
+      if (floorSeason > curActive.season) {
+        if (!nextStory['进行中'] || typeof nextStory['进行中'] !== 'object' || Array.isArray(nextStory['进行中'])) {
+          nextStory['进行中'] = {};
+        }
+        nextStory['进行中']['季数'] = floorSeason;
+        storyChanged = true;
+      }
     }
   }
 
@@ -579,7 +850,7 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     }
   }
 
-  // 4.5 维护擦肩前兆的 已偶遇区 记录、缺失 消息数 回填与 续接消息数 礼让顺延/过期清理
+  // 4.5 维护擦肩前兆的 已偶遇区 记录、缺失 消息数 回填、重逢缺 季数 兜底与 续接消息数 礼让顺延/过期清理
   const yieldingNow = isStoryArcYielding(stat, { eventHooks });
   const curOmenParsed = Object.prototype.hasOwnProperty.call(nextStory, '前兆')
     ? parseStoryArcOmen(nextStory['前兆'], { chatCount: curCount })
@@ -591,6 +862,27 @@ export function computeStoryArcMaintenance(stat, { prevStat = null, chatCount = 
     if (curOmenParsed.msgCount === null && curCount !== null) {
       nextStory['前兆'] = { ...obj(nextStory['前兆']), 消息数: curCount };
       storyChanged = true;
+    }
+    const rawOmenSeason = obj(nextStory['前兆'])['季数'];
+    const hasExplicitReunionSeason = Number.isFinite(Number(rawOmenSeason)) && Number(rawOmenSeason) >= 2;
+    if (!hasExplicitReunionSeason && curOmenParsed.heroName && curCompleted.length > 0) {
+      const omKey = canonicalStoryHeroKey(relRoot, curCompleted, curOmenParsed.heroName);
+      if (omKey) {
+        const heroRows = curCompleted.filter((c) => canonicalStoryHeroKey(relRoot, curCompleted, c.hero) === omKey);
+        if (heroRows.length > 0) {
+          let maxS = 1;
+          for (const hr of heroRows) {
+            if (hr.season > maxS) maxS = hr.season;
+          }
+          const cd = getStorySeasonCooldown(maxS, cfg);
+          const latestRow = heroRows[heroRows.length - 1];
+          const gapDays = sameEraGapDays(latestRow.date, curDay);
+          if (!cd.retired && gapDays !== null && gapDays >= cd.reqDays) {
+            nextStory['前兆'] = { ...obj(nextStory['前兆']), 季数: cd.nextSeason };
+            storyChanged = true;
+          }
+        }
+      }
     }
   }
   if (curOmenParsed && Object.prototype.hasOwnProperty.call(obj(nextStory['前兆']), '续接消息数')) {

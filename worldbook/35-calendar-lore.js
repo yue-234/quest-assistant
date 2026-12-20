@@ -342,15 +342,17 @@ const _diaryIndexMeta = _rawDiaryArr
     const lastNode = [lastDate, lastTag].filter(Boolean).join('·');
     const hasSequelKey = Object.prototype.hasOwnProperty.call(d, '续篇');
     const hasSequelArr = hasSequelKey && Array.isArray(d['续篇']);
-    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), lastNode, hasSequelKey, hasSequelArr };
+    const region = _txt(d['区域'] || d['地点'] || d.region).trim();
+    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), region, lastNode, hasSequelKey, hasSequelArr };
   })
   .filter((x) => x.questId || x.title);
-const _findDiaryMeta = (id, title) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {
+const _findDiaryMeta = (id, title, opts) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {
   stripBackendTags: _stripBackendTags,
   stripTaskTitle: _stripTaskTitle,
+  ...(opts && typeof opts === 'object' ? opts : {}),
 });
-const _findDiaryIdx = (id, title) => {
-  const m = _findDiaryMeta(id, title);
+const _findDiaryIdx = (id, title, opts) => {
+  const m = _findDiaryMeta(id, title, opts);
   return m ? m.idx : -1;
 };
 const _findRaceStage = (id, title, rawKey = '', extraKeys = []) => {

@@ -29,8 +29,17 @@ export const DATA = {
       awayAdvanceDays: 10,
       pendingExpireMessages: 6,
       encounterCooldownMessages: 20,
-      maxCompleted: 12,
+      maxCompleted: 36,
+      maxSeasons: 3,
       newTownOmenChance: 0.35,
+      reunionCooldownDays: [365, 730],
+      reunionCooldownMessages: [60, 100],
+      encounterWindowRounds: 6,
+      encounterRates: {
+        reunion: 0.35,
+        townScene: 0.30,
+        wildScene: 0.45,
+      },
     },
     /**
      * 三大类别：建议上限、默认核心层品质偏移（原版写实默认全类别 0 偏移；丰厚越级档由世界书按需启用剧情第 1 栏 +1）、

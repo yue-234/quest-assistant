@@ -6,6 +6,8 @@ export {
   ymdOrd,
   normalizeDay,
   parseEraYmd,
+  sameEraGapDays,
+  formatElapsedSpan,
   classifyLoreNote,
   normalizeRawLoreItems,
 } from './calendar.js';
@@ -57,11 +59,17 @@ export {
 export {
   DIARY_CORE_STOP_RE,
   GENERIC_QUEST_SLOT_ID_RE,
+  ARC_ID_RE,
   isGenericQuestSlotId,
   diarySharedCoreScore,
   diarySplitCoreBonus,
   matchDiaryEntry,
 } from './diaryMatch.js';
+export {
+  parseOptionalStorySource,
+  getStorySeasonCooldown,
+  pickPriorStoryArcs,
+} from './storySeason.js';
 export {
   STORY_GENDER_KEY,
   normalizeStoryGenderPref,

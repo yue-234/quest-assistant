@@ -5,6 +5,9 @@ export const DIARY_CORE_STOP_RE = /(?:的|之|与|和|在|调查|追查|委托|�
 // 列表按位自动生成的通用编号（如 q1/q2、loc_01、side_01、rcpt1、ev1、纯数字等）会在换榜后复用，严禁单独跨标题匹配日记。
 export const GENERIC_QUEST_SLOT_ID_RE = /^(?:(?:q|rcpt|d|t|c|r|p|b|n|no|num|id|item|slot|task|quest|board|main|side|story|mission|diary|entry|loc|evt|ev)[_-]?\d+|(?:task|quest|board|main|side|story|loc|evt)[_-]?[a-z]?\d+|\d+|(?:任务|委托|编号)[_-]?\d+)$/i;
 
+// 剧情篇章真实独立 ID（不含 arc_cur 占位符），用于防同主角跨季/跨篇日记互相串轨。
+export const ARC_ID_RE = /^arc_[0-9a-f]{4,}$/i;
+
 export function isGenericQuestSlotId(rawId) {
   const s = String(rawId ?? '').trim();
   return !s || GENERIC_QUEST_SLOT_ID_RE.test(s);
@@ -121,8 +124,25 @@ export function matchDiaryEntry(entries, questId, title, opts) {
     ? cfg.stripTaskTitle
     : (s) => String(s ?? '').trim().toLowerCase();
   const trustCustomId = !!cfg.trustCustomId;
+  const excludeRaw = new Set();
+  const excludeNorms = new Set();
+  if (cfg.excludeTitles) {
+    const iter = cfg.excludeTitles instanceof Set
+      ? cfg.excludeTitles
+      : (Array.isArray(cfg.excludeTitles) ? cfg.excludeTitles : []);
+    for (const ex of iter) {
+      const rawEx = String(ex ?? '').trim();
+      if (!rawEx) continue;
+      excludeRaw.add(rawEx);
+      const cleanEx = stripBackend(rawEx) || rawEx;
+      excludeRaw.add(cleanEx);
+      const normEx = stripTitle(cleanEx);
+      if (normEx) excludeNorms.add(normEx);
+    }
+  }
 
   const qid = String(questId ?? '').trim();
+  const qidIsArc = Boolean(qid && ARC_ID_RE.test(qid));
   const rawTitle = String(title ?? '').trim();
   const clean = stripBackend(rawTitle) || rawTitle;
   const norm = stripTitle(clean);
@@ -132,9 +152,23 @@ export function matchDiaryEntry(entries, questId, title, opts) {
     const d = entries[i];
     if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
     const dQuestId = String(d.questId ?? '').trim();
+    if (qidIsArc && dQuestId && ARC_ID_RE.test(dQuestId) && dQuestId !== qid) continue;
     const dTitle = String(d.displayTitle || d.title || '').trim();
+    const dRawTitle = String(d.title ?? '').trim();
     const dNorm = typeof d.norm === 'string' ? d.norm : stripTitle(dTitle);
-    prepared.push({ entry: d, questId: dQuestId, title: String(d.title ?? '').trim(), displayTitle: dTitle, norm: dNorm });
+    const sameStrictArcId = qidIsArc && dQuestId === qid;
+    if (
+      !sameStrictArcId
+      && (excludeRaw.size || excludeNorms.size)
+      && (
+        (dTitle && excludeRaw.has(dTitle))
+        || (dRawTitle && excludeRaw.has(dRawTitle))
+        || (dNorm && excludeNorms.has(dNorm))
+      )
+    ) {
+      continue;
+    }
+    prepared.push({ entry: d, questId: dQuestId, title: dRawTitle, displayTitle: dTitle, norm: dNorm });
   }
   if (!prepared.length) return null;
 
