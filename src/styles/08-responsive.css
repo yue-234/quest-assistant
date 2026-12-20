@@ -586,18 +586,58 @@
     display: none;
   }
 
-  /* 驻地抬头：长地名允许按钮优雅折行，不压成竖排 */
-  .qh-region-top {
-    flex-wrap: wrap;
-    row-gap: 6px;
+  /* 驻地抬头：手机端规整三段式（1. 左地名+右重扫 2. 日期与摘要通栏 3. 底部等宽双按钮平铺） */
+  .qh-region-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title primary"
+      "foot foot"
+      "tools tools";
+    row-gap: 8px;
+    column-gap: 8px;
+  }
+
+  .qh-region-title-cell {
+    align-items: baseline;
+    flex-wrap: nowrap;
+  }
+
+  .qh-region-kicker {
+    display: none;
   }
 
   .qh-quest-region {
-    font-size: 23px;
+    font-size: 22px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .qh-region-day-mobile {
     display: inline;
+  }
+
+  .qh-region-primary-btn,
+  .qh-region-quiet-status-pill {
+    min-height: 32px;
+    padding: 5px 14px;
+    font-size: 12px;
+  }
+
+  .qh-region-tools-cell {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .qh-region-tools-cell .qh-focus-toggle,
+  .qh-region-tools-cell .qh-region-tool-btn {
+    width: 100%;
+    max-width: none;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+    text-align: center;
   }
 
   /* 手机端任务列表去 hover 动效与蓝色选中框，加大 ☆ / ✕ 触控热区至 32px */

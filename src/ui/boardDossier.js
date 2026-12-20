@@ -35,7 +35,6 @@ import { createCompassWatermarkSvg, createPaperclipSvg, createWaxSealSvg, MAX_NO
 import { toggleQuestIntent, cycleQuestRewardState } from '../actions.js';
 import { hasChatPrefsSeeded, isDefaultQuestGenPrefs, markChatPrefsSeeded, normalizeQuestGenPrefs, readStoredQuestPrefs } from '../questPrefs.js';
 import { clearCustomPresetPanelUi, chatArray, lastFloor, currentGeoData, currentEventHooks } from './panelStore.js';
-import { QUIET_ZONES_MAX_COUNT, hasQuietZone, addQuietZone, removeQuietZone, readQuietZones, writeQuietZones } from '../../shared/quietZones.js';
 import { rememberViewedClueQuest } from './boardActions.js';
 
 export function buildFocusAndRescanControls(state, qb, regionDisplay) {
@@ -109,98 +108,37 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     );
   };
 
-  const toggleCurrentQuietZone = () => {
-    const targetName = String((qb.quietSpaceReason === 'custom' ? qb.quietSpaceMatched : '') || qb.quietTargetName || qb.regionName || '').trim();
-    if (!targetName) return;
-    const latest = readQuietZones(host.readStorage);
-    if (qb.quietSpaceReason === 'custom') {
-      ui.customQuietZones = writeQuietZones(host.writeStorage, removeQuietZone(latest, targetName));
-      render({ skipInputRestore: true });
-      toast(`已取消「${targetName}」的静默空间标记`, 'ok');
-      return;
-    }
-    if (qb.isQuietSpace) return;
-    const already = hasQuietZone(latest, targetName);
-    if (!already && latest.length >= QUIET_ZONES_MAX_COUNT) {
-      ui.customQuietZones = latest;
-      render({ skipInputRestore: true });
-      toast(`自定义静默空间已达 ${QUIET_ZONES_MAX_COUNT} 条上限，请先在「静默管理」中移除不需要的条目`, 'err');
-      return;
-    }
-    const nextList = writeQuietZones(host.writeStorage, addQuietZone(latest, targetName));
-    ui.customQuietZones = nextList;
-    render({ skipInputRestore: true });
-    if (!already && nextList.length > latest.length) {
-      toast(`已将「${targetName}」标记为静默空间（不刷本地任务与偶遇，可在「静默管理」中调整）`, 'ok');
-    } else {
-      toast(`「${targetName}」已在静默空间名单中`, 'info');
-    }
+  const openStorySpacePage = () => {
+    ui.boardSubPage = 'storySpace';
+    ui.storyGenderDraft = null;
+    ui.quietZoneDraft = '';
+    ps.storyGenderComposing = false;
+    ps.quietZoneComposing = false;
+    render({ resetScroll: true });
   };
 
-  let quietBadgeNode = null;
-  if (!qb.noLocation && qb.quietTargetName) {
-    if (qb.isQuietSpace && qb.quietSpaceReason === 'custom') {
-      quietBadgeNode = el(
-        'button',
-        'qh-region-quiet-btn is-active',
-        '已静默 ×',
-        {
-          type: 'button',
-          title: `「${qb.quietSpaceMatched || qb.quietTargetName}」已手动标记为静默空间（不刷本地任务与偶遇），点击取消`,
-        },
-        { click: toggleCurrentQuietZone },
-      );
-    } else if (qb.isQuietSpace) {
-      quietBadgeNode = el(
-        'span',
-        'qh-region-quiet-pill',
-        '静默空间',
-        { title: '当前位于额外空间、神国或私密休整区，自动暂停刷板与旅途偶遇' },
-      );
-    } else {
-      quietBadgeNode = el(
-        'button',
-        'qh-region-quiet-btn',
-        '设为静默',
-        {
-          type: 'button',
-          title: `若「${qb.quietTargetName}」是自定义私人空间或核心据点，点此设为静默空间（不刷本地任务与偶遇）`,
-        },
-        { click: toggleCurrentQuietZone },
-      );
-    }
-  }
-
   const customQuietCount = Array.isArray(ui.customQuietZones) ? ui.customQuietZones.length : 0;
+  const quietActiveHighlight = qb.isQuietSpace || customQuietCount > 0;
   const quietManageBtn = el(
     'button',
-    'qh-region-quiet-btn qh-region-quiet-manage-btn' + (customQuietCount > 0 ? ' is-active' : ''),
-    customQuietCount > 0 ? `静默管理 · ${customQuietCount}` : '静默管理',
+    'qh-region-tool-btn qh-region-quiet-manage-btn' + (quietActiveHighlight ? ' is-active' : ''),
+    qb.isQuietSpace
+      ? '静默中'
+      : (customQuietCount > 0 ? `静默空间 · ${customQuietCount}` : '静默空间'),
     {
       type: 'button',
-      title: '打开「剧情与空间设置」二级页，管理自定义静默空间与原创主角性别偏好',
+      title: qb.isQuietSpace
+        ? `当前位于静默空间「${qb.regionName || qb.quietTargetName}」，点击进入静默空间与主角偏好管理`
+        : '打开「剧情与空间设置」二级页，管理静默空间与原创主角性别偏好',
     },
-    {
-      click: () => {
-        ui.boardSubPage = 'storySpace';
-        ui.storyGenderDraft = null;
-        ui.quietZoneDraft = '';
-        ps.storyGenderComposing = false;
-        ps.quietZoneComposing = false;
-        render({ resetScroll: true });
-      },
-    },
+    { click: openStorySpacePage },
   );
 
   const mobileDay = state?.day || qb.updatedDay || '';
   const regionCard = el('section', 'qh-region-header', [createCompassWatermarkSvg()]);
-  const regionTop = el('div', 'qh-region-top', [
-    el('div', 'qh-region-name-row', [
-      el('span', 'qh-quest-region', regionDisplay),
-      el('span', 'qh-region-kicker', '当前位置'),
-      mobileDay ? el('span', 'qh-region-day-mobile', `· ${mobileDay}`) : null,
-    ]),
-    el('div', 'qh-region-quiet-group', [quietBadgeNode, quietManageBtn]),
+  const titleCell = el('div', 'qh-region-title-cell', [
+    el('span', 'qh-quest-region', regionDisplay),
+    el('span', 'qh-region-kicker', '当前位置'),
   ]);
 
   const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
@@ -213,10 +151,12 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   const footText = qb.counts.total > 0
     ? `共 ${qb.counts.total} 份（${summaryParts.join(' · ')}）· 锁定 ${qb.counts.intent}${acceptedBit}`
     : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
-  const regionFoot = el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', footText);
+  const regionFoot = el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', [
+    mobileDay ? el('span', 'qh-region-day-mobile', `${mobileDay} · `) : null,
+    el('span', null, footText),
+  ]);
 
-  const actBox = el('div', 'qh-quest-rescan');
-  actBox.append(
+  const toolsCell = el('div', 'qh-region-tools-cell', [
     el(
       'button',
       'qh-focus-toggle' + (customizeActive ? ' is-active' : ''),
@@ -245,21 +185,23 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
         },
       },
     ),
-  );
+    quietManageBtn,
+  ]);
 
+  const primaryCell = el('div', 'qh-region-primary-cell');
   if (qb.rescanInFlight) {
-    actBox.append(
-      el('button', 'qh-btn qh-btn--seal is-pending', '重扫生成中…', {
+    primaryCell.append(
+      el('button', 'qh-btn qh-btn--seal qh-region-primary-btn is-pending', '重扫生成中…', {
         type: 'button',
         disabled: true,
         title: '本轮地区情报重扫正在随 AI 回复生成中，请等待本轮回复结束',
       }),
     );
   } else if (qb.rescanPending) {
-    actBox.append(
+    primaryCell.append(
       el(
         'button',
-        'qh-btn qh-btn--seal is-pending',
+        'qh-btn qh-btn--seal qh-region-primary-btn is-pending',
         qb.rescanPendingWildExplore ? '取消探索预约' : '取消预约重扫',
         {
           type: 'button',
@@ -272,13 +214,26 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
         { click: () => triggerCancelRescan(qb.nullCore) },
       ),
     );
-  } else if (qb.noLocation || qb.isQuietSpace) {
-    /* 地点未就绪或静默空间不显示重扫/野外探索按钮 */
-  } else if (qb.wildFreeExplore) {
-    actBox.append(
+  } else if (qb.isQuietSpace) {
+    primaryCell.append(
       el(
         'button',
-        'qh-btn qh-btn--seal',
+        'qh-region-quiet-status-pill',
+        '静默空间中',
+        {
+          type: 'button',
+          title: `当前位于静默空间「${qb.regionName || qb.quietTargetName}」，暂不刷新本地委托与偶遇；点击进入管理`,
+        },
+        { click: openStorySpacePage },
+      ),
+    );
+  } else if (qb.noLocation) {
+    /* 地点未就绪不显示重扫/野外探索按钮 */
+  } else if (qb.wildFreeExplore) {
+    primaryCell.append(
+      el(
+        'button',
+        'qh-btn qh-btn--seal qh-region-primary-btn',
         '探索本区机遇（免费）',
         {
           type: 'button',
@@ -289,12 +244,12 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     );
   } else if (qb.nullCore) {
     if (qb.rescanCooldownToday) {
-      actBox.append(el('button', 'qh-btn qh-btn--seal', '今日已重扫', { type: 'button', disabled: true }));
+      primaryCell.append(el('button', 'qh-btn qh-btn--seal qh-region-primary-btn', '今日已重扫', { type: 'button', disabled: true }));
     } else {
-      actBox.append(
+      primaryCell.append(
         el(
           'button',
-          'qh-btn qh-btn--seal',
+          'qh-btn qh-btn--seal qh-region-primary-btn',
           '重扫 · 每日 1 次',
           { type: 'button', title: '每日免费重扫 1 次未接取且未锁定情报' },
           { click: () => triggerRescan(true) },
@@ -302,20 +257,21 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
       );
     }
   } else if (state.fp < qb.rescanFp) {
-    actBox.append(el('button', 'qh-btn qh-btn--seal', `FP 不足 (${qb.rescanFp})`, { type: 'button', disabled: true }));
+    primaryCell.append(el('button', 'qh-btn qh-btn--seal qh-region-primary-btn', `FP 不足 (${qb.rescanFp})`, { type: 'button', disabled: true }));
   } else {
-    actBox.append(
+    primaryCell.append(
       el(
         'button',
-        'qh-btn qh-btn--seal',
+        'qh-btn qh-btn--seal qh-region-primary-btn',
         `重扫 · ${qb.rescanFp} FP`,
         { type: 'button', title: `消耗 ${qb.rescanFp} FP 重扫未接取且未锁定情报` },
         { click: () => triggerRescan(false) },
       ),
     );
   }
-  const regionSubRow = el('div', 'qh-region-sub-row', [regionFoot, actBox]);
-  regionCard.append(regionTop, regionSubRow);
+
+  const regionGrid = el('div', 'qh-region-grid', [titleCell, primaryCell, regionFoot, toolsCell]);
+  regionCard.append(regionGrid);
 
   return regionCard;
 }
