@@ -290,8 +290,8 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     {
       bookName: '命定任务助手v1.4.4',
       entries: [
-        { name: '任务助手v1.4.3', enabled: false, content: '/事件/任务情报板' },
-        { name: '任务助手v1.4.4', enabled: true, content: '/事件/任务情报板' },
+        { name: '任务助手v1.4.3', enabled: false, content: '// 独立任务助手世界书条目\n/事件/任务情报板' },
+        { name: '任务助手v1.4.4', enabled: true, content: '// 独立任务助手世界书条目\n/事件/任务情报板' },
       ],
     },
   ]);
@@ -616,7 +616,35 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     }),
     false,
   );
+  // 第三方创意工坊兼容 DLC 或纯说明条目即使标题含「任务助手」且正文提及 `/事件/任务情报板/任务日记` 等路径，绝不得误判为旧版单条目
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '[WS][DLC][扩展][【兼容任务助手/测试中不稳定】非战斗检定与史诗任务生成][史诗任务]触发',
+      enabled: true,
+      content: '<epic_quest_cot_protocol>\n- *间章日记联动*：切入或结算【间章】时，在 `/事件/任务情报板/任务日记` 中新建主篇或追加本章`续篇`\n</epic_quest_cot_protocol>\n<%#\n{ workshop_entry: { version: 1 } }\n%>',
+    }),
+    false,
+  );
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '任务助手注意事项',
+      enabled: true,
+      content: '数据保存在 /事件/任务情报板 下，请勿手改。',
+    }),
+    false,
+  );
   const wbWithNoisyNotes = inspectWorldbookEntries([
+    {
+      bookName: '命定之诗与黄昏之歌v4.3',
+      entries: [
+        {
+          name: '[WS][DLC][扩展][【兼容任务助手/测试中不稳定】非战斗检定与史诗任务生成][史诗任务]触发',
+          enabled: true,
+          content: '<epic_quest_cot_protocol>\n在 `/事件/任务情报板/任务日记` 中新建主篇\n</epic_quest_cot_protocol>',
+        },
+        { name: '任务助手注意事项', enabled: true, content: '请勿手改 /事件/任务情报板 数据。' },
+      ],
+    },
     {
       bookName: '命定任务助手世界书v3.15.0',
       entries: [

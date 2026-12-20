@@ -241,33 +241,29 @@ export function resolveWorldbookVersionForScript(scriptVer) {
   return `v${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
-/** 判断一条世界书条目是否属于「任务助手」（避免主世界书备忘、分组标题、说明条目或其他双 [mvu_plot] 第三方世界书误判）。 */
+/** 判断一条世界书条目是否属于「任务助手」（避免主世界书备忘、分组标题、第三方兼容 DLC 或其他双 [mvu_plot] 世界书误判）。 */
 export function isQuestAssistantEntry(entry) {
   if (!entry || typeof entry !== 'object') return false;
   const content = String(entry.content ?? '');
-  const title = String(entry.name ?? entry.comment ?? '').trim();
   const hasMetaHeader = /\/\/\s*@role\s+(?:plot|update|all)\b/i.test(content)
     || /const\s+_wbRole\s*=\s*['"](?:plot|update|all)['"]/.test(content)
-    || /\/\/\s*@version\b/i.test(content);
-  const hasOwnAnchor = content.includes('/事件/任务情报板')
-    || content.includes('独立任务助手世界书条目');
+    || /\/\/\s*@version\b/i.test(content)
+    || /\/\/\s*@data-begin\b/.test(content);
+  const hasIdentityBanner = content.includes('独立任务助手世界书条目');
+  const hasBoardPath = content.includes('/事件/任务情报板');
   const hasProtocolMarkup = content.includes('<任务情报板变量更新协议>')
     || content.includes('<任务情报板当前状态>')
     || content.includes('任务情报板变量更新规则')
     || (content.includes('<任务情报板>') && content.includes('</任务情报板>'));
   const isExternalHookEntry = content.includes('qa_event_hooks')
-    && !content.includes('独立任务助手世界书条目')
+    && !hasIdentityBanner
     && !hasProtocolMarkup;
 
-  if (hasProtocolMarkup || (hasMetaHeader && hasOwnAnchor && !isExternalHookEntry)) {
-    return true;
-  }
-
-  // 兼容极早期无元信息头的单条目：仅凭标题或仓库链接不再无条件命中，须同时包含核心路径/身份锚点
-  // 并排除仅注册 qa_event_hooks 的外部事件链联动条目，避免说明、备忘、分组分隔符与第三方扩展误报混用
-  const hasTitleHint = title.includes('任务助手')
-    || (/\[(?:mvu_plot|mvu_update)\]/i.test(title) && title.includes('任务情报板'));
-  return hasTitleHint && hasOwnAnchor && !isExternalHookEntry;
+  return Boolean(
+    hasIdentityBanner
+    || hasProtocolMarkup
+    || (hasMetaHeader && hasBoardPath && !isExternalHookEntry),
+  );
 }
 
 function formatEntryRef(item, { showVersion = false } = {}) {
