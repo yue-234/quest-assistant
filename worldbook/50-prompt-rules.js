@@ -1135,7 +1135,7 @@ const _hasNoteEnabledHook = _activeEventHooks.some((h) => h.notes && h.notes.ena
 const _showClueHighlightRule = Boolean(
   _clueHighlightEnabled
   && !_mainEventActive
-  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcEffectiveActive))) || _bondTargetForRules || _hasNoteEnabledHook || _dueLead),
+  && ((!_hookYieldActive && (_qbHasStoryOrLocalActive || Boolean(_storyArcEffectiveActive))) || _hasNoteEnabledHook || _dueLead),
 );
 const _clueHighlightRule = _showClueHighlightRule
   ? '仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>...</u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点；禁止整段包裹、跨行、包入对话双引号（对话内只标引号内短语），或用于 `<task_info>` 与变量更新区'

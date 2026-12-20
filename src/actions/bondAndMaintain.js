@@ -44,6 +44,7 @@ import {
   draft,
   ensureBoard,
   findImmediatePrevStat,
+  findImmediatePrevFloorStat,
 } from './draft.js';
 import {
   needsQuestAcceptedRecord,
@@ -663,8 +664,11 @@ export function disableCharacterBond(stat, characterName, { chatCount = null, pr
     if (active.tier === 50) {
       const progCount = progressChatCount(chat, chatCount, progressCount);
       if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
+        const curCountNum = Math.floor(Number(progCount));
         const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
-        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(progCount)) + wrap }, progCount);
+        const wrapTarget = curCountNum + wrap;
+        applyBondInterludeAction(board, { mode: 'wrap', until: wrapTarget }, progCount);
+        bondObj['已结算间章'] = { 角色: name, 档位: 50, 至消息数: Math.max(wrapTarget, curCountNum + 1) };
       }
     }
   }
@@ -688,6 +692,9 @@ export function restoreCharacterBond(stat, characterName) {
   const board = ensureBoard(next);
   const bondObj = obj(board['羁绊']);
   bondObj['已关闭'] = disabled.filter((n) => n !== name);
+  if (bondObj['已结算间章'] && safeStr(bondObj['已结算间章']['角色']).trim() === name) {
+    delete bondObj['已结算间章'];
+  }
   writeCleanBond(board, bondObj);
   return { stat: next, done: `已恢复「${name}」的专属任务线` };
 }
@@ -732,8 +739,11 @@ export function departCharacterBond(stat, characterName, { chatCount = null, pro
     if (active.tier === 50) {
       const progCount = progressChatCount(chat, chatCount, progressCount);
       if (progCount !== undefined && progCount !== null && Number.isFinite(Number(progCount))) {
+        const curCountNum = Math.floor(Number(progCount));
         const wrap = (DATA.questBoard && Number(DATA.questBoard.bond50InterludeWrap)) || 2;
-        applyBondInterludeAction(board, { mode: 'wrap', until: Math.floor(Number(progCount)) + wrap }, progCount);
+        const wrapTarget = curCountNum + wrap;
+        applyBondInterludeAction(board, { mode: 'wrap', until: wrapTarget }, progCount);
+        bondObj['已结算间章'] = { 角色: name, 档位: 50, 至消息数: Math.max(wrapTarget, curCountNum + 1) };
       }
     }
   }
@@ -757,6 +767,9 @@ export function restoreDepartedCharacterBond(stat, characterName) {
   const board = ensureBoard(next);
   const bondObj = obj(board['羁绊']);
   bondObj['已退场'] = departed.filter((n) => n !== name);
+  if (bondObj['已结算间章'] && safeStr(bondObj['已结算间章']['角色']).trim() === name) {
+    delete bondObj['已结算间章'];
+  }
   writeCleanBond(board, bondObj);
   return { stat: next, done: `已恢复「${name}」的退场归档` };
 }
@@ -843,6 +856,7 @@ export function maintainQuestBoard(
   if (questRescanDone(cur, floor, chatCount, { chat, lastIsAssistant, progressCount })) {
     cur = clearQuestRescan(cur, {
       refundIfQuietOrNoLoc: true,
+      prevStat: findImmediatePrevFloorStat(cur, { chat, historyStats }),
       geoData,
       customQuietZones,
       eventHooks,

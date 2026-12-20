@@ -496,8 +496,14 @@ export function readBondState(stat, { eventHooks = null, bondLockEnabled = true,
   const done100Set = new Set(done100);
   const disabledSet = new Set(disabled);
 
-  const active = parseActiveBondTask(rawBond['进行中']);
-  const pendingStart = parsePendingBondStart(rawBond['待开启']);
+  const rawActive = parseActiveBondTask(rawBond['进行中']);
+  const rawPendingStart = parsePendingBondStart(rawBond['待开启']);
+  const active = rawActive && !departedSet.has(rawActive.character) && !disabledSet.has(rawActive.character)
+    ? rawActive
+    : null;
+  const pendingStart = rawPendingStart && !departedSet.has(rawPendingStart.character) && !disabledSet.has(rawPendingStart.character)
+    ? rawPendingStart
+    : null;
   const hookInfo = parseBondEventHooks(eventHooks, board);
 
   // 为每个角色索引最新一条带「角色附记」的冒险日记

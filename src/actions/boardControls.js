@@ -564,17 +564,17 @@ export function questRescanDone(
   });
 }
 
-/** 清掉已消费的重扫请求标记（若因处于静默空间或空地点被跳过而残留，自动退还 FP / 恢复免费次数避免吞款）。 */
+/** 清掉已消费的重扫请求标记（若因生成前处于静默空间或空地点被跳过而残留，自动退还 FP / 恢复免费次数避免吞款）。 */
 export function clearQuestRescan(
   stat,
-  { refundIfQuietOrNoLoc = false, geoData = null, customQuietZones = null, eventHooks = null } = {},
+  { refundIfQuietOrNoLoc = false, prevStat = null, geoData = null, customQuietZones = null, eventHooks = null } = {},
 ) {
   const pending = obj(boardNode(stat)['待重扫']);
   const next = draft(stat);
   const board = ensureBoard(next);
   delete board['待重扫'];
   if (refundIfQuietOrNoLoc && Object.keys(pending).length) {
-    const { noLocation, hookQuietZone, quietSpaceInfo } = isQuietOrNoLocationStat(stat, {
+    const { noLocation, hookQuietZone, quietSpaceInfo } = isQuietOrNoLocationStat(prevStat || stat, {
       geoData,
       customQuietZones,
       eventHooks,

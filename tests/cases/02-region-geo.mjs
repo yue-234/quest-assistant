@@ -1949,6 +1949,55 @@ test('自定义开局空地点暂缓初始化、官方野外开局补洞与静�
   });
   assert.equal(maintNormalTown.stat['命运点数'], 400, '正常城镇已消费的付费重扫被清理时不得误退 FP');
 
+  // B-1 跨静默空间边界退费双向回归：严格按生成前 prevStat 判定，而非回复落地后的 stat
+  const crossLeaveQuietCur = {
+    ...normalTownConsumedStat,
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        待重扫: { 楼层: '1', 消息数: '1', 花费FP: 100 },
+      },
+    },
+  };
+  const crossLeaveMaint = maintainQuestBoard(crossLeaveQuietCur, {
+    floor: 3,
+    chatCount: 4,
+    chat: chatAfterReply,
+    historyStats: [crossLeaveQuietCur, deferredPaidRescanStat],
+    geoData: fullGeo,
+  });
+  assert.equal(crossLeaveMaint.stat['命运点数'], 500, '静默空间→城镇跨边界移动时，生成前处于静默空间被跳过重扫必须退还 100 FP');
+  assert.equal(crossLeaveMaint.stat['事件']['任务情报板']['待重扫'], undefined);
+
+  const crossEnterQuietCur = {
+    ...deferredPaidRescanStat,
+    事件: {
+      任务情报板: {
+        ...oldTownBoard,
+        待重扫: { 楼层: '1', 消息数: '1', 花费FP: 100 },
+      },
+    },
+  };
+  const crossEnterMaint = maintainQuestBoard(crossEnterQuietCur, {
+    floor: 3,
+    chatCount: 4,
+    chat: chatAfterReply,
+    historyStats: [crossEnterQuietCur, normalTownConsumedStat],
+    geoData: fullGeo,
+  });
+  assert.equal(crossEnterMaint.stat['命运点数'], 400, '城镇→静默空间跨边界移动且模型漏删待重扫时，生成前已正常刷板不得重复退还 FP');
+  assert.equal(crossEnterMaint.stat['事件']['任务情报板']['待重扫'], undefined);
+
+  // B-2 静默空间两处误伤边界回归：物理「内部空间」与无图谱音译城+私室后缀不得误判静默空间
+  for (const safeLoc of ['风车镇-古塔-内部空间', '无尽地城-第3层-内部空间', '商队马车-内部空间']) {
+    assert.equal(sharedGeo.classifyQuietSpace(safeLoc, { geoData: fullGeo }).quiet, false, `${safeLoc} 不得被误判为 special 静默空间`);
+  }
+  for (const unmappedTownRoom of ['瓦伦蒂亚-客房', '艾波丽斯-卧室']) {
+    assert.equal(sharedGeo.classifyQuietSpace(unmappedTownRoom, { geoData: null }).quiet, false, `无图谱下两段地名 ${unmappedTownRoom} 不得误判为 private 静默空间`);
+  }
+  assert.equal(sharedGeo.classifyQuietSpace('卧室', { geoData: null }).reason, 'private', '单段纯私室仍应判为 private 静默空间');
+  assert.equal(sharedGeo.classifyQuietSpace('我的卧室', { geoData: null }).reason, 'private', '单段带修饰私室仍应判为 private 静默空间');
+
   // 免费的野外探索 待重扫 进入静默空间时仍正常清理过期标记
   const staleWildInQuietStat = {
     主角: { 生命层级: '二层', 等级: 20 },

@@ -753,6 +753,7 @@ const _hasActiveBondInBoard = (() => {
     : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(_txt(rawTier))) ? 50 : 0);
   if (!tier) return false;
   if (Array.isArray(bd['已关闭']) && bd['已关闭'].some((x) => _txt(x).trim() === ch)) return false;
+  if (Array.isArray(bd['已退场']) && bd['已退场'].some((x) => _txt(x).trim() === ch)) return false;
   if (tier === 100 && Array.isArray(bd['结案100']) && bd['结案100'].some((x) => _txt(x).trim() === ch)) return false;
   return true;
 })();

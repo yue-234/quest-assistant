@@ -645,11 +645,25 @@ export function mount(options = {}) {
           }
           return;
         }
-        if (ui.confirmDeleteTrait || ui.confirmDeleteLore || ui.confirmDeleteNote || ui.confirmIgnoreQuest || ui.confirmRemoveStoryArc) {
+        if (
+          ui.confirmDeleteTrait
+          || ui.confirmDeleteLore
+          || ui.confirmDeleteNote
+          || ui.confirmIgnoreQuest
+          || ui.confirmDisableBond
+          || ui.confirmDepartBond
+          || ui.confirmDepartDiary
+          || ui.confirmAbandonBond
+          || ui.confirmRemoveStoryArc
+        ) {
           ui.confirmDeleteTrait = '';
           ui.confirmDeleteLore = '';
           ui.confirmDeleteNote = '';
           ui.confirmIgnoreQuest = '';
+          ui.confirmDisableBond = '';
+          ui.confirmDepartBond = '';
+          ui.confirmDepartDiary = '';
+          ui.confirmAbandonBond = false;
           ui.confirmRemoveStoryArc = false;
           render();
           return;

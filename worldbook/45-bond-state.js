@@ -281,6 +281,12 @@ const _bondInterludeCueExample = _bondNoItem
   ? '如直爽邀约协助或切磋、顺带提起近况，或留半句话等反应；不借引子向背包新增物品，不统一写成夜色下低声约谈'
   : '如直爽邀约协助或切磋、随手递来一件物品、顺带提起近况，或留半句话等反应；不统一写成夜色下低声约谈';
 
+// 第一人称羁绊日记正文与角色附记单一真源（供 bond_only 与 full 混合分支共享，防双分支漂移）
+const _bondDiaryBodyRule = '写事件结束后该角色对 <user> 的真实评价与关系定位，融入 1~2 处本次实际发生的共同细节，不凭空补编经过；语气可直率、嘴硬、务实、调侃或坦荡，保留角色主观视角、未说透的顾虑与留白，不写全知式心理剖析、感伤金句或表白套话，不罗列事件经过';
+const _bondDiaryNoteSpec = _bondActive
+  ? `\`角色附记: { "角色": ${JSON.stringify(_bondActive.character)}, "档位": ${_bondActive.tier}, "想法": "<30~50字，该角色第一人称内心评价>", "态度": "<15~25字，该角色第一人称关系定义与分寸>" }\`（\`角色附记\` 为 \`正文\` 的提炼摘要，不照抄正文句子，不单设 \`日期\` 字段；${_bondActive.tier === 50 ? '50 档关系定义按结案时的实际关系与角色原性格如实书写：不得为了贴合 50 档数值而把已经亲近的角色写回疏离，也不在缺乏前期铺垫时直接写成无条件依附或亲密恋人' : '100 档关系定义按终章实际确立的关系如实书写，不违背既有互动，战友、挚友、同盟或恋人都可以'}）`
+  : '';
+
 const _bondUpdatePatchGuide = (() => {
   if (!_emitUpdate || !_bondHasAnyUpdateWork) return '';
   const target = _bondActive || _bondPendingStart || _bondInterludeCue;

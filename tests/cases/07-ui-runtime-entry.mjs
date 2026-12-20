@@ -2650,7 +2650,7 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
   const offUpdOut = renderEjs(offStat, { source: updateEntry.content });
   assert.match(offUpdOut, /「正文线索高亮」/, '跨区重置时必须保留控制键「正文线索高亮」');
 
-  // 5) 角色羁绊线 / 启用笔记的事件链 / 异常细节余震均触发注入
+  // 5) 角色羁绊线已与正文 <u> 线索高亮解耦（0 注入）；启用笔记的事件链与异常细节余震照常触发注入
   const bondOut = renderEjs({
     世界: baseLoc,
     关系列表: { 米莉安: { 好感度: 50, 在场: true } },
@@ -2664,7 +2664,7 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
       },
     },
   }, { source: plotEntry.content });
-  assert.match(bondOut, /线索标注:/, '进行中角色羁绊线应触发注入');
+  assert.doesNotMatch(bondOut, /线索标注:/, '纯进行中角色羁绊线不应注入线索标注');
 
   const hookNotesOut = renderEjs({
     世界: baseLoc,
@@ -2699,7 +2699,7 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
   });
   assert.match(yieldWithNotesOut, /线索标注:/, '礼让事件链自身启用笔记时应正常注入');
 
-  // 角色羁绊待启幕（_bondPendingStart）触发注入；间章轻引子（_bondInterludeCue）0 注入
+  // 角色羁绊待启幕（_bondPendingStart）与间章轻引子（_bondInterludeCue）均不注入线索标注
   const bondPendingOut = renderEjs({
     世界: baseLoc,
     关系列表: { 米莉安: { 好感度: 50, 在场: true } },
@@ -2713,7 +2713,7 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
       },
     },
   }, { source: plotEntry.content, chat: Array.from({ length: 10 }, (_, i) => ({ is_user: i % 2 === 1, mes: `m${i}` })) });
-  assert.match(bondPendingOut, /线索标注:/, '角色羁绊待启幕轮应触发注入');
+  assert.doesNotMatch(bondPendingOut, /线索标注:/, '角色羁绊待启幕轮不应注入线索标注');
 
   const bondInterludeOut = renderEjs({
     世界: baseLoc,

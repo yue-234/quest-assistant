@@ -132,3 +132,28 @@ export function findImmediatePrevStat(stat, current = {}) {
   }
   return null;
 }
+
+/** 取紧邻当前楼之前的上一楼 stat（支持地点变化但板子未动的跨静默空间回合，跳过指向当前楼自身的首条快照）。 */
+export function findImmediatePrevFloorStat(stat, current = {}) {
+  const historyStats = Array.isArray(current.historyStats)
+    ? current.historyStats
+    : extractHistoryStats(current.chat || current.messages);
+  if (!historyStats.length) return null;
+  let curFloorSig = null;
+  const floorSigOf = (s) => JSON.stringify([
+    readObj(readObj(s)['世界'])['地点'] ?? '',
+    boardNode(s),
+    readObj(readObj(s)['任务列表']),
+  ]);
+  for (let i = 0; i < historyStats.length; i += 1) {
+    const hs = historyStats[i];
+    if (!hs || typeof hs !== 'object') continue;
+    if (hs === stat) continue;
+    if (i === 0) {
+      if (curFloorSig === null) curFloorSig = floorSigOf(stat);
+      if (floorSigOf(hs) === curFloorSig) continue;
+    }
+    return hs;
+  }
+  return null;
+}

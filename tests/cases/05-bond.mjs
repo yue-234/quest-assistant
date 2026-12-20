@@ -660,7 +660,7 @@ test('世界书 EJS 角色羁绊全链路：零闲置 +0 Token、间章轻引子
   assert.match(act50Plot, /不得为了贴合「50 破冰」标签而回退态度或重新疏远/, '50 档引导必须明确保留既有关系温度不倒退');
   assert.match(act50Plot, /不套用常规委托骨架、微词条与 6 栏收益表/);
   assert.match(act50Plot, /2层→上限优良/, '应按角色实际生命层级算出精确品质上限');
-  assert.match(act50Plot, /同伴羁绊记忆.*不用旧记录压低态度/);
+  assert.match(act50Plot, /同伴羁绊记忆.*以当前亲密程度为准/);
   assert.match(act50Plot, /挚友（100终章｜复兴纪元488年-4月-12日）：内心评价「新的100终章想法。」｜对 <user> 关系定义「彼此托付终身的搭档。」/);
   assert.doesNotMatch(act50Plot, /旧的50想法/, '完成 100 后应仅回喂最新 1 条，不叠加旧 50 附记');
   assert.doesNotMatch(act50Plot, /不该被回喂的离场想法/, '离场角色附记严禁注入');
@@ -2144,6 +2144,45 @@ test('已退场角色归档极简闭环：读写/50锁跳过/世界书跳过/羁
   assert.deepEqual(depBondNode['解锁50'], ['艾拉'], '标记退场不得破坏已有 解锁50 记录');
   assert.equal(depBondNode['进行中'], undefined, '标记退场应同步清理该角色的 进行中');
   assert.equal(depRes.stat['事件']['任务情报板']['导演状态']['间章至消息数'], 18, '50 档进行中标记退场应同步收束间章');
+  assert.deepEqual(depBondNode['已结算间章'], { 角色: '艾拉', 档位: 50, 至消息数: 18 }, '50 档收束间章应同步写入 已结算间章 幂等水印');
+  assert.equal(
+    hasPendingMaintenance(depRes.stat, { chat: hidden10Chat, historyStats: [baseStat], chatCount: 6, lastIsAssistant: true }),
+    false,
+    '标记退场同步落盘水印后，同楼 hasPendingMaintenance 须严格为 false 避免二次冗余维护写回',
+  );
+
+  // 2b) 脏数据共存（已退场 + 已关闭 + 残余进行中）时的前后端口径一致性
+  const dirtyCoexistStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    关系列表: {
+      艾拉: { 好感度: 50, 在场: true, 关系: '同伴', 职业: '游侠', 生命层级: '3层' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q1', 类别: '支线任务', 等级: 'C', 标题: '南坡巡查', 地点: '风车镇', 预期收益: ['10银币', '干粮'] },
+          { id: 'q2', 类别: '支线任务', 等级: 'C', 标题: '磨坊清点', 地点: '风车镇', 预期收益: ['12银币', '面粉'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '水渠疏通', 地点: '风车镇', 预期收益: ['15银币', '工具'] },
+        ],
+        导演状态: {
+          待引爆: [{ 标题: '酒窖余波', 类型: '假象余震', 区域: '风车镇', 引信: '酒窖木桶渗出冷雾', 触发后消息数: 2, 过期消息数: 30 }],
+        },
+        羁绊: {
+          已退场: ['艾拉'],
+          已关闭: ['艾拉'],
+          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '残余旧线', 阶段: '启幕' },
+        },
+      },
+    },
+  };
+  const dirtyBondView = readBondState(dirtyCoexistStat);
+  assert.equal(dirtyBondView.active, null, 'readBondState 必须过滤已退场角色的残余进行中横幅');
+  assert.deepEqual(dirtyBondView.disabled, [], '已退场与已关闭共存时，已退场优先且不双显在已关闭列表');
+  const dirtyPlotOut = renderEjs(dirtyCoexistStat, { source: buildWorldbookJson(assembleWorldbookSource()).entries['0'].content, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assert.match(dirtyPlotOut, /异常细节:.*酒窖余波/, '已退场角色的残余进行中不得压制因果引爆(_dueLead)');
 
   const blockedStart = startBondQuestRequest(depRes.stat, '艾拉', 100);
   assert.match(blockedStart.error || '', /已标记退场/, '已退场角色在恢复前不得直接开启羁绊线');
@@ -2306,6 +2345,14 @@ test('已退场角色归档极简闭环：读写/50锁跳过/世界书跳过/羁
     detailDepartBtn.click();
     assert.equal(requestedDepartFromBond, '在场新友');
 
+    // patchBondViewInPlace 在活跃角色 1->0 退场边界应返回 false 回退全量渲染
+    const allDepartedStat = JSON.parse(JSON.stringify(uiStat));
+    allDepartedStat['事件']['任务情报板']['羁绊']['已退场'] = ['艾拉', '在场新友'];
+    delete allDepartedStat['关系列表']['米莉安'];
+    const allDepartedQb = readState(allDepartedStat).questBoard;
+    assert.equal(allDepartedQb.bond.characters.length, 0);
+    assert.equal(patchBondViewInPlace(bondTree, allDepartedQb, { viewMode: 'all', minAffection: 50 }), false, '活跃角色归零时 patchBondViewInPlace 须返回 false 回退全量渲染');
+
     // 日记页同步灰化 + 恢复按钮（不改写日记本体）
     let restoredFromDiary = '';
     const diaryTreeDeparted = renderDiaryView(qb, {
@@ -2379,7 +2426,7 @@ test('羁绊提示词原地精修：以果代因回喂、跨回合悬置分歧�
           },
         ],
         羁绊: {
-          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '风车镇旧事', 阶段: '启幕' },
+          进行中: { 角色: '艾拉', 档位: 50, 类型: '破冰', 标题: '风车镇旧事', 阶段: '推进中', 摘要: '酒坊失窃牵出旧人', 引导: '去旧水车旁碰头' },
         },
       },
     },
@@ -2389,11 +2436,15 @@ test('羁绊提示词原地精修：以果代因回喂、跨回合悬置分歧�
   const allOut = renderEjs(bondStat, { source: allSrc });
   const updateBondOnlyOut = renderEjs(bondStat, { source: updateSrc });
 
-  // 1) 同伴羁绊记忆回喂「以果代因」
+  // 1) 同伴羁绊记忆回喂「以果代因」（兼容心理分寸，且去除了末尾重复句）
   for (const [label, txt] of [['plot', plotOut], ['all', allOut]]) {
-    assert.match(txt, /`内心评价` 与 `关系定义` 仅作幕后态度与分寸依据，通过神态、措辞与行为自然体现，不直接复述原话/, `${label} 应包含同伴羁绊记忆以果代因约束`);
+    assert.match(txt, /同伴羁绊记忆（仅在场角色，避免遗忘或无故冷淡；`内心评价` 与 `关系定义` 仅作幕后参考，自然融入神态、措辞、行为与心理分寸，不直接复述原话；当前剧情或好感度更高时以当前亲密程度为准）:/, `${label} 应包含同伴羁绊记忆以果代因与心理分寸兼容约束`);
     assert.match(txt, /分歧与介怀可跨回合保留，不必急于同轮解释化解/, `${label} 应包含防单回合速通讲和约束`);
   }
+
+  // 1b) 单条目 all 模式在 50 档已激活态应补齐 起因/当前线索 且不再重复输出启幕句
+  assert.match(allOut, /｜起因：酒坊失窃牵出旧人｜当前线索：去旧水车旁碰头/, 'all 模式进行中羁绊应回喂起因与当前线索');
+  assert.doesNotMatch(allOut, /本轮启幕按角色性格/, 'all 模式进行中羁绊不应再输出启幕句');
 
   // 2) update 侧 bond_only 与混合分支两处第一人称羁绊日记防「心理学家病」
   assert.match(updateBondOnlyOut, /保留角色主观视角、未说透的顾虑与留白，不写全知式心理剖析、感伤金句或表白套话/, 'update bond_only 分支应包含防全知心理剖析约束');
