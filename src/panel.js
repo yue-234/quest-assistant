@@ -623,6 +623,15 @@ export function mount(options = {}) {
           }
           return;
         }
+        if (ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') {
+          ui.boardSubPage = '';
+          ui.storyGenderDraft = null;
+          ui.quietZoneDraft = '';
+          ps.storyGenderComposing = false;
+          ps.quietZoneComposing = false;
+          render({ resetScroll: true });
+          return;
+        }
         if (ui.activeTab === 'board' && ui.boardSubPage === 'customize') {
           if (ui.custPresetPanel || ui.custConfirmDeleteId) {
             clearCustomPresetPanelUi();

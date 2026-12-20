@@ -364,21 +364,29 @@ html[data-qh-theme="dark"] {
 }
 
 .qh[data-theme="dark"] .qh-focus-input,
-.qh[data-theme="dark"] .qh-setting-ver-input {
+.qh[data-theme="dark"] .qh-setting-ver-input,
+.qh[data-theme="dark"] .qh-setting-text-input {
   border-color: rgba(201, 157, 86, 0.34);
   background: #171411;
   color: var(--qh-ink);
 }
 
 .qh[data-theme="dark"] .qh-focus-input::placeholder,
-.qh[data-theme="dark"] .qh-setting-ver-input::placeholder {
+.qh[data-theme="dark"] .qh-setting-ver-input::placeholder,
+.qh[data-theme="dark"] .qh-setting-text-input::placeholder {
   color: var(--qh-ink-muted);
 }
 
 .qh[data-theme="dark"] .qh-focus-input:focus,
-.qh[data-theme="dark"] .qh-setting-ver-input:focus {
+.qh[data-theme="dark"] .qh-setting-ver-input:focus,
+.qh[data-theme="dark"] .qh-setting-text-input:focus {
   border-color: var(--qh-teal);
   box-shadow: 0 0 0 2px rgba(87, 184, 191, 0.22);
+}
+
+.qh[data-theme="dark"] .qh-story-space-cur-loc {
+  border-color: rgba(201, 157, 86, 0.24);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .qh[data-theme="dark"] .qh-setting-gender-pill {

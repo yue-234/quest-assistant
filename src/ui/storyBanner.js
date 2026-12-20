@@ -184,6 +184,32 @@ function buildRecheckScanBtn(roleName) {
   );
 }
 
+function openStorySpaceSubPage() {
+  ui.boardSubPage = 'storySpace';
+  ui.storyGenderDraft = null;
+  ui.quietZoneDraft = '';
+  ps.storyGenderComposing = false;
+  ps.quietZoneComposing = false;
+  render({ resetScroll: true });
+}
+
+function buildStoryPrefBtn() {
+  const pref = String(ui.storyGenderPref || '').trim();
+  const shortPref = pref.length > 6 ? `${pref.slice(0, 6)}…` : pref;
+  return el(
+    'button',
+    'qh-btn qh-btn--sm qh-btn--paper qh-story-pref-btn' + (pref ? ' is-intent-on' : ''),
+    pref ? `主角性别 · ${shortPref}` : '主角偏好',
+    {
+      type: 'button',
+      title: pref
+        ? `当前原创剧情主角性别偏好：${pref}（点击打开剧情与空间设置）`
+        : '打开「剧情与空间设置」二级页，配置原创剧情主角性别与静默空间',
+    },
+    { click: openStorySpaceSubPage },
+  );
+}
+
 function buildLauncherDrawer(sa, bond) {
   const blockedSet = new Set(sa.blockedCharacters || []);
   const activeBondChar = bond && bond.active ? bond.active.character : '';
@@ -379,12 +405,21 @@ function buildLauncherDrawer(sa, bond) {
         el(
           'button',
           'qh-story-gender-link',
-          '去设置修改',
+          '修改偏好',
           { type: 'button' },
-          { click: () => switchTab('settings') },
+          { click: openStorySpaceSubPage },
         ),
       ])
-    : null;
+    : el('div', 'qh-story-gender-note', [
+        el('span', null, '原创主角性别：随机（同时作用于旅途偶遇）'),
+        el(
+          'button',
+          'qh-story-gender-link',
+          '偏好设置',
+          { type: 'button' },
+          { click: openStorySpaceSubPage },
+        ),
+      ]);
 
   return el('div', 'qh-story-launcher', [
     el('div', 'qh-story-launcher-title', '启幕台 · 预约新剧情篇章'),
@@ -950,6 +985,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         },
       },
     ),
+    buildStoryPrefBtn(),
   ];
   if (completed.length > 0) {
     idleActions.push(

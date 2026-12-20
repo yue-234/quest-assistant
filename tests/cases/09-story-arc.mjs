@@ -3090,3 +3090,64 @@ test('#025 DS初审修复与高危边界补齐：短名唤醒、AI尾楼刻度�
   assert.match(allTownScene, /旅途偶遇（城镇轻奇遇）:/, 'all 单条目模式应正常输出城镇轻奇遇');
   assert.doesNotMatch(allTownScene, /剧情篇章更新:/, 'all 单条目模式命中零落盘场景奇遇时不得输出剧情篇章更新');
 });
+
+test('剧情与空间设置二级页迁移与版本号输入框选择器隔离回归', async () => {
+  const { renderSettingsView, renderStorySpaceSubPage } = await import('../../src/ui/settingsPage.js');
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+  const { buildFocusAndRescanControls } = await import('../../src/ui/boardDossier.js');
+  const { ui, ps } = await import('../../src/ui/panelStore.js');
+
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  const prevSubPage = ui.boardSubPage;
+  const prevRenderFn = ps._renderFn;
+  globalThis.document = doc;
+  ps._renderFn = () => {};
+  const findAll = (root, pred, acc = []) => {
+    if (!root || typeof root !== 'object') return acc;
+    if (pred(root)) acc.push(root);
+    for (const ch of (root.children || [])) findAll(ch, pred, acc);
+    return acc;
+  };
+  try {
+    // 1) 设置页不再包含主角性别与静默空间，且 .qh-setting-ver-input 仅唯一归属版本号输入框
+    const settingsNode = renderSettingsView({ compact: false });
+    const verInputs = findAll(settingsNode, (n) => n.tagName === 'INPUT' && String(n.className || '').includes('qh-setting-ver-input'));
+    assert.equal(verInputs.length, 1, '设置页 .qh-setting-ver-input 必须唯一归属版本号输入框');
+    assert.equal(findAll(settingsNode, (n) => String(n.className || '').includes('qh-setting-story-gender-input')).length, 0, '设置页不应再渲染原创剧情主角性别输入框');
+    assert.equal(findAll(settingsNode, (n) => String(n.className || '').includes('qh-setting-quiet-zone-input')).length, 0, '设置页不应再渲染自定义静默空间输入框');
+
+    // 2) 委托板二级页「剧情与空间设置」渲染双输入框且均不含 .qh-setting-ver-input（根治 v3.14.0 串写）
+    const sampleState = readState({
+      世界: { 地点: '红叶镇', 时间: '复兴纪元488年-12月-5日' },
+      事件: { 任务情报板: { 区域键: '红叶镇', 区域: '红叶镇', 列表: [] } },
+    });
+    const subNode = renderStorySpaceSubPage({ qb: sampleState.questBoard, compact: false });
+    const genderInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-story-gender-input'));
+    const quietInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-quiet-zone-input'));
+    assert.equal(genderInputs.length, 1, '二级页应渲染原创剧情主角性别输入框');
+    assert.equal(quietInputs.length, 1, '二级页应渲染自定义静默空间输入框');
+    assert.equal(String(genderInputs[0].className).includes('qh-setting-ver-input'), false, '性别输入框严禁携带 qh-setting-ver-input 类名');
+    assert.equal(String(quietInputs[0].className).includes('qh-setting-ver-input'), false, '静默空间输入框严禁携带 qh-setting-ver-input 类名');
+
+    // 3) 委托板顶部「静默管理」与空闲剧情横幅「主角偏好」点击均可打开 storySpace 二级页
+    ui.boardSubPage = '';
+    const regionHeader = buildFocusAndRescanControls(sampleState, sampleState.questBoard, '红叶镇');
+    const quietManageBtns = findAll(regionHeader, (n) => n.tagName === 'BUTTON' && String(n.className || '').includes('qh-region-quiet-manage-btn'));
+    assert.equal(quietManageBtns.length, 1, '当前位置行应提供「静默管理」二级页入口');
+    for (const fn of quietManageBtns[0]._listeners?.get('click') || []) fn();
+    assert.equal(ui.boardSubPage, 'storySpace', '点击「静默管理」应切入 storySpace 二级页');
+
+    ui.boardSubPage = '';
+    const idleBanner = renderStoryBanner(sampleState.questBoard.storyArc, { bond: sampleState.questBoard.bond });
+    const prefBtns = findAll(idleBanner, (n) => n.tagName === 'BUTTON' && String(n.className || '').includes('qh-story-pref-btn'));
+    assert.equal(prefBtns.length, 1, '剧情篇章空闲横幅应提供「主角偏好」二级页入口');
+    for (const fn of prefBtns[0]._listeners?.get('click') || []) fn();
+    assert.equal(ui.boardSubPage, 'storySpace', '点击「主角偏好」应切入 storySpace 二级页');
+  } finally {
+    ui.boardSubPage = prevSubPage;
+    ps._renderFn = prevRenderFn;
+    globalThis.document = prevDoc;
+  }
+});

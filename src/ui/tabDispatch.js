@@ -68,7 +68,7 @@ import {
 } from './panelStore.js';
 import { renderBoardView } from './boardPage.js';
 import { renderCustomizeSubPage } from './tabCustomize.js';
-import { renderSettingsView, switchBondLock, switchBondRewardPrefs } from './settingsPage.js';
+import { renderSettingsView, renderStorySpaceSubPage, switchBondLock, switchBondRewardPrefs } from './settingsPage.js';
 import { consumePersistNotice, refreshHostScriptScan, refreshWorldbookStatus, refreshLatestTag, syncVersionControls } from './settingsVersion.js';
 
 export function switchTab(nextTab, { diaryIndex } = {}) {
@@ -177,12 +177,7 @@ export function render(options = {}) {
   const doc = ps.root.ownerDocument;
   const activeEl = doc?.activeElement;
   const activeIsFocusInput = !!(activeEl && activeEl.classList?.contains('qh-focus-input'));
-  const activeIsVerInput = !!(
-    activeEl
-    && activeEl.classList?.contains('qh-setting-ver-input')
-    && !activeEl.classList?.contains('qh-setting-story-gender-input')
-    && !activeEl.classList?.contains('qh-setting-quiet-zone-input')
-  );
+  const activeIsVerInput = !!(activeEl && activeEl.classList?.contains('qh-setting-ver-input'));
   const activeIsStoryGenderInput = !!(activeEl && activeEl.classList?.contains('qh-setting-story-gender-input'));
   const activeIsQuietZoneInput = !!(activeEl && activeEl.classList?.contains('qh-setting-quiet-zone-input'));
   const activeIsCustNameInput = !!(activeEl && activeEl.classList?.contains('qh-cust-name-input'));
@@ -301,8 +296,8 @@ export function render(options = {}) {
       selEnd = activeEl.selectionEnd;
       if (activeIsFocusInput && ui.boardSubPage === 'customize' && !ui.prefsDetailOpen) ui.focusDraftText = activeEl.value;
       if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
-      if (activeIsStoryGenderInput && ui.activeTab === 'settings') ui.storyGenderDraft = activeEl.value;
-      if (activeIsQuietZoneInput && ui.activeTab === 'settings') ui.quietZoneDraft = activeEl.value;
+      if (activeIsStoryGenderInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') ui.storyGenderDraft = activeEl.value;
+      if (activeIsQuietZoneInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') ui.quietZoneDraft = activeEl.value;
       if (activeIsCustNameInput && ui.custPresetPanel === 'save') ui.custPresetNameDraft = activeEl.value;
       if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') ui.custIoText = activeEl.value;
       if (activeIsBondSearchInput && ui.activeTab === 'bond') ui.bondSearchQuery = activeEl.value;
@@ -878,6 +873,8 @@ export function render(options = {}) {
       view = renderSettingsView({ compact });
     } else if (ui.boardSubPage === 'customize') {
       view = renderCustomizeSubPage(stateNow, qb, { curChatId, compact });
+    } else if (ui.boardSubPage === 'storySpace') {
+      view = renderStorySpaceSubPage({ qb, compact });
     } else {
       view = renderBoardView(stateNow, qb, { regionDisplay, compact });
     }
@@ -946,8 +943,8 @@ export function render(options = {}) {
   if (!options.skipInputRestore) {
     if (activeIsFocusInput) restoreInputFocus('.qh-focus-input');
     else if (activeIsVerInput) restoreInputFocus('.qh-setting-ver-input');
-    else if (activeIsStoryGenderInput && ui.activeTab === 'settings') restoreInputFocus('.qh-setting-story-gender-input');
-    else if (activeIsQuietZoneInput && ui.activeTab === 'settings') restoreInputFocus('.qh-setting-quiet-zone-input');
+    else if (activeIsStoryGenderInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') restoreInputFocus('.qh-setting-story-gender-input');
+    else if (activeIsQuietZoneInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') restoreInputFocus('.qh-setting-quiet-zone-input');
     else if (activeIsCustNameInput && ui.custPresetPanel === 'save') restoreInputFocus('.qh-cust-name-input');
     else if (activeIsCustIoTextarea && ui.custPresetPanel === 'import') restoreInputFocus('.qh-cust-io-textarea');
     else if (!patchedInPlace && (activeIsBondSearchInput || activeIsBondAffInput) && ui.activeTab === 'bond') {

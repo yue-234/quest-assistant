@@ -124,14 +124,14 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     if (!already && latest.length >= QUIET_ZONES_MAX_COUNT) {
       ui.customQuietZones = latest;
       render({ skipInputRestore: true });
-      toast(`自定义静默空间已达 ${QUIET_ZONES_MAX_COUNT} 条上限，请先在设置页移除不需要的条目`, 'err');
+      toast(`自定义静默空间已达 ${QUIET_ZONES_MAX_COUNT} 条上限，请先在「静默管理」中移除不需要的条目`, 'err');
       return;
     }
     const nextList = writeQuietZones(host.writeStorage, addQuietZone(latest, targetName));
     ui.customQuietZones = nextList;
     render({ skipInputRestore: true });
     if (!already && nextList.length > latest.length) {
-      toast(`已将「${targetName}」标记为静默空间（不刷本地任务与偶遇，可在设置页管理）`, 'ok');
+      toast(`已将「${targetName}」标记为静默空间（不刷本地任务与偶遇，可在「静默管理」中调整）`, 'ok');
     } else {
       toast(`「${targetName}」已在静默空间名单中`, 'info');
     }
@@ -171,6 +171,27 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     }
   }
 
+  const customQuietCount = Array.isArray(ui.customQuietZones) ? ui.customQuietZones.length : 0;
+  const quietManageBtn = el(
+    'button',
+    'qh-region-quiet-btn qh-region-quiet-manage-btn' + (customQuietCount > 0 ? ' is-active' : ''),
+    customQuietCount > 0 ? `静默管理 · ${customQuietCount}` : '静默管理',
+    {
+      type: 'button',
+      title: '打开「剧情与空间设置」二级页，管理自定义静默空间与原创主角性别偏好',
+    },
+    {
+      click: () => {
+        ui.boardSubPage = 'storySpace';
+        ui.storyGenderDraft = null;
+        ui.quietZoneDraft = '';
+        ps.storyGenderComposing = false;
+        ps.quietZoneComposing = false;
+        render({ resetScroll: true });
+      },
+    },
+  );
+
   const mobileDay = state?.day || qb.updatedDay || '';
   const regionCard = el('section', 'qh-region-header', [createCompassWatermarkSvg()]);
   const regionTop = el('div', 'qh-region-top');
@@ -179,6 +200,7 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
       el('span', 'qh-quest-region', regionDisplay),
       el('span', 'qh-region-kicker', '当前位置'),
       quietBadgeNode,
+      quietManageBtn,
       mobileDay ? el('span', 'qh-region-day-mobile', `· ${mobileDay}`) : null,
     ]),
   ]);

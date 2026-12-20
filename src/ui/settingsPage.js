@@ -318,18 +318,14 @@ export function switchBondRewardPrefs(patch = {}) {
   }
 }
 
-export function renderSettingsView({ compact }) {
-  const meta = getVersionMeta();
-  const verVal = ui.verDraftText !== null
-    ? ui.verDraftText
-    : (meta.overrideRef || meta.loadedRef || meta.defaultRef);
+export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
   const storyGenderNorm = normalizeStoryGenderPref(ui.storyGenderPref);
   const storyGenderVal = ui.storyGenderDraft !== null
     ? ui.storyGenderDraft
     : storyGenderNorm.value;
   const storyGenderInput = el(
     'input',
-    'qh-setting-ver-input qh-setting-story-gender-input',
+    'qh-setting-text-input qh-setting-story-gender-input',
     null,
     {
       type: 'text',
@@ -378,7 +374,7 @@ export function renderSettingsView({ compact }) {
   const quietZoneList = Array.isArray(ui.customQuietZones) ? ui.customQuietZones : [];
   const quietZoneInput = el(
     'input',
-    'qh-setting-ver-input qh-setting-quiet-zone-input',
+    'qh-setting-text-input qh-setting-quiet-zone-input',
     null,
     {
       type: 'text',
@@ -437,6 +433,167 @@ export function renderSettingsView({ compact }) {
       )),
     )
     : el('div', 'qh-quiet-zone-empty', '尚未手动添加自定义静默空间（也可直接在委托板顶部当前位置旁一键点击「设为静默」）。');
+
+  let curLocQuickBar = null;
+  if (qb && !qb.noLocation && qb.quietTargetName) {
+    const targetName = String((qb.quietSpaceReason === 'custom' ? qb.quietSpaceMatched : '') || qb.quietTargetName || qb.regionName || '').trim();
+    let curLocAction = null;
+    if (qb.isQuietSpace && qb.quietSpaceReason === 'custom') {
+      curLocAction = el(
+        'button',
+        'qh-region-quiet-btn is-active',
+        '已静默 ×',
+        { type: 'button', title: `点击取消「${targetName}」的静默标记` },
+        { click: () => removeCustomQuietZone(targetName) },
+      );
+    } else if (qb.isQuietSpace) {
+      curLocAction = el('span', 'qh-region-quiet-pill', '内置静默空间');
+    } else if (targetName) {
+      curLocAction = el(
+        'button',
+        'qh-region-quiet-btn',
+        '设为静默',
+        { type: 'button', title: `将当前所在「${targetName}」加入自定义静默空间` },
+        { click: () => addCustomQuietZone(targetName) },
+      );
+    }
+    if (curLocAction) {
+      curLocQuickBar = el('div', 'qh-story-space-cur-loc', [
+        el('span', null, ['当前位置：', el('span', 'qh-story-space-cur-loc-name', qb.regionName || targetName)]),
+        curLocAction,
+      ]);
+    }
+  }
+
+  const genderLabel = storyGenderNorm.mode === 'random' ? '随机' : storyGenderNorm.value;
+  const hasAnyPref = storyGenderNorm.mode !== 'random' || quietZoneList.length > 0;
+  const topBar = el('div', 'qh-cust-topbar', [
+    el(
+      'button',
+      'qh-btn qh-btn--xs qh-btn--paper qh-cust-back-btn',
+      '← 返回委托板',
+      { type: 'button' },
+      {
+        click: () => {
+          ui.boardSubPage = '';
+          ui.storyGenderDraft = null;
+          ui.quietZoneDraft = '';
+          ps.storyGenderComposing = false;
+          ps.quietZoneComposing = false;
+          render({ resetScroll: true });
+        },
+      },
+    ),
+    el('div', 'qh-cust-topbar-title', '剧情与空间设置'),
+    el(
+      'span',
+      'qh-cust-topbar-pill' + (hasAnyPref ? ' is-active' : ''),
+      `性别：${genderLabel} · 静默 ${quietZoneList.length} 处`,
+    ),
+  ]);
+
+  const storyPrefSection = el('section', 'qh-setting-group qh-cust-section', [
+    el('div', 'qh-sheet-kicker', 'STORY PREFERENCES · 剧情与偶遇偏好'),
+    el('h2', 'qh-sheet-title', '原创剧情主角性别'),
+    el(
+      'div',
+      'qh-setting-gender-pills',
+      STORY_GENDER_PRESETS.map((preset) => {
+        const active = preset.id === 'random'
+          ? storyGenderNorm.mode === 'random'
+          : (preset.id === 'neutral'
+            ? (storyGenderNorm.mode === 'custom' && storyGenderNorm.value === preset.raw)
+            : storyGenderNorm.mode === preset.id);
+        return el(
+          'button',
+          'qh-setting-gender-pill' + (active ? ' is-active' : ''),
+          [
+            el('span', null, preset.label),
+            preset.badge ? el('span', 'qh-setting-choice-badge', preset.badge) : null,
+          ],
+          {
+            type: 'button',
+            role: 'radio',
+            'aria-checked': active ? 'true' : 'false',
+            'data-story-gender': preset.id,
+          },
+          {
+            mousedown: (ev) => ev.preventDefault(),
+            click: () => switchStoryGenderPref(preset.raw),
+          },
+        );
+      }),
+      { role: 'radiogroup', 'aria-label': '原创剧情主角性别快捷预设' },
+    ),
+    el('div', 'qh-setting-ver-row', [
+      storyGenderInput,
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal qh-setting-story-gender-apply',
+        '保存',
+        { type: 'button' },
+        {
+          mousedown: (ev) => ev.preventDefault(),
+          click: () => switchStoryGenderPref(storyGenderInput.value),
+        },
+      ),
+    ]),
+    el(
+      'div',
+      'qh-setting-hint',
+      '同时作用于「旅途擦肩」偶遇过客与「启幕台」原创主角；留空时按 1:1 真随机，指定世界书角色不受影响。纯本地浏览器保存，不写入存档。',
+    ),
+  ]);
+
+  const quietSpaceSection = el('section', 'qh-setting-group qh-cust-section', [
+    el('div', 'qh-sheet-kicker', 'QUIET ZONES · 静默空间管理'),
+    el('h2', 'qh-sheet-title', `自定义静默空间（${quietZoneList.length}/${QUIET_ZONES_MAX_COUNT}）`),
+    curLocQuickBar,
+    el('div', 'qh-setting-ver-row', [
+      quietZoneInput,
+      el(
+        'button',
+        'qh-btn qh-btn--sm qh-btn--teal qh-setting-quiet-zone-add',
+        '添加',
+        { type: 'button' },
+        {
+          mousedown: (ev) => ev.preventDefault(),
+          click: () => addCustomQuietZone(quietZoneInput.value),
+        },
+      ),
+    ]),
+    quietZoneChipsNode,
+    el(
+      'div',
+      'qh-setting-hint',
+      '已内置识别向日葵之居、图书馆之梦、虚空回廊、白梦之庭、禁忌书库、纯白庭院、摇篮之梦、神国、意识/随身空间及纯私室；此处用于补充自定义核心据点或私密空间，纯本地保存不污染存档。',
+    ),
+  ]);
+
+  if (compact) {
+    return el('div', 'qh-mobile-scroll qh-pocket-customize', [
+      topBar,
+      storyPrefSection,
+      el('div', 'qh-setting-divider'),
+      quietSpaceSection,
+    ]);
+  }
+
+  return el('div', 'qh-customize-wrap', [
+    topBar,
+    el('div', 'qh-spread qh-spread--customize', [
+      el('section', 'qh-page-sheet qh-page-left', [storyPrefSection]),
+      el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
+      el('section', 'qh-page-sheet qh-page-right', [quietSpaceSection]),
+    ]),
+  ]);
+}
+
+export function renderSettingsView({ compact }) {
+  const meta = getVersionMeta();
+  const verVal = ui.verDraftText !== null
+    ? ui.verDraftText
+    : (meta.overrideRef || meta.loadedRef || meta.defaultRef);
 
   const entryGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'APPEARANCE & ENTRY · 外观与入口偏好'),
@@ -759,77 +916,6 @@ export function renderSettingsView({ compact }) {
         { click: () => switchClueHighlight(false) },
       ),
     ], { role: 'radiogroup', 'aria-label': '正文线索高亮' }),
-    el('div', 'qh-setting-divider'),
-    el('div', 'qh-setting-label', '原创剧情主角性别'),
-    el(
-      'div',
-      'qh-setting-gender-pills',
-      STORY_GENDER_PRESETS.map((preset) => {
-        const active = preset.id === 'random'
-          ? storyGenderNorm.mode === 'random'
-          : (preset.id === 'neutral'
-            ? (storyGenderNorm.mode === 'custom' && storyGenderNorm.value === preset.raw)
-            : storyGenderNorm.mode === preset.id);
-        return el(
-          'button',
-          'qh-setting-gender-pill' + (active ? ' is-active' : ''),
-          [
-            el('span', null, preset.label),
-            preset.badge ? el('span', 'qh-setting-choice-badge', preset.badge) : null,
-          ],
-          {
-            type: 'button',
-            role: 'radio',
-            'aria-checked': active ? 'true' : 'false',
-            'data-story-gender': preset.id,
-          },
-          {
-            mousedown: (ev) => ev.preventDefault(),
-            click: () => switchStoryGenderPref(preset.raw),
-          },
-        );
-      }),
-      { role: 'radiogroup', 'aria-label': '原创剧情主角性别快捷预设' },
-    ),
-    el('div', 'qh-setting-ver-row', [
-      storyGenderInput,
-      el(
-        'button',
-        'qh-btn qh-btn--sm qh-btn--teal qh-setting-story-gender-apply',
-        '保存',
-        { type: 'button' },
-        {
-          mousedown: (ev) => ev.preventDefault(),
-          click: () => switchStoryGenderPref(storyGenderInput.value),
-        },
-      ),
-    ]),
-    el(
-      'div',
-      'qh-setting-hint',
-      '同时作用于「旅途擦肩」偶遇过客与「启幕台」原创主角；留空时按 1:1 真随机，指定世界书角色不受影响。',
-    ),
-    el('div', 'qh-setting-divider'),
-    el('div', 'qh-setting-label', `自定义静默空间（${quietZoneList.length}/${QUIET_ZONES_MAX_COUNT}）`),
-    el('div', 'qh-setting-ver-row', [
-      quietZoneInput,
-      el(
-        'button',
-        'qh-btn qh-btn--sm qh-btn--teal qh-setting-quiet-zone-add',
-        '添加',
-        { type: 'button' },
-        {
-          mousedown: (ev) => ev.preventDefault(),
-          click: () => addCustomQuietZone(quietZoneInput.value),
-        },
-      ),
-    ]),
-    quietZoneChipsNode,
-    el(
-      'div',
-      'qh-setting-hint',
-      '已内置识别向日葵之居、图书馆之梦、虚空回廊、白梦之庭、禁忌书库、纯白庭院、摇篮之梦、神国、意识/随身空间及纯私室；此处用于补充自定义核心据点或私密空间，纯本地保存不污染存档。',
-    ),
   ]);
 
   const verInput = el(

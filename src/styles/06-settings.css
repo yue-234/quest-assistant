@@ -400,7 +400,8 @@
   gap: 7px;
 }
 
-.qh-setting-ver-input {
+.qh-setting-ver-input,
+.qh-setting-text-input {
   flex: 1 1 auto;
   min-width: 0;
   height: 32px;
@@ -414,13 +415,34 @@
   outline: none;
 }
 
-.qh-setting-ver-input:focus {
+.qh-setting-ver-input:focus,
+.qh-setting-text-input:focus {
   border-color: var(--qh-teal);
   box-shadow: 0 0 0 2px rgba(29, 107, 115, 0.16);
 }
 
-.qh-setting-ver-input[readonly] {
+.qh-setting-ver-input[readonly],
+.qh-setting-text-input[readonly] {
   opacity: 0.72;
+}
+
+.qh-story-space-cur-loc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(139, 96, 36, 0.24);
+  background: rgba(255, 250, 240, 0.72);
+  font-size: 12px;
+  color: var(--qh-ink-sub);
+}
+
+.qh-story-space-cur-loc-name {
+  font-weight: 600;
+  color: var(--qh-ink);
 }
 
 .qh-setting-gender-pills {
