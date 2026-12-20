@@ -331,7 +331,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       type: 'text',
       maxlength: String(STORY_GENDER_MAX_LEN),
       value: storyGenderVal,
-      placeholder: '留空随机，可填任意想要的性别或无性别',
+      placeholder: '留空随机，可填任意性别、年龄或气质（如少女、无性别）',
       'aria-label': '原创剧情主角性别偏好',
     },
     {
