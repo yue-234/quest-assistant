@@ -903,6 +903,102 @@ test('renderStoryBanner DOM 与交互：互斥元素缺席、重新检测成败�
       await Promise.resolve();
       assert.equal(dismissSyncCalls, 1, '点击略过已唤醒世界书擦肩前兆必须触发 onStoryRoleScanSync 撤回旧扫描');
       assert.equal(fakeVars.stat_data.事件.任务情报板.剧情.前兆, undefined, '前兆节点应已被正式清除');
+
+      // 5) #025 一审回归：启幕台预约离场原创老角 & 手输简称合流唤醒全名世界书前兆均不得吞掉 draftOut 或 disabled 警告
+      const fakeTextarea = {
+        tagName: 'TEXTAREA',
+        value: '',
+        disabled: false,
+        readOnly: false,
+        focused: false,
+        focus() { this.focused = true; },
+        dispatchEvent() {},
+      };
+      const prevQuerySelector = doc.querySelector;
+      const prevLauncherOpen = ui.storyLauncherOpen;
+      const prevRoleDraft = ui.storyRoleDraft;
+      const prevThemeDraft = ui.storyThemeDraft;
+      const prevInserted = ui.insertedPiece;
+      doc.querySelector = (sel) => (sel === '#send_textarea' ? fakeTextarea : (prevQuerySelector ? prevQuerySelector.call(doc, sel) : null));
+      try {
+        // 5a) 离场原创往季主角预约：syncStoryRoleScan 返回 idle/空名，但仍须自动填入重逢引子
+        const origOldStat = {
+          主角: {},
+          世界: { 地点: '银湾城', 时间: '复兴纪元490年-6月-15日' },
+          关系列表: { '罗兰·维斯特': { 好感度: 55, 在场: false, 命定契约: false } },
+          事件: {
+            任务情报板: {
+              区域键: '银湾城',
+              区域: '银湾城',
+              剧情: {
+                已完结: [{ id: 'arc_1', 标题: '盐仓旧账', 主角名: '罗兰·维斯特', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '远行', 结案日: '复兴纪元488年-6月-1日', 结案消息数: 10 }],
+              },
+            },
+          },
+        };
+        fakeVars.stat_data = structuredClone(origOldStat);
+        ps.app = {
+          onStoryRoleScanSync: async () => ({ supported: true, status: 'idle', roleName: '' }),
+        };
+        ui.storyLauncherOpen = true;
+        ui.storyRoleDraft = '罗兰';
+        ui.storyThemeDraft = '';
+        ui.insertedPiece = '';
+        fakeTextarea.value = '';
+        const origState = readState(origOldStat, { chatCount: 80 });
+        const origBanner = renderStoryBanner(origState.questBoard.storyArc, { bond: origState.questBoard.bond });
+        const submitBtnsA = findNodes(origBanner, (n) => n.tagName === 'BUTTON' && (n.innerHTML || '').includes('预约启幕'));
+        assert.equal(submitBtnsA.length, 1);
+        for (const fn of submitBtnsA[0]._listeners?.get('click') || []) await fn();
+        assert.match(fakeTextarea.value, /分道独行的罗兰/, '离场原创往季主角在启幕台预约后必须自动填入重逢引子（不得因 scanRes.roleName 为空被吞掉）');
+
+        // 5b) 启幕台手输简称「赛琳」合流唤醒全名「赛琳·格雷」世界书擦肩前兆：既填入打听引子又保留 disabled 红字警告
+        const mergeWbStat = {
+          主角: {},
+          世界: { 地点: '银湾城', 时间: '复兴纪元490年-6月-15日' },
+          关系列表: { '赛琳·格雷': { 好感度: 55, 在场: false, 命定契约: false } },
+          事件: {
+            任务情报板: {
+              区域键: '银湾城',
+              区域: '银湾城',
+              剧情: {
+                已完结: [{ id: 'arc_s1', 标题: '霜港旧约', 主角名: '赛琳·格雷', 来源: '世界书', 季数: 1, 地点: '盐霜镇', 结局: '北上', 结案日: '复兴纪元488年-6月-1日', 结案消息数: 10 }],
+                前兆: { id: 'arc_om2', 标题: '银湾重逢', 等级: 'B', 来源: '世界书', 形态: '擦肩', 季数: 2, 主角名: '赛琳·格雷', 称呼: '赛琳·格雷', 地点: '银湾城', 引子: '偶遇。', 消息数: 80 },
+              },
+            },
+          },
+        };
+        fakeVars.stat_data = structuredClone(mergeWbStat);
+        ps.app = {
+          onStoryRoleScanSync: async () => ({
+            supported: true,
+            status: 'disabled',
+            roleName: '赛琳·格雷',
+            mode: 'omen',
+            bookName: '命定之诗',
+            entryName: '[角色]赛琳·格雷',
+          }),
+        };
+        ui.storyLauncherOpen = true;
+        ui.storyRoleDraft = '赛琳';
+        ui.storyThemeDraft = '';
+        ui.insertedPiece = '';
+        fakeTextarea.value = '';
+        const mergeState = readState(mergeWbStat, { chatCount: 90 });
+        const mergeBanner = renderStoryBanner(mergeState.questBoard.storyArc, { bond: mergeState.questBoard.bond });
+        const submitBtnsB = findNodes(mergeBanner, (n) => n.tagName === 'BUTTON' && (n.innerHTML || '').includes('预约启幕'));
+        assert.equal(submitBtnsB.length, 1);
+        for (const fn of submitBtnsB[0]._listeners?.get('click') || []) await fn();
+        assert.match(fakeTextarea.value, /重逢的赛琳·格雷/, '手输简称合流唤醒擦肩前兆必须自动填入打听引子');
+        assert.match(toastEl.textContent, /当前未启用/, '手输简称合流唤醒全名世界书前兆时不得吞掉 disabled 警告');
+        assert.match(toastEl.className, /err/);
+      } finally {
+        doc.querySelector = prevQuerySelector;
+        ui.storyLauncherOpen = prevLauncherOpen;
+        ui.storyRoleDraft = prevRoleDraft;
+        ui.storyThemeDraft = prevThemeDraft;
+        ui.insertedPiece = prevInserted;
+      }
     } finally {
       if (prevTh === undefined) delete globalThis.TavernHelper;
       else globalThis.TavernHelper = prevTh;

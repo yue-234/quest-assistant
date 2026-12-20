@@ -582,7 +582,15 @@ export function startStoryArcRequest(
       && (existingOmen.heroName === cleanRole || (roleKey && canonicalStoryHeroKey(relRoot, completedRows, existingOmen.heroName) === roleKey)),
     );
     if (sameOmenHero && !cleanTheme && (!isOldHero || existingOmen.season === targetSeason)) {
-      return wakeStoryOmenRequest(stat, { chatCount, progressCount, chat, eventHooks });
+      const wakeRes = wakeStoryOmenRequest(stat, { chatCount, progressCount, chat, eventHooks });
+      if (wakeRes && !wakeRes.error && !wakeRes.skip) {
+        return {
+          ...wakeRes,
+          mergedOmenWake: true,
+          resolvedRoleName: existingOmen.heroName || cleanRole,
+        };
+      }
+      return wakeRes;
     }
   }
   const next = draft(stat);

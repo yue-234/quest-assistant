@@ -64,6 +64,7 @@ import {
   markSeenDiary,
   toast,
   run,
+  syncStoryRoleScan,
 } from './panelStore.js';
 import { renderBoardView } from './boardPage.js';
 import { renderCustomizeSubPage } from './tabCustomize.js';
@@ -660,6 +661,7 @@ export function render(options = {}) {
                 ui.confirmDepartBond = '';
                 if (ui.selectedBondChar === name) ui.selectedBondChar = '';
                 ui.mobileBondDetailOpen = false;
+                void syncStoryRoleScan();
               },
             },
           );
@@ -854,6 +856,7 @@ export function render(options = {}) {
               after: () => {
                 ui.confirmDepartDiary = '';
                 if (ui.selectedBondChar === name) ui.selectedBondChar = '';
+                void syncStoryRoleScan();
               },
             },
           );

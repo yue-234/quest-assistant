@@ -32,9 +32,24 @@ import {
 } from './panelStore.js';
 
 const AVATAR_CACHE_TTL_MS = 8000;
+const STORY_SCAN_ROLE_SEP_RE = /^[·•・‧･.\s]/;
 const storyAvatarCache = new Map();
 const storyAvatarInFlight = new Map();
 let lastAvatarCacheEpoch = -1;
+
+function sameScanRole(scanName, expectedName) {
+  const a = String(scanName || '').trim();
+  const b = String(expectedName || '').trim();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (b.length >= 2 && a.length > b.length && a.startsWith(b) && STORY_SCAN_ROLE_SEP_RE.test(a.slice(b.length, b.length + 1))) {
+    return true;
+  }
+  if (a.length >= 2 && b.length > a.length && b.startsWith(a) && STORY_SCAN_ROLE_SEP_RE.test(b.slice(a.length, a.length + 1))) {
+    return true;
+  }
+  return false;
+}
 
 function findAvatarImg(avatarEl) {
   if (!avatarEl) return null;
@@ -276,6 +291,9 @@ function buildLauncherDrawer(sa, bond) {
         const roleName = String(ui.storyRoleDraft || '').trim();
         const theme = String(ui.storyThemeDraft || '').trim();
         let draftOut = '';
+        let needsKeywordTrigger = false;
+        let mergedOmenWake = false;
+        let expectedScanRole = roleName;
         let succeeded = false;
         await run(
           roleName ? `已预约围绕「${roleName}」开启剧情篇章` : '已预约开启新剧情篇章',
@@ -290,6 +308,9 @@ function buildLauncherDrawer(sa, bond) {
               eventHooks: currentEventHooks(),
             });
             if (res && res.draftText) draftOut = res.draftText;
+            if (res && res.needsKeywordTrigger) needsKeywordTrigger = true;
+            if (res && res.mergedOmenWake) mergedOmenWake = true;
+            if (res && res.resolvedRoleName) expectedScanRole = res.resolvedRoleName;
             return res;
           },
           {
@@ -306,17 +327,32 @@ function buildLauncherDrawer(sa, bond) {
         if (succeeded) {
           const scanRes = roleName ? await syncStoryRoleScan({ refreshWorldbook: true }) : await syncStoryRoleScan();
           if (reqEpoch !== ps.chatEpoch) return;
-          if (roleName && scanRes && scanRes.supported) {
-            if (scanRes.roleName !== roleName) return;
+          const scanMatched = Boolean(
+            roleName
+            && scanRes
+            && scanRes.supported
+            && sameScanRole(scanRes.roleName, expectedScanRole),
+          );
+          if (mergedOmenWake) {
+            if (draftOut) {
+              await pushStoryDraftToInput(draftOut, '已预约重逢并填入打听引子（未自动发送）');
+            }
+            if (scanMatched && scanRes.status === 'disabled') {
+              const loc = scanRes.bookName ? `世界书「${scanRes.bookName}」中` : '世界书中';
+              toast(`已预约「${expectedScanRole}」，但${loc}的「${scanRes.entryName || expectedScanRole}」当前未启用，请先开启`, 'err');
+            }
+          } else if (draftOut && !needsKeywordTrigger) {
+            await pushStoryDraftToInput(draftOut, '已预约并填入重逢引子（未自动发送）');
+          } else if (scanMatched) {
             if (scanRes.status === 'active' || scanRes.status === 'constant') {
-              toast(`已预约围绕「${roleName}」启幕，并已自动激活世界书扫描`, 'ok');
+              toast(`已预约围绕「${expectedScanRole}」启幕，并已自动激活世界书扫描`, 'ok');
             } else if (scanRes.status === 'disabled') {
               const loc = scanRes.bookName ? `世界书「${scanRes.bookName}」中` : '世界书中';
-              toast(`已预约「${roleName}」，但${loc}的「${scanRes.entryName || roleName}」当前未启用，请先开启`, 'err');
+              toast(`已预约「${expectedScanRole}」，但${loc}的「${scanRes.entryName || expectedScanRole}」当前未启用，请先开启`, 'err');
             } else if (scanRes.status === 'not_found' || scanRes.status === 'fallback') {
-              toast(`已预约「${roleName}」并挂载角色名扫描；若需特定关键词触发，可点「填入打听引子」`, 'ok');
+              toast(`已预约「${expectedScanRole}」并挂载角色名扫描；若需特定关键词触发，可点「填入打听引子」`, 'ok');
             }
-          } else if (draftOut && (!scanRes || (scanRes.status === 'unsupported' && scanRes.roleName === roleName))) {
+          } else if (draftOut && (!scanRes || (scanRes.status === 'unsupported' && sameScanRole(scanRes.roleName, expectedScanRole)))) {
             await pushStoryDraftToInput(draftOut, '已预约并填入打听引子，发送后可触发角色世界书设定');
           }
         }
