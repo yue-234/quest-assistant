@@ -71,7 +71,7 @@ export function isClosedTaskStatus(rawStatus) {
 
 export const PRIVATE_WAY_RE = /(?:私下|秘密|暗中|隐秘|密托|私托)/;
 export const PUBLIC_WAY_RE = /(?:委托|悬赏|雇佣|征召|招募|代办|跑腿|采集|押运|护送|讨伐|通缉|清剿|狩猎|协防)/;
-export const EXPLICIT_PUBLIC_GUIDE_RE = /(?:公告板|告示板|告示栏|告示牌|委托板|悬赏榜|悬赏栏|布告栏|揭榜|公开招募|公开悬赏|公会柜台|市政布告)/;
+export const EXPLICIT_PUBLIC_GUIDE_RE = /(?:公告板|公告栏|公告牌|告示板|告示栏|告示牌|布告板|布告栏|布告牌|委托板|委托栏|悬赏榜|悬赏栏|悬赏板|揭榜|公开招募|公开悬赏|公会柜台|公会前台|行会柜台|行会前台|市政布告)/;
 export const PRIVATE_GUIDE_STRONG_RE = /(?:后门|私下|暗中|低声|压低声音|避人|避开耳目|私托|密谈|耳语|悄悄|暗地|暗巷|耳目|私聊|背地|暗访)/;
 export const PRIVATE_UNDERWORLD_CUE_RE = /(?:黑市|地下渠道|地下交易|地下中间人|地下帮派|密信|线人|踩点|戒备漏洞|掮客|私活|收赃|销赃|不问来路|后间|暗铺)/;
 export const PRIVATE_GUIDE_WEAK_RE = /(?:传闻|风声|闲谈|目击|撞见|偶遇|打听)/;
@@ -81,12 +81,13 @@ export function classifyQuestChannel(rawWay, guide = '', summary = '') {
   const way = safeStr(rawWay).trim() || '委托';
   const g = safeStr(guide);
   const s = safeStr(summary);
-  const isPublicWay = PUBLIC_WAY_RE.test(way) && !PRIVATE_WAY_RE.test(way);
+  const isPrivateWay = PRIVATE_WAY_RE.test(way);
+  const isPublicWay = PUBLIC_WAY_RE.test(way) && !isPrivateWay;
   const isExplicitPublicGuide = EXPLICIT_PUBLIC_GUIDE_RE.test(g);
   const hasStrongPrivate = PRIVATE_GUIDE_STRONG_RE.test(g) || PRIVATE_SUMMARY_CUE_RE.test(s);
   const hasUnderworldCue = (PRIVATE_UNDERWORLD_CUE_RE.test(g) || PRIVATE_UNDERWORLD_CUE_RE.test(s)) && !isExplicitPublicGuide;
   const hasWeakPrivate = PRIVATE_GUIDE_WEAK_RE.test(g) && !isExplicitPublicGuide;
-  const isPublic = isPublicWay && !hasStrongPrivate && !hasUnderworldCue && !hasWeakPrivate;
+  const isPublic = (isPublicWay || (isExplicitPublicGuide && !isPrivateWay)) && !hasStrongPrivate && !hasUnderworldCue && !hasWeakPrivate;
   return {
     channelType: isPublic ? 'public' : 'private',
     channelLabel: isPublic ? '公开告示' : '非公开线索',

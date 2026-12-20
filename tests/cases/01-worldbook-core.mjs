@@ -1378,6 +1378,21 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
     { channelType: 'private', channelLabel: '非公开线索' },
     '无显式公告板载体且引导仅为酒馆闲谈时应判为非公开',
   );
+  assert.deepEqual(
+    classifyQuestChannel('调查', '冒险者公会公告栏驰原省东线驿站悬赏', '近期有多名旅客在候车时丢失钱袋，驿站希望雇人协助留意可疑人员。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+    '模型将公开公告栏悬赏的方式写为调查时，显式公告栏载体应兜底识别为公开告示',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('探索', '冒险者公会前台登记招募', '撬开废弃石砌地窖并回报内部安全状况。'),
+    { channelType: 'public', channelLabel: '公开告示' },
+    '显式公会前台招募且无私密信号时，即使方式为探索也应判为公开告示',
+  );
+  assert.deepEqual(
+    classifyQuestChannel('调查', '冒险者公会公告栏挂名，实则老板在后门低声叮嘱避开耳目', '此事切勿声张。'),
+    { channelType: 'private', channelLabel: '非公开线索' },
+    '带强私密引导或摘要信号时，即便提及公告栏仍应判为非公开',
+  );
 
   // 2) 剧情引导条在板可接输出：准确标注公开/非公开且附带禁贴规则
   const channelStat = {
