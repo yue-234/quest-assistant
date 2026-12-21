@@ -43,36 +43,7 @@ const _bondHasDone100Arr = _bondHasDone100Key && Array.isArray(_bondNode['结案
 const _bondHasActiveKey = _hasBondNode && Object.prototype.hasOwnProperty.call(_bondNode, '进行中');
 const _bondHasPendingKey = _hasBondNode && Object.prototype.hasOwnProperty.call(_bondNode, '待开启');
 
-// 解析外部 qa_event_hooks 中的 bond 接管与显式完结解锁配置
-const _bondHookTakeover = Object.create(null);
-const _bondHookDoneUnlock50Set = new Set();
-for (const [rawId, rawCfg] of Object.entries(_rawEventHooks)) {
-  const hid = _txt(rawId).trim();
-  if (!hid || _unsafeHookKeys.has(hid)) continue;
-  if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
-  const bd = rawCfg.bond;
-  if (!bd || typeof bd !== 'object' || Array.isArray(bd)) continue;
-  const ch = _txt(bd.character ?? bd['角色']).trim();
-  if (!ch || _unsafeHookKeys.has(ch)) continue;
-  if (rawCfg.active !== true) {
-    if (bd.unlock50OnDone === true && (bd.done === true || rawCfg.done === true)) {
-      _bondHookDoneUnlock50Set.add(ch);
-    }
-    continue;
-  }
-  const rawT = _txt(bd.tier ?? bd['档位']).trim().toLowerCase();
-  const tier = (rawT === 'all' || rawT === 'both' || rawT === '全部')
-    ? 'all'
-    : ((rawT === '100' || bd.tier === 100) ? 100 : ((rawT === '50' || bd.tier === 50) ? 50 : ''));
-  if (!tier) continue;
-  if (!_bondHookTakeover[ch]) _bondHookTakeover[ch] = [];
-  _bondHookTakeover[ch].push({ tier, title: _txt(rawCfg.title).trim() || hid });
-}
-const _isBondHookTaken = (charName, tier) => {
-  const arr = _bondHookTakeover[charName];
-  if (!Array.isArray(arr) || !arr.length) return false;
-  return arr.some((x) => x.tier === 'all' || x.tier === tier);
-};
+// _bondHookTakeover / _bondHookDoneUnlock50Set / _isBondHookTaken 已在 40-notes-board-state.js 解析共用
 
 // 读取原版 /关系列表 只读摘要
 const _bondRelRoot = _obj(_sd['关系列表']);

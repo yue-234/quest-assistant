@@ -1770,7 +1770,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
   // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线）
-  assert.match(hookMutexOut, /按体量与当地上限定级（未标上限时最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（4~10 字、禁用「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  assert.match(hookMutexOut, /按体量与当地上限定级（未标上限时最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（5~10 字日式西幻白话任务名，可用 1 个「的」，禁用古风四字格与「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
   const activeHookOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     任务列表: { 杂务一: { 状态: '进行中' } },
@@ -3951,4 +3951,88 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
     /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/,
     '新增输出必须通过无古风/无口语红线正则回归',
   );
+});
+
+test('refill 礼让门控、终局日记附注格式与日式西幻白话标题口径回归', () => {
+  const updTpl = ejsSource
+    .replace("const _wbRole = 'all';", "const _wbRole = 'update';")
+    .replace('// @role all', '// @role update');
+  const baseFewBoard = {
+    世界: { 地点: '晨曦城', 时间: '复兴纪元488年-4月-12日-10:30' },
+    主角: { 生命层级: '第三层级', 等级: 12 },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '晨曦城',
+        区域: '晨曦城',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [{ id: 'q1', 类别: '支线任务', 等级: 'C', 标题: '城郊草药采集', 方式: '委托', 预期收益: ['40银币', '普通草药'] }],
+      },
+    },
+    关系列表: {},
+  };
+
+  // 1) 无礼让态：列表 < 3 正常触发 refill
+  const normalRefill = renderEjs(baseFewBoard, { source: updTpl });
+  assert.match(normalRefill, /生成规格/, '常规态未接取 < 3 应照常触发 refill');
+
+  // 2) 主线事件 / yieldMainBoard 活跃：暂缓自动 refill（含正向常规停留断言防空输出假阳性）
+  const yieldRefill = renderEjs(baseFewBoard, {
+    source: updTpl,
+    eventHooks: { main_siege: { active: true, title: '赤潮围城', yieldMainBoard: true } },
+  });
+  assert.match(yieldRefill, /同区域常规停留/, '主线事件礼让暂缓 refill 时应落入同区域常规停留');
+  assert.doesNotMatch(yieldRefill, /生成规格/, '外部事件链 yieldMainBoard 活跃时应暂缓自动 refill');
+
+  // 3) 羁绊进行中与待开启：暂缓自动 refill；过期或已被外部 bond 接管的待开启不误锁
+  const bondActiveStat = JSON.parse(JSON.stringify(baseFewBoard));
+  bondActiveStat.事件.任务情报板.羁绊 = { 进行中: { 角色: '芙蕾雅', 档位: 50, 类型: '破冰', 标题: '旧剑穗', 阶段: '收束' } };
+  const bondActiveOut = renderEjs(bondActiveStat, { source: updTpl });
+  assert.match(bondActiveOut, /同区域常规停留/);
+  assert.doesNotMatch(bondActiveOut, /生成规格/, '羁绊进行中应暂缓自动 refill');
+
+  const bondPendStat = JSON.parse(JSON.stringify(baseFewBoard));
+  bondPendStat.事件.任务情报板.羁绊 = { 待开启: { 角色: '芙蕾雅', 档位: 50, 类型: '破冰', 消息数: 2 } };
+  const bondPendChat = [{ is_user: true, mes: 'a' }, { is_user: false, mes: 'b' }, { is_user: true, mes: 'c' }];
+  const bondPendOut = renderEjs(bondPendStat, { source: updTpl, chat: bondPendChat });
+  assert.match(bondPendOut, /同区域常规停留/);
+  assert.doesNotMatch(bondPendOut, /生成规格/, '羁绊待开启有效窗口当轮应暂缓自动 refill');
+  // 过期待开启节点不永久锁死 refill
+  const expiredChat = Array.from({ length: 8 }, (_, i) => ({ is_user: i % 2 === 0, mes: `m${i}` }));
+  assert.match(renderEjs(bondPendStat, { source: updTpl, chat: expiredChat }), /生成规格/, '过期羁绊待开启节点不得永久阻塞自动 refill');
+  // 已被外部 qa_event_hooks.bond 接管（未设 yieldMainBoard）时不误锁 refill
+  const takenBondPendOut = renderEjs(bondPendStat, {
+    source: updTpl,
+    chat: bondPendChat,
+    eventHooks: { ext_bond: { active: true, title: '外部羁绊线', bond: { character: '芙蕾雅', tier: 50 } } },
+  });
+  assert.match(takenBondPendOut, /生成规格/, '已被外部 bond 接管的待开启节点不得误暂缓 refill');
+
+  // 4) 剧情终局高潮：暂缓自动 refill，且终局日记附注不带外层中文括号占位与内层反引号
+  const climaxStat = JSON.parse(JSON.stringify(baseFewBoard));
+  climaxStat.事件.任务情报板.剧情 = {
+    进行中: {
+      id: 'arc_1',
+      标题: '雾港的引路罗盘',
+      等级: 'B',
+      阶段: '终局',
+      地点: '晨曦城',
+      更新日: '复兴纪元488年-4月-12日',
+      主角: { 姓名: '罗兰', 来源: '原创', 身份: '落魄骑士' },
+      现状: '终局决断。',
+    },
+  };
+  const climaxOut = renderEjs(climaxStat, { source: updTpl });
+  assert.match(climaxOut, /同区域常规停留/);
+  assert.doesNotMatch(climaxOut, /生成规格/, '剧情篇章终局高潮应暂缓自动 refill');
+  assert.match(climaxOut, /"附注": "<20~45字，主角本人口吻的告别或独白，指代 <user> 用平时称呼、不保留 <user> 字面量>"/);
+  assert.doesNotMatch(climaxOut, /"附注": "（/);
+
+  // 5) 手动 rescan 穿透礼让与羁绊（用户显式操作不被误杀）
+  const rescanInBond = JSON.parse(JSON.stringify(bondActiveStat));
+  rescanInBond.事件.任务情报板.待重扫 = { 日期: '复兴纪元488年-4月-12日', 消息数: 1 };
+  const rescanChat = [{ is_user: true, mes: 'a' }, { is_user: true, mes: 'b' }];
+  const rescanOut = renderEjs(rescanInBond, { source: updTpl, chat: rescanChat, lastUserMessageId: 1 });
+  assert.match(rescanOut, /生成规格/, '手动重扫 rescan 应穿透 refill 暂缓门控');
+  assert.match(rescanOut, /5~10 字日式西幻白话短语/);
 });

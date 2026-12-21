@@ -1123,7 +1123,7 @@ test('原创启幕无题材倾向：输出 10 味短池原型与纯正面西幻�
   const updAt13 = renderEjs(stat, { source: updateSrc, chat: mkChat(13) });
   assertCleanOutput(updAt13, 'story-arc-orig-upd');
   assert.doesNotMatch(updAt13, /原型「/, 'update 侧启幕预约同样不暴露 4 字原型标签');
-  assert.match(updAt13, /取核心物件、人物称谓或旅途短语，不拼「的\/与\/和」，不写单场琐事或隐情/, 'update 立项标题占位词应给出正面短语锚点并防拼接');
+  assert.match(updAt13, /5~10字日式西幻白话篇章名，可用1个「的」，禁用古风四字格与「与\/和」并列，不写单场琐事或隐情/, 'update 立项标题占位词应给出日式西幻白话口径并防古风与并列拼接');
   assert.match(updAt13, /有隐瞒时写对外化名或称呼/, 'update 立项姓名占位词应支持对外化名');
   assert.match(updAt13, /6~16字外人可见称呼或装扮，有隐瞒时只写表面身份/, 'update 立项身份占位词应止漏');
   assert.match(updAt13, /贯穿全篇的核心目标与主要阻碍（性格短板、经验局限、认知偏差或现实牵绊）/, 'update 立项执念占位词应写明核心目标与四维主要阻碍并兼容既有高位角色');

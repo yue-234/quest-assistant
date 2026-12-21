@@ -622,13 +622,81 @@ const _existingPreservedKeys = _hasQb
 const _preservedKeysText = _existingPreservedKeys.length
   ? `已有控制键${_existingPreservedKeys.map((k) => `「${k}」`).join('')}未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段`
   : '未触发的控制键不预先创建空字段';
+const _hasActiveBondInBoard = (() => {
+  if (!_hasQb || !_qb['羁绊'] || typeof _qb['羁绊'] !== 'object' || Array.isArray(_qb['羁绊'])) return false;
+  const bd = _qb['羁绊'];
+  const act = bd['进行中'];
+  if (!act || typeof act !== 'object' || Array.isArray(act)) return false;
+  const ch = _txt(act['角色']).trim();
+  if (!ch) return false;
+  const rawTier = act['档位'];
+  const tier = (rawTier === 100 || rawTier === '100' || /100|终章|归宿/.test(_txt(rawTier)))
+    ? 100
+    : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(_txt(rawTier))) ? 50 : 0);
+  if (!tier) return false;
+  if (Array.isArray(bd['已关闭']) && bd['已关闭'].some((x) => _txt(x).trim() === ch)) return false;
+  if (Array.isArray(bd['已退场']) && bd['已退场'].some((x) => _txt(x).trim() === ch)) return false;
+  if (tier === 100 && Array.isArray(bd['结案100']) && bd['结案100'].some((x) => _txt(x).trim() === ch)) return false;
+  return true;
+})();
+// 解析外部 qa_event_hooks 中的 bond 接管与显式完结解锁配置（供 40- refill 门控与 45- 羁绊状态共用）
+const _bondHookTakeover = Object.create(null);
+const _bondHookDoneUnlock50Set = new Set();
+for (const [rawId, rawCfg] of Object.entries(_rawEventHooks)) {
+  const hid = _txt(rawId).trim();
+  if (!hid || _unsafeHookKeys.has(hid)) continue;
+  if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+  const bd = rawCfg.bond;
+  if (!bd || typeof bd !== 'object' || Array.isArray(bd)) continue;
+  const ch = _txt(bd.character ?? bd['角色']).trim();
+  if (!ch || _unsafeHookKeys.has(ch)) continue;
+  if (rawCfg.active !== true) {
+    if (bd.unlock50OnDone === true && (bd.done === true || rawCfg.done === true)) {
+      _bondHookDoneUnlock50Set.add(ch);
+    }
+    continue;
+  }
+  const rawT = _txt(bd.tier ?? bd['档位']).trim().toLowerCase();
+  const tier = (rawT === 'all' || rawT === 'both' || rawT === '全部')
+    ? 'all'
+    : ((rawT === '100' || bd.tier === 100) ? 100 : ((rawT === '50' || bd.tier === 50) ? 50 : ''));
+  if (!tier) continue;
+  if (!_bondHookTakeover[ch]) _bondHookTakeover[ch] = [];
+  _bondHookTakeover[ch].push({ tier, title: _txt(rawCfg.title).trim() || hid });
+}
+const _isBondHookTaken = (charName, tier) => {
+  const arr = _bondHookTakeover[charName];
+  if (!Array.isArray(arr) || !arr.length) return false;
+  return arr.some((x) => x.tier === 'all' || x.tier === tier);
+};
+const _hasPendingBondInBoard = (() => {
+  if (!_hasQb || !_qb['羁绊'] || typeof _qb['羁绊'] !== 'object' || Array.isArray(_qb['羁绊'])) return false;
+  const bd = _qb['羁绊'];
+  const pend = bd['待开启'];
+  if (!pend || typeof pend !== 'object' || Array.isArray(pend)) return false;
+  const ch = _txt(pend['角色']).trim();
+  if (!ch) return false;
+  const rawTier = pend['档位'];
+  const tier = (rawTier === 100 || rawTier === '100' || /100|终章|归宿/.test(_txt(rawTier)))
+    ? 100
+    : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(_txt(rawTier))) ? 50 : 0);
+  if (!tier) return false;
+  if (Array.isArray(bd['已关闭']) && bd['已关闭'].some((x) => _txt(x).trim() === ch)) return false;
+  if (Array.isArray(bd['已退场']) && bd['已退场'].some((x) => _txt(x).trim() === ch)) return false;
+  if (tier === 100 && Array.isArray(bd['结案100']) && bd['结案100'].some((x) => _txt(x).trim() === ch)) return false;
+  if (_isBondHookTaken(ch, tier)) return false;
+  const msgRaw = _txt(pend['消息数']).trim();
+  if (msgRaw !== '' && Number.isFinite(Number(msgRaw)) && _msgCount > Number(msgRaw) + 2) return false;
+  return true;
+})();
+const _qbPauseRefill = _interludeActive || _eventYieldActive || _hasActiveBondInBoard || _hasPendingBondInBoard || _storyArcClimax;
 const _qbMode = _qbEffectiveRescanDue
   ? 'rescan'
   : (!_qbPauseAutoGen && _qbOpenCount === 0 && _qbItems.length === 0
     ? 'init'
     : (!_qbPauseAutoGen && _qbRegionChanged
       ? 'relocate'
-      : (!_qbPauseAutoGen && _qbOpenCount < 3 && !_interludeActive
+      : (!_qbPauseAutoGen && _qbOpenCount < 3 && !_qbPauseRefill
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 const _qbWildRescan = _qbMode === 'rescan' && _effectiveWildRegion;
@@ -740,23 +808,6 @@ const _qbHasLocked = _qbItems.some((it) => it.intent);
 const _qbHasAnyAccepted = _qbItems.some((it) => it.accepted) || _qbHasFormalOnlyActive;
 const _qbHasAcceptedStory = _qbItems.some((it) => it.accepted && !it.isEventChain && it.category === '剧情任务');
 const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory && !_storyArcActive && !_storyArcPending;
-const _hasActiveBondInBoard = (() => {
-  if (!_hasQb || !_qb['羁绊'] || typeof _qb['羁绊'] !== 'object' || Array.isArray(_qb['羁绊'])) return false;
-  const bd = _qb['羁绊'];
-  const act = bd['进行中'];
-  if (!act || typeof act !== 'object' || Array.isArray(act)) return false;
-  const ch = _txt(act['角色']).trim();
-  if (!ch) return false;
-  const rawTier = act['档位'];
-  const tier = (rawTier === 100 || rawTier === '100' || /100|终章|归宿/.test(_txt(rawTier)))
-    ? 100
-    : ((rawTier === 50 || rawTier === '50' || /50|破冰|溯心/.test(_txt(rawTier))) ? 50 : 0);
-  if (!tier) return false;
-  if (Array.isArray(bd['已关闭']) && bd['已关闭'].some((x) => _txt(x).trim() === ch)) return false;
-  if (Array.isArray(bd['已退场']) && bd['已退场'].some((x) => _txt(x).trim() === ch)) return false;
-  if (tier === 100 && Array.isArray(bd['结案100']) && bd['结案100'].some((x) => _txt(x).trim() === ch)) return false;
-  return true;
-})();
 const _dueLead = (() => {
   if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || _hasActiveBondInBoard || _storyArcClimax || !_rawLeads.length) return null;
   for (let i = 0; i < _rawLeads.length; i += 1) {
