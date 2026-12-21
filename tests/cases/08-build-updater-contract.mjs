@@ -291,8 +291,8 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     {
       bookName: '命定任务助手v1.4.4',
       entries: [
-        { name: '任务助手v1.4.3', enabled: false, content: '/事件/任务情报板' },
-        { name: '任务助手v1.4.4', enabled: true, content: '/事件/任务情报板' },
+        { name: '任务助手v1.4.3', enabled: false, content: '// 独立任务助手世界书条目\n/事件/任务情报板' },
+        { name: '任务助手v1.4.4', enabled: true, content: '// 独立任务助手世界书条目\n/事件/任务情报板' },
       ],
     },
   ]);
@@ -359,9 +359,12 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   ]);
   assert.equal(wbDualLegacyUpdate.dualMode, true);
   assert.equal(wbDualLegacyUpdate.legacyMvuUpdate, true);
+  assert.equal(wbDualLegacyUpdate.legacyUpdateEntries?.length, 1);
   const compatLegacyUpdate = checkWorldbookCompatibility(wbDualLegacyUpdate, { loadedRef: 'v1.4.8', scriptVersion: 'v1.4.8' });
   assert.equal(compatLegacyUpdate.status, 'legacy_mvu_update');
   assert.equal(compatLegacyUpdate.mismatch, true);
+  assert.match(compatLegacyUpdate.message, /《旧版命定任务助手世界书》中的「\[mvu_update\]任务助手-变量更新v1\.4\.8」/);
+  assert.doesNotMatch(compatLegacyUpdate.message, /剧情引导v1\.4\.8/);
 
   const wbDualPartial = inspectWorldbookEntries([
     {
@@ -377,6 +380,24 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const compatPartial = checkWorldbookCompatibility(wbDualPartial, { loadedRef: 'v1.4.8', scriptVersion: 'v1.4.8' });
   assert.equal(compatPartial.status, 'partial_disabled');
   assert.equal(compatPartial.mismatch, true);
+  assert.match(compatPartial.message, /《命定任务助手世界书》中的「\[mvu_plot\]任务助手-剧情引导v1\.4\.8」/);
+
+  // 全部停用时，disabled 文案应透出检出条目来源；最小 mock 无书名/标题时不出现空括号
+  const wbAllDisabled = inspectWorldbookEntries([
+    {
+      bookName: '旧世界书',
+      entries: [
+        { name: '[mvu_plot]任务助手-剧情引导v3.15.0', enabled: false, content: '// @role plot\n/事件/任务情报板' },
+      ],
+    },
+  ]);
+  const compatDisabledLoc = checkWorldbookCompatibility(wbAllDisabled, { loadedRef: 'v3.15.0', scriptVersion: 'v3.15.0' });
+  assert.equal(compatDisabledLoc.status, 'disabled');
+  assert.match(compatDisabledLoc.message, /《旧世界书》中的「\[mvu_plot\]任务助手-剧情引导v3\.15\.0」/);
+  assert.doesNotMatch(
+    checkWorldbookCompatibility({ supported: true, found: true, enabled: false, version: 'v1.4.5' }, { loadedRef: 'v1.4.5' }).message,
+    /（）/,
+  );
 
   // 旧版已禁用 + 仅启用半边双条目时，仍应报 partial_disabled
   const wbDisabledLegacyPlusHalfDual = inspectWorldbookEntries([
@@ -391,7 +412,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.equal(wbDisabledLegacyPlusHalfDual.partialDisabled, true);
   assert.equal(wbDisabledLegacyPlusHalfDual.missingRole, 'update');
 
-  // 旧版联合条目与分拆条目混开：报 legacy_dual_mixed
+  // 旧版联合条目与分拆条目混开：报 legacy_dual_mixed，且报错文案直接定位书名与条目标题
   const wbLegacyMixed = inspectWorldbookEntries([
     {
       bookName: '主世界书',
@@ -402,9 +423,12 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     },
   ]);
   assert.equal(wbLegacyMixed.legacyDualMixed, true);
-  assert.equal(checkWorldbookCompatibility(wbLegacyMixed, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' }).status, 'legacy_dual_mixed');
+  assert.equal(wbLegacyMixed.legacyEntries?.length, 1);
+  const compatLegacyMixed = checkWorldbookCompatibility(wbLegacyMixed, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' });
+  assert.equal(compatLegacyMixed.status, 'legacy_dual_mixed');
+  assert.match(compatLegacyMixed.message, /《主世界书》中的「\[mvu_plot\]\[mvu_update\]任务助手v1\.4\.8」/);
 
-  // 同角色条目重复启用：报 duplicate_role
+  // 同角色条目重复启用：报 duplicate_role，并定位重复条目来源
   const wbDupRole = inspectWorldbookEntries([
     {
       bookName: '主世界书',
@@ -416,9 +440,32 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
     },
   ]);
   assert.equal(wbDupRole.duplicateConflict, true);
-  assert.equal(checkWorldbookCompatibility(wbDupRole, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' }).status, 'duplicate_role');
+  const compatDupRole = checkWorldbookCompatibility(wbDupRole, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' });
+  assert.equal(compatDupRole.status, 'duplicate_role');
+  assert.match(compatDupRole.message, /《主世界书》中的「\[mvu_plot\]任务助手-变量更新v1\.4\.9」/);
+  assert.match(compatDupRole.message, /《主世界书》中的「\[mvu_plot\]任务助手-变量更新副本」/);
+  assert.doesNotMatch(compatDupRole.message, /剧情引导v1\.4\.9/);
 
-  // 双条目其中一条缺版本号：报 version_unannotated（不再误判 matched）
+  // 多角色同时重复且超过展示上限（max=4）时，应截断并附「等 N 项」，且空书名/空标题兜底正常
+  const wbDupOverflow = inspectWorldbookEntries([
+    {
+      bookName: '',
+      entries: [
+        { name: '', enabled: true, content: '// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-剧情引导B', enabled: true, content: '// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-剧情引导C', enabled: true, content: '// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-变量更新A', enabled: true, content: '// @role update\n<任务情报板变量更新协议>' },
+        { name: '[mvu_plot]任务助手-变量更新B', enabled: true, content: '// @role update\n<任务情报板变量更新协议>' },
+      ],
+    },
+  ]);
+  assert.equal(wbDupOverflow.duplicateEntries?.length, 5);
+  const compatDupOverflow = checkWorldbookCompatibility(wbDupOverflow, { loadedRef: 'v3.15.0', scriptVersion: 'v3.15.0' });
+  assert.equal(compatDupOverflow.status, 'duplicate_role');
+  assert.match(compatDupOverflow.message, /「未命名条目」/);
+  assert.match(compatDupOverflow.message, /等 5 项/);
+
+  // 双条目其中一条缺版本号：报 version_unannotated（不再误判 matched），并点名未标注条目且不混入已标注条目
   const wbMissingRoleVer = inspectWorldbookEntries([
     {
       bookName: '命定任务助手世界书',
@@ -432,6 +479,8 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const compatUnannotated = checkWorldbookCompatibility(wbMissingRoleVer, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' });
   assert.equal(compatUnannotated.status, 'version_unannotated');
   assert.equal(compatUnannotated.mismatch, true);
+  assert.match(compatUnannotated.message, /《命定任务助手世界书》中的「\[mvu_plot\]任务助手-变量更新」/);
+  assert.doesNotMatch(compatUnannotated.message, /剧情引导v1\.4\.9/);
 
   const wbDualConflict = inspectWorldbookEntries([
     {
@@ -446,6 +495,35 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const compatConflict = checkWorldbookCompatibility(wbDualConflict, { loadedRef: 'v1.4.9', scriptVersion: 'v1.4.9' });
   assert.equal(compatConflict.status, 'mismatch');
   assert.equal(compatConflict.mismatch, true);
+  assert.match(compatConflict.message, /《命定任务助手世界书》中的「\[mvu_plot\]任务助手-剧情引导v1\.4\.8」/);
+  assert.match(compatConflict.message, /《命定任务助手世界书》中的「\[mvu_plot\]任务助手-变量更新v1\.4\.9」/);
+
+  // 版本冲突时：标题无版本但正文 @version 标版本应补 [vX.Y.Z]；标题含大写 V 或无 v 前缀版本不得重复拼接 [vX.Y.Z]
+  const wbDualConflictVerFmt = inspectWorldbookEntries([
+    {
+      bookName: '自定义世界书',
+      entries: [
+        { name: '[mvu_plot]自定义剧情条', enabled: true, content: '// @version v3.14.0\n// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-变量更新 V3.15.0', enabled: true, content: '// @role update\n<任务情报板变量更新协议>' },
+      ],
+    },
+    {
+      bookName: '另一本世界书',
+      entries: [
+        { name: '[mvu_plot]任务助手-剧情引导 3.13.0', enabled: true, content: '// @role plot\n/事件/任务情报板' },
+      ],
+    },
+  ]);
+  const compatConflictVerFmt = checkWorldbookCompatibility(
+    { ...wbDualConflictVerFmt, duplicateConflict: false },
+    { loadedRef: 'v3.15.0', scriptVersion: 'v3.15.0' },
+  );
+  assert.equal(compatConflictVerFmt.status, 'mismatch');
+  assert.match(compatConflictVerFmt.message, /《自定义世界书》中的「\[mvu_plot\]自定义剧情条」\[v3\.14\.0\]/);
+  assert.match(compatConflictVerFmt.message, /《自定义世界书》中的「\[mvu_plot\]任务助手-变量更新 V3\.15\.0」/);
+  assert.doesNotMatch(compatConflictVerFmt.message, /V3\.15\.0」\[v3\.15\.0\]/);
+  assert.match(compatConflictVerFmt.message, /《另一本世界书》中的「\[mvu_plot\]任务助手-剧情引导 3\.13\.0」/);
+  assert.doesNotMatch(compatConflictVerFmt.message, /3\.13\.0」\[v3\.13\.0\]/);
 
   // 主世界书防误伤 & 版本提取边界（多数字标题取末段、主世界书书名不污染、缺 [mvu_plot] 标签告警、多书合并、partial_disabled 指明角色）
   assert.equal(extractVersionFromText('2.0版 任务助手v1.4.8'), 'v1.4.8');
@@ -518,6 +596,78 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.equal(wbWithThirdPartyDual.duplicateConflict, undefined);
   assert.equal(checkWorldbookCompatibility(wbWithThirdPartyDual, { loadedRef: 'v3.9.0', scriptVersion: 'v3.9.0' }).status, 'matched');
 
+  // 标题带「任务助手」的空分组分隔符、说明/备忘、仓库链接致谢或外部 qa_event_hooks 联动条目绝不得误判为旧版单条目
+  assert.equal(isQuestAssistantEntry({ name: '=== 任务助手 ===', enabled: true, content: '' }), false);
+  assert.equal(isQuestAssistantEntry({ name: '任务助手使用说明', enabled: true, content: '请配合 https://github.com/yue-234/quest-assistant 使用。' }), false);
+  assert.equal(isQuestAssistantEntry({ name: '插件来源致谢', enabled: true, content: '项目仓库：https://github.com/yue-234/quest-assistant' }), false);
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '任务助手-事件链联动配置',
+      enabled: true,
+      content: '<%_ /* 允许行动笔记写入 /事件/任务情报板/笔记/my_chain */\nsetvar("qa_event_hooks", { my_chain: { enabled: true } }); _%>',
+    }),
+    false,
+  );
+  // 第三方事件链条目即使带有 // @version 注释并提及 /事件/任务情报板/笔记/...，也绝不得误判为任务助手条目
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '事件链-钟楼调查联动',
+      enabled: true,
+      content: '<%_ // @version v1.0.0\n// 行动笔记写入 /事件/任务情报板/笔记/clocktower\nsetvar("qa_event_hooks", { clocktower: { active: true, notes: true } }); _%>',
+    }),
+    false,
+  );
+  // 第三方创意工坊兼容 DLC 或纯说明条目即使标题含「任务助手」且正文提及 `/事件/任务情报板/任务日记` 等路径，绝不得误判为旧版单条目
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '[WS][DLC][扩展][【兼容任务助手/测试中不稳定】非战斗检定与史诗任务生成][史诗任务]触发',
+      enabled: true,
+      content: '<epic_quest_cot_protocol>\n- *间章日记联动*：切入或结算【间章】时，在 `/事件/任务情报板/任务日记` 中新建主篇或追加本章`续篇`\n</epic_quest_cot_protocol>\n<%#\n{ workshop_entry: { version: 1 } }\n%>',
+    }),
+    false,
+  );
+  assert.equal(
+    isQuestAssistantEntry({
+      name: '任务助手注意事项',
+      enabled: true,
+      content: '数据保存在 /事件/任务情报板 下，请勿手改。',
+    }),
+    false,
+  );
+  const wbWithNoisyNotes = inspectWorldbookEntries([
+    {
+      bookName: '命定之诗与黄昏之歌v4.3',
+      entries: [
+        {
+          name: '[WS][DLC][扩展][【兼容任务助手/测试中不稳定】非战斗检定与史诗任务生成][史诗任务]触发',
+          enabled: true,
+          content: '<epic_quest_cot_protocol>\n在 `/事件/任务情报板/任务日记` 中新建主篇\n</epic_quest_cot_protocol>',
+        },
+        { name: '任务助手注意事项', enabled: true, content: '请勿手改 /事件/任务情报板 数据。' },
+      ],
+    },
+    {
+      bookName: '命定任务助手世界书v3.15.0',
+      entries: [
+        { name: '--- 任务助手 ---', enabled: true, content: '' },
+        { name: '任务助手说明与地址', enabled: true, content: '仓库：https://github.com/yue-234/quest-assistant' },
+        { name: '[mvu_plot]任务助手-剧情引导v3.15.0', enabled: true, content: '// @version v3.15.0\n// @role plot\n/事件/任务情报板' },
+        { name: '[mvu_plot]任务助手-变量更新v3.15.0', enabled: true, content: '// @version v3.15.0\n// @role update\n<任务情报板变量更新协议>' },
+      ],
+    },
+    {
+      bookName: '第三方事件链世界书',
+      entries: [
+        { name: '任务助手事件链适配', enabled: true, content: 'setvar("qa_event_hooks", { demo: { notes: true } }); // /事件/任务情报板/笔记/demo' },
+        { name: '事件链-钟楼调查联动', enabled: true, content: '// @version v1.0.0\n// /事件/任务情报板/笔记/clocktower\nsetvar("qa_event_hooks", { clocktower: { active: true } });' },
+      ],
+    },
+  ]);
+  assert.equal(wbWithNoisyNotes.legacyDualMixed, undefined);
+  assert.equal(wbWithNoisyNotes.duplicateConflict, undefined);
+  assert.equal(wbWithNoisyNotes.version, 'v3.15.0');
+  assert.equal(checkWorldbookCompatibility(wbWithNoisyNotes, { loadedRef: 'v3.15.0', scriptVersion: 'v3.15.0' }).status, 'matched');
+
   const wbMissingMvuTag = inspectWorldbookEntries([
     {
       bookName: '主世界书',
@@ -531,6 +681,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const compatMissingTag = checkWorldbookCompatibility(wbMissingMvuTag, { loadedRef: 'v1.4.8', scriptVersion: 'v1.4.8' });
   assert.equal(compatMissingTag.status, 'missing_mvu_tag');
   assert.equal(compatMissingTag.mismatch, true);
+  assert.match(compatMissingTag.message, /《主世界书》中的「剧情引导v1\.4\.8」/);
   assert.match(compatPartial.message, /变量更新 \[mvu_plot\]/);
 
   // buildWorldbookJson 双 [mvu_plot] 子条目派生、版本一致性校验、角色隔离、主模型单轮重扫时序与标准协议校验

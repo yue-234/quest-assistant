@@ -241,28 +241,47 @@ export function resolveWorldbookVersionForScript(scriptVer) {
   return `v${parsed.major}.${parsed.minor}.${parsed.patch}`;
 }
 
-/** 判断一条世界书条目是否属于「任务助手」（避免主世界书备忘或其他采用双 [mvu_plot] 的第三方世界书误判）。 */
+/** 判断一条世界书条目是否属于「任务助手」（避免主世界书备忘、分组标题、第三方兼容 DLC 或其他双 [mvu_plot] 世界书误判）。 */
 export function isQuestAssistantEntry(entry) {
   if (!entry || typeof entry !== 'object') return false;
   const content = String(entry.content ?? '');
   const hasMetaHeader = /\/\/\s*@role\s+(?:plot|update|all)\b/i.test(content)
     || /const\s+_wbRole\s*=\s*['"](?:plot|update|all)['"]/.test(content)
-    || /\/\/\s*@version\b/i.test(content);
-  const hasOwnAnchor = content.includes('/事件/任务情报板')
-    || content.includes('独立任务助手世界书条目');
-  if (
-    content.includes('<任务情报板变量更新协议>')
+    || /\/\/\s*@version\b/i.test(content)
+    || /\/\/\s*@data-begin\b/.test(content);
+  const hasIdentityBanner = content.includes('独立任务助手世界书条目');
+  const hasBoardPath = content.includes('/事件/任务情报板');
+  const hasProtocolMarkup = content.includes('<任务情报板变量更新协议>')
     || content.includes('<任务情报板当前状态>')
-    || content.includes('yue-234/quest-assistant')
-    || (hasMetaHeader && hasOwnAnchor)
-    || (content.includes('<任务情报板>') && content.includes('</任务情报板>'))
-  ) {
-    return true;
+    || content.includes('任务情报板变量更新规则')
+    || (content.includes('<任务情报板>') && content.includes('</任务情报板>'));
+  const isExternalHookEntry = content.includes('qa_event_hooks')
+    && !hasIdentityBanner
+    && !hasProtocolMarkup;
+
+  return Boolean(
+    hasIdentityBanner
+    || hasProtocolMarkup
+    || (hasMetaHeader && hasBoardPath && !isExternalHookEntry),
+  );
+}
+
+function formatEntryRef(item, { showVersion = false } = {}) {
+  const title = String(item?.title || '').trim() || '未命名条目';
+  const bookName = String(item?.bookName || '').trim();
+  const base = bookName ? `《${bookName}》中的「${title}」` : `「${title}」`;
+  if (showVersion && item?.version) {
+    const titleVer = extractVersionFromText(title);
+    const sameVerInTitle = Boolean(titleVer && compareSemverTags(titleVer, item.version) === 0);
+    if (!sameVerInTitle) return `${base}[${item.version}]`;
   }
-  const title = String(entry.name ?? entry.comment ?? '').trim();
-  if (title.includes('任务助手')) return true;
-  const hasMvuRoleTag = /\[(?:mvu_plot|mvu_update)\]/i.test(title);
-  return hasMvuRoleTag && title.includes('任务情报板');
+  return base;
+}
+
+function formatEntryRefList(list = [], { max = 3, showVersion = false } = {}) {
+  if (!Array.isArray(list) || list.length === 0) return '';
+  const shown = list.slice(0, max).map((item) => formatEntryRef(item, { showVersion }));
+  return list.length > max ? `${shown.join('、')} 等 ${list.length} 项` : shown.join('、');
 }
 
 function extractEntryContentVersion(content) {
@@ -404,18 +423,42 @@ export function inspectWorldbookEntries(bookEntriesList = []) {
     result.dualMode = true;
     result.titles = [enabledPlot[0]?.title, enabledUpdate[0]?.title].filter(Boolean);
   }
+  const pickEntryMeta = ({ bookName, title, role, version }) => ({ bookName, title, role, version });
   if (hasPartialDisabled) {
     result.partialDisabled = true;
     result.missingRole = missingRole;
+    result.enabledEntries = enabledCandidates.map(pickEntryMeta);
   }
-  if (legacyDualMixed) result.legacyDualMixed = true;
-  if (duplicateConflict) result.duplicateConflict = true;
-  if (legacyMvuUpdate) result.legacyMvuUpdate = true;
-  if (missingMvuTag) result.missingMvuTag = true;
-  if (missingRoleVersion) result.missingRoleVersion = true;
+  if (legacyDualMixed) {
+    result.legacyDualMixed = true;
+    result.legacyEntries = enabledLegacy.map(pickEntryMeta);
+  }
+  if (duplicateConflict) {
+    result.duplicateConflict = true;
+    result.duplicateEntries = [
+      ...(enabledPlot.length > 1 ? enabledPlot : []),
+      ...(enabledUpdate.length > 1 ? enabledUpdate : []),
+      ...(enabledLegacy.length > 1 ? enabledLegacy : []),
+    ].map(pickEntryMeta);
+  }
+  if (legacyMvuUpdate) {
+    result.legacyMvuUpdate = true;
+    result.legacyUpdateEntries = enabledCandidates.filter((c) => c.hasLegacyUpdateTag).map(pickEntryMeta);
+  }
+  if (missingMvuTag) {
+    result.missingMvuTag = true;
+    result.missingTagEntries = enabledCandidates
+      .filter((c) => (c.role === 'plot' || c.role === 'update') && !c.hasMvuTag)
+      .map(pickEntryMeta);
+  }
+  if (missingRoleVersion) {
+    result.missingRoleVersion = true;
+    result.unversionedEntries = enabledCandidates.filter((c) => !c.version).map(pickEntryMeta);
+  }
   if (versionConflict) {
     result.versionConflict = true;
     result.versions = distinctVersions;
+    result.conflictEntries = enabledCandidates.filter((c) => !!c.version).map(pickEntryMeta);
   }
   return result;
 }
@@ -457,78 +500,94 @@ export function checkWorldbookCompatibility(wbInfo, scriptMeta = {}) {
     };
   }
   if (!wbInfo.enabled) {
+    const hasLoc = Boolean(String(wbInfo.bookName || '').trim() || String(wbInfo.title || '').trim());
+    const detail = hasLoc ? `（${formatEntryRef(wbInfo)}）` : '';
     return {
       status: 'disabled',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '世界书中的任务助手条目当前处于关闭状态，请启用并保持版本一致',
+      message: `世界书中的任务助手条目当前处于关闭状态${detail}，请启用并保持版本一致`,
     };
   }
   if (wbInfo.legacyDualMixed) {
+    const refText = formatEntryRefList(wbInfo.legacyEntries);
+    const detail = refText ? `（疑似旧条目：${refText}）` : '';
     return {
       status: 'legacy_dual_mixed',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '检测到旧版单条目与新版双条目同时启用，请关闭或删除旧条目仅保留一套',
+      message: `检测到旧版单条目与新版双条目同时启用${detail}，请关闭或删除旧条目仅保留一套`,
     };
   }
   if (wbInfo.duplicateConflict) {
+    const refText = formatEntryRefList(wbInfo.duplicateEntries, { max: 4 });
+    const detail = refText ? `（${refText}）` : '';
     return {
       status: 'duplicate_role',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '世界书中同时启用了多份同角色任务助手条目，请清理重复条目',
+      message: `世界书中同时启用了多份同角色任务助手条目${detail}，请清理重复条目`,
     };
   }
   if (wbInfo.legacyMvuUpdate) {
+    const refText = formatEntryRefList(wbInfo.legacyUpdateEntries);
+    const detail = refText ? `（${refText}）` : '';
     return {
       status: 'legacy_mvu_update',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '检测到世界书条目标题仍包含 [mvu_update] 前缀，当前版本已改为双 [mvu_plot] 条目随主模型运行，请重新导入最新双条目世界书或将分拆条目标题前缀改为 [mvu_plot]',
+      message: `检测到世界书条目标题仍包含 [mvu_update] 前缀${detail}，当前版本已改为双 [mvu_plot] 条目随主模型运行，请重新导入最新双条目世界书或将分拆条目标题前缀改为 [mvu_plot]`,
     };
   }
   if (wbInfo.partialDisabled) {
     const missingLabel = wbInfo.missingRole === 'plot'
       ? '「剧情引导 [mvu_plot]」'
       : (wbInfo.missingRole === 'update' ? '「变量更新 [mvu_plot]」' : '另一半');
+    const refText = formatEntryRefList(wbInfo.enabledEntries);
+    const detail = refText ? `（当前仅启用：${refText}）` : '';
     return {
       status: 'partial_disabled',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: `任务助手双条目世界书仅启用了部分条目，缺少${missingLabel}，请同时启用两个条目`,
+      message: `任务助手双条目世界书仅启用了部分条目${detail}，缺少${missingLabel}，请同时启用两个条目`,
     };
   }
   if (wbInfo.missingMvuTag) {
+    const refText = formatEntryRefList(wbInfo.missingTagEntries);
+    const detail = refText ? `（${refText}）` : '';
     return {
       status: 'missing_mvu_tag',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '分拆条目标题缺少 [mvu_plot] 前缀，请补上 [mvu_plot] 标签或重新导入世界书',
+      message: `分拆条目标题缺少 [mvu_plot] 前缀${detail}，请补上 [mvu_plot] 标签或重新导入世界书`,
     };
   }
   if (wbInfo.versionConflict) {
+    const refText = formatEntryRefList(wbInfo.conflictEntries, { max: 4, showVersion: true });
+    const detail = refText ? `（${refText}）` : '';
     return {
       status: 'mismatch',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '世界书中存在多个不同版本的任务助手条目，请清理旧条目并保持版本一致',
+      message: `世界书中存在多个不同版本的任务助手条目${detail}，请清理旧条目并保持版本一致`,
     };
   }
   if (wbInfo.missingRoleVersion) {
+    const refText = formatEntryRefList(wbInfo.unversionedEntries);
+    const detail = refText ? `（未标注：${refText}）` : '';
     return {
       status: 'version_unannotated',
       mismatch: true,
       worldbookVersion: wbInfo.version || '',
       scriptVersion: scriptVer,
-      message: '已启用的任务助手条目中部分未标注版本号，请重新导入一致版本',
+      message: `已启用的任务助手条目中部分未标注版本号${detail}，请重新导入一致版本`,
     };
   }
   if (!wbInfo.version) {

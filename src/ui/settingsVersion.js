@@ -89,7 +89,7 @@ export function syncVersionControls() {
   const settingsTabs = ps.root.querySelectorAll('[data-tab="settings"]');
   settingsTabs.forEach((tabBtn) => {
     tabBtn.classList.toggle('has-update', showDot);
-    const tip = showDot ? `设置（${updateNotice.message}）` : '任务助手设置';
+    const tip = showDot ? `设置：${updateNotice.message}` : '任务助手设置';
     tabBtn.setAttribute('title', tip);
   });
 

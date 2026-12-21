@@ -6,7 +6,35 @@
 
 ## 2026-12-20
 
-### `v3.15.0`（`78b87af` ~ 本次发版）
+### `v3.15.2`（本次发版）
+
+> **兼容提示**：本版本为纯前端世界书检测收紧修复补丁，**完全兼容 `v3.15.0` 世界书**（无需重导 [命定任务助手世界书v3.15.0.json](命定任务助手世界书v3.15.0.json)，升级前端脚本至 `v3.15.2` 即可）。
+
+#### 修复
+- **【第三方创意工坊兼容 DLC 误报「新旧条目混用」彻底修复】**（本次发版）【无需更新世界书】【需更新脚本】：
+  - 移除 [src/scriptRef.js](src/scriptRef.js) 中 `isQuestAssistantEntry` 仅凭「标题含任务助手 + 正文出现 `/事件/任务情报板` 路径」的宽泛兜底分支，收紧为仅认任务助手自身强特征（`独立任务助手世界书条目` 身份横幅、协议块，或 `// @role` / `_wbRole` / `// @version` / `// @data-begin` 元信息头与核心路径组合），彻底修复第三方创意工坊兼容 DLC（如标题含「兼容任务助手」且正文提及 `/事件/任务情报板/任务日记` 的纯提示词扩展）及说明条目误触发「新旧条目混用」告警的问题。
+
+#### 其他
+- **【`v3.15.2` 正式打包发布与回归测试验证】**（本次发版）【无需更新世界书】【需更新脚本】：
+  - 升级 `SCRIPT_VERSION` 至 `v3.15.2`（`WORLDBOOK_VERSION` 保持 `v3.15.0` 不变），在 [tests/cases/08-build-updater-contract.mjs](tests/cases/08-build-updater-contract.mjs) 补齐真实第三方创意工坊兼容 DLC 与说明条目的防误伤回归测试；重新打包生成 `v3.15.2` 产物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本-本地版-v3.15.2.json](命定任务助手脚本-本地版-v3.15.2.json)）并自动清理旧版 `v3.15.1` 离线包，同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [CHANGELOG.md](CHANGELOG.md)，通过 `npm run lint` 与全量 `node --test test.mjs`。
+
+### `v3.15.1`（`059cf3a`）
+
+> **兼容提示**：本版本为纯前端世界书诊断修复与定位优化补丁，**完全兼容 `v3.15.0` 世界书**（无需重导 [命定任务助手世界书v3.15.0.json](命定任务助手世界书v3.15.0.json)，升级前端脚本至 `v3.15.1` 即可）。
+
+#### 优化
+- **【世界书异常诊断精准定位】**（本次发版）【无需更新世界书】【需更新脚本】：
+  - 在 [src/scriptRef.js](src/scriptRef.js) 为 `legacy_dual_mixed`（新旧条目混用）、`duplicate_role`（同角色条目重复）、`legacy_mvu_update`、`missing_mvu_tag`、`versionConflict`、`missingRoleVersion`、`disabled` 与 `partial_disabled` 全部诊断提示补齐命中的具体世界书名与条目标题定位（含正文标版本补 `[vX.Y.Z]`、标题大小写/省略 `v` 前缀防重复拼接及超上限截断），并在 [src/ui/settingsVersion.js](src/ui/settingsVersion.js) 调整设置页签悬浮提示分隔符，消除嵌套括号。
+
+#### 修复
+- **【世界书「新旧条目混用」误报修复】**（本次发版）【无需更新世界书】【需更新脚本】：
+  - 收紧 [src/scriptRef.js](src/scriptRef.js) 中的 `isQuestAssistantEntry` 判定：不再仅凭标题包含「任务助手」或正文包含 `yue-234/quest-assistant` 链接直接命中，同时排除仅注册 `qa_event_hooks` 的外部事件链联动条目（含带 `// @version` 注释写法），彻底修复空分组分隔条、说明/备忘、仓库致谢或第三方事件链适配条目被误判为旧版单条目并触发「新旧条目混用」的问题。
+
+#### 其他
+- **【`v3.15.1` 正式打包发布与全量单测验证】**（本次发版）【无需更新世界书】【需更新脚本】：
+  - 升级 `SCRIPT_VERSION` 至 `v3.15.1`（`WORLDBOOK_VERSION` 保持 `v3.15.0` 不变），在 [tests/cases/08-build-updater-contract.mjs](tests/cases/08-build-updater-contract.mjs) 补齐误伤防护与冲突定位回归断言；运行 `node build.mjs` 生成新版产物（[dist/quest-assistant.js](dist/quest-assistant.js)、[命定任务助手脚本.json](命定任务助手脚本.json)、[命定任务助手脚本-本地版-v3.15.1.json](命定任务助手脚本-本地版-v3.15.1.json)）并自动清理 `命定任务助手脚本-本地版-v3.15.0.json`，同步更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [CHANGELOG.md](CHANGELOG.md)，通过 `npm run lint` 与全量 `node --test test.mjs`。
+
+### `v3.15.0`（`78b87af` ~ `79631c3`）
 
 > **兼容提示**：本版本新增「全局唯一偶遇槽 × 6 回合节拍槽 × 野外场景奇遇与氛围型回礼」、独行者阶梯长 CD 多季续篇与启幕台旧角承接、原创主角性别与年龄/气质本地偏好、空地点开局保护与自定义静默空间、已退场角色归档闭环，并重构了委托板双端顶栏与「剧情与空间设置」二级页，**须导入新版 `v3.15.0` 世界书（[命定任务助手世界书v3.15.0.json](命定任务助手世界书v3.15.0.json)）并升级前端脚本至 `v3.15.0`**。
 
