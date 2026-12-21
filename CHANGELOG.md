@@ -4,9 +4,39 @@
 
 ---
 
+## 2026-12-22
+
+### `v3.16.0`（`fb6e9d7` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书建板与推进规则（新增外部风物与材料拓展优先取材软引导、解除主线分批奖励进度条与设施/水渠/赌约锚点、任务与剧情篇章标题全面转向日式西幻现代白话、补齐主线礼让/羁绊/终局高潮期自动 `refill` 暂缓门控及修正终局日记 `附注` 格式）与前端模块化重构，**须导入新版 `v3.16.0` 世界书（[命定任务助手世界书v3.16.0.json](命定任务助手世界书v3.16.0.json)）并升级前端脚本至 `v3.16.0`**。
+
+#### 重要更新
+- **【建板新增外部风物与材料拓展优先取材软引导】**（`1c71d43`）【需更新世界书】：
+  - 在 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 建板规格中新增 `风物取材` 软引导：涉及采集、狩猎、驯养、制作原料或奖励素材时，如果上下文已有当地动植物、矿物、材料或生态拓展设定，在契合等级与情境的前提下优先取材，同时不强行纳入、不违背原有的时令地貌、稀缺度与未披露限制。
+- **【解除主线分批奖励进度条与设施/水渠/赌约锚点】**（`3ca8f86`）【需更新世界书】【需更新脚本】：
+  - 在 [shared/skeletonPrompts.js](shared/skeletonPrompts.js)、[shared/skeletons.js](shared/skeletons.js)、[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/48-story-prompt.js](worldbook/48-story-prompt.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 与 [src/ui/boardDossier.js](src/ui/boardDossier.js) 全面解除主线分批奖励进度条及水渠、设施、赌约等历史题材锚点，同步清理多余寒暄用语，降低同类委托反复刷屏的机械感。
+- **【任务与剧情篇章标题全面切换为日式西幻现代白话】**（`d52c159`）【需更新世界书】：
+  - 统一升级 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 与 [worldbook/48-story-prompt.js](worldbook/48-story-prompt.js) 全部 7 处常规委托、野外探索、剧情追加及剧情篇章标题规格：由 `4~10` 字压缩口径调整为 `5~10` 字日式西幻白话短语（优选 `6~9` 字，允许 1 个自然的「的」字），明确同板各条变换句式、避免单一「地名+物件」模板，禁用古风四字格、文言缩写、双地名拼接、同字叠用与末尾附方式词；经独立语体审校定稿与 26 发专项 A/B 探针实测，4 字古风缩写、末尾方式词与野外模具连排全部清零。
+
+#### 优化
+- **【前端与世界书核心模块职责拆分】**（`fb6e9d7`、`5a27783`）【需更新世界书】【需更新脚本】：
+  - 将剧情提示词、剧情前端动作与静默空间二级页拆分为独立模块（含 [worldbook/48-story-prompt.js](worldbook/48-story-prompt.js) 等），按独立代码一审意见清理冗余导入、复用清洗函数并同步更新开发文档。
+
+#### 修复
+- **【主线礼让、羁绊线与终局高潮期自动 `refill` 抢戏补板修复】**（`d52c159`）【需更新世界书】：
+  - 在 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js) 中新增 `_qbPauseRefill` 门控并前移共用 `_isBondHookTaken`（[worldbook/45-bond-state.js](worldbook/45-bond-state.js) 直接复用单一真源），在主线 `<event>` 或外部 `yieldMainBoard` 礼让、角色羁绊进行中或有效待开启窗口、以及剧情篇章终局高潮期间暂缓被动自动 `refill` 补板（保留手动 `rescan` 穿透，且过期或被外部 `bond` 接管的待开启节点不误锁），消除关键剧情回合被无关补板抢戏及额外上下文开销的问题。
+- **【剧情终局日记 `附注` 与占位符全角括号修复】**（`d52c159`）【需更新世界书】：
+  - 将 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 与 [worldbook/48-story-prompt.js](worldbook/48-story-prompt.js) 中残留的全角括号占位符（终局日记 `附注`、`印象`、余震 `主角名`）统一改为 `<...>` 占位并明确 `附注` 为主角本人口吻，彻底解决模型照抄外层括号及人称跑偏的问题。
+
+#### 其他
+- **【全链路模型探针摸底与 `v3.16.0` 正式打包验证】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 覆盖 `v3.7 ~ v3.16.0` 完成 71 发四层基线实盘探针与 26 发标题专项及修复项 A/B 回归探针；同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION` 与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.16.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；重新运行 `node build.mjs` 生成 `v3.16.0` 全套正式产物（自动清理 `-dev.1` 测试交付文件），并通过 `npm run lint` 与全量 `node --test test.mjs`（`147/147` 全部通过）。
+
+---
+
 ## 2026-12-20
 
-### `v3.15.2`（本次发版）
+### `v3.15.2`（`ca176ce`）
 
 > **兼容提示**：本版本为纯前端世界书检测收紧修复补丁，**完全兼容 `v3.15.0` 世界书**（无需重导 [命定任务助手世界书v3.15.0.json](命定任务助手世界书v3.15.0.json)，升级前端脚本至 `v3.15.2` 即可）。
 
