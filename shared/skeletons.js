@@ -183,7 +183,7 @@ export const SKELETON_CATALOG = [
       "击倒头目",
       "拦截报信"
     ],
-    "summary": "勘测并修通水渠、矿道、法阵或码头等多节点工程"
+    "summary": "在险地前沿筹建或抢修哨塔、桥梁、传送锚点或深矿支护，排险护卫并贯通启用"
   },
   {
     "tag": "活体驯养",
@@ -573,7 +573,7 @@ export const MICRO_CATALOG = [
     "phase": "late",
     "publicSummary": true,
     "aftershockBanned": false,
-    "summary": "成品需要装入既有旧设施或使用人身上实装磨合",
+    "summary": "成品需要装入既有器物、阵基或使用人身上实装磨合",
     "mutex": [
       "速战速决",
       "成品验收"

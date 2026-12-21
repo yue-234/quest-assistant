@@ -1150,12 +1150,12 @@ const _genSparkLine = (_needGenRoll && !_qbFocus)
       const tail = _genSparks.length
         ? `（本轮参考切面：非公开或主动机会向${_genSparks.map((s) => `「${s.text}」`).join('、')}${splitNote}）`
         : '';
-      return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
+      return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、行会生态与周边风土独立构思${tail}`;
     }
     const tail = _genSparks.length
       ? `（本轮参考切面：${_genSparks.map((s) => `${s.ch === 'public' ? '公开告示向' : '非公开传闻或私托向'}「${s.text}」`).join('、')}${splitNote}）`
       : '';
-    return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、设施与风土人情独立构思${tail}`;
+    return `新建任务中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当地种族、行会生态与周边风土独立构思${tail}`;
   })()
   : '';
 const _recDeadlineHint = (c) => {

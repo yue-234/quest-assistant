@@ -2008,7 +2008,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1 });
-  assert.match(allAllOut, /按 `预期收益` 累计已结算份额控制节奏/);
+  assert.match(allAllOut, /当前主线围绕既定目标与现场实情自然推进（随 <user> 行动写出目标或环境的真实应对/);
   assert.equal((allAllOut.match(/实际发放某栏收益时/g) || []).length, 1);
   assert.doesNotMatch(allAllOut, /明牌|抢跑|断链变数|正派立场|完全正直自洽|软倾斜|抓走|多方竞价|危机倒计时/);
 });
@@ -3821,7 +3821,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   assert.match(activePlot, /不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查/);
   assert.match(activePlot, /不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工/);
   assert.match(activePlot, /或由同行伙伴分担处理/);
-  assert.match(activePlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以还有未发栏位、仍有后续或增设多重钥匙封印为由强行续段或追加同类委托/);
+  assert.match(activePlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以仍有后续或增设多重钥匙封印为由强行续段或追加同类委托/);
   assert.match(activePlot, /不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
   assert.doesNotMatch(activePlot, antiArchaicRe);
   assert.doesNotMatch(activePlot, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
@@ -4730,7 +4730,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.doesNotMatch(plotFormalOnly, /波折节拍:|收益边界:|演化与完结:/);
   assert.match(updFormalOnly, /任务日记:/, '纯外部态应保留常规任务日记触发资格');
   assert.match(updFormalOnly, /无论停留当地还是返回旧区域/, '纯外部态应保留完整区域与世界词条规则');
-  assert.doesNotMatch(updFormalOnly, /分批兑现:|折损与失效:/, '纯外部态变量更新条不得注入分批兑现与折损规则');
+  assert.doesNotMatch(updFormalOnly, /收益兑现:|折损与失效:/, '纯外部态变量更新条不得注入收益兑现与折损规则');
 
   // 2) 混合态（情报板已有活跃任务 + 同时有纯外部任务）：保留板上规则并补「外部任务豁免」
   const mixedStat = mkBoardStat({

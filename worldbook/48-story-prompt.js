@@ -346,7 +346,7 @@ const _storyArcHasAnyUpdateWork = Boolean(
   || _encounterWritesOmen
   || _storyArcNeedClearOmen,
 );
-const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、赌约、比试或突发风波直接切入场面';
+const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、比试、托付或突发风波直接切入场面';
 const _encounterAmbientGiftRule = '顺手小事 1~3 回合收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口提起一则邻城奇闻与偏门风土（传闻不列为任务，少言角色不强行攀谈）；真正出力冒风险时照常结算货币、材料、交易便利或人情';
 const _storySeasonArcGuide = (season) => (season >= _storyMaxSeasons
   ? '本季为收官季，承接前序经历与 <user> 留下的影响，在终局明确最终归宿（成名、自立、归隐、分道或因立场分歧走向对立，都按既有因果自然收束），完结后不再续季'
@@ -413,7 +413,7 @@ const _storyArcOmenPlotLine = (() => {
   const soPriorBit = soPrior.picked.length ? `；往期回顾：${_fmtPriorArcs(soPrior.picked)}` : '';
   const soSeasonTag = so.season >= 2 ? `｜第${so.season}季${so.season >= _storyMaxSeasons ? '·收官季' : ''}` : '';
   if (_storyArcOmenJustMet) {
-    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅寒暄、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理（${_encounterAmbientGiftRule}），不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
+    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅打招呼、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理（${_encounterAmbientGiftRule}），不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
   }
   if (_storyArcOmenWoken) {
     const absHint = _storyRelAbsentHint(so.heroName);
@@ -432,7 +432,7 @@ const _encounterPlotLine = (() => {
     const rt = _storyReunionTarget;
     const seasonTag = `第${rt.nextSeason}季${rt.nextSeason >= _storyMaxSeasons ? '·收官季' : ''}`;
     const reunionTone = `展现该角色独自前行后的新处境与变化（不重复旧困境，${rt.nextSeason >= _storyMaxSeasons ? '后续正式启幕时将作为收官季展开，' : ''}走向保持开放）`;
-    return `旅途擦肩（老熟人重逢｜${seasonTag}｜${rt.hero}）: 距上次分别已过${rt.elapsedLabel}，在当前异乡场所与曾分道独行的「${rt.hero}」自然重逢。往期回顾：${rt.priorText}${rt.relHint ? `；当前档案参考（未公开细节不强行点破）：${rt.relHint}` : ''}。${reunionTone}；近期世界动态、区域词条或新闻已有该角色近况时顺势衔接，不与既有事实冲突。结尾留出寒暄后各自告辞的空间（仅寒暄或顺手小忙视为熟人客串，不强行求助、绑定同行或拉成长篇），不写入 \`/任务列表\`；文末有行动选项时，至多 1~2 项涉及该重逢，其余保持 <user> 原本动向`;
+    return `旅途擦肩（老熟人重逢｜${seasonTag}｜${rt.hero}）: 距上次分别已过${rt.elapsedLabel}，在当前异乡场所与曾分道独行的「${rt.hero}」自然重逢。往期回顾：${rt.priorText}${rt.relHint ? `；当前档案参考（未公开细节不强行点破）：${rt.relHint}` : ''}。${reunionTone}；近期世界动态、区域词条或新闻已有该角色近况时顺势衔接，不与既有事实冲突。结尾留出简短交谈后各自道别的空间（仅打招呼、闲聊或顺手小忙视为熟人客串，不强行求助、绑定同行或拉成长篇），不写入 \`/任务列表\`；文末有行动选项时，至多 1~2 项涉及该重逢，其余保持 <user> 原本动向`;
   }
   if (_encounterKind === 'town_passerby') {
     const origGenderClause = _storyArcPickCustomGender
@@ -574,7 +574,7 @@ const _storyArcUpdatePatchGuide = (() => {
     if (_storyArcOmenWoken) {
       parts.push(`擦肩前兆「${om.title}」已被唤醒并顺接启幕：本轮正式立项写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\``);
     } else if (_storyArcOmenJustMet) {
-      parts.push(`擦肩过客「${om.title}」仅在 <user> 主动深挖隐情、约定同行追查或事态明显扩大时正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`；离开、未搭理或仅顺手轻帮、寒暄客串收尾时不立项、不改动 \`/关系列表\`，保持 \`前兆\` 不变`);
+      parts.push(`擦肩过客「${om.title}」仅在 <user> 主动深挖隐情、约定同行追查或事态明显扩大时正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`；离开、未搭理或仅顺手轻帮、闲聊客串收尾时不立项、不改动 \`/关系列表\`，保持 \`前兆\` 不变`);
     } else {
       parts.push(`前兆「${om.title}」在 <user> 明确介入并触发启幕当轮正式立项：写入 ${activePatch}${srcHint} 并执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/前兆" }\`（未介入时保持前兆不变）`);
     }

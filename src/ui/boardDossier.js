@@ -493,7 +493,7 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     const abandonConfirming = ui.confirmIgnoreQuest === abandonConfirmToken;
     const baseAcceptedText = item.fromFormalOnly
       ? '✓ 来自原版任务列表，进度自动同步'
-      : '✓ 已接取并追踪中 · 进展同步自任务面板，收益随推进分批兑现';
+      : '✓ 已接取并追踪中 · 进展同步自任务面板，收益按实际进度与结案兑现';
     detailFooter.append(
       el('div', 'qh-quest-accepted-bar has-action' + (abandonConfirming ? ' is-confirming' : ''), [
         el(

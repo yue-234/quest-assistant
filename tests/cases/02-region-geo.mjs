@@ -1346,7 +1346,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     }
     const guideDescHits = stanceUpd.match(/写环境痕迹、实地目击、遗留线索或区域异动/g) || [];
     assert.equal(guideDescHits.length, 1, `野外轻模式（${stanceVal}）中「引导」字段说明不得跨行重复`);
-    assert.match(stanceUpd, /如果推荐骨架偏城镇语境，转为野外遗迹设施、探险队或盘踞势力场景/, `野外轻模式（${stanceVal}）应含野外场景转化说明`);
+    assert.match(stanceUpd, /如果推荐骨架偏城镇语境，转为野外遗迹、探险队或盘踞势力场景/, `野外轻模式（${stanceVal}）应含野外场景转化说明`);
   }
 
   const wildTownSkRe = /【(?:重振产业|打造试制|工程修筑|阵营调停|骗局反制|违约追讨|协同守防|旧案重查)】/;

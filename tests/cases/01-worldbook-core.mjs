@@ -454,10 +454,10 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   assert.match(out, /单轮步幅:/);
   assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
   assert.match(out, /波折节拍:/);
-  assert.match(out, /按 `预期收益` 累计已结算份额（已兑现与已失效合计，栏位高价值在前、基础在后）控制节奏/);
+  assert.match(out, /围绕任务目标、现场实情与各方立场自然推进，随 <user> 介入实时改变局势/);
   assert.match(out, /允许 <user> 凭借策略、情报或实力提前解决核心矛盾/);
   assert.match(out, /跨地进入新阶段时在 `\/任务列表` 既有字段中动态刷新目标与时限说明/);
-  assert.match(out, /终局按达成度结算第 1 栏核心奖励并按 `真相` 承接后果或取舍/);
+  assert.match(out, /核心矛盾落定后直接收尾/);
   assert.match(out, /不临时引入缺乏铺垫的反派或万能解法/);
   assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
   assert.match(out, /限时项拖过关键节点关闭最优窗口转入补救/);
@@ -784,20 +784,20 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   assert.match(outIdle, /未接取支线单回合接取并完结时从 `\/事件\/任务情报板\/列表` 移除/);
   assert.doesNotMatch(outIdle, /波折节拍:|折损与失效:|默认写入 3 条常驻词条|离开满 14 天|锁定与换区:/);
 
-  // 2) 仅 1 条支线已接取：关闭波折/演化/4档折损，但保留支线节奏、层级与串联及分批兑现
+  // 2) 仅 1 条支线已接取：关闭波折/演化/4档折损，但保留支线节奏、层级与串联及收益兑现
   const outSideOnly = renderEjs(baseStat({ 校准风向仪: { 状态: '进行中' } }));
   assertCleanOutput(outSideOnly, 'gating-side-only');
   assert.match(outSideOnly, /支线任务限本区单点闭环直接推进，不设反转/);
   assert.match(outSideOnly, /层级与串联:/);
-  assert.match(outSideOnly, /分批兑现:/);
+  assert.match(outSideOnly, /收益兑现:/);
   assert.doesNotMatch(outSideOnly, /波折节拍:|演化与完结:|折损与失效:/);
 
-  // 3) 板上 0 接取但原版 /任务列表 有未上墙进行中任务：走轻量「外部任务推进」，不再强套情报板波折/折损/分批兑现
+  // 3) 板上 0 接取但原版 /任务列表 有未上墙进行中任务：走轻量「外部任务推进」，不再强套情报板波折/折损/收益兑现
   const outFormalOnly = renderEjs(baseStat({ 学院突发委托: { 状态: '进行中', 进展: '正在调查' } }));
   assertCleanOutput(outFormalOnly, 'gating-formal-only');
   assert.match(outFormalOnly, /外部任务推进:/);
   assert.match(outFormalOnly, /单轮只推进 1 个场面或行动节点/);
-  assert.doesNotMatch(outFormalOnly, /波折节拍:|折损与失效:|分批兑现:/);
+  assert.doesNotMatch(outFormalOnly, /波折节拍:|折损与失效:|收益兑现:/);
 });
 
 test('EJS 待演进确定性分层抽签：4 阶段全覆盖、Patch 分支与非 10 栏老存档降级', () => {
@@ -3463,10 +3463,10 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
 
   const genLocalPlot = renderEjs(makeActiveStat({ scale: 'generous', category: '本地主线', title: '风车修缮' }), { source: plotTpl });
   const genLocalAll = renderEjs(makeActiveStat({ scale: 'generous', category: '本地主线', title: '风车修缮' }), { source: ejsSource });
-  const genLocalAllClaimLine = genLocalAll.split('\n').find((l) => l.includes('分批兑现:')) || '';
+  const genLocalAllClaimLine = genLocalAll.split('\n').find((l) => l.includes('收益兑现:')) || '';
   assert.doesNotMatch(genLocalPlot, /可\+1 档|最高神话/, '丰厚越级仅本地主线活跃时 plot 不得出现 +1 档或最高神话');
-  assert.match(genLocalAllClaimLine, /品质按原等级封顶/, '丰厚越级仅本地主线活跃时 all 分批兑现应写明品质按原等级封顶');
-  assert.doesNotMatch(genLocalAllClaimLine, /可\+1 档|最高神话/, '丰厚越级仅本地主线活跃时 all 分批兑现不得出现 +1 档或最高神话');
+  assert.match(genLocalAllClaimLine, /品质按原等级封顶/, '丰厚越级仅本地主线活跃时 all 收益兑现应写明品质按原等级封顶');
+  assert.doesNotMatch(genLocalAllClaimLine, /可\+1 档|最高神话/, '丰厚越级仅本地主线活跃时 all 收益兑现不得出现 +1 档或最高神话');
 
   const stdSidePlot = renderEjs(makeActiveStat({ category: '支线任务', title: '麦田除虫' }), { source: plotTpl });
   const stdSideAll = renderEjs(makeActiveStat({ category: '支线任务', title: '麦田除虫' }), { source: ejsSource });
