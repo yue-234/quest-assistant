@@ -782,7 +782,7 @@ test('EJS 安全版日常条件门控：0 接取/仅支线/原版活跃任务护
   assert.match(outIdle, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outIdle, /剧情追加:/);
   assert.match(outIdle, /未接取支线单回合接取并完结时从 `\/事件\/任务情报板\/列表` 移除/);
-  assert.doesNotMatch(outIdle, /波折节拍:|折损与失效:|默认写入 3 条常驻词条|离开满 14 天|锁定与换区:/);
+  assert.doesNotMatch(outIdle, /波折节拍:|折损与失效:|默认写入 3 条常驻词条|离开满 14 天|锁定与换区:|风物取材:/);
 
   // 2) 仅 1 条支线已接取：关闭波折/演化/4档折损，但保留支线节奏、层级与串联及收益兑现
   const outSideOnly = renderEjs(baseStat({ 校准风向仪: { 状态: '进行中' } }));
@@ -3745,7 +3745,9 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   assert.ok(seenCombos.size >= 2, 'qaDeterministicGen=false 连续渲染应产出不同推荐或种子组合');
   const plotInitOut = renderEjs(baseInitStat, { source: plotTpl, qaDeterministicGen: false });
   assert.match(plotInitOut, /当前环境: 雾晶港/);
-  assert.doesNotMatch(plotInitOut, /本轮本地主线推荐：|题材破框:/);
+  assert.doesNotMatch(plotInitOut, /本轮本地主线推荐：|题材破框:|风物取材:/);
+  const townGenOut = renderEjs(baseInitStat, { source: updTpl });
+  assert.match(townGenOut, /风物取材: 涉及采集、狩猎、驯养、制作原料或奖励素材时，如果上下文已有当地动植物、矿物、材料或生态拓展设定，在契合等级与情境的前提下优先取材；不强行纳入，也不违背原有的时令地貌、稀缺度与未披露限制/);
 
   // 2) 分桶旧板避重：旧未接任务进入本轮避重（不与已忽略重复），且其骨架绝不混入「当前保留任务已占骨架」
   const rescanBucketStat = {
@@ -3809,6 +3811,7 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
     },
   }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
   assert.match(wildSparkOut, /题材破框: 新建机遇中至少 2 条脱离当前推进中的剧情[\s\S]*（本轮参考切面：「[^」]+」、「[^」]+」；可分配给任意主线或支线，不必强行搭配骨架）/);
+  assert.match(wildSparkOut, /风物取材: 涉及采集、狩猎、驯养、制作原料或奖励素材时/);
   assert.match(wildSparkOut, /本批新建机遇至多 1 条结合当前野外现有词条按立场双向衍生/, '野外首次免费探索应走本批新建机遇而非本轮重扫不再围绕');
   assert.doesNotMatch(wildSparkOut, /本轮避重[^\n]*雾晶港旧货单/, '跨区进入野外首探不得将旧城未接任务塞入本轮避重');
   assert.doesNotMatch(wildSparkOut, /不生成守城维稳类委托/, '野外轻模式绝不得出现守城维稳类委托');
@@ -3834,6 +3837,7 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
     事件: { 任务情报板: { 关注方向: { 文本: '寻找古龙遗迹', 模式: 'always' } } },
   }, { source: updTpl });
   assert.doesNotMatch(focusSparkOut, /题材破框:/, '填写关注方向时题材破框应自动让权');
+  assert.match(focusSparkOut, /风物取材:/, '填写关注方向时风物取材软引导仍应保留');
 
   const extreme3OffOut = renderEjs({
     世界: { 地点: '黑市城', 时间: '复兴纪元488年-6月-24日-12:00' },
