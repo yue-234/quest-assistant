@@ -1577,9 +1577,12 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   const sideHooks = { bell_arc: { title: '铁钟密谈', stage: '初遇', active: true } };
   const sidePlot = renderEjs(sideStat, { source: plotTpl, eventHooks: sideHooks });
   const sideAll = renderEjs(sideStat, { source: ejsSource, eventHooks: sideHooks });
+  const sideUpd = renderEjs(sideStat, { source: updTpl, eventHooks: sideHooks });
   for (const out of [sidePlot, sideAll]) {
     assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/);
+    assert.match(out, /单轮只推进 1 个场面节点，前往现场时停在抵达接触或状况显现，不代写 <user> 应对与直接结案/);
   }
+  assert.doesNotMatch(sideUpd, /单轮只推进 1 个场面节点/, '纯支线变量更新条不得泄露剧情步幅规则');
 
   // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入单轮步幅、轻锚点与防代演精明规则，update 不重复输出
   const mentionedChat = [{ is_user: true, mes: '艾登查看了酒馆地下室的漏水阀线索，动身前往风味酒馆后巷看看情况。' }];
@@ -1589,6 +1592,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
 
   for (const out of [mentionPlot, mentionAll]) {
     assert.match(out, /单轮步幅:/);
+    assert.match(out, /首次前往行动现场（含接取后前往现场）时[\s\S]*或因实力占优跳过现场交互直接结案/);
     assert.match(out, /没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证/);
     assert.match(out, /只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写/);
     assert.match(out, /不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围/);

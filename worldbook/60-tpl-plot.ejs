@@ -73,11 +73,11 @@ _%>
 <% } _%>
 <% if (_qbNeedGen && !_qbHasStoryOrLocalActive) { _%>
 <% if (_qbHasNonChainActive) { _%>
-    节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
+    节奏: <%- _sideRhythmRule %>
 <% } _%>
     层级匹配: <%- _tierGuardRule %>；任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务
 <% } else if (_qbHasNonChainActive && !_qbHasStoryOrLocalActive) { _%>
-    节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
+    节奏: <%- _sideRhythmRule %>
     层级与串联: <%- _tierSequelRule %>
 <% } _%>
 <% if (_qbHasStoryOrLocalActive) { _%>

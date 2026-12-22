@@ -196,7 +196,7 @@ _%>
 <% if (_advDlcPlotRule) { _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
 <% } _%>
-<%- _ind %>    节奏: 支线任务限本区单点闭环直接推进，不设反转；达成单次目标或交付后直接完结，不顺延加派同类委托
+<%- _ind %>    节奏: <%- _sideRhythmRule %>
 <%- _ind %>    层级与串联: <%- _tierSequelRule %>
 <% if (_showCommissionRule) { _%>
 <%- _ind %>    委托权责: <%- _commissionResourceRule %>
