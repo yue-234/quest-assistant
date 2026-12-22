@@ -4791,6 +4791,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.match(guildAskPlot, /冒险者公会联动:/);
   assert.match(guildAskPlot, /\[GuildBoard\]/);
   assert.match(guildAskPlot, /禁止填入「非公开」条目/);
+  assert.match(guildAskPlot, /另含对应品质额外收获/);
   assert.match(guildAskPlot, /不为了凑满 3 项而添加超标物品/);
   assert.match(guildAskPlot, /上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在冒险者公会另接高阶委托时不受低阶条目限制/);
 

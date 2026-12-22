@@ -3356,7 +3356,9 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
   assert.match(initStd, /原版写实/);
   assert.match(initStd, /总值与来源红线/);
   assert.match(initStd, /货币至多占 1 栏且不放在本地主线第 1 栏/);
-  assert.match(initStd, /常规调停、跑腿与清剿以货币为主/);
+  assert.match(initStd, /设货币栏时按同级委托基准、委托人财力与涉案利益足额计发/);
+  assert.match(initStd, /其余非货币栏位作为额外收获，折价合计不超过同级委托基准/);
+  assert.doesNotMatch(initStd, /写货币或尾款|折价合计不超过同级委托基准、委托人身份/);
   assert.match(initStd, /公会仅代发委托人出资/);
   assert.match(initStd, /单人 C 级禁用饰品（满足上述来源时，单人 C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件同阶实用工具或轻量饰品）/);
   assert.match(initStd, /全等级禁用武器、防具与饰品/);
