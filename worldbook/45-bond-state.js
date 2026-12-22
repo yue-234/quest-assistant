@@ -205,6 +205,10 @@ const _bondQualityNote = (rel) => {
   return `品质不超过该角色生命层级（${tierText}）`;
 };
 
+const _userNewItemBagPlotRule = '新得物品默认收入背包，<user> 未明示时不代写穿戴或佩戴';
+const _userNewItemBagUpdRule = '<user> 新得物品默认写入 `/主角/背包`，未明示穿戴或替换时不写入 `/主角/装备`';
+const _userNewItemBagAllRule = '<user> 新得物品默认收入 `/主角/背包`，未明示穿戴或替换时不代写穿戴，也不写入 `/主角/装备`';
+
 const _bondRewardPlotClause = (tier, rel) => {
   if (_bondNoItem && _bondNoSkill) {
     return '纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能';
@@ -212,9 +216,9 @@ const _bondRewardPlotClause = (tier, rel) => {
   const qNote = _bondQualityNote(rel);
   if (!_bondNoItem && _bondNoSkill) {
     if (tier === 50) {
-      return `回报优先 1 件贴合角色设定的专属纪念物或日常实用件，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具，禁止发放新技能、专长或技能书`;
+      return `回报优先 1 件贴合角色设定的专属纪念物或日常实用件，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具，禁止发放新技能、专长或技能书；${_userNewItemBagPlotRule}`;
     }
-    return `回报优先 1 件专属信物或终章纪念件，${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成，禁止发放新技能、专长或技能书`;
+    return `回报优先 1 件专属信物或终章纪念件，${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成，禁止发放新技能、专长或技能书；${_userNewItemBagPlotRule}`;
   }
   if (_bondNoItem && !_bondNoSkill) {
     if (tier === 50) {
@@ -223,9 +227,9 @@ const _bondRewardPlotClause = (tier, rel) => {
     return `回报优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满或无合适项时纯剧情收尾），${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成，禁止发放纪念品、信物或物品`;
   }
   if (tier === 50) {
-    return `回报优先 1 件贴合角色设定的专属纪念物、日常实用件或轻量辅助技能，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具`;
+    return `回报优先 1 件贴合角色设定的专属纪念物、日常实用件或轻量辅助技能，${qNote}，应具有该角色专属来源，可追溯到角色设定、职业定位或共同经历，禁止给泛用属性加成道具；${_userNewItemBagPlotRule}`;
   }
-  return `回报优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满的角色改给专属信物或纪念件，避免挤占技能栏），${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成`;
+  return `回报优先 1 个专属技能或默契联动技（非战斗角色给生活专长，技能栏已较满的角色改给专属信物或纪念件，避免挤占技能栏），${qNote}，应具体且可追溯到角色设定与共同经历，禁止给泛用属性加成；${_userNewItemBagPlotRule}`;
 };
 
 const _bondRewardCompactClause = (tier, rel) => {
@@ -250,7 +254,7 @@ const _bondRewardCompactClause = (tier, rel) => {
 
 const _bondInterludeCueExample = _bondNoItem
   ? '如直爽邀约协助或切磋、顺带提起近况，或留半句话等反应；不借引子向背包新增物品，不统一写成夜色下低声约谈'
-  : '如直爽邀约协助或切磋、随手递来一件物品、顺带提起近况，或留半句话等反应；不统一写成夜色下低声约谈';
+  : '如直爽邀约协助或切磋、随手递来一件物品、顺带提起近况，或留半句话等反应；递来物品默认由 <user> 收入背包、不代写穿戴，不统一写成夜色下低声约谈';
 
 // 第一人称羁绊日记正文与角色附记单一真源（供 bond_only 与 full 混合分支共享，防双分支漂移）
 const _bondDiaryBodyRule = '写事件结束后该角色对 <user> 的真实评价与关系定位，融入 1~2 处本次实际发生的共同细节，不凭空补编经过；语气可直率、嘴硬、务实、调侃或坦荡，保留角色主观视角、未说透的顾虑与留白，不写全知式心理剖析、感伤金句或表白套话，不罗列事件经过';

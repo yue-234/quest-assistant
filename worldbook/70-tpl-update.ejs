@@ -76,14 +76,14 @@ _%>
 <% if (_bondHasAnyUpdateWork) {
   const _bu = _bondActive || _bondPendingStart || _bondInterludeCue;
 _%>
-<%- _ind %>    角色羁绊更新（<%- _bu.character %>｜<%- _bu.tier %>档）: 禁止向 `/关系列表/<%- _bu.character %>/` 写入非原版自定义字段（只允许维护原版既有字段，如 `背景故事`、`好感度`）；仅在正文明确启幕、推进或结案该角色专属线时更新 `/事件/任务情报板/羁绊`（未回应的间章轻引子不创建记录）。<%- _bondUpdatePatchGuide %><% if (_bondActive && _bondActive.tier === 100 && _bondActive.hasNotesBucket) { %>；结案当轮同步执行 `{ "op": "remove", "path": <%- JSON.stringify(`/事件/任务情报板/笔记/${_escPtr(_bondActive.notesKey)}`) %> }`<% } %>
+<%- _ind %>    角色羁绊更新（<%- _bu.character %>｜<%- _bu.tier %>档）: 禁止向 `/关系列表/<%- _bu.character %>/` 写入非原版自定义字段（只允许维护原版既有字段，如 `背景故事`、`好感度`）；仅在正文明确启幕、推进或结案该角色专属线时更新 `/事件/任务情报板/羁绊`（未回应的间章轻引子不创建记录）。<%- _bondUpdatePatchGuide %><% if (_bondActive && _bondActive.tier === 100 && _bondActive.hasNotesBucket) { %>；结案当轮同步执行 `{ "op": "remove", "path": <%- JSON.stringify(`/事件/任务情报板/笔记/${_escPtr(_bondActive.notesKey)}`) %> }`<% } %><% if (!_bondNoItem) { %>；<%- _emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule %><% } %>
 <% } _%>
 <% if (_storyArcYieldNotice) { _%>
 <% if (!_emitPlot) { _%>
 <%- _ind %>    剧情篇章礼让: <%- _storyArcYieldNotice %>，跳过 `/事件/任务情报板/剧情` 更新
 <% } _%>
 <% } else if (_storyArcHasAnyUpdateWork) { _%>
-<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（<% if (_storyArcHasBgUpdate) { %>终局结案或收束当轮可按下方指引追加 `/关系列表` 原版既有 `背景故事`，禁止新增非原版字段，<% } %>禁止写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %>
+<%- _ind %>    剧情篇章更新: 仅维护 `/事件/任务情报板/剧情`（<% if (_storyArcHasBgUpdate) { %>终局结案或收束当轮可按下方指引追加 `/关系列表` 原版既有 `背景故事`，禁止新增非原版字段，<% } %>禁止写入 `/任务列表`，不创建行动笔记，不维护 6 栏 `预期收益`、`已兑现` 或 `已失效`）。<%- _storyArcUpdatePatchGuide %><% if (_storyArcEffectiveActive || (_storyArcOmenEffective && _storyArcOmenJustMet)) { %>；<%- _emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule %><% } %>
 <% } _%>
 <% if (_qbShowDiaryRule) {
   const _recentDiaryTags = _diaryIndexMeta

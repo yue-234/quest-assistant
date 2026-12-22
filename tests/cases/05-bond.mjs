@@ -1655,11 +1655,20 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
       },
     });
 
-    // 双开（默认）保持原句承诺
+    // 双开（默认）保持原句承诺 + 仅在允许发物时注入入包防代穿约束
+    const bagPlotRule = '新得物品默认收入背包，<user> 未明示时不代写穿戴或佩戴';
+    const bagUpdRule = '<user> 新得物品默认写入 `/主角/背包`，未明示穿戴或替换时不写入 `/主角/装备`';
+    const bagAllRule = '<user> 新得物品默认收入 `/主角/背包`，未明示穿戴或替换时不代写穿戴，也不写入 `/主角/装备`';
+    const countSub = (text, sub) => (text ? text.split(sub).length - 1 : 0);
+
     const p50All = renderEjs(makeBondStat(50), { chat, lastUserMessageId: 0, source: plotTpl });
     const p100All = renderEjs(makeBondStat(100), { chat, lastUserMessageId: 0, source: plotTpl });
     assert.match(p50All, /回报优先 1 件贴合角色设定的专属纪念物、日常实用件或轻量辅助技能/);
     assert.match(p100All, /技能栏已较满的角色改给专属信物或纪念件/);
+    assert.equal(countSub(p50All, bagPlotRule), 1, '双开 50 档 plot 须命中 1 次入包防代穿规则');
+    assert.equal(countSub(p100All, bagPlotRule), 1, '双开 100 档 plot 须命中 1 次入包防代穿规则');
+    assert.doesNotMatch(p50All, /\/主角\/装备/);
+    assert.doesNotMatch(p100All, /\/主角\/装备/);
 
     // 仅物品（禁发技能）
     const p50Item = renderEjs(makeBondStat(50, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
@@ -1667,6 +1676,8 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.match(p50Item, /专属纪念物或日常实用件.*禁止发放新技能、专长或技能书/);
     assert.match(p100Item, /回报优先 1 件专属信物或终章纪念件.*禁止发放新技能、专长或技能书/);
     assert.doesNotMatch(p100Item, /专属技能或默契联动技/);
+    assert.equal(countSub(p50Item, bagPlotRule), 1, '仅物品 50 档 plot 须命中 1 次入包防代穿规则');
+    assert.equal(countSub(p100Item, bagPlotRule), 1, '仅物品 100 档 plot 须命中 1 次入包防代穿规则');
 
     // 仅技能（禁发物品）
     const p50Skill = renderEjs(makeBondStat(50, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: plotTpl });
@@ -1674,6 +1685,8 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.match(p50Skill, /轻量辅助技能或生活专长（无合适项时纯剧情收尾）.*禁止发放纪念品、信物或物品/);
     assert.match(p100Skill, /技能栏已较满或无合适项时纯剧情收尾.*禁止发放纪念品、信物或物品/);
     assert.doesNotMatch(p100Skill, /改给专属信物或纪念件/);
+    assert.doesNotMatch(p50Skill, /新得物品默认|不代写穿戴|\/主角\/装备/, '禁发物品 50 档 plot 不得注入入包约束');
+    assert.doesNotMatch(p100Skill, /新得物品默认|不代写穿戴|\/主角\/装备/, '禁发物品 100 档 plot 不得注入入包约束');
 
     // 双关（纯剧情）
     const p50Pure = renderEjs(makeBondStat(50, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: plotTpl });
@@ -1681,14 +1694,20 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.match(p50Pure, /纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能/);
     assert.equal((p50Pure.match(/解锁 50 上限/g) || []).length, 1, '50 档解锁 50 上限声明应恰好出现 1 次，不得重复');
     assert.doesNotMatch(p50Pure, /回报优先/);
+    assert.doesNotMatch(p50Pure, /新得物品默认|不代写穿戴|\/主角\/装备/);
     assert.match(p100Pure, /纯剧情收尾：仅推进剧情与关系定位，背景故事与角色日记照常更新，禁止发放任何物品、纪念品、信物、技能书或新技能/);
     assert.doesNotMatch(p100Pure, /回报优先/);
+    assert.doesNotMatch(p100Pure, /新得物品默认|不代写穿戴|\/主角\/装备/);
 
-    // 整编紧凑版（wbSrc）4 态 × 2 档全覆盖 + 互斥断言
+    // 整编紧凑版（wbSrc）4 态 × 2 档全覆盖 + 去重互斥断言
     const c50All = renderEjs(makeBondStat(50), { chat, lastUserMessageId: 0, source: wbSrc });
     const c100All = renderEjs(makeBondStat(100), { chat, lastUserMessageId: 0, source: wbSrc });
     assert.match(c50All, /优先 1 件专属纪念物、实用件或轻量技能/);
     assert.match(c100All, /技能栏已较满的角色改给专属信物或纪念件/);
+    assert.equal(countSub(c50All, bagAllRule), 1, 'all 50 档应仅在角色羁绊更新处输出 1 次合并约束');
+    assert.equal(countSub(c100All, bagAllRule), 1, 'all 100 档应仅在角色羁绊更新处输出 1 次合并约束');
+    assert.equal(countSub(c50All, bagPlotRule), 0, 'all 50 档不得重复输出 plotRule');
+    assert.doesNotMatch(c50All, /；；/);
 
     const c50Item = renderEjs(makeBondStat(50, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
     const c100Item = renderEjs(makeBondStat(100, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
@@ -1696,6 +1715,8 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.doesNotMatch(c50Item, /轻量技能/);
     assert.match(c100Item, /优先 1 件专属信物或终章纪念件.*禁止发放技能、专长或技能书/);
     assert.doesNotMatch(c100Item, /专属技能或默契联动技/);
+    assert.equal(countSub(c50Item, bagAllRule), 1);
+    assert.equal(countSub(c100Item, bagAllRule), 1);
 
     const c50Skill = renderEjs(makeBondStat(50, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
     const c100Skill = renderEjs(makeBondStat(100, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
@@ -1703,16 +1724,28 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.doesNotMatch(c50Skill, /日常实用件/);
     assert.match(c100Skill, /技能栏已较满或无合适项时纯剧情收尾.*禁止发放纪念品、信物或物品/);
     assert.doesNotMatch(c100Skill, /改给专属信物或纪念件/);
+    assert.doesNotMatch(c50Skill, /新得物品默认|\/主角\/装备/);
+    assert.doesNotMatch(c100Skill, /新得物品默认|\/主角\/装备/);
 
     const c50Pure = renderEjs(makeBondStat(50, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
     const c100Pure = renderEjs(makeBondStat(100, { 禁发物品: true, 禁发技能: true }), { chat, lastUserMessageId: 0, source: wbSrc });
     assert.match(c50Pure, /纯剧情收尾，仅推进剧情、关系定位与角色日记，禁止发放任何物品、纪念品、信物、技能书或新技能/);
     assert.doesNotMatch(c50Pure, /优先 1 件/);
+    assert.doesNotMatch(c50Pure, /新得物品默认|\/主角\/装备/);
     assert.match(c100Pure, /纯剧情收尾，仅推进剧情、关系定位与角色日记，禁止发放任何物品、纪念品、信物、技能书或新技能/);
     assert.doesNotMatch(c100Pure, /优先 1 个/);
+    assert.doesNotMatch(c100Pure, /新得物品默认|\/主角\/装备/);
 
-    // 双条变量更新条（wbJson.entries['1'].content）空壳控制键初始化兼容：仅含 禁发物品 时须走 insert 且保留 羁绊，不发 replace
+    // 双条变量更新条（wbJson.entries['1'].content）羁绊入包路径门控与空壳控制键初始化兼容
     const updTpl = wbJson.entries['1'].content;
+    const u50All = renderEjs(makeBondStat(50), { chat, lastUserMessageId: 0, source: updTpl });
+    const u100Item = renderEjs(makeBondStat(100, { 禁发技能: true }), { chat, lastUserMessageId: 0, source: updTpl });
+    const u50NoItem = renderEjs(makeBondStat(50, { 禁发物品: true }), { chat, lastUserMessageId: 0, source: updTpl });
+    assert.equal(countSub(u50All, bagUpdRule), 1, '双开 50 档 update 须命中 1 次变量路径入包约束');
+    assert.equal(countSub(u100Item, bagUpdRule), 1, '仅物品 100 档 update 须命中 1 次变量路径入包约束');
+    assert.doesNotMatch(u50NoItem, /新得物品默认|\/主角\/装备/, '禁发物品 update 不得注入变量路径入包约束');
+    assert.doesNotMatch(u50All, /；；/);
+
     const shellInitStat = {
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
       关系列表: { 艾拉: { 好感度: 50, 在场: true, 生命层级: '二层' } },
@@ -1722,7 +1755,7 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     assert.match(shellUpd, /`\/事件\/任务情报板` 仅含控制字段，分别用 `insert` 写入/, '仅含 羁绊.禁发物品 空壳建板时必须走 insert');
     assert.match(shellUpd, /已有控制键「羁绊」未涉及本轮定向更新时保持原样/, '空壳建板时必须明示保留 羁绊 控制键');
 
-    // 间章引子联动：开启物品保留「随手递来一件物品」，关闭物品移除并禁借引子向背包新增物品
+    // 间章引子联动：开启物品保留「随手递来一件物品」并附入包防代穿，关闭物品移除并禁借引子向背包新增物品
     const makeCueStat = (extraBond = {}) => ({
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日' },
       关系列表: { 艾拉: { 好感度: 50, 在场: true, 生命层级: '二层' } },
@@ -1740,14 +1773,23 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
     const cueDefault = renderEjs(makeCueStat(), { chat, lastUserMessageId: 0, source: plotTpl });
     const cueNoItem = renderEjs(makeCueStat({ 禁发物品: true }), { chat, lastUserMessageId: 0, source: plotTpl });
     assert.match(cueDefault, /随手递来一件物品/);
-    assert.doesNotMatch(cueNoItem, /随手递来一件物品/);
+    assert.match(cueDefault, /递来物品默认由 <user> 收入背包、不代写穿戴/);
+    assert.doesNotMatch(cueDefault, /自然抛出 1 处开放引子（[^）]*（/, '间章引子示例不得产生嵌套全角圆括号');
+    assert.doesNotMatch(cueNoItem, /随手递来一件物品|递来物品默认/);
     assert.match(cueNoItem, /不借引子向背包新增物品/);
 
-    // 整编紧凑版（wbSrc）间章引子联动
+    // 双条 update 与整编紧凑版（wbSrc）间章引子联动
+    const cueUpdDefault = renderEjs(makeCueStat(), { chat, lastUserMessageId: 0, source: updTpl });
+    const cueUpdNoItem = renderEjs(makeCueStat({ 禁发物品: true }), { chat, lastUserMessageId: 0, source: updTpl });
+    assert.equal(countSub(cueUpdDefault, bagUpdRule), 1, '间章引子开物品时 update 须注入 1 次变量路径入包约束');
+    assert.doesNotMatch(cueUpdNoItem, /新得物品默认|\/主角\/装备/, '间章引子禁发物品时 update 不得注入变量路径入包约束');
+
     const cueCompactDefault = renderEjs(makeCueStat(), { chat, lastUserMessageId: 0, source: wbSrc });
     const cueCompactNoItem = renderEjs(makeCueStat({ 禁发物品: true }), { chat, lastUserMessageId: 0, source: wbSrc });
     assert.doesNotMatch(cueCompactDefault, /不借引子向背包新增物品/);
+    assert.equal(countSub(cueCompactDefault, bagAllRule), 1, '间章引子开物品时 all 须恰好注入 1 次合并约束');
     assert.match(cueCompactNoItem, /不借引子向背包新增物品/);
+    assert.doesNotMatch(cueCompactNoItem, /新得物品默认|\/主角\/装备/);
   } finally {
     globalThis.document = prevDoc;
   }

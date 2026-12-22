@@ -4044,3 +4044,199 @@ test('refill 礼让门控、终局日记附注格式与日式西幻白话标题�
   assert.match(rescanOut, /生成规格/, '手动重扫 rescan 应穿透 refill 暂缓门控');
   assert.match(rescanOut, /5~10 字日式西幻白话短语/);
 });
+
+test('新得物品默认入包与防代穿约束：双条目分责、单条目去重、建板轮补盲、剧情篇章与空闲/豁免零冗余', () => {
+  const wb = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = wb.entries['0'].content;
+  const updTpl = wb.entries['1'].content;
+  const plotRule = '新得物品默认收入背包，<user> 未明示时不代写穿戴或佩戴';
+  const updRule = '<user> 新得物品默认写入 `/主角/背包`，未明示穿戴或替换时不写入 `/主角/装备`';
+  const allRule = '<user> 新得物品默认收入 `/主角/背包`，未明示穿戴或替换时不代写穿戴，也不写入 `/主角/装备`';
+  const countSub = (text, sub) => (text ? text.split(sub).length - 1 : 0);
+
+  // 1) 常规任务活跃（本地主线 & 仅支线，覆盖 standard 与 generous）
+  const makeQuestStat = ({ category = '本地主线', title = '灯塔检修', scale = '' } = {}) => ({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: { [title]: { 状态: '进行中', 目标: '查明异常' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        ...(scale ? { 奖励尺度: scale } : {}),
+        列表: [
+          { id: 'q_act', 类别: category, 等级: 'C', 标题: title, 方式: '委托', 摘要: '查明风车镇旧灯塔异常。', 预期收益: ['180Z 帝冕币', '实用工具 ×1'] },
+          { id: 'q_pad1', 类别: '本地主线', 等级: 'C', 标题: '旧桥查账', 方式: '调查', 预期收益: ['150Z 帝冕币', '通行函 ×1', '干粮 ×2'] },
+          { id: 'q_pad2', 类别: '支线任务', 等级: 'D', 标题: '磨坊清灰', 方式: '委托', 预期收益: ['60Z 帝冕币', '干粮 ×2'] },
+          { id: 'q_pad3', 类别: '支线任务', 等级: 'D', 标题: '巡查旧篱', 方式: '委托', 预期收益: ['60Z 帝冕币', '火把 ×2'] },
+        ],
+      },
+    },
+  });
+
+  for (const cfg of [
+    { category: '本地主线', title: '灯塔检修', scale: '' },
+    { category: '本地主线', title: '灯塔检修', scale: 'generous' },
+    { category: '支线任务', title: '麦田除虫', scale: '' },
+    { category: '支线任务', title: '麦田除虫', scale: 'generous' },
+  ]) {
+    const stat = makeQuestStat(cfg);
+    const outPlot = renderEjs(stat, { source: plotTpl });
+    const outUpd = renderEjs(stat, { source: updTpl });
+    const outAll = renderEjs(stat, { source: ejsSource });
+    assert.equal(countSub(outPlot, plotRule), 1, `${cfg.category}/${cfg.scale || 'std'} plot 应恰好注入 1 次入包防代穿规则`);
+    assert.doesNotMatch(outPlot, /\/主角\/装备/, `${cfg.category}/${cfg.scale || 'std'} plot 不应泄露变量路径 /主角/装备`);
+    assert.equal(countSub(outUpd, updRule), 1, `${cfg.category}/${cfg.scale || 'std'} update 应恰好注入 1 次变量路径约束（不得与兑现规则重复）`);
+    assert.equal(countSub(outAll, allRule), 1, `${cfg.category}/${cfg.scale || 'std'} all 应恰好注入 1 次合并约束`);
+    assert.equal(countSub(outAll, plotRule), 0, `${cfg.category}/${cfg.scale || 'std'} all 不得重复输出 plotRule`);
+    assert.doesNotMatch(outPlot, /；；/);
+    assert.doesNotMatch(outUpd, /；；/);
+    assert.doesNotMatch(outAll, /；；/);
+  }
+
+  // 2) 建板轮条件门控：纯 init / 空闲 refill 零注入；伴随活跃任务 relocate/refill 须补盲且恰好 1 次
+  const pureInitStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: {},
+    事件: {},
+  };
+  for (const [lbl, src] of [['init-plot', plotTpl], ['init-upd', updTpl], ['init-all', ejsSource]]) {
+    const out = renderEjs(pureInitStat, { source: src });
+    assert.doesNotMatch(out, /新得物品默认|\/主角\/装备/, `${lbl}: 纯 init 零活跃不得注入入包约束`);
+  }
+
+  const idleRefillStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [{ id: 'q1', 类别: '支线任务', 等级: 'D', 标题: '采集药草', 方式: '委托', 预期收益: ['50Z'] }],
+      },
+    },
+  };
+  for (const [lbl, src] of [['idle-refill-plot', plotTpl], ['idle-refill-upd', updTpl], ['idle-refill-all', ejsSource]]) {
+    const out = renderEjs(idleRefillStat, { source: src });
+    assert.doesNotMatch(out, /新得物品默认|\/主角\/装备/, `${lbl}: 空闲 refill 不得注入入包约束`);
+  }
+
+  const activeRelocStat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-4月-14日-12:00' },
+    任务列表: { 灯塔检修: { 状态: '进行中', 目标: '交付结果' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q_act', 类别: '本地主线', 等级: 'C', 标题: '灯塔检修', 方式: '委托', 预期收益: ['180Z 帝冕币', '实用工具 ×1'] },
+        ],
+      },
+    },
+  };
+  const relocUpd = renderEjs(activeRelocStat, { source: updTpl });
+  const relocAll = renderEjs(activeRelocStat, { source: ejsSource });
+  assert.equal(countSub(relocUpd, updRule), 1, '带活跃任务换区建板轮 update 须在 _genRewardSpecLine 尾句恰好补盲 1 次');
+  assert.equal(countSub(relocAll, allRule), 1, '带活跃任务换区建板轮 all 须恰好补盲 1 次');
+  assert.doesNotMatch(relocUpd, /；；/);
+  assert.doesNotMatch(relocAll, /；；/);
+
+  // 3) 空闲轮、纯事件链活跃、纯外部任务活跃：零冗余注入
+  const idleMaintainStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
+    任务列表: {},
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-4月-12日',
+        列表: [
+          { id: 'q1', 类别: '本地主线', 等级: 'C', 标题: '旧桥查账', 方式: '调查', 预期收益: ['150Z'] },
+          { id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '粮仓盘点', 方式: '委托', 预期收益: ['150Z'] },
+          { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '磨坊清灰', 方式: '委托', 预期收益: ['50Z'] },
+          { id: 'q4', 类别: '支线任务', 等级: 'D', 标题: '巡查旧篱', 方式: '委托', 预期收益: ['50Z'] },
+        ],
+      },
+    },
+  };
+  const pureChainStat = JSON.parse(JSON.stringify(idleMaintainStat));
+  pureChainStat.任务列表 = { 古钟回响: { 状态: '进行中', 目标: '追查异响' } };
+  pureChainStat.事件.任务情报板.列表.push({ id: 'ec_1', 类别: '剧情任务', 等级: 'B', 标题: '【事件链】古钟回响', 方式: '调查', 预期收益: ['200Z'] });
+
+  const pureFormalStat = JSON.parse(JSON.stringify(idleMaintainStat));
+  pureFormalStat.任务列表 = { 原版外部委托: { 状态: '进行中', 目标: '送达信件' } };
+
+  for (const [name, stat] of [['idle', idleMaintainStat], ['pure-chain', pureChainStat], ['pure-formal', pureFormalStat]]) {
+    for (const [role, src] of [['plot', plotTpl], ['upd', updTpl], ['all', ejsSource]]) {
+      const out = renderEjs(stat, { source: src });
+      assert.doesNotMatch(out, /新得物品默认|\/主角\/装备/, `${name}/${role} 不得误注入入包防代穿约束`);
+    }
+  }
+
+  // 4) 剧情篇章（进行中 + 刚擦肩过客）双条目分责、all 去重，待立项/普通前兆零冗余
+  const arcActiveStat = JSON.parse(JSON.stringify(idleMaintainStat));
+  arcActiveStat.事件.任务情报板.剧情 = {
+    进行中: {
+      id: 'arc_bag_1',
+      标题: '雾港的旧罗盘',
+      等级: 'B',
+      阶段: '变局',
+      地点: '风车镇',
+      更新日: '复兴纪元488年-4月-12日',
+      主角: { 姓名: '罗兰', 来源: '原创', 身份: '见习航海士', 执念: '寻回船日志', 印象: '沉稳可靠' },
+      现状: '线索受阻，正筹备突围。',
+    },
+  };
+  const arcPlot = renderEjs(arcActiveStat, { source: plotTpl });
+  const arcUpd = renderEjs(arcActiveStat, { source: updTpl });
+  const arcAll = renderEjs(arcActiveStat, { source: ejsSource });
+  assert.equal(countSub(arcPlot, plotRule), 1, '剧情篇章进行中 plot 应注入 1 次入包防代穿规则');
+  assert.doesNotMatch(arcPlot, /\/主角\/装备/);
+  assert.equal(countSub(arcUpd, updRule), 1, '剧情篇章进行中 update 应注入 1 次变量路径约束');
+  assert.equal(countSub(arcAll, allRule), 1, '剧情篇章进行中 all 应合并为 1 次约束');
+  assert.equal(countSub(arcAll, plotRule), 0, '剧情篇章进行中 all 不得与 L45 重复出现 plotRule');
+  assert.doesNotMatch(arcAll, /；；/);
+
+  const justMetStat = JSON.parse(JSON.stringify(idleMaintainStat));
+  justMetStat.事件.任务情报板.剧情 = {
+    前兆: {
+      id: 'arc_met_1',
+      标题: '集市的断弦琴师',
+      等级: 'C',
+      来源: '原创',
+      形态: '擦肩',
+      主角名: '伊恩',
+      称呼: '背琴旅人',
+      地点: '风车镇',
+      引子: '在集市口短暂交谈。',
+      消息数: 2,
+      锁定: false,
+    },
+  };
+  const justMetChat = [{ is_user: true, mes: 'a' }, { is_user: false, mes: 'b' }, { is_user: true, mes: '看看他怎么说' }];
+  const jmPlot = renderEjs(justMetStat, { source: plotTpl, chat: justMetChat, lastUserMessageId: 2 });
+  const jmUpd = renderEjs(justMetStat, { source: updTpl, chat: justMetChat, lastUserMessageId: 2 });
+  const jmAll = renderEjs(justMetStat, { source: ejsSource, chat: justMetChat, lastUserMessageId: 2 });
+  assert.equal(countSub(jmPlot, plotRule), 1, '刚擦肩过客 plot 应注入 1 次入包防代穿规则');
+  assert.equal(countSub(jmUpd, updRule), 1, '刚擦肩过客 update 应注入 1 次变量路径约束');
+  assert.equal(countSub(jmAll, allRule), 1, '刚擦肩过客 all 应合并为 1 次约束');
+  assert.equal(countSub(jmAll, plotRule), 0, '刚擦肩过客 all 不得重复出现 plotRule');
+
+  const normalOmenStat = JSON.parse(JSON.stringify(idleMaintainStat));
+  normalOmenStat.事件.任务情报板.剧情 = {
+    前兆: {
+      id: 'arc_om_1',
+      标题: '北岸的失踪灯塔守',
+      等级: 'B',
+      来源: '原创',
+      主角名: '汉斯',
+      地点: '风车镇',
+      引子: '传闻北岸旧灯塔夜里仍有灯影。',
+      锁定: false,
+    },
+  };
+  assert.doesNotMatch(renderEjs(normalOmenStat, { source: updTpl }), /新得物品默认|\/主角\/装备/, '普通剧情前兆 update 不得误注入入包约束');
+  assert.doesNotMatch(renderEjs(normalOmenStat, { source: ejsSource }), /新得物品默认|\/主角\/装备/, '普通剧情前兆 all 不得误注入入包约束');
+});

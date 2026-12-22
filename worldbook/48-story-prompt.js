@@ -347,7 +347,7 @@ const _storyArcHasAnyUpdateWork = Boolean(
   || _storyArcNeedClearOmen,
 );
 const _storyArcOrigToneRule = '保持传统西幻与日式奇幻冒险质感，凭武艺、魔法、信仰、血脉或身份立足，由具体奇遇、比试、托付或突发风波直接切入场面';
-const _encounterAmbientGiftRule = '顺手小事 1~3 回合收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口提起一则邻城奇闻与偏门风土（传闻不列为任务，少言角色不强行攀谈）；真正出力冒风险时照常结算货币、材料、交易便利或人情';
+const _encounterAmbientGiftRule = (withBagRule = true) => `顺手小事 1~3 回合收尾，回礼按性格与出力匹配：随手相助可给当地特色饮品、避险近道、纪念小物，或由健谈者（酒客、行商、诗人等）顺口提起一则邻城奇闻与偏门风土（传闻不列为任务，少言角色不强行攀谈）；真正出力冒风险时照常结算货币、材料、交易便利或人情${withBagRule ? `；${_userNewItemBagPlotRule}` : ''}`;
 const _storySeasonArcGuide = (season) => (season >= _storyMaxSeasons
   ? '本季为收官季，承接前序经历与 <user> 留下的影响，在终局明确最终归宿（成名、自立、归隐、分道或因立场分歧走向对立，都按既有因果自然收束），完结后不再续季'
   : '承接前序经历与时间跨度，展现该角色独自前行后的新处境与变化（不重复旧困境）；叙旧同行、分道发展或立场分歧都顺势展开，不强行制造决裂或扭转性格');
@@ -413,7 +413,7 @@ const _storyArcOmenPlotLine = (() => {
   const soPriorBit = soPrior.picked.length ? `；往期回顾：${_fmtPriorArcs(soPrior.picked)}` : '';
   const soSeasonTag = so.season >= 2 ? `｜第${so.season}季${so.season >= _storyMaxSeasons ? '·收官季' : ''}` : '';
   if (_storyArcOmenJustMet) {
-    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅打招呼、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理（${_encounterAmbientGiftRule}），不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
+    return `刚擦肩过客（${so.title}｜${soRoleLabel}${soSeasonTag}${so.location ? `｜${so.location}` : ''}）: ${so.hook}${soPriorBit}。本轮按 <user> 实际反应自然分流：(1) 离开、转向别处或未搭理时，自然错身断开，不尾随、不安排二次撞见，行动选项也不强行拉回；(2) 仅打招呼、闲聊或顺手帮小忙时，按轻量插曲或熟人客串处理（${_encounterAmbientGiftRule(!_emitUpdate)}），不升格为长线篇章，也不写入 \`/任务列表\`；(3) 仅当 <user> 主动深挖隐情、约定同行追查或事态明显扩大时，才正式立项切入三拍剧情篇章（不写入 \`/任务列表\`）`;
   }
   if (_storyArcOmenWoken) {
     const absHint = _storyRelAbsentHint(so.heroName);
@@ -445,13 +445,14 @@ const _encounterPlotLine = (() => {
     const sparkPool = isWildSc ? _encounterWildSparks : _encounterTownSparks;
     const sparkIdx = (Math.floor(_encPickRoll * sparkPool.length) + _storySwipeOffset) % sparkPool.length;
     const spark = sparkPool[sparkIdx] || sparkPool[0];
-    return `旅途偶遇（${isWildSc ? '野外场景奇遇' : '城镇轻奇遇'}）: 当前处于${isWildSc ? '野外赶路或探索间隙，顺着当地地貌与生态' : '当地日常间隙，顺着当下场所'}自然安排 1 处轻量场景奇遇（侧重方向：${spark}）；只呈现眼前可见的景物、痕迹或小插曲，不预设长线主角、不强行求助或绑定同行，本轮不写入 \`/任务列表\` 与任务情报板，不套用委托骨架、微词条与收益表。<user> 绕开时自然略过；${_encounterAmbientGiftRule}；仅当 <user> 主动深挖且事态明显扩大时，后续再转为正式委托。文末有行动选项时，至多 1~2 项涉及该插曲，其余保持 <user> 原本的${isWildSc ? '行进或探索' : '日常或旅途'}动向`;
+    return `旅途偶遇（${isWildSc ? '野外场景奇遇' : '城镇轻奇遇'}）: 当前处于${isWildSc ? '野外赶路或探索间隙，顺着当地地貌与生态' : '当地日常间隙，顺着当下场所'}自然安排 1 处轻量场景奇遇（侧重方向：${spark}）；只呈现眼前可见的景物、痕迹或小插曲，不预设长线主角、不强行求助或绑定同行，本轮不写入 \`/任务列表\` 与任务情报板，不套用委托骨架、微词条与收益表。<user> 绕开时自然略过；${_encounterAmbientGiftRule(true)}；仅当 <user> 主动深挖且事态明显扩大时，后续再转为正式委托。文末有行动选项时，至多 1~2 项涉及该插曲，其余保持 <user> 原本的${isWildSc ? '行进或探索' : '日常或旅途'}动向`;
   }
   return '';
 })();
-const _storyArcRewardClause = _qbRewardScale === 'generous'
+const _storyArcRewardClause = (_qbRewardScale === 'generous'
   ? '阶段收获按实际战利品、秘藏、渠道或人情自然结算（遵循同级委托基准与委托人或势力财力）；仅完整走完终局并达成高完成度结局时，终局核心单件品质可+1 档、最高神话，禁止生成「唯一」品质及声望、经验、积分等虚构数值'
-  : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值';
+  : '阶段与终局收获按实际战利品、秘藏、渠道或人情自然结算（严格按原等级 D普通/C优良/B稀有/A史诗/S传说封顶，总值与来源匹配事件规模与势力财力），禁止生成「唯一」品质及声望、经验、积分等虚构数值')
+  + (!_emitUpdate ? `；${_userNewItemBagPlotRule}` : '');
 const _storyArcSourceRule = (src) => (src === '世界书'
   ? '世界书既有角色严格沿用原设定：禁止编造原设定不存在的血仇、隐藏血缘或硬套原创原型；背景完整的角色从原有身份、目标与势力矛盾自然展开三拍弧光，日常或设定较轻的同伴不篡改过往、以当地外部风波考验立场，高位定型强者仅围绕旧局清算或理念抉择展开；不随意令原版核心角色死亡（<user> 主动走极端敌对路线除外）；分道后优先在角色原属势力范围或相邻城镇重逢；如果原版自带冲突 `<event>` 直接礼让，不与 50/100 档羁绊冲突'
   : '原创主角按当地风土自由塑造，命运走向随经历与 <user> 的影响自然分流（圆梦成长、并肩挚友、现实妥协、反英雄或分道都可以）；终局以区域或世界词条记录后续格局变化');
