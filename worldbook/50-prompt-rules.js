@@ -203,7 +203,7 @@ const _rewardBoundaryQualityBit = _rewardScaleIsGenerous
   ? (_qbHasStoryActive
     ? '仅剧情任务圆满结案时第 1 栏核心品质可+1 档（基础对应 D普通/C优良/B稀有/A史诗/S传说，最高神话；剧情任务中坚原等级、基础降 1 档，本地主线核心原等级、中坚降 1 档、基础降 2 档，都最低普通，支线原等级封顶）；货币与实物总值及成品来源匹配委托人财力与事件规模'
     : `品质对应 D普通/C优良/B稀有/A史诗/S传说（本地主线核心原等级、中坚降 1 档、基础降 2 档，都最低普通${_qbHasSideActive ? '，支线原等级封顶' : ''}）；货币与实物总值及成品来源匹配委托人财力与事件规模`)
-  : `品质按 D普通/C优良/B稀有/A史诗/S传说封顶（${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}核心原等级、中坚降 1 档、基础降 2 档，都最低普通${_qbHasSideActive ? '，支线原等级封顶' : ''}）；货币按同级委托基准与委托人财力计发，额外实物折价合计不超过同级基准（高价成品装备除外），仅秘藏、缴获、工坊试制或权贵重赏可发放成品装备，按 \`预期收益\` 栏位具象化结算且不额外加赠`;
+  : `品质按 D普通/C优良/B稀有/A史诗/S传说封顶（${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}核心原等级、中坚降 1 档、基础降 2 档，都最低普通${_qbHasSideActive ? '，支线原等级封顶' : ''}）；货币按同级委托基准与委托人财力计发，额外实物折价合计不超过同级基准（高价成品装备或技能书除外），仅秘藏、缴获、工坊试制或权贵重赏可发放成品装备，按 \`预期收益\` 栏位具象化结算且不额外加赠`;
 const _rewardBoundaryPlotRule = _qbOnlySideActive
   ? `\`预期收益\` 中已标 \`[✓]\` 不重复发放；彻底失败零新收益结案；达成公开目标如实兑现剩余有效 \`[□]\`，不得以态度或常规擦伤额外克扣${_teamShareBit}；支线按原等级封顶（D普通/C优良/B稀有），${_rewardScaleIsGenerous ? '总值匹配委托基准与委托人财力' : '总值匹配委托基准与委托人财力，不发放武器、防具与饰品'}，禁止生成「唯一」品质及声望、经验、积分等虚构数值`
   : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条微词条门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未满足微词条门槛或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值`;
@@ -416,7 +416,7 @@ const _diaryContinueHint = (it) => {
   const originHint = it.diaryMeta.title ? `原篇《${it.diaryMeta.title}》；` : '';
   const nodeHint = it.diaryMeta.lastNode ? `最近已记：${it.diaryMeta.lastNode}；` : '';
   const outcomeOp = it.diaryMeta.hasOutcomeKey ? 'replace' : 'insert';
-  const closeOutcomeHint = it.diaryMeta.outcomeIsOngoing
+  const closeOutcomeHint = (it.diaryMeta.outcomeIsOngoing || !it.diaryMeta.hasOutcomeKey)
     ? `；结案时同步 ${outcomeOp} /事件/任务情报板/任务日记/${idx}/结局`
     : '';
   return `｜日记续写索引：${idx}（${originHint}${nodeHint}续写Patch：${patch}${closeOutcomeHint}）`;
@@ -804,7 +804,7 @@ const _advDlcShowBoardListing = Boolean(
   && _qbOpenPublicItems.length > 0,
 );
 const _advDlcBoardListingRule = _advDlcShowBoardListing
-  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位足额呈现定额货币，可附「另含对应品质额外收获」或摘要已公开便利，不提前列出未兑现 \`[□]\` 非货币项，不为了凑满 3 项而添加超标物品，空位再按当地设定补足；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
+  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位足额呈现定额货币（高价成品按原栏尾款/免货币），可附「另含对应品质额外收获」或摘要已公开便利，不提前列出未兑现 \`[□]\` 非货币项，不为了凑满 3 项而添加超标物品，空位再按当地设定补足；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
   : '';
 const _advDlcShowTurninAlign = Boolean(
   _advDlcProfile

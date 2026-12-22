@@ -485,7 +485,7 @@ function enrichDiaryEntries(diaryEntries, { storyArc = null, receipts = [] } = {
     } else if (rawIsOngoing) {
       const rcpt = receiptByDiaryIndex.get(entry.index);
       if (rcpt) {
-        outcome = (rcpt.outcome === 'completed' || rcpt.outcomeLabel === '已完成')
+        outcome = (rcpt.outcome === 'done' || rcpt.outcomeLabel === '已完成')
           ? '完成'
           : (rcpt.outcomeLabel || '完成');
       } else {

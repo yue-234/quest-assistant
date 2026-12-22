@@ -3366,4 +3366,81 @@ test('#029 日记终局状态纠偏、中文数字季数标示、跨季 arc_cur 
   });
   const regularUpd = renderEjs(regularOngoingStat, { source: updateSrc, chat: mkChat(4, '交出暗账结案') });
   assert.match(regularUpd, /结案时同步 replace \/事件\/任务情报板\/任务日记\/0\/结局/);
+
+  // 4) #030 一审回归补强：A-1（双 arc_cur 完全同名防串季/防倒挂）、A-2（Round 1a/1b 跨真实 ID 互斥）、A-3（失手异常终态）、A-5（常规缺结局键 insert）
+  assert.doesNotMatch(climaxInsertUpd, /replace \/事件\/任务情报板\/任务日记\/0\/结局/, '缺结局键旧主篇不得同时输出 replace');
+
+  const sameNameArcCurStat = mkBaseStat('复兴纪元489年-8月-10日', {
+    loc: '银湾城',
+    storyNode: {
+      进行中: {
+        id: 'arc_cur', 标题: '盐仓旧账', 等级: 'B', 阶段: '起势', 季数: 2, 地点: '银湾城', 更新日: '复兴纪元489年-8月-10日',
+        主角: { 姓名: '罗兰', 来源: '原创', 身份: '巡查官', 执念: '追查余党', 印象: '信任' }, 现状: '尚未建第2季日记', 纪要: [], 分道: false,
+      },
+      已完结: [
+        { id: 'arc_cur', 标题: '盐仓旧账', 主角名: '罗兰', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '旧账结清', 结案日: '复兴纪元488年-5月-1日', 结案消息数: 10 },
+      ],
+    },
+    diary: [
+      { 任务id: 'arc_cur', 标题: '盐仓旧账', 类别: '剧情任务', 区域: '盐霜镇', 日期: '复兴纪元488年-5月-1日', 结局: '完成', 心情: '释然', 正文: '第一季已完结日记。' },
+    ],
+  });
+  const sameNameBefore = readState(sameNameArcCurStat);
+  assert.equal(sameNameBefore.questBoard.storyArc.active.diaryIndex, -1, '双 arc_cur 同名且新季未建日记时不得误挂前季已完结日记');
+  assert.doesNotMatch(renderEjs(sameNameArcCurStat, { source: ejsSource, chat: mkChat(4, '查盐仓') }), /日记续写索引：0/, 'all 模式下双 arc_cur 同名同样不得串挂旧日记');
+  sameNameArcCurStat.事件.任务情报板.任务日记.push({
+    任务id: 'arc_cur', 标题: '盐仓旧账', 类别: '剧情任务', 区域: '银湾城', 日期: '复兴纪元489年-8月-10日', 结局: '进行中', 心情: '警觉', 正文: '第二季新建日记。',
+  });
+  const sameNameAfter = readState(sameNameArcCurStat);
+  assert.equal(sameNameAfter.questBoard.storyArc.active.diaryIndex, 1, '双 arc_cur 同名且新季已建日记时应优先命中进行中/最新项而非 list[0]');
+  assert.equal(sameNameAfter.questBoard.diaryEntries[0].storyArcMeta?.season, 1);
+  assert.equal(sameNameAfter.questBoard.diaryEntries[1].storyArcMeta?.season, 2);
+
+  // A-2：前季无日记且缺 ID/不同 ID，后季带真实 arc_2222 且两季同名时，前季不得抢走后季日记
+  const crossIdMutexStat = mkBaseStat('复兴纪元490年-1月-10日', {
+    loc: '银湾城',
+    storyNode: {
+      已完结: [
+        { id: 'arc_1111', 标题: '孤帆旧梦', 主角名: '罗兰', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '初段落幕', 结案日: '复兴纪元488年-1月-1日', 结案消息数: 5 },
+        { id: 'arc_2222', 标题: '孤帆旧梦', 主角名: '罗兰', 来源: '原创', 季数: 2, 地点: '银湾城', 结局: '次季落幕', 结案日: '复兴纪元489年-6月-1日', 结案消息数: 15 },
+      ],
+    },
+    diary: [
+      { 任务id: 'arc_2222', 标题: '孤帆旧梦', 类别: '剧情任务', 区域: '银湾城', 日期: '复兴纪元489年-6月-1日', 结局: '进行中', 心情: '坚定', 正文: '第二季日记。' },
+    ],
+  });
+  const crossIdState = readState(crossIdMutexStat);
+  assert.deepEqual(crossIdState.questBoard.diaryEntries[0].storyArcMeta, { status: 'completed', season: 2, isFinalSeason: false }, 'Round 1a 必须先完成真实 ID 认领，避免前季抢占后季同名日记');
+
+  // A-3：active 异常终态「失手」与「折损完成」保护
+  const activeAbnormalStat = mkBaseStat('复兴纪元488年-5月-22日', {
+    loc: '栖羽城',
+    storyNode: {
+      进行中: {
+        id: 'arc_ab1', 标题: '迷雾断桥', 等级: 'B', 阶段: '变局', 季数: 1, 地点: '栖羽城', 更新日: '复兴纪元488年-5月-22日',
+        主角: { 姓名: '诺西娅', 来源: '原创', 身份: '旅人', 执念: '守桥', 印象: '默契' }, 现状: '失手撤退', 纪要: [], 分道: false,
+      },
+    },
+    diary: [
+      { 任务id: 'arc_ab1', 标题: '迷雾断桥', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-22日', 结局: '失手', 心情: '懊恼', 正文: '一时失手。' },
+    ],
+  });
+  const abEntry = readState(activeAbnormalStat).questBoard.diaryEntries[0];
+  assert.equal(abEntry.outcome, '失手', 'active 主篇显式异常终态「失手」不得被洗回进行中');
+  assert.deepEqual(diaryOutcomeMeta(abEntry.outcome, abEntry.storyArcMeta, { compactSeason: true }), { cls: 'is-failed', text: '第一季失败' });
+
+  // A-5：常规在板任务旧日记缺「结局」键（且无「终局」键）应输出 insert .../结局
+  const regularMissingKeyStat = mkBaseStat('复兴纪元488年-5月-22日', {
+    loc: '栖羽城',
+    formal: { '石窟暗账调查': { 状态: '进行中', 进展: '已查到线索' } },
+    boardList: [
+      { id: 'loc_sync2', 类别: '本地主线', 等级: 'C', 标题: '石窟暗账调查', 方式: '调查', 摘要: '追查暗账', 真相: '【悬疑反转】[核实真伪] 暗账另有经手人', 预期收益: ['优良密账本×1', '普通密封袋×1', '2500帝冕币'] },
+    ],
+    diary: [
+      { 任务id: 'loc_sync2', 标题: '石窟暗账调查', 类别: '本地主线', 区域: '栖羽城', 日期: '复兴纪元488年-5月-21日', 心情: '警觉', 正文: '缺结局键旧主篇。' },
+    ],
+  });
+  const regularMissingKeyUpd = renderEjs(regularMissingKeyStat, { source: updateSrc, chat: mkChat(4, '结案') });
+  assert.match(regularMissingKeyUpd, /结案时同步 insert \/事件\/任务情报板\/任务日记\/0\/结局/);
+  assert.doesNotMatch(regularMissingKeyUpd, /结案时同步 replace \/事件\/任务情报板\/任务日记\/0\/结局/);
 });

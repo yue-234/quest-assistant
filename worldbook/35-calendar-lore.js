@@ -344,9 +344,9 @@ const _diaryIndexMeta = _rawDiaryArr
     const hasSequelArr = hasSequelKey && Array.isArray(d['续篇']);
     const hasOutcomeKey = Object.prototype.hasOwnProperty.call(d, '结局');
     const rawOutcome = _txt(d['结局'] || d['终局']).trim();
-    const outcomeIsOngoing = _qa.DIARY_ONGOING_RE.test(rawOutcome);
+    const outcomeIsOngoing = !rawOutcome || _qa.DIARY_ONGOING_RE.test(rawOutcome);
     const region = _txt(d['区域'] || d['地点'] || d.region).trim();
-    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), region, lastNode, hasSequelKey, hasSequelArr, hasOutcomeKey, outcomeIsOngoing };
+    return { idx, questId: dQuestId, title: dTitle, norm: _stripTaskTitle(dTitle), region, lastNode, hasSequelKey, hasSequelArr, outcome: rawOutcome, hasOutcomeKey, outcomeIsOngoing };
   })
   .filter((x) => x.questId || x.title);
 const _findDiaryMeta = (id, title, opts) => _qa.matchDiaryEntry(_diaryIndexMeta, id, title, {

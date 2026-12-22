@@ -3374,6 +3374,8 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
   assert.match(initGen, /C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具/);
   assert.match(initGen, /团队 C 级本地主线第 1 栏可放至多 1 件饰品或同阶实用工具/);
   assert.match(initGen, /货币至多占 1 栏且不放在本地主线第 1 栏/);
+  assert.match(initGen, /此时不叠加满额现金，货币改写少量尾款或不设货币栏/);
+  assert.doesNotMatch(initGen, /写货币或尾款/);
   assert.match(initGen, /公会仅代发委托人出资/);
   assert.doesNotMatch(initGen, /原版写实|剧情任务（6 栏/);
 

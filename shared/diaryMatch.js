@@ -146,6 +146,7 @@ export function matchDiaryEntry(entries, questId, title, opts) {
 
   const qid = String(questId ?? '').trim();
   const qidIsArc = Boolean(qid && ARC_ID_RE.test(qid));
+  const isPlaceholderArcId = /^arc_cur$/i.test(qid);
   const rawTitle = String(title ?? '').trim();
   const clean = stripBackend(rawTitle) || rawTitle;
   const norm = stripTitle(clean);
@@ -159,33 +160,50 @@ export function matchDiaryEntry(entries, questId, title, opts) {
     const dTitle = String(d.displayTitle || d.title || '').trim();
     const dRawTitle = String(d.title ?? '').trim();
     const dNorm = typeof d.norm === 'string' ? d.norm : stripTitle(dTitle);
-    const isPlaceholderArcId = /^arc_cur$/i.test(qid);
+    const dOutcome = String(d.outcome ?? '').trim();
+    const dOngoing = typeof d.outcomeIsOngoing === 'boolean'
+      ? d.outcomeIsOngoing
+      : (!dOutcome || DIARY_ONGOING_RE.test(dOutcome));
+    const dHasTerminal = Boolean(
+      (dOutcome && !DIARY_ONGOING_RE.test(dOutcome))
+      || (d.outcomeIsOngoing === false && d.hasOutcomeKey !== false),
+    );
     const sameExactTitle = Boolean(
       (clean && (dTitle === clean || dRawTitle === clean))
       || (norm && dNorm && dNorm === norm),
     );
-    const sameExplicitId = Boolean(
-      qid && dQuestId && dQuestId === qid && !isGenericQuestSlotId(qid) && (!isPlaceholderArcId || sameExactTitle),
-    );
-    if (
-      !sameExplicitId
-      && (excludeRaw.size || excludeNorms.size)
+    const isExcluded = Boolean(
+      (excludeRaw.size || excludeNorms.size)
       && (
         (dTitle && excludeRaw.has(dTitle))
         || (dRawTitle && excludeRaw.has(dRawTitle))
         || (dNorm && excludeNorms.has(dNorm))
-      )
-    ) {
+      ),
+    );
+    const sameExplicitId = Boolean(
+      qid
+      && dQuestId
+      && dQuestId === qid
+      && !isGenericQuestSlotId(qid)
+      && (!isPlaceholderArcId || (sameExactTitle && !(isExcluded && dHasTerminal))),
+    );
+    if (!sameExplicitId && isExcluded) {
       continue;
     }
-    prepared.push({ entry: d, questId: dQuestId, title: dRawTitle, displayTitle: dTitle, norm: dNorm });
+    prepared.push({ entry: d, questId: dQuestId, title: dRawTitle, displayTitle: dTitle, norm: dNorm, ongoing: dOngoing });
   }
   if (!prepared.length) return null;
 
   const pickPreferredById = (list) => {
     if (list.length > 1 && qid) {
-      const sameId = list.find((p) => p.questId && p.questId === qid);
-      if (sameId) return sameId.entry;
+      const sameIds = list.filter((p) => p.questId && p.questId === qid);
+      if (sameIds.length) {
+        if (isPlaceholderArcId && sameIds.length > 1) {
+          const ongoingHit = sameIds.find((p) => p.ongoing);
+          return (ongoingHit || sameIds[sameIds.length - 1]).entry;
+        }
+        return sameIds[0].entry;
+      }
     }
     return list[0].entry;
   };

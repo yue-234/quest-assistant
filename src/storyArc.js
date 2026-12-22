@@ -655,19 +655,37 @@ export function readStoryArcState(
         isFinalSeason: active.season >= cfg.maxSeasons,
       });
     }
-    const unmatchedCompleted = [];
+    const matchedCompletedIdx = new Set();
+    // Round 1a：优先完成全部真实 ARC_ID_RE 精确认领，避免缺 ID 前季靠标题抢占带真实 ID 的后季日记
     for (let i = 0; i < completed.length; i += 1) {
       const c = completed[i];
       const cid = safeStr(c.id).trim();
+      if (!cid || !ARC_ID_RE.test(cid)) continue;
+      const hit = diaryEntries.find((e) => !claimed.has(e.index) && e.questId === cid) || null;
+      if (hit) {
+        claimed.add(hit.index);
+        matchedCompletedIdx.add(i);
+        diaryMetaByIndex.set(hit.index, {
+          status: 'completed',
+          season: c.season,
+          isFinalSeason: c.season >= cfg.maxSeasons,
+        });
+      }
+    }
+    const unmatchedCompleted = [];
+    // Round 1b：对其余项执行精确/归一化标题认领，同时严格拦截持有另一真实 ARC_ID_RE 的日记
+    for (let i = 0; i < completed.length; i += 1) {
+      if (matchedCompletedIdx.has(i)) continue;
+      const c = completed[i];
+      const cid = safeStr(c.id).trim();
+      const cidIsArc = Boolean(cid && ARC_ID_RE.test(cid));
       const cClean = stripQuestBackendTags(c.title) || c.title;
       const cNorm = stripTaskTitle(cClean);
       let hit = null;
-      if (cid && ARC_ID_RE.test(cid)) {
-        hit = diaryEntries.find((e) => !claimed.has(e.index) && e.questId === cid) || null;
-      }
-      if (!hit && (cClean || cNorm)) {
+      if (cClean || cNorm) {
         hit = diaryEntries.find((e) => {
           if (claimed.has(e.index)) return false;
+          if (cidIsArc && e.questId && ARC_ID_RE.test(e.questId) && e.questId !== cid) return false;
           const eClean = e.displayTitle || e.title;
           if (cClean && (eClean === cClean || e.title === cClean)) return true;
           return Boolean(cNorm && eClean && stripTaskTitle(eClean) === cNorm);

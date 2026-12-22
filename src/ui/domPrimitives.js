@@ -373,7 +373,7 @@ function diaryOutcomeMeta(rawOutcome, storyArcMeta = null, { compactSeason = fal
   const text = String(rawOutcome || '').trim();
   if (!text) return null;
   let cls = 'is-done';
-  if (/失败|错失|破产|覆灭|崩塌/.test(text)) cls = 'is-failed';
+  if (/失败|失手|错失|破产|覆灭|崩塌/.test(text)) cls = 'is-failed';
   else if (/放弃|撤离|中断/.test(text)) cls = 'is-abandoned';
   else if (/折损|止损|勉强|代价|普通完成|普通结案|有憾/.test(text)) cls = 'is-degraded';
   if (compactSeason && storyArcMeta && storyArcMeta.season >= 1) {
