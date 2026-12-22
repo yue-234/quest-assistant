@@ -5,6 +5,7 @@ import { parseActiveBondTask, parsePendingBondStart, readBondNode } from './bond
 import { sameEraGapDays } from '../shared/calendar.js';
 import { lastNonSystemIsAssistant } from '../shared/chatCount.js';
 import { getStorySeasonCooldown, parseOptionalStorySource } from '../shared/storySeason.js';
+import { ARC_ID_RE } from '../shared/diaryMatch.js';
 import {
   boardNode,
   normalizeDay,
@@ -598,8 +599,9 @@ export function readStoryArcState(
     const heroRel = heroRelKey ? obj(relRoot[heroRelKey]) : null;
     const heroHidden = Boolean(heroRel && heroRel['_隐藏'] === true);
     const actHeroKey = canonicalStoryHeroKey(relRoot, rawCompleted, rawActive.hero.name);
+    const activeRealId = ARC_ID_RE.test(rawActive.id) ? rawActive.id : '';
     const priorRows = actHeroKey
-      ? completed.filter((c) => c.heroKey === actHeroKey && (!c.id || c.id !== rawActive.id))
+      ? completed.filter((c) => c.heroKey === actHeroKey && (!activeRealId || !c.id || c.id !== activeRealId))
       : [];
     const excludeTitles = priorRows.length
       ? new Set(priorRows.map((c) => c.title).filter(Boolean))
@@ -642,12 +644,89 @@ export function readStoryArcState(
     sigParts.push(`sa:omen:${omen.id || omen.title}|${omen.locked ? 1 : 0}${omen.season >= 2 ? `|s${omen.season}` : ''}`);
   }
 
+  const diaryMetaByIndex = new Map();
+  if (Array.isArray(diaryEntries) && diaryEntries.length) {
+    const claimed = new Set();
+    if (active && active.diaryIndex >= 0) {
+      claimed.add(active.diaryIndex);
+      diaryMetaByIndex.set(active.diaryIndex, {
+        status: 'active',
+        season: active.season,
+        isFinalSeason: active.season >= cfg.maxSeasons,
+      });
+    }
+    const unmatchedCompleted = [];
+    for (let i = 0; i < completed.length; i += 1) {
+      const c = completed[i];
+      const cid = safeStr(c.id).trim();
+      const cClean = stripQuestBackendTags(c.title) || c.title;
+      const cNorm = stripTaskTitle(cClean);
+      let hit = null;
+      if (cid && ARC_ID_RE.test(cid)) {
+        hit = diaryEntries.find((e) => !claimed.has(e.index) && e.questId === cid) || null;
+      }
+      if (!hit && (cClean || cNorm)) {
+        hit = diaryEntries.find((e) => {
+          if (claimed.has(e.index)) return false;
+          const eClean = e.displayTitle || e.title;
+          if (cClean && (eClean === cClean || e.title === cClean)) return true;
+          return Boolean(cNorm && eClean && stripTaskTitle(eClean) === cNorm);
+        }) || null;
+      }
+      if (hit) {
+        claimed.add(hit.index);
+        diaryMetaByIndex.set(hit.index, {
+          status: 'completed',
+          season: c.season,
+          isFinalSeason: c.season >= cfg.maxSeasons,
+        });
+      } else {
+        unmatchedCompleted.push(c);
+      }
+    }
+    if (unmatchedCompleted.length) {
+      const actHeroKey = rawActive
+        ? canonicalStoryHeroKey(relRoot, rawCompleted, rawActive.hero.name)
+        : '';
+      for (let i = 0; i < unmatchedCompleted.length; i += 1) {
+        const c = unmatchedCompleted[i];
+        const remaining = diaryEntries.filter((e) => !claimed.has(e.index));
+        if (!remaining.length) break;
+        const excludeTitles = new Set();
+        if (c.heroKey) {
+          for (let j = 0; j < completed.length; j += 1) {
+            const other = completed[j];
+            if (other !== c && other.heroKey === c.heroKey && other.title) excludeTitles.add(other.title);
+          }
+          if (active && actHeroKey && actHeroKey === c.heroKey && active.title) {
+            excludeTitles.add(active.title);
+          }
+        }
+        const dIdx = findDiaryIndex(
+          remaining,
+          c.id,
+          c.title,
+          excludeTitles.size ? { excludeTitles } : undefined,
+        );
+        if (dIdx >= 0 && !claimed.has(dIdx)) {
+          claimed.add(dIdx);
+          diaryMetaByIndex.set(dIdx, {
+            status: 'completed',
+            season: c.season,
+            isFinalSeason: c.season >= cfg.maxSeasons,
+          });
+        }
+      }
+    }
+  }
+
   return {
     active,
     omen,
     pending,
     completed,
     completedHeroes,
+    diaryMetaByIndex,
     relationNames,
     blockedCharacters: Array.from(blockedChars),
     progressToken: sigParts.join(';;'),

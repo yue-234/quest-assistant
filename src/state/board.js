@@ -71,6 +71,7 @@ import {
   parseLostSet,
   normalizeQuestRewards,
   parseDiaryEntries,
+  enrichDiaryEntries,
   findDiaryIndex,
   parseReceipts,
 } from './diaryReceipts.js';
@@ -212,12 +213,12 @@ export function questBoardState(stat, current = {}) {
 
   const lore = parseLoreState(board, currentDay, region, aftermathRoot, current.geoData || null);
 
-  const diaryEntries = parseDiaryEntries(board['任务日记']);
-  const diaryCount = diaryEntries.length;
-  const diarySignature = diaryEntries
+  const rawDiaryEntries = parseDiaryEntries(board['任务日记']);
+  const diaryCount = rawDiaryEntries.length;
+  const diarySignature = rawDiaryEntries
     .map((d) => `${d.index}|${d.id}|${d.displayTitle}|${d.date}|${d.body.length}|${d.bondNote ? `${d.bondNote.character}:${d.bondNote.thought.length}:${d.bondNote.attitude.length}` : ''}|${d.sequels.map((s) => s.body.length).join(',')}`)
     .join(';;');
-  const receipts = parseReceipts(board['待阅回执'], diaryEntries);
+  const receipts = parseReceipts(board['待阅回执'], rawDiaryEntries);
   const unreadReceiptCount = receipts.filter((r) => !r.read).length;
 
   const matchedFormalKeys = new Set();
@@ -308,7 +309,7 @@ export function questBoardState(stat, current = {}) {
         || intentSet.has(title)
         || (!!rawKey && intentSet.has(rawKey));
       const staleRegion = !accepted && !cfg.crossRegion && regionChanged && !wildRegion && !isolatedLoc;
-      const diaryIndex = findDiaryIndex(diaryEntries, id, title);
+      const diaryIndex = findDiaryIndex(rawDiaryEntries, id, title);
       // 禁用数组位置号 q${idx+1} 关联笔记：仅用显式键 / 稳定哈希 / 精确标题匹配
       const noteHit = findQuestNotesEntry(notesRoot, [
         text(rawKey),
@@ -383,7 +384,7 @@ export function questBoardState(stat, current = {}) {
       const claimedCount = rewardItems.filter((x) => x.claimed).length;
       const lostCount = rewardItems.filter((x) => x.lost).length;
       const cfg = DATA.questBoard.categories[category] || DATA.questBoard.categories['支线任务'];
-      const diaryIndex = findDiaryIndex(diaryEntries, '', f.key);
+      const diaryIndex = findDiaryIndex(rawDiaryEntries, '', f.key);
       const formalDl = normalizeQuestDeadline(f.deadline, currentDay);
       return {
         id: `formal:${f.key}`,
@@ -450,7 +451,7 @@ export function questBoardState(stat, current = {}) {
         if (!existing.progress) existing.progress = `当前阶段：${mainEventStage}`;
       }
     } else {
-      const evDiaryIdx = findDiaryIndex(diaryEntries, '', mainEventTitle);
+      const evDiaryIdx = findDiaryIndex(rawDiaryEntries, '', mainEventTitle);
       eventChainOnlyItems.push({
         id: `event-chain:${mainEventTitle}`,
         hasExplicitId: false,
@@ -628,7 +629,7 @@ export function questBoardState(stat, current = {}) {
         const rawCat = safeStr(cfg.category).trim();
         const hookCat = rawCat ? normalizeQuestCategory(rawCat) : '剧情任务';
         const hookRank = normalizeQuestRank(cfg.rank, { fallback: '事件链', allowSpecial: true });
-        const hookDiaryIdx = findDiaryIndex(diaryEntries, hookId, hookTitle, { trustCustomId: true });
+        const hookDiaryIdx = findDiaryIndex(rawDiaryEntries, hookId, hookTitle, { trustCustomId: true });
         eventChainOnlyItems.push({
           id: `event-hook:${hookId}`,
           eventHookId: hookId,
@@ -716,8 +717,9 @@ export function questBoardState(stat, current = {}) {
     chatCount: storyChatCount,
     lastIsAssistant: storyLastIsAssistant,
     eventHooks: current?.eventHooks,
-    diaryEntries,
+    diaryEntries: rawDiaryEntries,
   });
+  const diaryEntries = enrichDiaryEntries(rawDiaryEntries, { storyArc, receipts });
   const baseProgressSignature = items
     .filter((x) => x.progress)
     .map((x) => `${x.id}|${x.accepted ? 'formal' : x.updatedDay}|${x.progress}`)

@@ -6,6 +6,7 @@ import {
   formatTraitCountdown,
   createPaperclipSvg,
   diaryOutcomeMeta,
+  formatSeasonCn,
 } from './domPrimitives.js';
 
 function renderAftermathEntry(entry, kind, { editMode, confirmDeleteTrait, onToggleConfirm, onDeleteTrait }) {
@@ -657,7 +658,7 @@ export function renderDiaryView(
       const entry = entries[pos];
       const idxVal = entryKeyOf(entry, pos);
       const isSelected = pos === activePos;
-      const out = diaryOutcomeMeta(entry.outcome);
+      const out = diaryOutcomeMeta(entry.outcome, entry.storyArcMeta, { compactSeason: true });
       const sequels = Array.isArray(entry.sequels) ? entry.sequels : [];
       const isEntryDeparted = Boolean(entry.bondNote?.character && departedSet.has(entry.bondNote.character));
 
@@ -693,7 +694,7 @@ export function renderDiaryView(
   };
 
   const buildEntryPage = () => {
-    const out = diaryOutcomeMeta(activeEntry.outcome);
+    const out = diaryOutcomeMeta(activeEntry.outcome, activeEntry.storyArcMeta, { compactSeason: false });
     const sequels = Array.isArray(activeEntry.sequels) ? activeEntry.sequels : [];
     const isActiveDeparted = Boolean(activeEntry.bondNote?.character && departedSet.has(activeEntry.bondNote.character));
     const page = el('article', 'qh-diary-entry' + (isActiveDeparted ? ' is-departed' : ''));
@@ -701,7 +702,13 @@ export function renderDiaryView(
     const metaRow = el('div', 'qh-diary-meta-row', [
       activeEntry.date ? el('span', 'qh-diary-meta-pill', activeEntry.date) : null,
       activeEntry.region ? el('span', 'qh-diary-meta-pill is-region', activeEntry.region) : null,
-      activeEntry.category ? el('span', 'qh-diary-meta-pill', activeEntry.category) : null,
+      activeEntry.storyArcMeta
+        ? el(
+            'span',
+            'qh-diary-meta-pill is-story-arc',
+            `剧情篇章 · 第${formatSeasonCn(activeEntry.storyArcMeta.season)}季${activeEntry.storyArcMeta.isFinalSeason ? '·收官' : ''}`,
+          )
+        : (activeEntry.category ? el('span', 'qh-diary-meta-pill', activeEntry.category) : null),
       activeEntry.bondNote
         ? el('span', 'qh-diary-meta-pill is-bond-pov', `${activeEntry.bondNote.character}第一视角`)
         : null,

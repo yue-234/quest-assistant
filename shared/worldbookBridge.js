@@ -60,6 +60,7 @@ export {
   DIARY_CORE_STOP_RE,
   GENERIC_QUEST_SLOT_ID_RE,
   ARC_ID_RE,
+  DIARY_ONGOING_RE,
   isGenericQuestSlotId,
   diarySharedCoreScore,
   diarySplitCoreBonus,

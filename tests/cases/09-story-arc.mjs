@@ -3162,3 +3162,208 @@ test('剧情与空间设置二级页迁移与版本号输入框选择器隔离�
     globalThis.document = prevDoc;
   }
 });
+
+test('#029 日记终局状态纠偏、中文数字季数标示、跨季 arc_cur 防串页与世界书动态结局同步', async () => {
+  const { diaryOutcomeMeta } = await import('../../src/ui/domPrimitives.js');
+  const mkBaseStat = (day, { loc = '栖羽城', storyNode = {}, diary = [], formal = {}, boardList = [] } = {}) => ({
+    世界: { 地点: loc, 时间: `${day}-12:00` },
+    任务列表: formal,
+    事件: {
+      任务情报板: {
+        区域键: loc,
+        区域: loc,
+        更新日: day,
+        列表: boardList,
+        任务日记: diary,
+        剧情: storyNode,
+      },
+    },
+  });
+  const mkChat = (turns, lastMes = '继续前进') => {
+    const out = [];
+    for (let i = 0; i < turns; i += 1) {
+      out.push({ is_user: true, mes: i === turns - 1 ? lastMes : `第${i + 1}轮行动` });
+      out.push({ is_user: false, mes: `第${i + 1}轮回应` });
+    }
+    return out;
+  };
+
+  // 1) 前端状态层：已完结老存档纠偏 + 进行中误填完成纠偏 + 中文数字季数 + 常规任务异常终态/漏键兜底
+  const mixedStat = mkBaseStat('复兴纪元488年-5月-22日', {
+    loc: '翼民圣国-栖羽城',
+    storyNode: {
+      进行中: {
+        id: 'arc_s2act',
+        标题: '风暴中的灯塔',
+        等级: 'B',
+        阶段: '变局',
+        季数: 2,
+        地点: '栖羽城',
+        更新日: '复兴纪元488年-5月-22日',
+        主角: { 姓名: '诺西娅', 来源: '原创', 身份: '翼民旅人', 执念: '追寻自由', 印象: '默契' },
+        现状: '正在应对新风波',
+        纪要: ['起势已过'],
+        分道: false,
+      },
+      已完结: [
+        { id: 'arc_s1done', 标题: '倾覆天空的孤翼', 主角名: '诺西娅', 来源: '原创', 季数: 1, 地点: '翼民圣国', 结局: '破晓改写星盘', 结案日: '复兴纪元488年-5月-22日', 结案消息数: 20 },
+        { id: 'arc_s3done', 标题: '群山尽头的誓约', 主角名: '罗兰', 来源: '原创', 季数: 3, 地点: '银湾城', 结局: '三季收官各自远行', 结案日: '复兴纪元488年-5月-18日', 结案消息数: 10 },
+      ],
+    },
+    diary: [
+      // idx 0: 第一季已完结但老存档仍写「进行中」
+      { 任务id: 'arc_s1done', 标题: '倾覆天空的孤翼', 类别: '剧情任务', 区域: '翼民圣国', 日期: '复兴纪元488年-5月-22日', 结局: '进行中', 心情: '乖巧又礼貌', 正文: '起势记录。', 续篇: [{ 日期: '复兴纪元488年-5月-22日', 标签: '终局', 心情: '斯文又痛快', 正文: '破晓完成了改写。', 附注: '下次再掀更大的台！' }] },
+      // idx 1: 第三季已完结但老存档仍写「进行中」
+      { 任务id: 'arc_s3done', 标题: '群山尽头的誓约', 类别: '剧情任务', 区域: '银湾城', 日期: '复兴纪元488年-5月-18日', 结局: '进行中', 心情: '释然', 正文: '终章旅程。' },
+      // idx 2: 第二季进行中但主篇误写「完成」
+      { 任务id: 'arc_s2act', 标题: '风暴中的灯塔', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-22日', 结局: '完成', 心情: '紧张', 正文: '初抵灯塔。' },
+      // idx 3: 传统非 storyArc 剧情任务，不应被打季数标
+      { 任务id: 'legacy_story_1', 标题: '旧王陵的遗嘱', 类别: '剧情任务', 区域: '银湾城', 日期: '复兴纪元488年-5月-10日', 结局: '完成', 心情: '沉稳', 正文: '传统剧情任务。' },
+      // idx 4: 常规主线无回执老档，末条续篇标签「失败」
+      { 任务id: 'loc_fail_1', 标题: '断桥护运', 类别: '本地主线', 区域: '银湾城', 日期: '复兴纪元488年-5月-11日', 结局: '进行中', 心情: '紧绷', 正文: '出发护运。', 续篇: [{ 日期: '复兴纪元488年-5月-12日', 标签: '失败', 心情: '懊恼', 正文: '货物被劫，委托失败。' }] },
+      // idx 5: 常规主线无回执老档，末条续篇标签「折损结案」
+      { 任务id: 'loc_deg_1', 标题: '矿坑排险', 类别: '本地主线', 区域: '银湾城', 日期: '复兴纪元488年-5月-13日', 结局: '进行中', 心情: '谨慎', 正文: '下矿探查。', 续篇: [{ 日期: '复兴纪元488年-5月-14日', 标签: '折损结案', 心情: '遗憾', 正文: '勉强保住主巷但丢了样本。' }] },
+      // idx 6: 常规主线缺「结局」键但续篇已「结案」
+      { 任务id: 'loc_nokey_1', 标题: '风车修缮', 类别: '本地主线', 区域: '风车镇', 日期: '复兴纪元488年-5月-15日', 心情: '轻松', 正文: '开工修缮。', 续篇: [{ 日期: '复兴纪元488年-5月-16日', 标签: '结案', 心情: '舒畅', 正文: '修好交付。' }] },
+      // idx 7: 常规主线缺「结局」键且无终结信号，保持空
+      { 任务id: 'loc_empty_1', 标题: '集市失窃线索', 类别: '本地主线', 区域: '风车镇', 日期: '复兴纪元488年-5月-17日', 心情: '好奇', 正文: '刚查到第一条线索。' },
+    ],
+  });
+
+  const st = readState(mixedStat);
+  const entries = st.questBoard.diaryEntries;
+  assert.equal(entries[0].outcome, '完成', '第一季已完结老档主篇「进行中」必须自动纠偏为「完成」');
+  assert.deepEqual(entries[0].storyArcMeta, { status: 'completed', season: 1, isFinalSeason: false });
+  assert.deepEqual(diaryOutcomeMeta(entries[0].outcome, entries[0].storyArcMeta, { compactSeason: true }), { cls: 'is-done', text: '第一季完结' });
+  assert.equal(entries[1].outcome, '完成');
+  assert.deepEqual(diaryOutcomeMeta(entries[1].outcome, entries[1].storyArcMeta, { compactSeason: true }), { cls: 'is-done', text: '第三季收官' });
+  assert.equal(entries[2].outcome, '进行中', '进行中篇章主篇误填「完成」必须统一纠偏为「进行中」');
+  assert.deepEqual(diaryOutcomeMeta(entries[2].outcome, entries[2].storyArcMeta, { compactSeason: true }), { cls: 'is-done', text: '第二季进行中' });
+  assert.deepEqual(diaryOutcomeMeta(entries[2].outcome, entries[2].storyArcMeta, { compactSeason: false }), { cls: 'is-done', text: '进行中' });
+  assert.equal(entries[3].storyArcMeta, null, '未命中 storyArc 的传统剧情任务不得挂载季数元信息');
+  assert.deepEqual(diaryOutcomeMeta(entries[3].outcome, entries[3].storyArcMeta, { compactSeason: true }), { cls: 'is-done', text: '完成' });
+  assert.equal(entries[4].outcome, '失败', '常规老档续篇标签「失败」不得卡在进行中或洗绿');
+  assert.equal(diaryOutcomeMeta(entries[4].outcome).cls, 'is-failed');
+  assert.equal(entries[5].outcome, '折损完成', '常规老档续篇标签「折损结案」不得被洗绿为完成');
+  assert.equal(diaryOutcomeMeta(entries[5].outcome).cls, 'is-degraded');
+  assert.equal(entries[6].outcome, '完成', '常规老档缺结局键但有结案续篇应纠偏为完成');
+  assert.equal(entries[7].outcome, '', '无终结信号的缺结局键日记应保持原空值');
+
+  // 1b) 渲染层验证：目录中文数字季数火漆章 + 正文暖金季数胶囊
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  const collectText = (node) => {
+    if (!node) return '';
+    if (typeof node === 'string') return node;
+    const own = node.textContent || '';
+    const kids = (node.children || []).map(collectText).join(' ');
+    return `${own} ${kids}`;
+  };
+  try {
+    const viewS1 = renderDiaryView(st.questBoard, { selectedIndex: 0, compact: false });
+    const txtS1 = collectText(viewS1);
+    assert.match(txtS1, /第一季完结/);
+    assert.match(txtS1, /第二季进行中/);
+    assert.match(txtS1, /第三季收官/);
+    assert.match(txtS1, /剧情篇章 · 第一季/);
+
+    const viewS3 = renderDiaryView(st.questBoard, { selectedIndex: 1, compact: false });
+    assert.match(collectText(viewS3), /剧情篇章 · 第三季·收官/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // 2) 跨季 arc_cur 占位符防串页（前端 + 世界书双端验证）
+  const arcCurStat = mkBaseStat('复兴纪元489年-8月-10日', {
+    loc: '银湾城',
+    storyNode: {
+      进行中: {
+        id: 'arc_cur',
+        标题: '盐仓旧账·续',
+        等级: 'B',
+        阶段: '起势',
+        季数: 2,
+        地点: '银湾城',
+        更新日: '复兴纪元489年-8月-10日',
+        主角: { 姓名: '罗兰', 来源: '原创', 身份: '巡查官', 执念: '追查余党', 印象: '信任' },
+        现状: '新季刚开，尚未建第2季日记',
+        纪要: [],
+        分道: false,
+      },
+      已完结: [
+        { id: 'arc_cur', 标题: '盐仓旧账', 主角名: '罗兰', 来源: '原创', 季数: 1, 地点: '盐霜镇', 结局: '旧账结清', 结案日: '复兴纪元488年-5月-1日', 结案消息数: 10 },
+      ],
+    },
+    diary: [
+      { 任务id: 'arc_cur', 标题: '盐仓旧账', 类别: '剧情任务', 区域: '盐霜镇', 日期: '复兴纪元488年-5月-1日', 结局: '进行中', 心情: '沉着', 正文: '第一季日记。' },
+    ],
+  });
+  const arcCurState = readState(arcCurStat);
+  assert.equal(arcCurState.questBoard.storyArc.active.diaryIndex, -1, 'arc_cur 同名占位符不得穿透 excludeTitles 抢走第一季旧日记');
+  assert.equal(arcCurState.questBoard.diaryEntries[0].storyArcMeta?.status, 'completed');
+  assert.equal(arcCurState.questBoard.diaryEntries[0].storyArcMeta?.season, 1);
+  const arcCurUpd = renderEjs(arcCurStat, { source: updateSrc, chat: mkChat(4, '继续追查盐仓旧账') });
+  assert.doesNotMatch(arcCurUpd, /日记续写索引：0/, '世界书侧同样不得将 arc_cur 第2季误挂到第1季日记索引 0');
+
+  // 3) 世界书动态 replace/insert 同步主篇结局回归（终局/自然收束/缺键老档/起势零增量/常规主线）
+  const mkStageUpdStat = (stage, diaryItem, pendingWrap = false) => mkBaseStat('复兴纪元488年-5月-22日', {
+    loc: '栖羽城',
+    storyNode: {
+      进行中: {
+        id: 'arc_sync1',
+        标题: '倾覆天空的孤翼',
+        等级: 'B',
+        阶段: stage,
+        季数: 1,
+        地点: '栖羽城',
+        更新日: '复兴纪元488年-5月-22日',
+        主角: { 姓名: '诺西娅', 来源: '原创', 身份: '翼民旅人', 执念: '破除枷锁', 印象: '信任' },
+        现状: '冰封炉前最终抉择',
+        纪要: ['起势', '变局'],
+        分道: false,
+        待收束: pendingWrap,
+      },
+    },
+    diary: [diaryItem],
+  });
+
+  const climaxReplaceUpd = renderEjs(
+    mkStageUpdStat('终局', { 任务id: 'arc_sync1', 标题: '倾覆天空的孤翼', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-20日', 结局: '进行中', 心情: '紧张', 正文: '起势。' }),
+    { source: updateSrc, chat: mkChat(4, '与诺西娅改写星盘') },
+  );
+  assert.match(climaxReplaceUpd, /落幕同轮同步 replace \/事件\/任务情报板\/任务日记\/0\/结局 为最终结局/);
+  assert.match(climaxReplaceUpd, /中途先建写 `进行中`/);
+
+  const climaxInsertUpd = renderEjs(
+    mkStageUpdStat('终局', { 任务id: 'arc_sync1', 标题: '倾覆天空的孤翼', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-20日', 终局: '进行中', 心情: '紧张', 正文: '缺结局键旧主篇。' }),
+    { source: updateSrc, chat: mkChat(4, '与诺西娅改写星盘') },
+  );
+  assert.match(climaxInsertUpd, /落幕同轮同步 insert \/事件\/任务情报板\/任务日记\/0\/结局 为最终结局/, '缺结局键旧主篇必须使用 insert 而非 replace');
+
+  const midStageUpd = renderEjs(
+    mkStageUpdStat('变局', { 任务id: 'arc_sync1', 标题: '倾覆天空的孤翼', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-20日', 结局: '进行中', 心情: '紧张', 正文: '起势。' }),
+    { source: updateSrc, chat: mkChat(4, '与诺西娅继续调查') },
+  );
+  assert.doesNotMatch(midStageUpd, /落幕同轮同步/, '起势与变局阶段不得提前注入落幕改结局指令');
+
+  const wrapUpd = renderEjs(
+    mkStageUpdStat('变局', { 任务id: 'arc_sync1', 标题: '倾覆天空的孤翼', 类别: '剧情任务', 区域: '栖羽城', 日期: '复兴纪元488年-5月-20日', 结局: '进行中', 心情: '紧张', 正文: '起势。' }, true),
+    { source: updateSrc, chat: mkChat(4, '自然告别') },
+  );
+  assert.match(wrapUpd, /日记续写索引：0[\s\S]*落幕同轮同步 replace \/事件\/任务情报板\/任务日记\/0\/结局 为最终结局/, '自然收束分道轮若有主篇也应提示续写并同步结局');
+
+  const regularOngoingStat = mkBaseStat('复兴纪元488年-5月-22日', {
+    loc: '栖羽城',
+    formal: { '石窟暗账调查': { 状态: '进行中', 进展: '已查到线索' } },
+    boardList: [
+      { id: 'loc_sync1', 类别: '本地主线', 等级: 'C', 标题: '石窟暗账调查', 方式: '调查', 摘要: '追查暗账', 真相: '【悬疑反转】[核实真伪] 暗账另有经手人', 预期收益: ['优良密账本×1', '普通密封袋×1', '2500帝冕币'] },
+    ],
+    diary: [
+      { 任务id: 'loc_sync1', 标题: '石窟暗账调查', 类别: '本地主线', 区域: '栖羽城', 日期: '复兴纪元488年-5月-21日', 结局: '进行中', 心情: '警觉', 正文: '中途发现反转先记一笔。' },
+    ],
+  });
+  const regularUpd = renderEjs(regularOngoingStat, { source: updateSrc, chat: mkChat(4, '交出暗账结案') });
+  assert.match(regularUpd, /结案时同步 replace \/事件\/任务情报板\/任务日记\/0\/结局/);
+});

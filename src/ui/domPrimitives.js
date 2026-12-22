@@ -1,6 +1,6 @@
 // 通用 DOM 构建器、时间/时限格式化与 SVG 装饰元件。
 
-import { RELATIVE_DEADLINE_DAYS_RE } from '../state.js';
+import { DIARY_ONGOING_RE, RELATIVE_DEADLINE_DAYS_RE } from '../state.js';
 
 export function el(tag, className, children, attrs, events) {
   const node = document.createElement(tag);
@@ -362,13 +362,29 @@ function outcomeMeta(outcome, customLabel = '') {
   };
 }
 
-function diaryOutcomeMeta(rawOutcome) {
+const CN_SEASON_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+function formatSeasonCn(season) {
+  const n = Math.max(1, Math.floor(Number(season) || 1));
+  return CN_SEASON_NUMS[n] || String(n);
+}
+
+function diaryOutcomeMeta(rawOutcome, storyArcMeta = null, { compactSeason = false } = {}) {
   const text = String(rawOutcome || '').trim();
   if (!text) return null;
-  if (/失败|错失|破产|覆灭|崩塌/.test(text)) return { cls: 'is-failed', text };
-  if (/放弃|撤离|中断/.test(text)) return { cls: 'is-abandoned', text };
-  if (/折损|止损|勉强|代价|普通完成|普通结案|有憾/.test(text)) return { cls: 'is-degraded', text };
-  return { cls: 'is-done', text };
+  let cls = 'is-done';
+  if (/失败|错失|破产|覆灭|崩塌/.test(text)) cls = 'is-failed';
+  else if (/放弃|撤离|中断/.test(text)) cls = 'is-abandoned';
+  else if (/折损|止损|勉强|代价|普通完成|普通结案|有憾/.test(text)) cls = 'is-degraded';
+  if (compactSeason && storyArcMeta && storyArcMeta.season >= 1) {
+    const sLabel = `第${formatSeasonCn(storyArcMeta.season)}季`;
+    if (cls === 'is-failed') return { cls, text: `${sLabel}失败` };
+    if (cls === 'is-abandoned') return { cls, text: `${sLabel}放弃` };
+    if (cls === 'is-degraded') return { cls, text: `${sLabel}折损` };
+    if (DIARY_ONGOING_RE.test(text)) return { cls, text: `${sLabel}进行中` };
+    return { cls, text: storyArcMeta.isFinalSeason ? `${sLabel}收官` : `${sLabel}完结` };
+  }
+  return { cls, text };
 }
 
 export {
@@ -376,6 +392,7 @@ export {
   createEnvelopeBgSvg,
   inferEnvelopeIconKind,
   createEnvelopeMiniIconSvg,
+  formatSeasonCn,
   outcomeMeta,
   diaryOutcomeMeta,
 };

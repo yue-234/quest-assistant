@@ -616,6 +616,13 @@
   color: var(--qh-teal-deep);
 }
 
+.qh-diary-meta-pill.is-story-arc {
+  background: rgba(188, 134, 52, 0.16);
+  color: #7c4d0f;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(188, 134, 52, 0.34);
+}
+
 .qh-diary-mood-stamp {
   padding: 2px 8px;
   border-radius: 999px;

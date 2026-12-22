@@ -169,7 +169,8 @@ const _storyCompletedBuckets = (() => {
 const _collectHeroPriorArcs = (heroName, excludeId = '') => {
   const key = _canonStoryHeroKey(heroName);
   if (!key) return { heroKey: '', all: [], picked: [], maxSeason: 0, latest: null };
-  const rows = (_storyCompletedBuckets.get(key) || []).filter((c) => !excludeId || !c.id || c.id !== excludeId);
+  const realExcludeId = excludeId && _qa.ARC_ID_RE.test(excludeId) ? excludeId : '';
+  const rows = (_storyCompletedBuckets.get(key) || []).filter((c) => !realExcludeId || !c.id || c.id !== realExcludeId);
   if (!rows.length) return { heroKey: key, all: [], picked: [], maxSeason: 0, latest: null };
   let maxSeason = 1;
   for (const r of rows) {

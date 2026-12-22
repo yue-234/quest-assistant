@@ -1,6 +1,7 @@
 // 收益标记、任务日记与结案回执解析。
 
 import {
+  DIARY_ONGOING_RE,
   matchDiaryEntry,
 } from '../../shared/diaryMatch.js';
 import {
@@ -441,4 +442,64 @@ function parseReceipts(rawReceipts, diaryEntries) {
   return out;
 }
 
-export { parseDiaryEntries, findDiaryIndex, parseReceipts };
+const DIARY_TERMINAL_SEQ_TAG_RE = /(?:终局|结案|完结|落幕|收束|终章|尾声|收官|结局|大结局)/;
+const DIARY_ABNORMAL_OUTCOME_RE = /(?:失败|失手|错失|破产|覆灭|崩塌|放弃|撤离|中断|折损|止损|勉强|代价|普通完成|普通结案|有憾)/;
+
+function inferSequelTerminalOutcome(entry) {
+  const sequels = Array.isArray(entry.sequels) ? entry.sequels : [];
+  if (sequels.length) {
+    const lastTag = text(sequels[sequels.length - 1]?.tag).trim();
+    if (lastTag) {
+      if (/失败|失手|错失|破产|覆灭|崩塌/.test(lastTag)) return '失败';
+      if (/放弃|撤离|中断/.test(lastTag)) return '放弃';
+      if (/折损|止损|勉强|代价|普通完成|普通结案|有憾/.test(lastTag)) return '折损完成';
+      if (DIARY_TERMINAL_SEQ_TAG_RE.test(lastTag)) return '完成';
+    }
+  }
+  if (entry.epilogue || sequels.some((s) => s.epilogue)) return '完成';
+  return '';
+}
+
+/** 读取期无写回纠偏日记终态并挂载剧情篇章季数元信息（兼容老存档，不污染原存档）。 */
+function enrichDiaryEntries(diaryEntries, { storyArc = null, receipts = [] } = {}) {
+  if (!Array.isArray(diaryEntries) || !diaryEntries.length) return [];
+  const metaMap = storyArc?.diaryMetaByIndex instanceof Map ? storyArc.diaryMetaByIndex : null;
+  const receiptByDiaryIndex = new Map();
+  if (Array.isArray(receipts)) {
+    for (let i = 0; i < receipts.length; i += 1) {
+      const r = receipts[i];
+      if (r && typeof r.diaryIndex === 'number' && r.diaryIndex >= 0) {
+        receiptByDiaryIndex.set(r.diaryIndex, r);
+      }
+    }
+  }
+  return diaryEntries.map((entry) => {
+    const meta = metaMap ? (metaMap.get(entry.index) || null) : null;
+    const rawOutcome = text(entry.outcome).trim();
+    const rawIsOngoing = !rawOutcome || DIARY_ONGOING_RE.test(rawOutcome);
+    let outcome = rawOutcome;
+    if (meta?.status === 'active') {
+      if (!DIARY_ABNORMAL_OUTCOME_RE.test(rawOutcome)) outcome = '进行中';
+    } else if (meta?.status === 'completed') {
+      if (rawIsOngoing) outcome = '完成';
+    } else if (rawIsOngoing) {
+      const rcpt = receiptByDiaryIndex.get(entry.index);
+      if (rcpt) {
+        outcome = (rcpt.outcome === 'completed' || rcpt.outcomeLabel === '已完成')
+          ? '完成'
+          : (rcpt.outcomeLabel || '完成');
+      } else {
+        const inferred = inferSequelTerminalOutcome(entry);
+        if (inferred) outcome = inferred;
+      }
+    }
+    return {
+      ...entry,
+      rawOutcome,
+      outcome,
+      storyArcMeta: meta,
+    };
+  });
+}
+
+export { DIARY_ONGOING_RE, parseDiaryEntries, enrichDiaryEntries, findDiaryIndex, parseReceipts };

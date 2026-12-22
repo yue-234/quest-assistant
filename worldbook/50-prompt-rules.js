@@ -415,7 +415,11 @@ const _diaryContinueHint = (it) => {
     : JSON.stringify({ op: it.diaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });
   const originHint = it.diaryMeta.title ? `原篇《${it.diaryMeta.title}》；` : '';
   const nodeHint = it.diaryMeta.lastNode ? `最近已记：${it.diaryMeta.lastNode}；` : '';
-  return `｜日记续写索引：${idx}（${originHint}${nodeHint}续写Patch：${patch}）`;
+  const outcomeOp = it.diaryMeta.hasOutcomeKey ? 'replace' : 'insert';
+  const closeOutcomeHint = it.diaryMeta.outcomeIsOngoing
+    ? `；结案时同步 ${outcomeOp} /事件/任务情报板/任务日记/${idx}/结局`
+    : '';
+  return `｜日记续写索引：${idx}（${originHint}${nodeHint}续写Patch：${patch}${closeOutcomeHint}）`;
 };
 const _mainEventDiaryOff = _mainEventActive && !!_mainEventTitle && _hookOffDiary.some((h) => {
   if (h.title === _mainEventTitle) return true;

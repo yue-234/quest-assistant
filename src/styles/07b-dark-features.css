@@ -453,6 +453,12 @@
   border-color: rgba(232, 102, 90, 0.48);
 }
 
+.qh[data-theme="dark"] .qh-diary-meta-pill.is-story-arc {
+  background: rgba(214, 168, 86, 0.2);
+  color: #f3d28e;
+  box-shadow: inset 0 0 0 1px rgba(214, 168, 86, 0.42);
+}
+
 .qh[data-theme="dark"] .qh-notes-board-head,
 .qh[data-theme="dark"] .qh-mobile-nav-bar {
   border-bottom-color: rgba(214, 178, 122, 0.22);

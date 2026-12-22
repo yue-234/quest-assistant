@@ -8,6 +8,9 @@ export const GENERIC_QUEST_SLOT_ID_RE = /^(?:(?:q|rcpt|d|t|c|r|p|b|n|no|num|id|i
 // 剧情篇章真实独立 ID（不含 arc_cur 占位符），用于防同主角跨季/跨篇日记互相串轨。
 export const ARC_ID_RE = /^arc_[0-9a-f]{4,}$/i;
 
+// 日记主篇未完结/进行中语义正则（世界书与前端共用单一真源）。
+export const DIARY_ONGOING_RE = /(?:进行中|推进中|未完结|未完成|待续|连载中|起势|变局|开展中|探索中|追踪中)/;
+
 export function isGenericQuestSlotId(rawId) {
   const s = String(rawId ?? '').trim();
   return !s || GENERIC_QUEST_SLOT_ID_RE.test(s);
@@ -156,7 +159,14 @@ export function matchDiaryEntry(entries, questId, title, opts) {
     const dTitle = String(d.displayTitle || d.title || '').trim();
     const dRawTitle = String(d.title ?? '').trim();
     const dNorm = typeof d.norm === 'string' ? d.norm : stripTitle(dTitle);
-    const sameExplicitId = Boolean(qid && dQuestId && dQuestId === qid && !isGenericQuestSlotId(qid));
+    const isPlaceholderArcId = /^arc_cur$/i.test(qid);
+    const sameExactTitle = Boolean(
+      (clean && (dTitle === clean || dRawTitle === clean))
+      || (norm && dNorm && dNorm === norm),
+    );
+    const sameExplicitId = Boolean(
+      qid && dQuestId && dQuestId === qid && !isGenericQuestSlotId(qid) && (!isPlaceholderArcId || sameExactTitle),
+    );
     if (
       !sameExplicitId
       && (excludeRaw.size || excludeNorms.size)

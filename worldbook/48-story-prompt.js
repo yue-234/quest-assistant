@@ -471,7 +471,12 @@ const _storyArcDiaryContinueHint = (() => {
     ? JSON.stringify({ op: 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇/-`, value: sequelItem })
     : JSON.stringify({ op: _storyArcDiaryMeta.hasSequelKey ? 'replace' : 'insert', path: `/事件/任务情报板/任务日记/${idx}/续篇`, value: [sequelItem] });
   const nodeHint = _storyArcDiaryMeta.lastNode ? `最近已记：${_storyArcDiaryMeta.lastNode}；` : '';
-  return `日记续写索引：${idx}（${nodeHint}续写Patch：${patch}）`;
+  const outcomeOp = _storyArcDiaryMeta.hasOutcomeKey ? 'replace' : 'insert';
+  const closeOutcomeHint = (_storyArcEffectiveActive.stage === '终局' || _storyArcEffectiveActive.pendingWrap)
+    && (_storyArcDiaryMeta.outcomeIsOngoing || !_storyArcDiaryMeta.hasOutcomeKey)
+    ? `；落幕同轮同步 ${outcomeOp} /事件/任务情报板/任务日记/${idx}/结局 为最终结局`
+    : '';
+  return `日记续写索引：${idx}（${nodeHint}续写Patch：${patch}${closeOutcomeHint}）`;
 })();
 const _saRelBgTail = (() => {
   if (!_emitUpdate || !_storyArcEffectiveActive) return '';
@@ -509,6 +514,7 @@ const _storyArcUpdatePatchGuide = (() => {
         ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/剧情/已完结/-', value: doneItem })
         : JSON.stringify({ op: _storyArcHasCompletedKey ? 'replace' : 'insert', path: '/事件/任务情报板/剧情/已完结', value: [doneItem] });
       parts.push(`本轮收到「自然收束」信号：在正文中自然写出与「${sa.hero.name}」分道或淡出，同轮执行 \`{ "op": "remove", "path": "/事件/任务情报板/剧情/进行中" }\` 并追加归档 ${donePatch}${_saRelBgTail}`);
+      if (_storyArcDiaryContinueHint) parts.push(_storyArcDiaryContinueHint);
     } else {
       const doneItem = { ...baseDone, '结局': '<20~45字终局定格与后续去向>', '结案日': _day, '结案消息数': _curTurnBase };
       const donePatch = _storyArcHasCompletedArr

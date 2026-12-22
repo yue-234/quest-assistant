@@ -73,11 +73,13 @@ export {
 } from './state/lore.js';
 
 export {
+  DIARY_ONGOING_RE,
   mergeRewardMapEntries,
   parseClaimedSet,
   parseLostSet,
   normalizeQuestRewards,
   normalizeRawDiaryItems,
+  enrichDiaryEntries,
 } from './state/diaryReceipts.js';
 
 export {
