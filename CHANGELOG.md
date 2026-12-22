@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-23
+
+### `v3.17.0`（`3ab2220` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书与前端（新增新得物品默认入包与防自动穿戴约束、补齐日记终局状态同步与老存档纠偏及剧情篇章中文数字季数标示、调整收益为货币与常规实物分轨计价并优化支线轻步幅与接取后不跳交互刹车），**须导入新版 `v3.17.0` 世界书（[命定任务助手世界书v3.17.0.json](命定任务助手世界书v3.17.0.json)）并升级前端脚本至 `v3.17.0`**。
+
+#### 重要更新
+- **【新得物品默认收入背包与防自动穿戴约束】**（`b6133ab`）【需更新世界书】：
+  - 在 [worldbook/45-bond-state.js](worldbook/45-bond-state.js)、[worldbook/48-story-prompt.js](worldbook/48-story-prompt.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 为角色羁绊（50/100 档与间章引子，且 `禁发物品: true` 严格不注入）、常规任务（含建板轮活跃任务补盲）、剧情篇章与旅途偶遇补齐双条目正交约束：剧情引导条约束新得物品默认收入背包、`<user>` 未明示时不代写穿戴或佩戴；变量更新条约束 `<user>` 新得物品默认写入 `/主角/背包`，未明示穿戴或替换时不写入 `/主角/装备`（正常放行主动换装与同伴收礼，常态空闲轮与豁免场景均为 `+0 Token`），避免 AI 将新获纪念物、饰品或小物直接穿戴并顶替原有装备。
+- **【日记终局状态同步、老存档纠偏与剧情篇章中文数字季数标示】**（`f2573b2`、`2a47431`）【需更新世界书】【需更新脚本】：
+  - 统一跨端 `DIARY_ONGOING_RE` 单一真源（[shared/diaryMatch.js](shared/diaryMatch.js)、[shared/worldbookBridge.js](shared/worldbookBridge.js)），在 [worldbook/35-calendar-lore.js](worldbook/35-calendar-lore.js)、[worldbook/48-story-prompt.js](worldbook/48-story-prompt.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 补齐日记终局结局同步写回与跨季防串页加固；前端 [src/state/diaryReceipts.js](src/state/diaryReceipts.js)、[src/storyArc.js](src/storyArc.js) 与 [src/ui/loreDiaryViews.js](src/ui/loreDiaryViews.js) 新增老存档日记进行中状态自动纠偏及剧情篇章中文数字季数标示，并完成双轨一审修复与回归测试补齐。
+
+#### 优化
+- **【收益分轨计价口径调整与公会板联动报酬展示优化】**（`92756f8`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 将任务收益口径明确调整为货币与常规实物分轨计价（设货币栏时按同级委托基准与委托人财力足额计发，不因附带常规实物而折半扣减；非货币栏位作为额外收获独立控额），并优化公会板联动报酬展示。
+- **【支线轻步幅与接取后赴现场/高阶不跳交互刹车优化】**（`3ab2220`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js)、[worldbook/60-tpl-plot.ejs](worldbook/60-tpl-plot.ejs) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 补齐纯支线单点轻步幅约束，明确初遇、接取后前往行动现场及实力占优时不跳过现场交互直接结案，同时清理主线重复催收尾语。
+
+#### 其他
+- **【`v3.17.0` 正式打包发布与全量验证】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION`（[shared/config.js](shared/config.js)）与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.17.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；运行 `node build.mjs` 生成 `v3.17.0` 全套正式产物（自动清理旧版 `v3.16.0` 世界书与离线脚本包），完成新得物品入包约束独立语体审校与 3 路模型探针验证，并通过 `npm run lint` 与全量 `node --test test.mjs`（`149/149` 全部通过）。
+
+---
+
 ## 2026-12-22
 
 ### `v3.16.0`（`fb6e9d7` ~ 本次发版）
