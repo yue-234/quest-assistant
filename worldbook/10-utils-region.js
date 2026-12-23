@@ -200,13 +200,9 @@ const _qbFocusRawText = _txt(
     ? (typeof (_rawFocusObj['文本'] ?? _rawFocusObj.text) === 'string' ? (_rawFocusObj['文本'] ?? _rawFocusObj.text) : '')
     : (typeof _rawFocus === 'string' ? _rawFocus : ''),
 ).replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/\*{2,}/g, '').trim().slice(0, 40).trim();
-const _normStance = (raw) => {
-  const s = _txt(raw).trim().toLowerCase();
-  if (s === 'order' || s === '常规秩序' || s === '秩序' || s === '正派') return 'order';
-  if (s === 'underworld' || s === '地下与反派' || s === '反派' || s === '地下') return 'underworld';
-  return 'auto';
-};
+const _normStance = _qa.normalizeQuestStance;
 const _qbStance = _normStance(_qb['行动立场']);
+const _qbOpportunityMode = _qbStance === 'opportunity';
 const _normRewardScale = (raw) => {
   const s = _txt(raw).trim().toLowerCase();
   if (s === 'generous' || s === '丰厚' || s === '丰厚越级' || s === '越级') return 'generous';

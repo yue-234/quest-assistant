@@ -8,3 +8,6 @@ const _resolveSkeletonTag = _qa.resolveSkeletonTag;
 const _resolveMicroTag = _qa.resolveMicroTag;
 const _townSparkDefs = _qa.QUEST_TOWN_SEEDS;
 const _wildSparkDefs = _qa.QUEST_WILD_SEEDS;
+const _townOppSparkDefs = _qa.QUEST_TOWN_OPP_SEEDS;
+const _oppSkeletonBan = new Set(_qa.OPPORTUNITY_SKELETON_BAN);
+const _oppMicroBan = new Set(_qa.OPPORTUNITY_MICRO_BAN);

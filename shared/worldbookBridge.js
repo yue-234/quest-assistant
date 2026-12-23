@@ -36,6 +36,9 @@ export {
   buildWorldbookMicroDefs,
   QUEST_TOWN_SEEDS,
   QUEST_WILD_SEEDS,
+  QUEST_TOWN_OPP_SEEDS,
+  OPPORTUNITY_SKELETON_BAN,
+  OPPORTUNITY_MICRO_BAN,
 } from './skeletonPrompts.js';
 export {
   CLAIMED_MARK_RE,
@@ -46,6 +49,8 @@ export {
   PRIVATE_UNDERWORLD_CUE_RE,
   stripTaskTitleWith,
   matchFormalTaskWith,
+  QUEST_STANCE_VALUES,
+  normalizeQuestStance,
   LIFE_TIER_QUALITY_MAP,
   parseLifeTier,
 } from './statusRules.js';

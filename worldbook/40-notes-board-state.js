@@ -342,6 +342,7 @@ const _qbItems = _qbRawList
       mentioned,
       formalTaskName: formal ? formal.key : '',
       idleDays,
+      deadlinePassed,
       advanceReason: effectiveAdvanceReason,
       advanceLoss: effectiveAdvanceLoss,
       rewards,
@@ -700,6 +701,7 @@ const _qbMode = _qbEffectiveRescanDue
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 const _qbWildRescan = _qbMode === 'rescan' && _effectiveWildRegion;
+const _qbFreeRewardMode = _qbWildRescan || _qbOpportunityMode;
 const _qbWildFrozen = _effectiveWildRegion && _qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName) && _qbMode !== 'rescan';
 const _qbQuietFrozen = _effectiveQuietSpace && _hasQb && !!(_qbRegionKey || _qbRegionName);
 const _qbWildBoardUnmuted = _effectiveWildRegion && !_qbRegionChanged && _hasQb && !!(_qbRegionKey || _qbRegionName);
@@ -759,6 +761,16 @@ const _qbShownItems = _qbNeedResetList
     ? _qbItems
     : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned));
 const _qbHasTracked = _qbItems.some((it) => it.intent || it.accepted);
+const _qbHasTrackedRewardSlots = _qbItems.some((it) => !it.isEventChain && (it.intent || it.accepted) && it.rewardItems.length > 0);
+const _qbHasActiveRewardSlots = _qbItems.some(
+  (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned)) && it.rewardItems.length > 0,
+);
+const _qbHasActiveFreeReward = _qbItems.some(
+  (it) => !it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned)) && it.rewardItems.length === 0,
+);
+const _qbHasActiveStoryLocalRewardSlots = _qbItems.some(
+  (it) => !it.isEventChain && it.category !== '支线任务' && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned)) && it.rewardItems.length > 0,
+);
 const _qbMatchedFormalKeys = new Set(_qbItems.filter((it) => it.accepted).map((it) => it.formalTaskName));
 const _mainEventNormTitle = _mainEventTitle ? _stripTaskTitle(_mainEventTitle) : '';
 const _isMainEventFormalTask = (t) => {
@@ -795,6 +807,7 @@ const _qbHasSideActive = _qbItems.some(
   (it) => !it.isEventChain && it.category === '支线任务' && (it.accepted || it.intent || (!_qbNeedResetList && it.mentioned))
 );
 const _qbOnlySideActive = _qbHasNonChainActive && !_qbHasStoryOrLocalActive;
+const _qbOnlyFreeRewardActive = _qbHasNonChainActive && !_qbHasActiveRewardSlots;
 const _qbHasStoryItem = (_qbNeedResetList ? _qbShownItems : _qbItems).some((it) => it.category === '剧情任务');
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
@@ -1064,8 +1077,6 @@ const _pickSkeletonsForScope = (scopeFilter, count, rng, { bypassPrefs = false, 
   }
   return picked;
 };
-const _wildTownSkeletons = new Set(['重振产业', '打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨', '协同守防', '旧案重查']);
-const _wildTownMicros = new Set(['舆论掌控', '契约漏洞', '成品验收']);
 const _pickMicrosForSkeleton = (
   sk,
   rng,
@@ -1073,11 +1084,13 @@ const _pickMicrosForSkeleton = (
   taken = new Set(),
 ) => {
   const baseLegal = _microDefs.filter(
-    (m) => !sk.incompatMicros.includes(m.tag) && (!forAftershock || !m.aftershockBanned),
+    (m) => !sk.incompatMicros.includes(m.tag)
+      && (!forAftershock || !m.aftershockBanned)
+      && (!_qbOpportunityMode || !_oppMicroBan.has(m.tag)),
   );
   const rawLegal = baseLegal.filter(_isMicroAllowed);
-  const wildPreferredLegal = _qbWildRescan
-    ? rawLegal.filter((m) => !_wildTownMicros.has(m.tag))
+  const wildPreferredLegal = (_qbWildRescan && !_qbOpportunityMode)
+    ? rawLegal.filter((m) => !_oppMicroBan.has(m.tag))
     : [];
   const legal = wildPreferredLegal.length ? wildPreferredLegal : rawLegal;
   if (!legal.length) return [];
@@ -1106,9 +1119,10 @@ const _pickMicrosForSkeleton = (
   return [m1];
 };
 const _genTakenMicros = new Set();
+const _localScopeFilter = _qbOpportunityMode ? (sk) => !_oppSkeletonBan.has(sk.tag) : () => true;
 const _localRecCombos = _needGenRoll
-  ? _pickSkeletonsForScope(() => true, 2, _genRng, {
-    preferFilter: _qbWildRescan ? (sk) => !_wildTownSkeletons.has(sk.tag) : null,
+  ? _pickSkeletonsForScope(_localScopeFilter, 2, _genRng, {
+    preferFilter: (_qbWildRescan && !_qbOpportunityMode) ? (sk) => !_oppSkeletonBan.has(sk.tag) : null,
   }).map((sk) => ({
     sk,
     micros: _pickMicrosForSkeleton(sk, _genRng, false, _genTakenMicros),
@@ -1131,10 +1145,11 @@ const _allowAftershockSlot = _needGenRoll
   && !(_qbMode === 'refill' && _qbShownLocalCount >= 2);
 const _aftershockHostCombo = _allowAftershockSlot
   ? (() => {
-    const hosts = _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng);
+    const hostScope = (sk) => sk.aftershockHost && (!_qbOpportunityMode || !_oppSkeletonBan.has(sk.tag));
+    const hosts = _pickSkeletonsForScope(hostScope, 1, _genRng);
     const chosen = hosts.length
       ? hosts
-      : _pickSkeletonsForScope((sk) => sk.aftershockHost, 1, _genRng, { bypassPrefs: true });
+      : _pickSkeletonsForScope(hostScope, 1, _genRng, { bypassPrefs: true });
     if (!chosen.length) return null;
     const sk = chosen[0];
     return { sk, micros: _pickMicrosForSkeleton(sk, _genRng, true, new Set()) };
@@ -1146,7 +1161,22 @@ const _genSparks = (_needGenRoll && !_qbFocus)
   ? (() => {
     if (_qbWildRescan) {
       const wildPool = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
-      return _pickFrom(wildPool, 2, _genRng);
+      return _pickFrom(wildPool.length ? wildPool : _wildSparkDefs, 2, _genRng);
+    }
+    if (_qbOpportunityMode) {
+      const oppAllowed = _townOppSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
+      const picked = _pickFrom(oppAllowed, 2, _genRng);
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const wildExtra = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group) && !pickedSet.has(s.text));
+        picked.push(..._pickFrom(wildExtra, 2 - picked.length, _genRng));
+      }
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const oppFallback = _townOppSparkDefs.filter((s) => !pickedSet.has(s.text));
+        picked.push(..._pickFrom(oppFallback, 2 - picked.length, _genRng));
+      }
+      return picked;
     }
     const groupAllowedTown = _townSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
     const stanceAllowedTown = groupAllowedTown.filter((s) => _isSeedStanceAllowed(s.stance));
@@ -1196,6 +1226,12 @@ const _genSparkLine = (_needGenRoll && !_qbFocus)
         ? `（本轮参考切面：${_genSparks.map((s) => `「${s.text}」`).join('、')}${splitNote}）`
         : '';
       return `新建机遇中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当前野外生态与奇幻环境独立构思${tail}`;
+    }
+    if (_qbOpportunityMode) {
+      const tail = _genSparks.length
+        ? `（本轮参考切面：高宝藏地点与主动探索向${_genSparks.map((s) => `「${s.text}」`).join('、')}${splitNote}）`
+        : '';
+      return `新建机遇中至少 2 条脱离当前推进中的剧情、本区既有词条与近期出场人物，按当前城镇隐蔽角落、周边古迹与奇幻生态独立构思${tail}`;
     }
     if (_qbStance === 'underworld') {
       const tail = _genSparks.length

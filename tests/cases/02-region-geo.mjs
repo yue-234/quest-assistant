@@ -1238,7 +1238,9 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const wildExplorePlot = renderEjs(wildExploreStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const wildExploreUpd = renderEjs(wildExploreStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildExplorePlot, /已启动野外区域机遇探索/);
-  assert.match(wildExploreUpd, /野外轻模式（共 2~3 条，全部非公开/);
+  assert.match(wildExploreUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
+  assert.match(wildExploreUpd, /至少生成 1 条 `本地主线`/);
+  assert.match(wildExploreUpd, /省略 `预期收益` 字段/);
   assert.match(wildExploreUpd, /写入 1~2 条环境、异象或势力盘踞现状词条/);
   assert.match(wildExploreUpd, /已启动当前野外区域机遇探索（免费）/);
   assert.doesNotMatch(wildExploreUpd, /应先写满 3 条常驻词条/, '野外轻模式限时词条不得与 1~2 条上限冲突');
@@ -1646,7 +1648,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   assert.equal(wildSecondPaidReq.stat['命运点数'], 100, '同野外区二次洗板应正常扣除 100 FP');
   const wildSecondPaidUpd = renderEjs(wildSecondPaidReq.stat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildSecondPaidUpd, /已支付 100 FP 启动野外区域重扫：/);
-  assert.match(wildSecondPaidUpd, /野外轻模式（共 2~3 条，全部非公开/);
+  assert.match(wildSecondPaidUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
 });
 
 test('自定义开局空地点暂缓初始化、官方野外开局补洞与静默空间（含官方额外/命定空间、神国、非地理点、纯私室与手动兜底）全链路回归', () => {

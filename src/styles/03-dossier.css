@@ -158,6 +158,14 @@
   color: #5b248a;
 }
 
+.qh-quest-reward-empty.is-opportunity {
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px dashed rgba(181, 108, 20, 0.36);
+  background: rgba(181, 108, 20, 0.07);
+  color: #7c4909;
+}
+
 .qh-quest-title {
   margin: 0;
   font-family: var(--qh-font-serif);

@@ -57,7 +57,9 @@ import {
   readStoredQuestPrefs,
 } from '../helpers/env.mjs';
 import { LIFE_TIER_QUALITY_MAP, parseLifeTier } from '../../shared/statusRules.js';
+import { OPPORTUNITY_SKELETON_BAN, OPPORTUNITY_MICRO_BAN, QUEST_TOWN_OPP_SEEDS } from '../../shared/skeletonPrompts.js';
 import { qualityCapForLifeTier, readRelationsList } from '../../src/bond.js';
+import { renderReceiptsStrip } from '../../src/ui/rewardsAndReceipts.js';
 
 test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与本地起步提示词', () => {
   const stat = {
@@ -2790,10 +2792,13 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   };
   const wildScanUpd = renderEjs(wildScanStat, { source: updTpl, chat: [{ is_user: true, mes: '探索森林' }] });
   assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
-  assert.match(wildScanUpd, /野外轻模式（共 2~3 条，全部非公开/);
-  assert.match(wildScanUpd, /平实交代环境异象、生态威胁、目标动向与大致收获方向，不强设委托方/);
-  assert.match(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
+  assert.match(wildScanUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
+  assert.match(wildScanUpd, /至少生成 1 条 `本地主线`/);
+  assert.match(wildScanUpd, /平实交代高宝藏地点特征、环境异象、危险征兆与大致探索方向，不设雇主或固定赏金/);
+  assert.match(wildScanUpd, /本批机遇省略 `预期收益` 字段/);
+  assert.match(wildScanUpd, /与现场深层秘藏获益收束路径/);
   assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
+  assert.doesNotMatch(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
   assert.doesNotMatch(wildScanUpd, closedAntiArchaicRe);
 
   // 4) 活跃平衡势力微词条剧情引导与日常闲置零增量边界
@@ -3182,7 +3187,7 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
     世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-1月-1日' },
     事件: { 任务情报板: { 区域键: '永寂雷林', 区域: '永寂雷林', 待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 }, 列表: [] } },
   }, { source: updTpl });
-  assert.match(wildRescanUpd, /也不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
+  assert.match(wildRescanUpd, /本批机遇省略 `预期收益` 字段/, '野外探索合流为无固定报酬自由探索');
   assert.match(raceUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/, '活跃轮剧情追加分支 1 须封口摘要');
   assert.match(allClaimedUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
   assert.match(idleAllOut, /`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`/, '空闲轮剧情追加分支 2 须封口摘要');
@@ -3209,8 +3214,8 @@ test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额�
     事件: { 任务情报板: { 区域键: '永寂雷林', 区域: '永寂雷林', 待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 }, 列表: [] } },
   }, { source: updTpl });
   assertCleanOutput(wildRescanUpd, 'team-wild-rescan-upd');
-  assert.match(wildRescanUpd, /不带 `（个人\/团队）` 后缀/, '野外轻模式标题规则保持原样');
-  assert.match(wildRescanUpd, /团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人/);
+  assert.match(wildRescanUpd, /不带 `（个人\/团队）` 后缀/, '野外探索标题规则保持原样');
+  assert.match(wildRescanUpd, /本批机遇不设固定雇主赏金，省略 `预期收益` 字段/, '野外探索不生成固定赏金与分栏规则');
 
   // 2) 0 接取空闲、单人活跃、DLC 队长独行单人支线均零注入 _teamShareBit，无双分号；单人活跃 update 命中松绑文案
   const baseSingleStat = {
@@ -3651,8 +3656,8 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
         },
       },
     }, { source: updTpl });
-    assert.match(wildOut, /野外轻模式/);
-    assert.match(wildOut, /`本地主线`（3 栏，D~S 级，按上方规则定级）/);
+    assert.match(wildOut, /野外探索配额/);
+    assert.match(wildOut, /至少生成 1 条 `本地主线`（D~S 级，按上方规则定级/);
     if (hero['等级']) assert.match(wildOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶；/);
     else assert.match(wildOut, /在上限内贴合 <user> 实力选档；/);
     assert.doesNotMatch(wildOut, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时|档案参考:/, '野外轻模式严禁污染城镇村镇句、公会渠道句或档案参考');
@@ -4239,4 +4244,270 @@ test('新得物品默认入包与防代穿约束：双条目分责、单条目�
   };
   assert.doesNotMatch(renderEjs(normalOmenStat, { source: updTpl }), /新得物品默认|\/主角\/装备/, '普通剧情前兆 update 不得误注入入包约束');
   assert.doesNotMatch(renderEjs(normalOmenStat, { source: ejsSource }), /新得物品默认|\/主角\/装备/, '普通剧情前兆 all 不得误注入入包约束');
+});
+
+test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、硬池过滤、完整推进节奏及 UI 渲染全链路回归', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+
+  // 1) SSoT 立场归一化与前端状态写入
+  assert.equal(normalizeQuestStance('opportunity'), 'opportunity');
+  assert.equal(normalizeQuestStance('机遇探索'), 'opportunity');
+  assert.equal(normalizeQuestStance('机遇任务'), 'opportunity');
+  assert.equal(normalizeQuestStance('机遇'), 'opportunity');
+  const setOppRes = setQuestStance({ 事件: { 任务情报板: { 列表: [] } } }, '机遇探索');
+  assert.equal(setOppRes.stat.事件.任务情报板.行动立场, 'opportunity');
+  assert.match(setOppRes.done, /机遇探索/);
+
+  // 2) 城镇「机遇探索」init/rescan：省略预期收益、1~2 主线 + 2 支线、跳过公会公开建板、硬池永不复活禁骨架/禁微词条
+  const oppInitBase = {
+    主角: { 等级: 10 },
+    世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-5月-1日-10:00' },
+    事件: {
+      冒险者扩展: { 冒险者等级: 'B级', 团队系统: { 模式: '个人' } },
+      任务情报板: {
+        行动立场: 'opportunity',
+        列表: [],
+      },
+    },
+  };
+  const oppInitPlot = renderEjs(oppInitBase, { source: plotTpl });
+  const oppInitUpd = renderEjs(oppInitBase, { source: updTpl });
+  assert.doesNotMatch(oppInitPlot, /undefined|NaN|<%|%>/, 'opp-init-plot 不得出现未定义或 EJS 残留');
+  assertCleanOutput(oppInitUpd, 'opp-init-upd');
+  assert.match(oppInitPlot, /机遇探索立场/);
+  assert.match(oppInitUpd, /立场视角（机遇探索）:/);
+  assert.match(oppInitUpd, /本批机遇省略 `预期收益` 字段/);
+  assert.match(oppInitUpd, /本地主线（1~2 条，D~S 级.*无固定报酬、省略 `预期收益`）/);
+  assert.match(oppInitUpd, /支线任务（2 条，D~B 级.*无固定报酬、省略 `预期收益`）/);
+  assert.match(oppInitUpd, /稀缺伏笔槽/);
+  assert.match(oppInitUpd, /单处地点按探索深度（外围拾遗→核心险境→隐秘暗格）与抉择结算 1 批核心收获，搜尽即止/);
+  assert.doesNotMatch(oppInitUpd, /冒险者公会档案参考/, '机遇探索立场不得注入公会公开委托档案参考');
+  assert.doesNotMatch(oppInitUpd, /收益 3 栏|收益 2 栏|第 1 栏核心奖励/, '机遇探索建板不得出现常规分栏约束');
+
+  // 验证 20 组不同日期随机抽签下：推荐骨架、伏笔宿主、微词条均绝不越界，且城镇秘藏种子池生效
+  const oppSeedTexts = new Set(QUEST_TOWN_OPP_SEEDS.map((s) => s.text));
+  let hitTownOppSeed = false;
+  for (let d = 1; d <= 20; d += 1) {
+    const statD = JSON.parse(JSON.stringify(oppInitBase));
+    statD.世界.时间 = `复兴纪元488年-5月-${d}日-10:00`;
+    // 故意把玩家偏好关到极端（关掉 combat/craft/mystery 仅留 explore 并禁用探索骨架），检验硬池兜底绝不复活违和骨架
+    if (d > 10) {
+      statD.事件.任务情报板.生成偏好 = {
+        版本: 2,
+        大类: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'off' },
+        禁用骨架: ['灾变探索', '异常处置', '多方竞速'],
+        禁用微词条: ['攻打弱点', '连续作战', '击倒头目', '速战速决', '坚守阵地', '利用地形', '拦截报信', '现场加工', '严守工序', '严防破损', '遵守禁忌', '收尾清理', '主次取舍', '核实真伪', '隐秘行动', '活捉审问'],
+      };
+    }
+    const outD = renderEjs(statD, { source: updTpl });
+    const recLine = (outD.match(/骨架与词条:[^\n]+/) || [''])[0];
+    const fuseLine = (outD.match(/稀缺伏笔槽[^\n]+/) || [''])[0];
+    for (const banSk of OPPORTUNITY_SKELETON_BAN) {
+      assert.doesNotMatch(recLine, new RegExp(`【${banSk}】`), `第 ${d} 轮机遇推荐骨架不得包含被剔除骨架【${banSk}】`);
+      assert.doesNotMatch(fuseLine, new RegExp(`【${banSk}】`), `第 ${d} 轮伏笔槽不得包含被剔除宿主【${banSk}】`);
+    }
+    for (const banMc of OPPORTUNITY_MICRO_BAN) {
+      assert.doesNotMatch(recLine, new RegExp(`\\[${banMc}\\]`), `第 ${d} 轮机遇推荐微词条不得包含被剔除词条[${banMc}]`);
+    }
+    if (d <= 10 && [...oppSeedTexts].some((txt) => outD.includes(txt))) {
+      hitTownOppSeed = true;
+    }
+    if (d > 10) {
+      assert.match(recLine, /纯骨架，不附加微词条/, '全部合法微词条被玩家禁用时应平滑回退纯骨架');
+    }
+  }
+  assert.ok(hitTownOppSeed, '城镇机遇探索应从城镇秘藏种子池 QUEST_TOWN_OPP_SEEDS 抽选切面');
+
+  // 3) 运行期自由探索（空 预期收益）：保留完整推进节奏，微词条不提划除第 1 栏，跳过兑现/失效Patch
+  const freeActiveStat = {
+    主角: { 等级: 12 },
+    世界: { 地点: '风车镇-旧城区', 时间: '复兴纪元488年-5月-6日-14:00' },
+    任务列表: {
+      '封印密室的异响': { 状态: '进行中', 进展: '[复兴纪元488年-5月-5日] 已找到旧城地窖暗门。' },
+    },
+    事件: {
+      任务情报板: {
+        行动立场: 'opportunity',
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-5月-5日',
+        列表: [
+          {
+            id: 'q1',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '封印密室的异响',
+            方式: '异象',
+            摘要: '旧城地下封印密室夜间传出规律共鸣，疑似封存古物。',
+            真相: '【异常处置】[遵守禁忌] 地窖古阵因潮湿松动，触碰火源会引爆残余魔导炉并损毁深层古物。',
+            更新日: '复兴纪元488年-5月-5日',
+          },
+          {
+            id: 'q2',
+            类别: '支线任务',
+            等级: 'C',
+            标题: '钟楼顶层的机械暗格',
+            方式: '探索',
+            引导: '钟楼守夜人闲谈中提到停摆齿轮后藏着旧铜匣',
+            摘要: '停摆古钟楼顶层传来异响，疑似留有无主旧物。',
+          },
+          { id: 'q3', 类别: '支线任务', 等级: 'C', 标题: '废弃炼金塔的地炉', 方式: '异象', 引导: '旧塔烟囱深夜冒出淡蓝火星', 摘要: '废弃炼金塔地下仍有残余反应。' },
+          { id: 'q4', 类别: '本地主线', 等级: 'B', 标题: '城郊古墓的渗寒石门', 方式: '探索', 引导: '牧羊人在北坡枯林发现了塌陷石阶', 摘要: '枯林深处露出半埋古墓入口。' },
+        ],
+      },
+    },
+  };
+  const freeActivePlot = renderEjs(freeActiveStat, { source: plotTpl });
+  const freeActiveUpd = renderEjs(freeActiveStat, { source: updTpl });
+  assert.doesNotMatch(freeActivePlot, /undefined|NaN|<%|%>/, 'free-active-plot 不得出现未定义或 EJS 残留');
+  assertCleanOutput(freeActiveUpd, 'free-active-upd');
+  assert.match(freeActivePlot, /单轮步幅:/, '自由探索本地主线必须保留完整单轮步幅');
+  assert.match(freeActivePlot, /波折节拍:/, '自由探索本地主线必须保留完整骨架波折节拍');
+  assert.match(freeActivePlot, /门槛前置告知:/, '自由探索本地主线必须保留完整微词条门槛前置告知');
+  assert.match(freeActivePlot, /机制门槛（未满足按普通完成处理并折损深层秘藏成色）/, '自由探索微词条不得提划除第 1 栏');
+  assert.match(freeActivePlot, /自由探索机遇不设固定报酬/);
+  assert.match(freeActivePlot, /<user> 休整或无意深入时不主动招揽/, '常规停留表头应含常驻防强推护栏');
+  assert.doesNotMatch(freeActivePlot, /按普通完成划除第 1 栏/);
+  assert.doesNotMatch(freeActiveUpd, /\[q1｜[^\n]*(?:兑现Patch|失效Patch)[：:]|折损与失效:|实际发放某栏收益时/, '纯自由探索进行中不输出兑现/失效 Patch 与折损栏位规则');
+  assert.match(freeActiveUpd, /结案核对（触发时按普通完成处理，无需写失效Patch）/);
+  assert.match(freeActiveUpd, /无固定 `预期收益` 的自由探索项失败、折损或放弃时在 `\/任务列表` 标明/);
+
+  // 4) 空预期收益「多方竞速」纯剧情态演进（常规城镇过时限失败 + 隔绝环境暂存）
+  const freeRaceStat = {
+    主角: { 等级: 12 },
+    世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-5月-10日-12:00' },
+    任务列表: {
+      '退潮显露的沉没水渠': { 状态: '进行中', 进展: '[复兴纪元488年-5月-5日] 得知另一支探险队也在打听入口。' },
+    },
+    事件: {
+      任务情报板: {
+        行动立场: 'opportunity',
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-5月-5日',
+        列表: [
+          {
+            id: 'q_race_free',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '退潮显露的沉没水渠',
+            方式: '探索',
+            时限: '复兴纪元488年-5月-8日',
+            摘要: '仅在低潮显露的古水渠已被他队盯上。',
+            真相: '【多方竞速】[速战速决] 外来盗宝团已雇船准备在退潮当夜抢先搬空暗室。',
+            更新日: '复兴纪元488年-5月-5日',
+          },
+        ],
+      },
+    },
+  };
+  const freeRaceUpd = renderEjs(freeRaceStat, { source: updTpl });
+  assertCleanOutput(freeRaceUpd, 'free-race-upd');
+  assert.match(freeRaceUpd, /本步竞速演进（无固定栏位）：对手已捷足先登清空秘藏/);
+  assert.match(freeRaceUpd, /状态写明已失败.*无需写失效Patch/);
+  assert.match(freeRaceUpd, /"待失效":\[\]/, '空栏位竞速隔绝暂存的待失效数组应为空');
+
+  // 5) 新旧混排兼容：旧带预期收益任务 + 新无预期收益自由探索任务共存互不干扰
+  const mixedStat = JSON.parse(JSON.stringify(freeActiveStat));
+  mixedStat.任务列表['旧城运货护卫'] = { 状态: '进行中', 进展: '[复兴纪元488年-5月-5日] 已出发。' };
+  mixedStat.事件.任务情报板.列表.push({
+    id: 'q_old',
+    类别: '本地主线',
+    等级: 'C',
+    标题: '旧城运货护卫',
+    方式: '委托',
+    摘要: '商行护送药材。',
+    真相: '【护送突围】[控制损失] 山道伏击。',
+    预期收益: ['优良草药箱 ×1', '魔晶 ×2', '银币 ×180'],
+    更新日: '复兴纪元488年-5月-5日',
+  });
+  const mixedPlot = renderEjs(mixedStat, { source: plotTpl });
+  const mixedUpd = renderEjs(mixedStat, { source: updTpl });
+  assert.match(mixedPlot, /未设 `预期收益` 的自由探索机遇不走栏位兑现或划除/);
+  assert.match(mixedUpd, /\[q_old｜[^\n]*兑现Patch[：:]/, '旧任务照常输出兑现Patch');
+  assert.doesNotMatch(mixedUpd, /\[q1｜[^\n]*兑现Patch[：:]/, '新自由探索任务不输出兑现Patch');
+
+  // 6) 前端 UI 渲染：4 档立场切换条 + 空收益机遇柔和提示条 + 回执自由探索结案提示
+  const prevDoc = globalThis.document;
+  const makeMockNode = (tag) => {
+    const clsSet = new Set();
+    const attrs = new Map();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      textContent: '',
+      classList: {
+        add: (...cs) => cs.forEach((c) => clsSet.add(c)),
+        remove: (...cs) => cs.forEach((c) => clsSet.delete(c)),
+        contains: (c) => clsSet.has(c),
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: (k) => attrs.get(k),
+      addEventListener: () => {},
+      appendChild: (c) => {
+        if (c == null || c === false) return c;
+        if (typeof c === 'string' || typeof c === 'number') node.children.push({ textContent: String(c), children: [] });
+        else node.children.push(c);
+        return c;
+      },
+      append: (...items) => {
+        for (const it of items) node.appendChild(it);
+      },
+    };
+    Object.defineProperty(node, 'className', {
+      get: () => Array.from(clsSet).join(' '),
+      set: (v) => { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+    });
+    return node;
+  };
+  const collectText = (n) => (!n ? '' : `${n.textContent || ''}${(n.children || []).map(collectText).join('')}`);
+  globalThis.document = {
+    createElement: makeMockNode,
+    createElementNS: (_ns, tag) => makeMockNode(tag),
+    createTextNode: (t) => ({ textContent: String(t), children: [] }),
+  };
+  try {
+    const custDom = renderQuestCustomizeView({
+      stance: 'opportunity',
+      savedPrefs: defaultQuestGenPrefs(),
+      draftPrefs: defaultQuestGenPrefs(),
+    });
+    const custText = collectText(custDom);
+    assert.match(custText, /随人设自动/);
+    assert.match(custText, /常规秩序/);
+    assert.match(custText, /机遇探索/);
+    assert.match(custText, /地下与反派/);
+
+    const freeBox = renderQuestRewardsBox(
+      {
+        id: 'q1',
+        category: '本地主线',
+        rank: 'B',
+        accepted: true,
+        isEventChain: false,
+        fromFormalOnly: false,
+        rewards: [],
+        rewardItems: [],
+        expectedSlots: 3,
+      },
+      { questEditRewards: true },
+    );
+    const freeBoxText = collectText(freeBox);
+    assert.match(freeBoxText, /机遇探索 · 自由收获/);
+    assert.match(freeBoxText, /无固定报酬，收获随现场探索深度与抉择自行取得/);
+    assert.doesNotMatch(freeBoxText, /待情报核实|修改模式/);
+
+    const freeReceipts = renderReceiptsStrip([
+      { id: 'r1', title: '封印密室的异响', category: '本地主线', rank: 'B', outcome: 'done', rewards: [] },
+      { id: 'r2', title: '退潮显露的沉没水渠', category: '本地主线', rank: 'B', outcome: 'failed', rewards: [] },
+    ]);
+    const receiptsText = collectText(freeReceipts);
+    assert.match(receiptsText, /自由探索结案 · 实际收获已随剧情入包/);
+    assert.match(receiptsText, /自由探索结案 · 未取得核心收获/);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });

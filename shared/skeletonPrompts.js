@@ -286,3 +286,38 @@ export const QUEST_WILD_SEEDS = [
   { text: '留有未知符文与遗物的无主营地', group: 'explore' },
   { text: '稀有魔物迁徙遗落的完整蜕壳', group: 'craft' },
 ];
+
+// 城镇与近郊高宝藏地点机遇种子（用于「机遇探索」立场在城镇区域破框）
+export const QUEST_TOWN_OPP_SEEDS = [
+  { text: '没落贵族废宅中深夜渗出寒气的密封地窖', group: 'explore' },
+  { text: '旧城区翻修时意外露出的古代封印密室', group: 'explore' },
+  { text: '仅在低潮或特定夜色显露入口的沉没古水渠', group: 'explore' },
+  { text: '废弃炼金塔地下仍在微弱运转的失控地炉', group: 'craft' },
+  { text: '城郊旧战场遗冢中吸引游荡魔物的异变残碑', group: 'combat' },
+  { text: '酒馆暗角流传的城郊失落秘藏残缺手绘地图', group: 'mystery' },
+  { text: '停摆古钟楼顶层传出异响的无主机械暗格', group: 'explore' },
+];
+
+// 机遇探索 / 野外探索自动剔除的雇主委托向骨架与微词条（前后端与世界书唯一真源）
+export const OPPORTUNITY_SKELETON_BAN = [
+  '护送突围',
+  '断后掩护',
+  '协同守防',
+  '打造试制',
+  '工程修筑',
+  '重振产业',
+  '骗局反制',
+  '违约追讨',
+  '旧案重查',
+  '阵营调停',
+];
+
+export const OPPORTUNITY_MICRO_BAN = [
+  '成品验收',
+  '现场调试',
+  '控制损失',
+  '资源调度',
+  '平衡势力',
+  '舆论掌控',
+  '契约漏洞',
+];

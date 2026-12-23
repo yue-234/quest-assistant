@@ -741,7 +741,7 @@
 
 .qh-stance-switch {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-radius: 8px;
   border: 1px solid rgba(139, 96, 36, 0.3);
   overflow: hidden;
@@ -781,9 +781,28 @@
   color: #f8fbf6;
 }
 
+.qh-stance-btn.is-opportunity.is-active {
+  background: #b56c14;
+  color: #fff9ee;
+}
+
 .qh-stance-btn.is-underworld.is-active {
   background: #7c2432;
   color: #fff4f2;
+}
+
+@media (max-width: 520px) {
+  .qh-stance-switch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qh-stance-btn:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .qh-stance-btn:nth-child(-n+2) {
+    border-bottom: 1px solid rgba(139, 96, 36, 0.16);
+  }
 }
 
 .qh-cust-rescan-box {

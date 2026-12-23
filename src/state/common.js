@@ -37,6 +37,8 @@ import {
   formatQuestRankLabel,
   stripTaskTitleWith,
   matchFormalTaskWith,
+  QUEST_STANCE_VALUES,
+  normalizeQuestStance,
 } from '../../shared/statusRules.js';
 import {
   lastNonSystemIsAssistant,
@@ -201,11 +203,7 @@ function cleanFocusText(raw) {
     .trim();
 }
 
-export const QUEST_STANCE_VALUES = {
-  AUTO: 'auto',
-  ORDER: 'order',
-  UNDERWORLD: 'underworld',
-};
+export { QUEST_STANCE_VALUES, normalizeQuestStance };
 
 export const QUEST_STANCE_META = {
   auto: {
@@ -220,6 +218,12 @@ export const QUEST_STANCE_META = {
     shortLabel: '常规秩序',
     hint: '以当地明面公告、守序冒险与常规地区委托生态为主',
   },
+  opportunity: {
+    key: 'opportunity',
+    label: '机遇探索',
+    shortLabel: '机遇探索',
+    hint: '全部为非公开高宝藏地点与主动探索机遇，无固定报酬，自动剔除雇主委托向词条',
+  },
   underworld: {
     key: 'underworld',
     label: '地下与反派',
@@ -227,14 +231,6 @@ export const QUEST_STANCE_META = {
     hint: '强制切向黑市悬赏、地下密托、无雇主主动机会与双向词条颠覆',
   },
 };
-
-/** 归一化当前存档「行动立场」（仅存当前聊天 stat_data，不跨存档继承）。 */
-export function normalizeQuestStance(raw) {
-  const s = text(raw).trim().toLowerCase();
-  if (s === 'order' || s === '常规秩序' || s === '秩序' || s === '正派') return QUEST_STANCE_VALUES.ORDER;
-  if (s === 'underworld' || s === '地下与反派' || s === '反派' || s === '地下') return QUEST_STANCE_VALUES.UNDERWORLD;
-  return QUEST_STANCE_VALUES.AUTO;
-}
 
 /** 归一化任务情报板「关注方向」设置，兼容对象形态与纯字符串形态。 */
 export function normalizeQuestFocus(raw) {

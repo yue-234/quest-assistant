@@ -90,6 +90,11 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
       card.append(
         el('div', 'qh-receipt-rw-summary', `收益结算：兑现 ${claimedCnt} · 错失 ${lostCnt}`),
       );
+    } else if (!r.isEventChainReceipt && !r.isFormalId) {
+      const freeCloseText = r.outcome === 'failed' || r.outcome === 'abandoned'
+        ? '自由探索结案 · 未取得核心收获'
+        : '自由探索结案 · 实际收获已随剧情入包';
+      card.append(el('div', 'qh-receipt-rw-summary is-opportunity', freeCloseText));
     }
 
     const actions = el('div', 'qh-receipt-actions');
@@ -142,30 +147,35 @@ export function renderQuestRewardsBox(
     : rewardItems.filter((r) => !r.claimed && r.lost).length;
   const isEmptyChainRewards = rewardItems.length === 0 && !!item.isEventChain;
   const isEmptyFormalRewards = rewardItems.length === 0 && !item.isEventChain && !!item.fromFormalOnly;
+  const isFreeExploreRewards = rewardItems.length === 0 && !item.isEventChain && !item.fromFormalOnly;
   const rewardTitle = isEmptyChainRewards
     ? '预期收益 · 随事件链揭晓'
     : (isEmptyFormalRewards
       ? '预期收益 · 随剧情揭晓'
-      : (claimedCount > 0 && lostCount > 0
-        ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
-        : (lostCount > 0
-          ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
-          : (claimedCount > 0
-            ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
-            : `预期收益 · ${totalSlots} 栏`))));
-  const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly && !item.isEventChain);
+      : (isFreeExploreRewards
+        ? '机遇探索 · 自由收获'
+        : (claimedCount > 0 && lostCount > 0
+          ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
+          : (lostCount > 0
+            ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
+            : (claimedCount > 0
+              ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
+              : `预期收益 · ${totalSlots} 栏`)))));
+  const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly && !item.isEventChain && rewardItems.length > 0);
   const useMystery = rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
   const rewardNote = item.isEventChain
     ? (rewardItems.length > 0 ? '事件链明面报酬 · 其余以实际推进为准' : '以事件链实际推进为准')
     : (item.fromFormalOnly
       ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
-      : (canEditThisQuest
-        ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
-          ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
-          : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
-        : (questEditRewards
-          ? '接取后可在修改模式中切换收益状态'
-          : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕'))));
+      : (isFreeExploreRewards
+        ? '无固定报酬 · 收获随现场探索取得'
+        : (canEditThisQuest
+          ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
+            ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
+            : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
+          : (questEditRewards
+            ? '接取后可在修改模式中切换收益状态'
+            : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')))));
 
   const rewardHeadRight = el('div', 'qh-rewards-head-right', [
     canEditThisQuest
@@ -393,6 +403,10 @@ export function renderQuestRewardsBox(
   } else if (isEmptyFormalRewards) {
     rewardBox.append(
       el('div', 'qh-quest-reward-empty', '以原版任务推进与实际发放为准。'),
+    );
+  } else if (isFreeExploreRewards) {
+    rewardBox.append(
+      el('div', 'qh-quest-reward-empty is-opportunity', '无固定报酬，收获随现场探索深度与抉择自行取得。'),
     );
   } else {
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));

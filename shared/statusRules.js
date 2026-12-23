@@ -193,6 +193,22 @@ export function matchFormalTaskWith(formalList, title, stripFn) {
   return null;
 }
 
+export const QUEST_STANCE_VALUES = Object.freeze({
+  AUTO: 'auto',
+  ORDER: 'order',
+  OPPORTUNITY: 'opportunity',
+  UNDERWORLD: 'underworld',
+});
+
+/** 归一化当前存档「行动立场」（仅存当前聊天 stat_data，不跨存档继承）。 */
+export function normalizeQuestStance(raw) {
+  const s = safeStr(raw).trim().toLowerCase();
+  if (s === 'order' || s === '常规秩序' || s === '秩序' || s === '正派') return QUEST_STANCE_VALUES.ORDER;
+  if (s === 'opportunity' || s === '机遇探索' || s === '机遇任务' || s === '机遇') return QUEST_STANCE_VALUES.OPPORTUNITY;
+  if (s === 'underworld' || s === '地下与反派' || s === '地下反派' || s === '反派' || s === '地下') return QUEST_STANCE_VALUES.UNDERWORLD;
+  return QUEST_STANCE_VALUES.AUTO;
+}
+
 export const LIFE_TIER_QUALITY_MAP = Object.freeze({
   1: '普通',
   2: '优良',

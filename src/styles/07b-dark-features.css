@@ -596,9 +596,20 @@
   color: #c5edc0;
 }
 
+.qh[data-theme="dark"] .qh-stance-btn.is-opportunity.is-active {
+  background: rgba(218, 158, 64, 0.34);
+  color: #f7d99c;
+}
+
 .qh[data-theme="dark"] .qh-stance-btn.is-underworld.is-active {
   background: rgba(176, 52, 72, 0.42);
   color: #ffd3d8;
+}
+
+@media (max-width: 520px) {
+  .qh[data-theme="dark"] .qh-stance-btn:nth-child(-n+2) {
+    border-bottom-color: rgba(201, 157, 86, 0.14);
+  }
 }
 
 .qh[data-theme="dark"] .qh-cust-rescan-box {
