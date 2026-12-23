@@ -1438,7 +1438,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     assert.equal(autoSeeds.filter((t) => wildLivingTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条活人种子`);
     assert.equal(autoSeeds.filter((t) => wildEnvTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条生态/古迹种子`);
     assert.ok(autoSeeds.every((t) => !wildStrictUwTexts.has(t)), `auto 野外不得抽出 strictStance 直球作恶种子：${autoSeeds.join('、')}`);
-    assert.match(autoUpd, /低阶普通武器防具按损毁残件处理/, '非机遇野外建板应注入低阶活人武器防具残件规则');
+    assert.match(autoUpd, /低阶普通武器防具按损毁残件处理；移交潜逃通缉犯给当地卫队可按当地规矩另领通缉赏金/, '非机遇野外建板应注入低阶兵甲残件与通缉犯另领赏金松绑规则');
+    assert.match(autoUpd, /与现场战利品或处置收束路径/, '非机遇野外真相模板应改为战利品或处置收束路径，不再硬催深层秘藏');
     assert.doesNotMatch(autoUpd, /只结差额|不重复发满额赏金|合并计入该 1 批核心收获/, '不得出现以搜身为由克扣通缉赏金的生硬规则');
     assert.doesNotMatch(autoUpd, /平实交代高宝藏地点特征/, '非机遇野外摘要模板应解除高宝藏地点强锚定');
     assert.doesNotMatch(autoUpd, /流寇|兵甲|车驾|黑吃黑|驮队|火并/, '野外提示词与种子不得残留中式古风或江湖口语');
@@ -1478,6 +1479,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     assert.equal(oppWildSeeds.length, 2, `opportunity 野外第 ${d} 组应抽出 2 条种子`);
     assert.ok(oppWildSeeds.every((t) => !wildLivingTexts.has(t)), `opportunity 野外不得抽出活人种子：${oppWildSeeds.join('、')}`);
     assert.match(oppWildUpd, /平实交代高宝藏地点特征/);
+    assert.match(oppWildUpd, /与现场深层秘藏获益收束路径/, 'opportunity 野外仍保留深层秘藏收束路径');
     assert.doesNotMatch(oppWildUpd, /低阶普通武器防具按损毁残件处理/, 'opportunity 野外不应注入活人防爆装规则');
   }
   assert.ok(uwHitStrictCount >= 1, 'underworld 野外 12 组抽签中应命中直球作恶种子');

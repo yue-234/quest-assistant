@@ -218,7 +218,7 @@ const _hasActiveFreeHumanTarget = _qbShownItems.some((it) => !it.isEventChain
   && !it.rewardItems.length
   && (it.accepted || it.intent || it.mentioned)
   && _freeHumanLootTargetRe.test(`${it.title} ${it.summary} ${it.truth || ''}`));
-const _freeHumanLootText = '；涉及匪帮、商队、哨所或通缉犯时，低阶普通武器防具按损毁残件处理';
+const _freeHumanLootText = '；涉及匪帮、商队、哨所或通缉犯时，低阶普通武器防具按损毁残件处理；移交潜逃通缉犯给当地卫队可按当地规矩另领通缉赏金';
 const _freeHumanLootActiveTail = _hasActiveFreeHumanTarget ? _freeHumanLootText : '';
 const _freeHumanLootGenTail = ((_qbWildRescan && !_qbOpportunityMode) || _hasActiveFreeHumanTarget)
   ? _freeHumanLootText
