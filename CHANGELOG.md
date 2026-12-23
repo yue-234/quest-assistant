@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-12-24
+
+### `v3.18.0`（`9317b08` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书与前端（行动立场新增第 4 档「机遇探索」、城镇机遇与野外探索统一合流为无固定报酬自由探索、野外探索补齐本地主线保底，并在常规停留目录表头补齐常驻休整防强推护栏），**须导入新版 `v3.18.0` 世界书（[命定任务助手世界书v3.18.0.json](命定任务助手世界书v3.18.0.json)）并升级前端脚本至 `v3.18.0`**；旧存档中已带固定收益栏位的任务继续按原流程结算，支持新旧混排零迁移兼容。
+
+#### 重要更新
+- **【行动立场新增第 4 档「机遇探索」】**（`9317b08`、`6a67ba9`）【需更新世界书】【需更新脚本】：
+  - 在 [shared/statusRules.js](shared/statusRules.js)、[src/state/common.js](src/state/common.js)、[src/ui/customizeView.js](src/ui/customizeView.js) 与 [worldbook/10-utils-region.js](worldbook/10-utils-region.js) 扩展行动立场为 4 档（`随人设自动｜常规秩序｜机遇探索｜地下与反派`，仅存当前存档，新档默认仍为 `随人设自动`），并补齐琥珀金主题色与窄屏 `2×2` 响应式排布。
+  - 选择「机遇探索」后，全部生成非公开、无雇主的高价值秘藏地点与主动探索机遇（城镇配额 `1~2 条本地主线 + 2 条支线`），不生成公开公告板委托与城镇跑腿，自动避让冒险者公会/狩猎行会公开建板规则，并新增 7 条城镇与近郊秘藏破框种子（[shared/skeletonPrompts.js](shared/skeletonPrompts.js)）。
+  - 在 [worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js) 与 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js) 为「机遇探索」启用 `11 骨架 × 16 微词条` 硬池过滤（自动剔除 `护送突围`、`打造试制`、`成品验收`、`契约漏洞` 等 10 个雇主向骨架与 7 个雇主向微词条，极端禁用下亦不复活越界骨架），同时在城镇机遇中保留古迹余震伏笔槽（仅限 8 个合法机遇宿主）。
+- **【城镇机遇与野外探索统一合流为无固定报酬自由探索】**（`9317b08`、`6a67ba9`）【需更新世界书】【需更新脚本】：
+  - 在 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 通过 `_qbFreeRewardMode` 合流城镇机遇与野外探索：建板与后续追加省略 `预期收益` 字段、不走栏位 `兑现Patch`/`失效Patch`，改用正向品质封顶红线（原版写实 / 丰厚越级双档均守低阶装备与技能书禁令，单处地点按「外围拾遗→核心险境→隐秘暗格」探索深度结算 1 批核心收获、搜尽即止）；微词条门槛与 `【多方竞速】` 自动转为纯剧情态演进（隔绝环境仅写 `竞速暂存` 不提前改进展）。
+  - 在 [src/ui/rewardsAndReceipts.js](src/ui/rewardsAndReceipts.js) 与 [src/styles/03-dossier.css](src/styles/03-dossier.css) 为无固定报酬机遇卡片渲染琥珀金「机遇探索 · 自由收获」提示条，并为对应结案回执补齐自由探索结案提示（不影响事件链与原版任务）。
+
+#### 优化
+- **【野外探索保底主线与推进厚度对齐】**（`9317b08`、`6a67ba9`）【需更新世界书】：
+  - 将 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 中的野外探索配额明确为**至少 1 条带完整骨架、微词条与隐藏 `真相` 的 `本地主线` + 1~2 条支线**，消除野外探索易被简化为单场遭遇战的体感落差；纯自由探索活跃轮同步屏蔽雇主向 `委托权责`，净省约 `105~1180 Tokens`。
+- **【常规停留 `在板可接` 补齐常驻休整防强推护栏】**（`9317b08`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 所有立场的常规停留目录表头常驻补入休整防招揽约束，避免 `<user>` 明确休整或无意深入时仍被安排路人/店主主动拉客。
+
+#### 其他
+- **【全链路审校、24 探针压测与 `v3.18.0` 正式打包发布】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 完成 3 路正交 DS 初审、独立只读双轨一审（代码边界 + 提示词语体/Token 审校）及 8 场景 × 3 次（24 发）真实模型行为探针验证；同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION`（[shared/config.js](shared/config.js)）与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.18.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md) 版本引用；运行 `node build.mjs` 生成 `v3.18.0` 全套正式产物（自动清理 `-dev.1` 测试包），并通过 `npm run lint` 与全量 `node --test test.mjs`（`150/150` 全部通过）。
+
+---
+
 ## 2026-12-23
 
 ### `v3.17.0`（`3ab2220` ~ 本次发版）
