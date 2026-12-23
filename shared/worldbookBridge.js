@@ -38,6 +38,7 @@ export {
   QUEST_WILD_SEEDS,
   QUEST_TOWN_OPP_SEEDS,
   OPPORTUNITY_SKELETON_BAN,
+  WILD_SKELETON_SOFT_BAN,
   OPPORTUNITY_MICRO_BAN,
 } from './skeletonPrompts.js';
 export {

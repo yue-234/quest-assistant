@@ -1,3 +1,4 @@
+import { QUEST_WILD_SEEDS } from '../../shared/skeletonPrompts.js';
 import {
   test,
   assert,
@@ -1413,6 +1414,119 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     oneWildTags.every((t) => ['珍稀采集', '打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨'].includes(t)),
     `补齐第 2 个骨架时不得越权复活禁用项，实际抽出：${oneWildTags.join('、')}`,
   );
+
+  // 10b) 野外 4 立场活人生态分流：配对抽签、strictStance 反派隔离、机遇探索跳过活人种子与精准门控防爆装并账
+  const wildLivingTexts = new Set(QUEST_WILD_SEEDS.filter((s) => s.living).map((s) => s.text));
+  const wildEnvTexts = new Set(QUEST_WILD_SEEDS.filter((s) => !s.living).map((s) => s.text));
+  const wildStrictUwTexts = new Set(QUEST_WILD_SEEDS.filter((s) => s.strictStance && s.stance === 'underworld').map((s) => s.text));
+  const wildAllUwTexts = new Set(QUEST_WILD_SEEDS.filter((s) => s.stance === 'underworld').map((s) => s.text));
+  const extractSparkSeeds = (out) => {
+    const line = (out.match(/题材破框:[^\n]+/) || [''])[0];
+    return [...line.matchAll(/「([^」]+)」/g)].map((m) => m[1]);
+  };
+  let uwHitStrictCount = 0;
+  for (let d = 1; d <= 12; d += 1) {
+    const dayTime = `复兴纪元488年-8月-${d}日-12:00`;
+    // auto 立场：1 活人 + 1 生态配对，严禁泄露 strictStance 直球作恶种子
+    const autoUpd = renderEjs({
+      ...wildExploreStat,
+      世界: { ...wildExploreStat.世界, 时间: dayTime },
+      事件: { ...wildExploreStat.事件, 任务情报板: { ...wildExploreStat.事件.任务情报板, 行动立场: 'auto' } },
+    }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    const autoSeeds = extractSparkSeeds(autoUpd);
+    assert.equal(autoSeeds.length, 2, `auto 野外第 ${d} 组应抽出 2 条种子`);
+    assert.equal(autoSeeds.filter((t) => wildLivingTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条活人种子`);
+    assert.equal(autoSeeds.filter((t) => wildEnvTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条生态/古迹种子`);
+    assert.ok(autoSeeds.every((t) => !wildStrictUwTexts.has(t)), `auto 野外不得抽出 strictStance 直球作恶种子：${autoSeeds.join('、')}`);
+    assert.match(autoUpd, /活人目标的低阶普通武器防具记为损毁残件/, '非机遇野外建板应注入活人防爆装与通缉犯并账规则');
+    assert.doesNotMatch(autoUpd, /平实交代高宝藏地点特征/, '非机遇野外摘要模板应解除高宝藏地点强锚定');
+    assert.doesNotMatch(autoUpd, /流寇|兵甲|车驾|黑吃黑|驮队|火并/, '野外提示词与种子不得残留中式古风或江湖口语');
+
+    // order 立场：1 活人 + 1 生态配对，绝不出 underworld 种子
+    const orderUpd = renderEjs({
+      ...wildExploreStat,
+      世界: { ...wildExploreStat.世界, 时间: dayTime },
+      事件: { ...wildExploreStat.事件, 任务情报板: { ...wildExploreStat.事件.任务情报板, 行动立场: 'order' } },
+    }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    const orderSeeds = extractSparkSeeds(orderUpd);
+    assert.equal(orderSeeds.filter((t) => wildLivingTexts.has(t)).length, 1, `order 野外第 ${d} 组应配对 1 条活人种子`);
+    assert.ok(orderSeeds.every((t) => !wildAllUwTexts.has(t)), `order 野外不得抽出地下/反派种子：${orderSeeds.join('、')}`);
+    assert.match(orderUpd, /拦路匪帮、匪帮营地、潜逃通缉犯、遇险商队/);
+
+    // underworld 立场：必含 1 条反派活人种子 + 1 条生态种子，视角含真作恶掠夺
+    const uwUpd = renderEjs({
+      ...wildExploreStat,
+      世界: { ...wildExploreStat.世界, 时间: dayTime },
+      事件: { ...wildExploreStat.事件, 任务情报板: { ...wildExploreStat.事件.任务情报板, 行动立场: 'underworld' } },
+    }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    const uwSeeds = extractSparkSeeds(uwUpd);
+    assert.equal(uwSeeds.filter((t) => wildAllUwTexts.has(t)).length, 1, `underworld 野外第 ${d} 组应优先抽出 1 条地下/反派种子`);
+    assert.equal(uwSeeds.filter((t) => wildEnvTexts.has(t)).length, 1, `underworld 野外第 ${d} 组应配对 1 条生态/古迹种子`);
+    if (uwSeeds.some((t) => wildStrictUwTexts.has(t))) uwHitStrictCount += 1;
+    assert.match(uwUpd, /劫掠商队与贵族车队、伏击满载而归的冒险小队、捕猎黑市活体或禁术实验体/);
+
+    // opportunity 立场野外：0 活人种子、保留纯寻宝文案、不注入活人防爆装规则
+    const oppWildUpd = renderEjs({
+      ...wildExploreStat,
+      世界: { ...wildExploreStat.世界, 时间: dayTime },
+      事件: { ...wildExploreStat.事件, 任务情报板: { ...wildExploreStat.事件.任务情报板, 行动立场: 'opportunity' } },
+    }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+    const oppWildSeeds = extractSparkSeeds(oppWildUpd);
+    assert.equal(oppWildSeeds.length, 2, `opportunity 野外第 ${d} 组应抽出 2 条种子`);
+    assert.ok(oppWildSeeds.every((t) => !wildLivingTexts.has(t)), `opportunity 野外不得抽出活人种子：${oppWildSeeds.join('、')}`);
+    assert.match(oppWildUpd, /平实交代高宝藏地点特征/);
+    assert.doesNotMatch(oppWildUpd, /活人目标的低阶普通武器防具记为损毁残件/, 'opportunity 野外不应注入活人防爆装规则');
+  }
+  assert.ok(uwHitStrictCount >= 1, 'underworld 野外 12 组抽签中应命中直球作恶种子');
+
+  // 城镇机遇极端禁用 fallback 借用野外种子时，亦不得混入 living 活人种子
+  const townOppFallbackUpd = renderEjs({
+    世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-8月-15日-10:00' },
+    事件: {
+      任务情报板: {
+        行动立场: 'opportunity',
+        生成偏好: { 版本: 2, 大类: { explore: 'off', craft: 'off', combat: 'off', mystery: 'off' } },
+        列表: [],
+      },
+    },
+  }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  const townOppFallbackSeeds = extractSparkSeeds(townOppFallbackUpd);
+  assert.ok(townOppFallbackSeeds.every((t) => !wildLivingTexts.has(t)), `城镇机遇 fallback 不得抽到活人种子：${townOppFallbackSeeds.join('、')}`);
+
+  // 活跃自由探索的精准词面门控：纯魔物/古墓 0 注入，流寇/通缉犯精准注入
+  const freeCaveActiveStat = {
+    世界: { 地点: '无尽树海-永寂雷林-雷击岩洞', 时间: '复兴纪元488年-8月-16日-10:00' },
+    任务列表: { '雷击岩洞的异常晶簇': { 状态: '进行中', 进展: '探索雷晶洞穴' } },
+    事件: {
+      任务情报板: {
+        区域键: '无尽树海-永寂雷林',
+        区域: '永寂雷林',
+        更新日: '复兴纪元488年-8月-16日',
+        列表: [{ id: 'w1', 类别: '支线任务', 等级: 'C', 标题: '雷击岩洞的异常晶簇', 方式: '探索', 摘要: '雷击岩洞深处闪着蓝光晶簇。' }],
+      },
+    },
+  };
+  const freeCavePlot = renderEjs(freeCaveActiveStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
+  const freeCaveUpd = renderEjs(freeCaveActiveStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.doesNotMatch(freeCavePlot, /低阶普通武器防具按损毁残件处理/, '纯魔物/矿晶洞穴活跃剧情条不应注入活人防爆装规则');
+  assert.doesNotMatch(freeCaveUpd, /活人目标的低阶普通武器防具记为损毁残件/, '纯魔物/矿晶洞穴活跃更新条不应注入活人防爆装规则');
+
+  const freeBanditActiveStat = {
+    世界: { 地点: '无尽树海-永寂雷林-古桥峡口', 时间: '复兴纪元488年-8月-16日-11:00' },
+    任务列表: { '峡口盘踞的潜逃通缉犯': { 状态: '进行中', 进展: '发现匪帮哨卡与通缉犯踪迹' } },
+    事件: {
+      任务情报板: {
+        区域键: '无尽树海-永寂雷林',
+        区域: '永寂雷林',
+        更新日: '复兴纪元488年-8月-16日',
+        列表: [{ id: 'w2', 类别: '本地主线', 等级: 'B', 标题: '峡口盘踞的潜逃通缉犯', 方式: '危机', 摘要: '一伙劫匪与邻镇通缉犯在古桥峡口设卡拦路。', 真相: '【正面强攻】营地内囤积掠夺赃物。', 更新日: '复兴纪元488年-8月-16日' }],
+      },
+    },
+  };
+  const freeBanditPlot = renderEjs(freeBanditActiveStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
+  const freeBanditUpd = renderEjs(freeBanditActiveStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  assert.match(freeBanditPlot, /低阶普通武器防具按损毁残件处理/, '匪帮/通缉犯活跃剧情条应精准注入防爆装与并账规则');
+  assert.match(freeBanditUpd, /活人目标的低阶普通武器防具记为损毁残件/, '匪帮/通缉犯活跃更新条应精准注入防爆装与并账规则');
 
   // 11) 预约野外免费探索后未消费即离开野外进入城镇（_qbDropStaleWildExplore）
   // 11a) 迁入新城镇（文明哨站）：降级为常规 relocate（保留未接剧情任务）+ 清理过期探索标记

@@ -1122,7 +1122,7 @@ const _genTakenMicros = new Set();
 const _localScopeFilter = _qbOpportunityMode ? (sk) => !_oppSkeletonBan.has(sk.tag) : () => true;
 const _localRecCombos = _needGenRoll
   ? _pickSkeletonsForScope(_localScopeFilter, 2, _genRng, {
-    preferFilter: (_qbWildRescan && !_qbOpportunityMode) ? (sk) => !_oppSkeletonBan.has(sk.tag) : null,
+    preferFilter: (_qbWildRescan && !_qbOpportunityMode) ? (sk) => !_wildSkeletonSoftBan.has(sk.tag) : null,
   }).map((sk) => ({
     sk,
     micros: _pickMicrosForSkeleton(sk, _genRng, false, _genTakenMicros),
@@ -1157,18 +1157,43 @@ const _aftershockHostCombo = _allowAftershockSlot
   : null;
 const _isSeedGroupAllowed = (g) => g === 'common' || (_prefGroupModes[g] !== 'off' && _hasAllowedSkInGroup(g));
 const _isSeedStanceAllowed = (st) => !st || _qbStance === 'auto' || st === _qbStance;
+const _isSeedAllowedForStance = (s) => (s.strictStance ? _qbStance === s.stance : _isSeedStanceAllowed(s.stance));
 const _genSparks = (_needGenRoll && !_qbFocus)
   ? (() => {
     if (_qbWildRescan) {
-      const wildPool = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
-      return _pickFrom(wildPool.length ? wildPool : _wildSparkDefs, 2, _genRng);
+      if (_qbOpportunityMode) {
+        const oppWild = _wildSparkDefs.filter((s) => !s.living && _isSeedGroupAllowed(s.group));
+        const oppWildAll = _wildSparkDefs.filter((s) => !s.living);
+        return _pickFrom(oppWild.length ? oppWild : oppWildAll, 2, _genRng);
+      }
+      const allowedWild = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group) && _isSeedAllowedForStance(s));
+      const stanceFallbackWild = _wildSparkDefs.filter((s) => _isSeedAllowedForStance(s));
+      const picked = [];
+      const uwLivingPool = _qbStance === 'underworld'
+        ? allowedWild.filter((s) => s.living && s.stance === 'underworld')
+        : [];
+      const livingPool = uwLivingPool.length ? uwLivingPool : allowedWild.filter((s) => s.living);
+      const envPool = allowedWild.filter((s) => !s.living);
+      if (livingPool.length) picked.push(..._pickFrom(livingPool, 1, _genRng));
+      if (envPool.length) picked.push(..._pickFrom(envPool, 1, _genRng));
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const rest = allowedWild.filter((s) => !pickedSet.has(s.text));
+        picked.push(..._pickFrom(rest, 2 - picked.length, _genRng));
+      }
+      if (picked.length < 2) {
+        const pickedSet = new Set(picked.map((s) => s.text));
+        const restAll = stanceFallbackWild.filter((s) => !pickedSet.has(s.text));
+        picked.push(..._pickFrom(restAll, 2 - picked.length, _genRng));
+      }
+      return picked;
     }
     if (_qbOpportunityMode) {
       const oppAllowed = _townOppSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
       const picked = _pickFrom(oppAllowed, 2, _genRng);
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
-        const wildExtra = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group) && !pickedSet.has(s.text));
+        const wildExtra = _wildSparkDefs.filter((s) => !s.living && _isSeedGroupAllowed(s.group) && !pickedSet.has(s.text));
         picked.push(..._pickFrom(wildExtra, 2 - picked.length, _genRng));
       }
       if (picked.length < 2) {

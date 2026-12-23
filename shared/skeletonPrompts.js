@@ -285,6 +285,18 @@ export const QUEST_WILD_SEEDS = [
   { text: '险地出产的罕见魔物食材', group: 'craft' },
   { text: '留有未知符文与遗物的无主营地', group: 'explore' },
   { text: '稀有魔物迁徙遗落的完整蜕壳', group: 'craft' },
+  // 荒野活人势力遭遇（living: true；机遇探索立场自动跳过，strictStance 仅限指定立场）
+  { text: '在古桥峡口冒充巡逻队勒索行商的溃兵小队', group: 'combat', living: true },
+  { text: '藏匿在废弃猎屋的邻镇潜逃通缉犯', group: 'combat', living: true },
+  { text: '利用迷雾与暗号绕过关卡的荒野走私马队', group: 'common', living: true },
+  { text: '在荒原废堡外围举行禁忌仪式的异端教团小队', group: 'mystery', living: true },
+  { text: '抢先封锁峡谷水源的敌对探险队营地', group: 'combat', living: true },
+  { text: '因分赃不均在商道残碑旁厮杀的两伙劫匪', group: 'combat', living: true },
+  { text: '遭劫匪围困在林间残塔内的失联商队与护卫', group: 'combat', stance: 'order', living: true },
+  { text: '押运黑市赃物却在荒野折损人手的地下接应营地', group: 'common', stance: 'underworld', living: true },
+  { text: '护卫薄弱、满载高价货物的荒野贵族商队', group: 'common', stance: 'underworld', strictStance: true, living: true },
+  { text: '刚出遗迹满载而归、正在荒野宿营的冒险者小队', group: 'combat', stance: 'underworld', strictStance: true, living: true },
+  { text: '防备松懈的边境矿场补给营地', group: 'combat', stance: 'underworld', strictStance: true, living: true },
 ];
 
 // 城镇与近郊高宝藏地点机遇种子（用于「机遇探索」立场在城镇区域破框）
@@ -302,6 +314,19 @@ export const QUEST_TOWN_OPP_SEEDS = [
 export const OPPORTUNITY_SKELETON_BAN = [
   '护送突围',
   '断后掩护',
+  '协同守防',
+  '打造试制',
+  '工程修筑',
+  '重振产业',
+  '骗局反制',
+  '违约追讨',
+  '旧案重查',
+  '阵营调停',
+];
+
+// 非机遇野外探索软避开的城镇/雇主向骨架（仅放行断后掩护用于野外活人危机，其余 9 项保持避让）
+export const WILD_SKELETON_SOFT_BAN = [
+  '护送突围',
   '协同守防',
   '打造试制',
   '工程修筑',

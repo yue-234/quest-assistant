@@ -2794,7 +2794,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
   assert.match(wildScanUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
   assert.match(wildScanUpd, /至少生成 1 条 `本地主线`/);
-  assert.match(wildScanUpd, /平实交代高宝藏地点特征、环境异象、危险征兆与大致探索方向，不设雇主或固定赏金/);
+  assert.match(wildScanUpd, /平实交代盘踞势力动向、逃犯或遇险痕迹、环境异象、危险征兆与大致介入方向，不设固定雇主赏金/);
   assert.match(wildScanUpd, /本批机遇省略 `预期收益` 字段/);
   assert.match(wildScanUpd, /与现场深层秘藏获益收束路径/);
   assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
