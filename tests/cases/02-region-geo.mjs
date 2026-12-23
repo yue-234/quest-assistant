@@ -1438,7 +1438,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     assert.equal(autoSeeds.filter((t) => wildLivingTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条活人种子`);
     assert.equal(autoSeeds.filter((t) => wildEnvTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条生态/古迹种子`);
     assert.ok(autoSeeds.every((t) => !wildStrictUwTexts.has(t)), `auto 野外不得抽出 strictStance 直球作恶种子：${autoSeeds.join('、')}`);
-    assert.match(autoUpd, /活人目标的低阶普通武器防具记为损毁残件/, '非机遇野外建板应注入活人防爆装与通缉犯并账规则');
+    assert.match(autoUpd, /低阶普通武器防具按损毁残件处理/, '非机遇野外建板应注入低阶活人武器防具残件规则');
+    assert.doesNotMatch(autoUpd, /只结差额|不重复发满额赏金|合并计入该 1 批核心收获/, '不得出现以搜身为由克扣通缉赏金的生硬规则');
     assert.doesNotMatch(autoUpd, /平实交代高宝藏地点特征/, '非机遇野外摘要模板应解除高宝藏地点强锚定');
     assert.doesNotMatch(autoUpd, /流寇|兵甲|车驾|黑吃黑|驮队|火并/, '野外提示词与种子不得残留中式古风或江湖口语');
 
@@ -1477,7 +1478,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     assert.equal(oppWildSeeds.length, 2, `opportunity 野外第 ${d} 组应抽出 2 条种子`);
     assert.ok(oppWildSeeds.every((t) => !wildLivingTexts.has(t)), `opportunity 野外不得抽出活人种子：${oppWildSeeds.join('、')}`);
     assert.match(oppWildUpd, /平实交代高宝藏地点特征/);
-    assert.doesNotMatch(oppWildUpd, /活人目标的低阶普通武器防具记为损毁残件/, 'opportunity 野外不应注入活人防爆装规则');
+    assert.doesNotMatch(oppWildUpd, /低阶普通武器防具按损毁残件处理/, 'opportunity 野外不应注入活人防爆装规则');
   }
   assert.ok(uwHitStrictCount >= 1, 'underworld 野外 12 组抽签中应命中直球作恶种子');
 
@@ -1587,7 +1588,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const freeCavePlot = renderEjs(freeCaveActiveStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const freeCaveUpd = renderEjs(freeCaveActiveStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.doesNotMatch(freeCavePlot, /低阶普通武器防具按损毁残件处理/, '无主营地/废弃矿场纯探索剧情条不应误触发活人防爆装规则');
-  assert.doesNotMatch(freeCaveUpd, /活人目标的低阶普通武器防具记为损毁残件/, '无主营地/废弃矿场纯探索更新条不应误触发活人防爆装规则');
+  assert.doesNotMatch(freeCaveUpd, /低阶普通武器防具按损毁残件处理/, '无主营地/废弃矿场纯探索更新条不应误触发活人防爆装规则');
 
   const freeBanditActiveStat = {
     世界: { 地点: '无尽树海-永寂雷林-古桥峡口', 时间: '复兴纪元488年-8月-16日-11:00' },
@@ -1603,10 +1604,10 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const freeBanditPlot = renderEjs(freeBanditActiveStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const freeBanditUpd = renderEjs(freeBanditActiveStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.match(freeBanditPlot, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标剧情条应精准注入防爆装与并账规则');
-  assert.match(freeBanditUpd, /活人目标的低阶普通武器防具记为损毁残件/, '冒险者小队活人目标更新条应精准注入防爆装与并账规则');
+  assert.match(freeBanditPlot, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标剧情条应精准注入低阶兵甲残件规则');
+  assert.match(freeBanditUpd, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标更新条应精准注入低阶兵甲残件规则');
 
-  // 携带野外通缉犯自由探索任务回到「机遇探索」城镇（触发 relocate 建板）：update 与合并单条均不得丢失防爆装与并账规则
+  // 携带野外通缉犯自由探索任务回到「机遇探索」城镇（触发 relocate 建板）：update 与合并单条均保留低阶武器防具残件规则且不克扣通缉赏金
   const carryWantedToOppTownStat = {
     世界: { 地点: '风车镇-南门', 时间: '复兴纪元488年-8月-17日-10:00' },
     任务列表: { '峡口盘踞的潜逃通缉犯': { 状态: '进行中', 进展: '已生擒潜逃通缉犯押回风车镇' } },
@@ -1622,10 +1623,11 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const carryWantedOppUpd = renderEjs(carryWantedToOppTownStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   const carryWantedOppAll = renderEjs(carryWantedToOppTownStat, { source: ejsSource, chat: chatStroll, geoData: officialGeo });
-  assert.match(carryWantedOppUpd, /活人目标的低阶普通武器防具记为损毁残件/, '携带通缉犯任务迁入机遇探索城镇时，update 建板仍须保留并账与防爆装规则');
-  assert.match(carryWantedOppAll, /现场已取核心战利品时，移交当地卫队只结差额或薄酬/, '携带通缉犯任务迁入机遇探索城镇时，合并单条建板须走 plot 侧完整并账规则');
+  assert.match(carryWantedOppUpd, /低阶普通武器防具按损毁残件处理/, '携带通缉犯任务迁入机遇探索城镇时，update 建板仍须保留低阶兵甲残件规则');
+  assert.match(carryWantedOppAll, /低阶普通武器防具按损毁残件处理/, '携带通缉犯任务迁入机遇探索城镇时，合并单条建板仍须保留低阶兵甲残件规则');
+  assert.doesNotMatch(carryWantedOppAll, /只结差额|不重复发满额赏金/, '移交卫队不应强制克扣通缉赏金');
 
-  // 新旧混排（带预期收益旧任务 + 野外活人无预期收益任务）：_freeRewardMixedTail 精准携带防爆装与并账规则
+  // 新旧混排（带预期收益旧任务 + 野外活人无预期收益任务）：_freeRewardMixedTail 精准携带低阶兵甲残件规则
   const mixedHumanStat = {
     世界: { 地点: '风车镇-南门', 时间: '复兴纪元488年-8月-17日-11:00' },
     任务列表: {
@@ -1646,8 +1648,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const mixedHumanPlot = renderEjs(mixedHumanStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const mixedHumanUpd = renderEjs(mixedHumanStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.match(mixedHumanPlot, /现场已取核心战利品时，移交当地卫队只结差额或薄酬/, '新旧混排剧情条应携带活人并账规则');
-  assert.match(mixedHumanUpd, /活人目标的低阶普通武器防具记为损毁残件/, '新旧混排更新条应携带活人防爆装与并账规则');
+  assert.match(mixedHumanPlot, /低阶普通武器防具按损毁残件处理/, '新旧混排剧情条应携带低阶兵甲残件规则');
+  assert.match(mixedHumanUpd, /低阶普通武器防具按损毁残件处理/, '新旧混排更新条应携带低阶兵甲残件规则');
 
   // 11) 预约野外免费探索后未消费即离开野外进入城镇（_qbDropStaleWildExplore）
   // 11a) 迁入新城镇（文明哨站）：降级为常规 relocate（保留未接剧情任务）+ 清理过期探索标记
