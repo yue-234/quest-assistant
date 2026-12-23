@@ -4282,7 +4282,10 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   assert.match(oppInitUpd, /本地主线（1~2 条，D~S 级.*无固定报酬、省略 `预期收益`）/);
   assert.match(oppInitUpd, /支线任务（2 条，D~B 级.*无固定报酬、省略 `预期收益`）/);
   assert.match(oppInitUpd, /稀缺伏笔槽/);
-  assert.match(oppInitUpd, /单处地点按探索深度与抉择结算 1 批核心收获，搜尽即止/);
+  assert.match(oppInitUpd, /单处地点全程只结算 1 批核心收获/);
+  assert.match(oppInitUpd, /本地主线全任务成品装备至多 1 件，支线任务禁用武器、防具与饰品/);
+  assert.match(oppInitUpd, /反复搜查未预设的暗格或密室时不凭空追加高价值物品/);
+  assert.doesNotMatch(oppInitUpd, /隐秘暗格|额外大货|加刷/, '机遇探索提示词不得残留诱发刷物或口语网游腔字样');
   assert.match(oppInitUpd, /无固定报酬机遇写「现场探索自得」/);
   assert.doesNotMatch(oppInitUpd, /冒险者公会档案参考/, '机遇探索立场不得注入公会公开委托档案参考');
   assert.doesNotMatch(oppInitUpd, /收益 3 栏|收益 2 栏|第 1 栏核心奖励/, '机遇探索建板不得出现常规分栏约束');
@@ -4401,12 +4404,15 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   assert.match(freeActivePlot, /门槛前置告知:/, '自由探索本地主线必须保留完整微词条门槛前置告知');
   assert.match(freeActivePlot, /机制门槛（未满足按普通完成处理并折损深层秘藏成色）/, '自由探索微词条不得提划除第 1 栏');
   assert.match(freeActivePlot, /自由探索机遇不设固定报酬/);
+  assert.match(freeActivePlot, /本地主线全任务成品装备至多 1 件，支线任务禁用武器、防具与饰品/);
+  assert.match(freeActivePlot, /取得核心收获后写明该处已搜空并推动结案/);
+  assert.doesNotMatch(freeActivePlot, /隐秘暗格|额外大货|敲墙/, '自由探索进行中剧情条不得残留诱饵或口语字样');
   assert.match(freeActivePlot, /<user> 休整或无意深入时不主动招揽/, '常规停留表头应含常驻防强推护栏');
   assert.doesNotMatch(freeActivePlot, /按普通完成划除第 1 栏|委托权责:/, '纯自由探索进行中不得输出雇主向委托权责或第 1 栏划除');
   assert.doesNotMatch(freeActiveUpd, /\[q1｜[^\n]*(?:兑现Patch|失效Patch)[：:]|折损与失效:|实际发放某栏收益时/, '纯自由探索进行中不输出兑现/失效 Patch 与折损栏位规则');
   assert.match(freeActiveUpd, /结案核对（触发时按普通完成处理，无需写失效Patch）/);
   assert.match(freeActiveUpd, /无固定 `预期收益` 的自由探索项失败、折损或放弃时在 `\/任务列表` 标明/);
-  assert.match(freeActiveUpd, /剧情追加:[^\n]*省略 `预期收益` 字段，收获按等级封顶品质且单处地点按探索深度结算 1 批、搜尽即止，D 级禁用装备与图纸，D~B 级禁用技能书/, '非生成轮机遇探索剧情追加须保持省略预期收益与低阶禁令');
+  assert.match(freeActiveUpd, /剧情追加:[^\n]*省略 `预期收益` 字段，收获按等级封顶品质，本地主线成品装备至多 1 件，支线任务禁用武器、防具与饰品，单处全程只结算 1 批核心收获且不凭空追加暗格或密室，D 级禁用装备与图纸，D~B 级禁用技能书/, '非生成轮机遇探索剧情追加须保持省略预期收益、成品红线与反刷约束');
 
   // 携带已接取自由探索任务跨城迁入常规秩序城镇（relocate）：update 与 all 仍保留自由探索封顶与搜尽即止红线
   const carryFreeRelocateStat = {
@@ -4426,7 +4432,7 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
     },
   };
   const carryRelocUpd = renderEjs(carryFreeRelocateStat, { source: updTpl });
-  assert.match(carryRelocUpd, /未设 `预期收益` 的自由探索机遇不走栏位兑现或划除，按现场探索深度结算 1 批核心收获、品质按等级封顶且搜尽即止/, '携带自由探索任务跨城迁入常规城镇时须保留自由探索封顶与搜尽即止红线');
+  assert.match(carryRelocUpd, /未设 `预期收益` 的自由探索机遇不走栏位兑现或划除，按任务等级封顶品质（本地主线成品装备至多 1 件，支线任务禁用武器、防具与饰品），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室，取得核心收获后写明已搜空/, '携带自由探索任务跨城迁入常规城镇时须保留自由探索成品红线与反刷搜空约束');
 
   // 4) 空预期收益「多方竞速」纯剧情态演进（城镇过时限失败 + 隔绝不改写进展 + 竞速窗口三态分流）
   const freeRaceStat = {

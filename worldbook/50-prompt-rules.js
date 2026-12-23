@@ -205,12 +205,17 @@ const _teamShareBit = _hasActiveTeamQuest
   : '';
 const _rewardScaleIsGenerous = _qbRewardScale === 'generous';
 const _freeRewardLootScope = '秘藏、遗物、古籍、稀有素材或战利品';
+const _freeRewardSideEquipCap = _rewardScaleIsGenerous
+  ? '支线任务仅 B 级可放至多 1 件实用装备或道具'
+  : '支线任务禁用武器、防具与饰品';
 const _freeRewardQualityCap = _rewardScaleIsGenerous
-  ? '按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；高危秘藏或强敌巢穴圆满收束时核心秘藏可+1 档，最高神话；D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书）'
-  : '按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书）';
-const _freeRewardPlotRule = `自由探索机遇不设固定报酬，收获仅限现场实存的${_freeRewardLootScope}；${_freeRewardQualityCap}，单处地点按探索深度（外围拾遗→核心险境→隐秘暗格）与抉择结算 1 批核心收获，搜尽即止；高危秘藏与巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
-const _freeRewardUpdateRule = `自由探索机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}，单处地点按探索深度与抉择结算 1 批核心收获、搜尽即止，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
-const _freeRewardMixedTail = '；未设 `预期收益` 的自由探索机遇不走栏位兑现或划除，按现场探索深度结算 1 批核心收获、品质按等级封顶且搜尽即止';
+  ? `按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；高危秘藏或强敌巢穴圆满收束时核心秘藏可+1 档，最高神话；D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书；本地主线全任务成品装备至多 1 件，${_freeRewardSideEquipCap}）`
+  : `按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；本地主线全任务成品装备至多 1 件，${_freeRewardSideEquipCap}）`;
+const _freeRewardBatchCap = '单处地点全程只结算 1 批核心收获（外围仅限线索、常规补给或少量低阶素材），反复搜查未预设的暗格或密室时不凭空生成额外高价值物品，取得核心收获后写明该处已搜空并推动结案';
+const _freeRewardBatchCapUpd = '单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品';
+const _freeRewardPlotRule = `自由探索机遇不设固定报酬，收获仅限现场实存的${_freeRewardLootScope}；${_freeRewardQualityCap}；${_freeRewardBatchCap}；高危秘藏与巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
+const _freeRewardUpdateRule = `自由探索机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}；${_emitPlot ? _freeRewardBatchCap : _freeRewardBatchCapUpd}；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
+const _freeRewardMixedTail = `；未设 \`预期收益\` 的自由探索机遇不走栏位兑现或划除，按任务等级封顶品质（本地主线成品装备至多 1 件，${_freeRewardSideEquipCap}），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室，取得核心收获后写明已搜空`;
 const _rewardScaleAllTail = _rewardScaleIsGenerous
   ? (_qbHasStoryActive
     ? '；仅剧情任务圆满结案时第 1 栏核心品质可+1 档、最高神话，总值与成品来源匹配委托人财力与事件规模'
@@ -244,7 +249,7 @@ const _rewardBoundaryPlotRule = _qbOnlyFreeRewardActive
     + (_qbHasActiveFreeReward ? _freeRewardMixedTail : ''));
 const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
   ? (_qbFreeRewardMode
-    ? `本批机遇不设固定雇主赏金，省略 \`预期收益\` 字段；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}，单处地点按探索深度与抉择结算 1 批核心收获，搜尽即止；高危秘藏或强敌巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}`
+    ? `本批机遇不设固定雇主赏金，省略 \`预期收益\` 字段；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}；高危秘藏或强敌巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}`
     : '每栏只写 1 个概括性独立品类与合理数量（不把两样物品并入同一栏；核心成品固定 `×1`，常规耗材 `×1~3`，禁止写入估值金额括号备注，禁止生成「唯一」品质及声望、经验、积分等虚构数值），品质与货币沿用<技能装备道具生成规则>与<经济价格指南>（基础对应 D普通/C优良/B稀有/A史诗/S传说）。总值与来源红线：设货币栏时按同级委托基准、委托人财力与涉案利益足额计发（不因附带常规实物而折半扣减），货币至多占 1 栏且不放在本地主线第 1 栏；其余非货币栏位作为额外收获，折价合计不超过同级委托基准（单件价值已超基准的高价成品装备或技能书除外，此时不叠加满额现金，货币改写少量尾款或不设货币栏）；团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人；成品装备（武器、防具、饰品）仅限高危秘藏出土、强敌缴获、工坊试制或富商、大贵族与组织高层针对高危事件的核心重赏（公会仅代发委托人出资，不替普通委托贴补高价装备），日常纠纷、民间调停与常规跑腿禁止发放成品装备；D~B 级任务一律禁止发放技能书（技能书仅 A/S 级契合势力传承的核心长线极稀缺出现，且不与成品装备叠加）。'
       + (_rewardScaleIsGenerous
         ? '低阶红线与分栏（丰厚越级）：D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸；C 级全栏最高优良，禁用武器与上述防具，单人 C 级禁用饰品（满足上述来源时，C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件饰品或同阶实用工具）。本地主线（3 栏：第 1 栏原等级核心，满足来源时至多 1 件核心成品，S 级最高传说；第 2 栏降 1 档，最低普通，写材料、凭证或补给；第 3 栏降 2 档，最低普通，写货币、折扣券或人情）；支线任务（2 栏，D~B 级原等级封顶：第 1 栏写货币、素材或凭证，B 级讨伐或探索满足来源时可放 1 件同阶实用道具或实用装备；第 2 栏降 1 档，最低普通，写常规补给、零散素材、折扣券或人情）。'
