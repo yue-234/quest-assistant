@@ -6,6 +6,22 @@
 
 ## 2026-12-24
 
+### `v3.19.0`（`b680403` ~ 本次发版）
+
+> **兼容提示**：本版本更新了世界书（恢复非机遇立场下野外探索的活人势力生态、为「地下与反派」立场补齐野外主动掠夺与作恶分流、引入 `1 活人 + 1 生态古迹` 配对抽签与精准门控的低阶武器防具残件/通缉犯另领赏金规则），**须导入新版 `v3.19.0` 世界书（[命定任务助手世界书v3.19.0.json](命定任务助手世界书v3.19.0.json)）并升级前端脚本至 `v3.19.0`**；零存档迁移，旧存档与既有任务完全兼容。
+
+#### 重要更新
+- **【野外探索活人生态回归与 4 立场差异化分流】**（`b680403`、`1c29b26`、`e45786b`、`ffc04e4`）【需更新世界书】：
+  - 在 [shared/skeletonPrompts.js](shared/skeletonPrompts.js)、[shared/worldbookBridge.js](shared/worldbookBridge.js)、[worldbook/20-skeletons-micros.js](worldbook/20-skeletons-micros.js) 与 [worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js) 扩充 `QUEST_WILD_SEEDS`（新增 11 条现代西幻活人势力种子，标记 `living: true`）：`opportunity`（机遇探索，含城镇 fallback）继续独占纯秘藏/古迹/魔物巢穴，不混入活人匪帮；`order` / `auto` / `underworld` 野外启用 **`1 活人 + 1 生态/古迹` 配对抽签**，其中 3 条直球作恶种子（贵族商队、满载宿营的冒险者小队、防备松懈的边境矿场补给营地）标记 `strictStance: true`，仅 `underworld` 立场可见，绝不污染默认 `auto` 守序玩家。
+  - 新增 `WILD_SKELETON_SOFT_BAN`（9 项），非机遇野外仅放行 `断后掩护`（适合野外险地掩护撤离），继续避开带委托人交付语境的 `护送突围` 与其余 8 个纯城镇骨架，且严格遵守玩家禁用偏好不越权复活。
+  - 在 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 重写野外 4 立场视角（`underworld` 聚焦劫掠商队与贵族车队、伏击满载冒险小队、捕猎黑市活体或禁术实验体、偷袭边防哨所与矿场营地及走私暗线；`order` / `auto` 均衡覆盖拦路匪帮、匪帮营地、潜逃通缉犯、遇险商队、魔物清剿与古迹异象），并轻度分叉非机遇野外的 `标题`、`摘要` 与 `真相` 收束模板（解除「高宝藏地点特征」与「深层秘藏」强绑定）。
+- **【野外活人目标精准门控防爆装与通缉犯另领赏金松绑】**（`b680403`、`1c29b26`、`e45786b`、`ffc04e4`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 新增 `_freeHumanLootTargetRe` 精准词面门控（排除 `无主营地` / `废弃矿场` 误触发）：仅在非机遇野外建板或活跃自由探索命中活人目标（含携带任务回城触发 `relocate` 与新旧混排）时注入极简规则——低阶普通武器防具按损毁残件处理，移交潜逃通缉犯给当地卫队可按当地规矩另领通缉赏金（不以搜身为由生硬克扣；城内古墓、纯魔物洞穴与常规空闲回合维持 `+0 Token`）。
+
+#### 其他
+- **【审校、12 项野外行为探针压测与 `v3.19.0` 正式打包发布】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 完成独立提示词语体与 Token 审校、独立只读代码一审及全部 4 项修补，补充 [tests/cases/02-region-geo.mjs](tests/cases/02-region-geo.mjs) 野外 4 立场 12 天循环抽签、极端禁用降级、软过滤边界与精准门控回归断言，并通过 12 项 DS 野外行为探针验证；同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION`（[shared/config.js](shared/config.js)）与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.19.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)，运行 `node build.mjs` 生成全套 `v3.19.0` 正式产物，并通过 `npm run lint` 与全量 `node --test test.mjs`（`150/150` 全部通过）。
+
 ### `v3.18.0`（`9317b08` ~ 本次发版）
 
 > **兼容提示**：本版本同步升级了世界书与前端（行动立场新增第 4 档「机遇探索」、城镇机遇与野外探索统一合流为无固定报酬自由探索、野外探索补齐本地主线保底，并在常规停留目录表头补齐常驻休整防强推护栏），**须导入新版 `v3.18.0` 世界书（[命定任务助手世界书v3.18.0.json](命定任务助手世界书v3.18.0.json)）并升级前端脚本至 `v3.18.0`**；旧存档中已带固定收益栏位的任务继续按原流程结算，支持新旧混排零迁移兼容。
