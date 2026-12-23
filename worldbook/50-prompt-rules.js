@@ -213,7 +213,7 @@ const _freeRewardQualityCap = _rewardScaleIsGenerous
   : `按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；本地主线全任务成品装备至多 1 件，${_freeRewardSideEquipCap}）`;
 const _freeRewardBatchCap = '单处地点全程只结算 1 批核心收获（外围仅限线索、常规补给或少量低阶素材），反复搜查未预设的暗格或密室时不凭空生成额外高价值物品，取得核心收获后写明该处已搜空并推动结案';
 const _freeRewardBatchCapUpd = '单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品';
-const _freeHumanLootTargetRe = /匪|盗|贼|流寇|溃兵|通缉|逃犯|亡命|走私|商队|哨所|矿场|营地|教团|探险队|冒险小队|劫掠/;
+const _freeHumanLootTargetRe = /匪|盗|贼|流寇|溃兵|通缉|逃犯|亡命|走私|商队|车队|佣兵|哨所|(?<!废弃)矿场|(?<!无主)营地|教团|探险队|冒险(?:者)?小队|劫掠/;
 const _hasActiveFreeHumanTarget = _qbShownItems.some((it) => !it.isEventChain
   && !it.rewardItems.length
   && (it.accepted || it.intent || it.mentioned)
@@ -222,7 +222,9 @@ const _freeHumanLootPlotText = '；涉及匪帮、商队、哨所或通缉犯时
 const _freeHumanLootUpdText = '；活人目标的低阶普通武器防具记为损毁残件，现场缴获与移交卫队兑现合并计入该 1 批核心收获，不重复结算';
 const _freeHumanLootActivePlotTail = _hasActiveFreeHumanTarget ? _freeHumanLootPlotText : '';
 const _freeHumanLootActiveUpdTail = _hasActiveFreeHumanTarget ? _freeHumanLootUpdText : '';
-const _freeHumanLootGenTail = (_qbWildRescan && !_qbOpportunityMode) ? _freeHumanLootUpdText : '';
+const _freeHumanLootGenTail = ((_qbWildRescan && !_qbOpportunityMode) || _hasActiveFreeHumanTarget)
+  ? (_emitPlot ? _freeHumanLootPlotText : _freeHumanLootUpdText)
+  : '';
 const _freeRewardPlotRule = `自由探索机遇不设固定报酬，收获仅限现场实存的${_freeRewardLootScope}；${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActivePlotTail}；高危秘藏与巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
 const _freeRewardUpdateRule = `自由探索机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}；${_emitPlot ? _freeRewardBatchCap : _freeRewardBatchCapUpd}${_emitPlot ? _freeHumanLootActivePlotTail : _freeHumanLootActiveUpdTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
 const _freeRewardMixedTail = `；未设 \`预期收益\` 的自由探索机遇不走栏位兑现或划除，按任务等级封顶品质（本地主线成品装备至多 1 件，${_freeRewardSideEquipCap}），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室，取得核心收获后写明已搜空${_emitPlot ? _freeHumanLootActivePlotTail : _freeHumanLootActiveUpdTail}`;
