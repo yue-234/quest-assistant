@@ -293,7 +293,7 @@ export const QUEST_TOWN_OPP_SEEDS = [
   { text: '旧城区翻修时意外露出的古代封印密室', group: 'explore' },
   { text: '仅在低潮或特定夜色显露入口的沉没古水渠', group: 'explore' },
   { text: '废弃炼金塔地下仍在微弱运转的失控地炉', group: 'craft' },
-  { text: '城郊旧战场遗冢中吸引游荡魔物的异变残碑', group: 'combat' },
+  { text: '城郊旧战场墓地中吸引游荡魔物的异变残碑', group: 'combat' },
   { text: '酒馆暗角流传的城郊失落秘藏残缺手绘地图', group: 'mystery' },
   { text: '停摆古钟楼顶层传出异响的无主机械暗格', group: 'explore' },
 ];
