@@ -203,7 +203,7 @@ const _fmtMicroHint = (it, isPlotSide) => {
 };
 const _probeExpandHint = (it) => {
   if (!_emitUpdate || !_hasQb || !it.accepted || !it.isProbeBlackbox || !it.probeExpandPath) return '';
-  const patch = JSON.stringify({ op: 'insert', path: it.probeExpandPath, value: true });
+  const patch = JSON.stringify({ op: it.hasExpandKey ? 'replace' : 'insert', path: it.probeExpandPath, value: true });
   return `｜展开后段（抵达核心现场、遭遇实质阻力、查实关键线索或正式交锋时写入，开启后段剧情与结算）：${patch}`;
 };
 const _hasActiveTeamQuest = _qbShownItems.some((it) => !it.isEventChain
@@ -262,7 +262,7 @@ const _rewardBoundaryQualityBit = _rewardScaleIsGenerous
   : `品质按 D普通/C优良/B稀有/A史诗/S传说封顶（${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}核心原等级、中坚降 1 档、基础降 2 档，都最低普通${_qbHasSideActive ? '，支线原等级封顶' : ''}）；货币按同级委托基准与委托人财力计发，额外实物折价合计不超过同级基准（高价成品装备或技能书除外），仅秘藏、缴获、工坊试制或权贵重赏可发放成品装备，按 \`预期收益\` 栏位具象化结算且不额外加赠`;
 const _rewardBoundaryPlotRule = _qbOnlyFreeRewardActive
   ? _freeRewardPlotRule
-  : ((_qbOnlySideActive
+  : (((_qbOnlySideActive || _qbAllStoryLocalProbe)
     ? `\`预期收益\` 中已标 \`[✓]\` 不重复发放；彻底失败零新收益结案；达成公开目标如实兑现剩余有效 \`[□]\`，不得以态度或常规擦伤额外克扣${_teamShareBit}；支线按原等级封顶（D普通/C优良/B稀有），${_rewardScaleIsGenerous ? '总值匹配委托基准与委托人财力' : '总值匹配委托基准与委托人财力，不发放武器、防具与饰品'}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`
     : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条微词条门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未满足微词条门槛或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`)
     + (_qbHasActiveFreeReward ? _freeRewardMixedTail : ''));
@@ -409,7 +409,7 @@ const _fmtRewards = (it) => it.rewardItems
   .map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`)
   .join('、');
 const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && !it.isProbeBlackbox && (it.remainingSlots.length > 0 || it.lostCount > 0));
-const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (!it.isProbeBlackbox || _qbTouchBoard) && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (!it.isProbeBlackbox || _qbNeedResetList) && (it.remainingSlots.length > 0 || it.lostCount > 0));
 const _unclaimedRewardSecretRule = '`预期收益` 中未兑现 `[□]` 与已错失 `[✕]`（含 `本步失效`）的非货币项，除 `摘要` 已公开写明外，在接洽、推进、折损传闻与转场全程都按未公开的额外收获处理：只提明面定额货币、已公开报酬或品质概括，禁止在正文（对话、旁白与告示）、`<task_info>` 奖励栏或行动选项（含选项思考与转场选项）中报出具体名称或品类，也不得借「约定」、传闻或错失惋惜点破，仅在实际交付、拾取或兑现揭晓当轮再按预设栏位具象化发放';
 const _fmtAdvLoss = (it) => {
   const adv = it.advanceLoss;

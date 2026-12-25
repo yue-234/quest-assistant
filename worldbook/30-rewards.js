@@ -41,14 +41,18 @@ const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
 const _splitPlotTruth = (truthRaw) => {
   const stripped = _stripPlotTruth(truthRaw);
   if (!stripped) return { hasSplit: false, front: '', back: '', probeFront: '', full: '' };
-  const m = stripped.match(/^([\s\S]*?)[｜|]\s*后段\s*[：:]\s*([\s\S]*)$/);
-  if (!m) {
+  const headM = stripped.match(/^后段\s*[：:]\s*([\s\S]*)$/);
+  const midM = headM ? null : stripped.match(/^([\s\S]*?)[｜|]\s*后段\s*[：:]\s*([\s\S]*)$/);
+  if (!headM && !midM) {
     return { hasSplit: false, front: stripped, back: '', probeFront: stripped, full: stripped };
   }
-  const front = m[1].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
-  const back = m[2].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  const front = (midM ? midM[1] : '').replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  const back = (headM ? headM[1] : midM[2])
+    .replace(/[｜|]\s*后段\s*[：:]\s*/g, '；')
+    .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
+    .trim();
   if (!back) {
-    const cleanOnly = front || stripped.replace(/[｜|]\s*后段\s*[：:]\s*$/, '').trim();
+    const cleanOnly = front || stripped.replace(/^(?:[\s\S]*?[｜|]\s*)?后段\s*[：:]\s*$/, '').trim();
     return { hasSplit: false, front: cleanOnly, back: '', probeFront: cleanOnly, full: cleanOnly };
   }
   const probeFront = (_mysterySkeletonStripRe ? front.replace(_mysterySkeletonStripRe, '') : front)

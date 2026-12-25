@@ -312,6 +312,7 @@ const _qbItems = _qbRawList
     const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
     const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
     const truthSplit = _splitPlotTruth(truth);
+    const hasExpandKey = Object.prototype.hasOwnProperty.call(r, '展开');
     const expandedExplicit = r['展开'] === true;
     const hasProbeAutoUnlock = claimedCount > 0
       || lostCount > 0
@@ -346,6 +347,7 @@ const _qbItems = _qbRawList
       summary: _txt(r['摘要']).trim(),
       truth,
       truthSplit,
+      hasExpandKey,
       expandedExplicit,
       isProbeBlackbox,
       probeExpandPath,
@@ -1329,7 +1331,7 @@ if (_qbHasStoryOrLocalActive) {
   for (const it of _qbPlotItems) {
     if (it.category === '支线任务') continue;
     const isAftershockStage2 = _hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title);
-    if (isAftershockStage2) _hasActiveAftershockStage2 = true;
+    if (isAftershockStage2 && !it.isProbeBlackbox) _hasActiveAftershockStage2 = true;
     const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
       && !isAftershockStage2;
     let matchedAny = false;

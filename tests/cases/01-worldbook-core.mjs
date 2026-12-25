@@ -4729,13 +4729,16 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     },
   };
   const posPlot = renderEjs(probePositiveStat, { source: plotTpl });
+  const posUpd = renderEjs(probePositiveStat, { source: updTpl });
   assert.match(posPlot, /北坡连日浓雾封路，外围崖道有雪狼出没/);
   assert.doesNotMatch(posPlot, /雪岩熊护巢|｜后段：|稀有耐寒披风/);
   assert.match(posPlot, /【珍稀采集】前往特定险地获取稀缺素材/, '正面骨架 beatDesc 在初探期应正常保留');
   assert.match(posPlot, /门槛前置告知:/, 'publicSummary: true 明面微词条在初探期应正常保留前置告知');
   assert.match(posPlot, /\[严防破损\]/);
+  assert.doesNotMatch(posUpd, /结案核对（|稀有耐寒披风|兑现Patch：/, '初探态 99999 对明面微词条亦不输出结案核对与收益明细');
+  assert.match(posUpd, /展开后段（/);
 
-  // 3) 4 路解锁机制：显式展开 / 笔记备忘不误解锁 / 笔记已核实或已准备自愈解锁 / 已兑现自愈解锁
+  // 3) 4 路解锁机制（双角色对称验证）：显式展开 / 展开:false走replace / 笔记备忘不误解锁 / 笔记已核实·已推翻·已准备与已兑现自愈解锁
   const memoOnlyStat = {
     ...probeMysteryStat,
     事件: {
@@ -4746,7 +4749,21 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     },
   };
   const memoPlot = renderEjs(memoOnlyStat, { source: plotTpl });
+  const memoUpd = renderEjs(memoOnlyStat, { source: updTpl });
   assert.doesNotMatch(memoPlot, /矿主暗中偷采违禁晶矿/, '仅有未核实备忘笔记时不得误解锁后段');
+  assert.match(memoUpd, /展开后段（/, '仅有备忘笔记时 99999 仍保持初探展开入口');
+
+  const explicitFalseStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        列表: [{ ...probeMysteryStat.事件.任务情报板.列表[0], 展开: false }, ...padOpenItems],
+      },
+    },
+  };
+  const explicitFalseUpd = renderEjs(explicitFalseStat, { source: updTpl });
+  assert.match(explicitFalseUpd, /\{"op":"replace","path":"\/事件\/任务情报板\/列表\/0\/展开","value":true\}/, '存在显式 展开:false 键时应输出 replace Patch');
 
   const verifiedAutoStat = {
     ...probeMysteryStat,
@@ -4758,9 +4775,37 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     },
   };
   const verifiedPlot = renderEjs(verifiedAutoStat, { source: plotTpl });
+  const verifiedUpd = renderEjs(verifiedAutoStat, { source: updTpl });
   assert.match(verifiedPlot, /矿主暗中偷采违禁晶矿/, '笔记出现已核实时应自动自愈解锁后段');
   assert.match(verifiedPlot, /【骗局反制】/);
   assert.match(verifiedPlot, /\[核实真伪\]/);
+  assert.match(verifiedUpd, /兑现Patch：/);
+  assert.doesNotMatch(verifiedUpd, /展开后段（/);
+
+  const refutedAutoStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        笔记: { L1: { c1: { 来源: '监工', 标签: '名册证词', 状态: '已推翻', 内容: '当面查出其谎报下井人数。', 原说法: '仅三人下井', 推翻理由: '名册签字有五人' } } },
+      },
+    },
+  };
+  assert.match(renderEjs(refutedAutoStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿/, '笔记出现已推翻时应自动自愈解锁后段');
+  assert.match(renderEjs(refutedAutoStat, { source: updTpl }), /兑现Patch：/);
+
+  const claimedAutoStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        已兑现: { L1: [3] },
+      },
+    },
+  };
+  assert.match(renderEjs(claimedAutoStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿/, '已兑现任意栏位时应自动自愈解锁后段');
+  assert.match(renderEjs(claimedAutoStat, { source: updTpl }), /兑现Patch：/);
+  assert.doesNotMatch(renderEjs(claimedAutoStat, { source: updTpl }), /展开后段（/);
 
   const preparedAutoStat = {
     ...probePositiveStat,
@@ -4772,7 +4817,10 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     },
   };
   const preparedPlot = renderEjs(preparedAutoStat, { source: plotTpl });
+  const preparedUpd = renderEjs(preparedAutoStat, { source: updTpl });
   assert.match(preparedPlot, /雪岩熊护巢/, '正面任务笔记出现已准备时应自动自愈解锁后段');
+  assert.match(preparedUpd, /兑现Patch：/);
+  assert.doesNotMatch(preparedUpd, /展开后段（/);
 
   const expandedStat = {
     ...probeMysteryStat,
@@ -4792,7 +4840,7 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
   assert.match(expandedUpd, /兑现Patch：/);
   assert.doesNotMatch(expandedUpd, /展开后段/);
 
-  // 4) 混合态：初探主线 + 支线（99999 自动降级 side_only，不误伤支线也不暴露初探主线后段）
+  // 4) 混合态：初探主线 + 支线（双角色对称验证：plot 走支线收益边界，upd 降级 side_only 且不暴露初探主线后段）
   const mixedProbeSideStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
     任务列表: {
@@ -4811,12 +4859,16 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
       },
     },
   };
+  const mixedPlot = renderEjs(mixedProbeSideStat, { source: plotTpl });
   const mixedUpd = renderEjs(mixedProbeSideStat, { source: updTpl });
+  assert.match(mixedPlot, /收益边界:.*支线按原等级封顶/, '初探主线 + 支线混合态 1150 必须走支线版收益边界');
+  assert.doesNotMatch(mixedPlot, /按普通完成划除第 1 栏核心奖励|本地主线核心原等级|矿主暗中偷采违禁晶矿|稀有矿灯/);
   assert.match(mixedUpd, /普通采集交付、常规移动或一般战斗支线不写日记/, '初探主线 + 支线混合态 99999 应降级为 side_only 日记模式');
-  assert.match(mixedUpd, /\[S1｜支线任务｜D级｜已接取:东门修栅栏\][\s\S]*120Z 帝冕币[\s\S]*兑现Patch：/);
-  assert.doesNotMatch(mixedUpd, /矿主暗中偷采违禁晶矿|稀有矿灯/);
+  assert.match(mixedUpd, /\[L1｜本地主线｜B级｜已接取:旧矿道的失踪测量队\][^\n]*展开后段（/);
+  assert.match(mixedUpd, /\[S1｜支线任务｜D级｜已接取:东门修栅栏\][^\n]*120Z 帝冕币[^\n]*兑现Patch：/);
+  assert.doesNotMatch(mixedUpd, /\[S1｜[^\n]*展开后段|矿主暗中偷采违禁晶矿|稀有矿灯/);
 
-  // 5) 假象余震 + ｜后段： + ｜余震引信： 三段共存 & 旧档无分隔词自动放行
+  // 5) 假象余震 + ｜后段： + ｜余震引信： 三段共存 & 异常格式（无分隔词/空后段/引信居首/多层后段）& relocate 保留全文
   const aftershockSplitStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
     任务列表: { 河堤渗水修补: { 状态: '进行中' } },
@@ -4856,6 +4908,90 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     },
   }, { source: updTpl });
   assert.match(asExpandedUpd, /本轮结案留种：[\s\S]*渗水石缝里留有整齐的熔蚀切口/, '展开后应准确提取末尾余震引信且不与｜后段：互切');
+
+  // 5b) 旧档无 ｜后段：、末尾空 ｜后段： 自动放行；引信误置开头不泄密；多层 ｜后段： 展开后无残余标签
+  const legacyNoSplitStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        列表: [{
+          ...probeMysteryStat.事件.任务情报板.列表[0],
+          真相: '【骗局反制】矿主暗中偷采违禁晶矿并伪造账簿。',
+        }, ...padOpenItems],
+      },
+    },
+  };
+  assert.match(renderEjs(legacyNoSplitStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿并伪造账簿/);
+  assert.match(renderEjs(legacyNoSplitStat, { source: updTpl }), /兑现Patch：/);
+  assert.doesNotMatch(renderEjs(legacyNoSplitStat, { source: updTpl }), /展开后段（/);
+
+  const emptyBackStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        列表: [{
+          ...probeMysteryStat.事件.任务情报板.列表[0],
+          真相: '【正面强攻】矿口外围警戒森严｜后段：   ',
+        }, ...padOpenItems],
+      },
+    },
+  };
+  const emptyBackPlot = renderEjs(emptyBackStat, { source: plotTpl });
+  assert.match(emptyBackPlot, /矿口外围警戒森严/);
+  assert.doesNotMatch(emptyBackPlot, /｜后段：/);
+  assert.match(renderEjs(emptyBackStat, { source: updTpl }), /兑现Patch：/);
+
+  const fuseFirstStat = {
+    ...probeMysteryStat,
+    事件: {
+      任务情报板: {
+        ...probeMysteryStat.事件.任务情报板,
+        列表: [{
+          ...probeMysteryStat.事件.任务情报板.列表[0],
+          真相: '【假象余震】余震引信：北境暗桩异动｜后段：真正黑手另有其人｜后段：尾声转移密道',
+        }, ...padOpenItems],
+      },
+    },
+  };
+  const fuseFirstPlot = renderEjs(fuseFirstStat, { source: plotTpl });
+  const fuseFirstUpd = renderEjs(fuseFirstStat, { source: updTpl });
+  assert.doesNotMatch(fuseFirstPlot, /真正黑手另有其人|尾声转移密道|后段：/, '引信居首导致无前段时不得泄密后段');
+  assert.match(fuseFirstUpd, /展开后段（/);
+  const fuseFirstExpandedPlot = renderEjs({
+    ...fuseFirstStat,
+    事件: {
+      任务情报板: {
+        ...fuseFirstStat.事件.任务情报板,
+        列表: [{ ...fuseFirstStat.事件.任务情报板.列表[0], 展开: true }, ...padOpenItems],
+      },
+    },
+  }, { source: plotTpl });
+  assert.match(fuseFirstExpandedPlot, /真正黑手另有其人；尾声转移密道/);
+  assert.doesNotMatch(fuseFirstExpandedPlot, /｜后段：/);
+
+  // 5c) relocate 换区保留项：99999 _preserveFull 必须完整保留原始标签、｜后段：、｜余震引信： 与 已展开 标记
+  const relocatePreserveStat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-6月-12日-10:00' },
+    任务列表: { 河堤渗水修补: { 状态: '进行中' }, 旧矿道的失踪测量队: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-10日',
+        列表: [
+          aftershockSplitStat.事件.任务情报板.列表[0],
+          { ...probeMysteryStat.事件.任务情报板.列表[0], 展开: true },
+        ],
+      },
+    },
+  };
+  const relocateUpd = renderEjs(relocatePreserveStat, { source: updTpl });
+  const relocatePlot = renderEjs(relocatePreserveStat, { source: plotTpl });
+  assert.match(relocateUpd, /【假象余震】【工程修筑】\[严守工序\][\s\S]*｜后段：河床暗流冲刷地基[\s\S]*｜余震引信：渗水石缝里留有整齐的熔蚀切口/, 'relocate _preserveFull 必须保留完整原始真相标签与引信');
+  assert.match(relocateUpd, /旧矿道的失踪测量队（[^）]*已展开）/);
+  assert.doesNotMatch(relocatePlot, /河床暗流冲刷地基|熔蚀切口/, 'relocate 轮 plot 侧仍不得泄露未展开项后段');
 
   // 6) Token 与空闲红线验证
   const idleAll = renderEjs({
