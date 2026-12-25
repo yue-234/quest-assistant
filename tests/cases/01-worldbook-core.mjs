@@ -242,7 +242,7 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定�
   assert.match(twoLocalOut, /按当前区域重新生成 1 条本地主线 \+ 2~3 条支线任务/);
   assert.match(out, /已锁定支线/);
   assert.match(out, /进行中主线/);
-  assert.match(out, /保持原 `id`\/等级\/内容\/更新日与 `展开` 标记不变（`真相` 含 `｜后段：` 时原样保留，不截断或重编），不重编、不新增 `进展`/);
+  assert.match(out, /保持原 `id`\/等级\/内容\/更新日与 `展开` 标记不变（含 `｜后段：` 的 `真相` 原样保留、不截断），不重编、不新增 `进展`/);
   assert.match(out, /未列出的旧未接取未锁定任务不保留，整个列表用 `replace` 写入 `列表`/);
   assert.match(out, /未接取时不写 `进展` 字段/);
   assert.match(out, /同步附 `更新日`（填 `复兴纪元488年-3月-11日`，不留空，支线不写）/);
@@ -416,7 +416,7 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /选用下方推荐骨架时开头写定 `【4字骨架】` 并按推荐附 `\[4字词条\]`；直接自由原创时不强加标签与微词条/);
+  assert.match(out, /选用推荐骨架时开头写 `【4字骨架】` 并按推荐附 `\[4字词条\]`；自由原创时不强加标签/);
   assert.doesNotMatch(out, /本轮剧情推荐：/);
   assert.match(out, /本轮本地主线推荐：/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
@@ -1594,7 +1594,7 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   for (const out of [mentionPlot, mentionAll]) {
     assert.match(out, /单轮步幅:/);
     assert.match(out, /自然发散:/);
-    assert.match(out, /单轮至多推进 1 个场面节点，遇新阻碍、疑点或抉择就停下（不自造障碍同轮解开）/);
+    assert.match(out, /单轮至多推进 1 个场面节点，遇到新阻碍、疑点或抉择就停下（不自造障碍同轮解开）/);
     assert.match(out, /常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑/);
     assert.match(out, /如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项，也不把正文留白的异常单独列为盘查选项或借队友视角聚焦/);
     assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
@@ -2893,7 +2893,7 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   assert.match(localPlot, /提前查证、站队或改变原有局势都会真实改写后续反应）/);
   assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
   assert.match(localPlot, /<user> 未明示前往时不代写跨地转场/);
-  assert.match(localPlot, /自然发散: 允许围绕人物动机、当地风土与现场环境自然生发插曲、岔路或意外解法/);
+  assert.match(localPlot, /自然发散: 允许围绕人物动机、当地风土与现场环境自然衍生插曲、岔路或意外解法/);
   assert.match(localPlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托/);
   assert.match(localPlot, /仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>\.\.\.<\/u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点/);
   assert.match(localUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
@@ -4693,13 +4693,13 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
   const probeAll = renderEjs(probeMysteryStat);
 
   assert.match(probePlot, /单轮至多推进 1 个场面节点/);
-  assert.match(probePlot, /自然发散: 允许围绕人物动机、当地风土与现场环境自然生发插曲、岔路或意外解法/);
-  assert.match(probePlot, /初探阶段未解禁后段前，不对幕后归因或关键人物命运提前定性/);
+  assert.match(probePlot, /自然发散: 允许围绕人物动机、当地风土与现场环境自然衍生插曲、岔路或意外解法/);
+  assert.match(probePlot, /初探阶段展开后段前，不对幕后归因或关键人物命运提前定性/);
   assert.match(probePlot, /矿口账簿与下井名册日期对不上，监工敷衍推脱/);
   assert.doesNotMatch(probePlot, /矿主暗中偷采违禁晶矿|｜后段：|【骗局反制】|\[核实真伪\]|稀有矿灯|收益边界:|不再制造新变故/, '初探黑盒态 1150 不得泄露后段、悬疑骨架、隐性微词条、收益明细与催结案尾句');
 
   assert.doesNotMatch(probeUpd, /矿主暗中偷采违禁晶矿|｜后段：|稀有矿灯|兑现Patch：|发放板上收益时按|任务日记:|收益兑现:|折损与失效:/, '纯初探黑盒态 99999 必须彻底关掉终点灯');
-  assert.match(probeUpd, /解锁后段（抵达核心现场、遭遇实质阻力、查实关键线索或展开正式交锋时写入，解锁后半段隐藏剧情与结算）：\{"op":"insert","path":"\/事件\/任务情报板\/列表\/0\/展开","value":true\}/);
+  assert.match(probeUpd, /展开后段（抵达核心现场、遭遇实质阻力、查实关键线索或正式交锋时写入，开启后段剧情与结算）：\{"op":"insert","path":"\/事件\/任务情报板\/列表\/0\/展开","value":true\}/);
   assert.match(probeUpd, /完结移出：\{ "op": "remove", "path": "\/事件\/任务情报板\/列表\/0" \}/, '初探态必须保留异常退板与奇策完结出口');
   assert.match(probeUpd, /先执行子字段更新，最后按索引从大到小倒序 `remove`/, '99999 必须写明先子字段更新后倒序 remove 的防错位顺序');
   assert.doesNotMatch(probeAll, /矿主暗中偷采违禁晶矿|｜后段：|【骗局反制】|\[核实真伪\]|稀有矿灯|任务日记:/);
@@ -4790,7 +4790,7 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
   assert.match(expandedPlot, /不再制造新变故/);
   assert.match(expandedUpd, /任务日记:/);
   assert.match(expandedUpd, /兑现Patch：/);
-  assert.doesNotMatch(expandedUpd, /解锁后段/);
+  assert.doesNotMatch(expandedUpd, /展开后段/);
 
   // 4) 混合态：初探主线 + 支线（99999 自动降级 side_only，不误伤支线也不暴露初探主线后段）
   const mixedProbeSideStat = {
@@ -4868,5 +4868,5 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
     ] } },
   });
   assert.ok(idleAll.length < 2400, `0-Ultra 空闲 all 长度 ${idleAll.length} 必须保持 < 2400`);
-  assert.doesNotMatch(idleAll, /自然发散:|解锁后段/);
+  assert.doesNotMatch(idleAll, /自然发散:|展开后段/);
 });

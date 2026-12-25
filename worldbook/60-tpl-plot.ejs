@@ -149,7 +149,7 @@ _%>
 <% if (_qbPlotItems.length) {
   const _plotHeadNotes = [];
   if (_qbPlotItems.some((it) => !!(it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full))) _plotHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
-  if (_qbHasProbeBlackboxActive) _plotHeadNotes.push('初探阶段未解禁后段前，不对幕后归因或关键人物命运提前定性');
+  if (_qbHasProbeBlackboxActive) _plotHeadNotes.push('初探阶段展开后段前，不对幕后归因或关键人物命运提前定性');
   if (_hasPlotUnclaimedReward) _plotHeadNotes.push('未兑现 `[□]` 与已错失 `[✕]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项');
 _%>
   已跟踪任务<% if (_plotHeadNotes.length) { %>（<%- _plotHeadNotes.join('；') %>）<% } %>:
