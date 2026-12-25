@@ -82,6 +82,7 @@ _%>
 <% } _%>
 <% if (_qbHasStoryOrLocalActive) { _%>
     单轮步幅: <%- _stepPaceRule %>
+    自然发散: <%- _naturalDivergeRule %>
     节奏: <%- _rhythmRule %>
     波折节拍: <%- _twistBeatLine %>
 <% if (_qbHasActiveMicro) { _%>
@@ -90,7 +91,7 @@ _%>
     演化与完结: <%- _evolveRuleLine %>
     层级与串联: <%- _tierSequelRule %>
 <% } _%>
-<% if (_qbHasNonChainActive) { _%>
+<% if (_qbHasNonChainActive && (_qbOnlyFreeRewardActive || !_qbAllStoryLocalProbe || _qbHasSideActive)) { _%>
     收益边界: <%- _rewardBoundaryPlotRule %>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>
@@ -147,7 +148,8 @@ _%>
 <% } } _%>
 <% if (_qbPlotItems.length) {
   const _plotHeadNotes = [];
-  if (_qbPlotItems.some((it) => !!_stripPlotTruth(it.truth))) _plotHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
+  if (_qbPlotItems.some((it) => !!(it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full))) _plotHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
+  if (_qbHasProbeBlackboxActive) _plotHeadNotes.push('初探阶段未解禁后段前，不对幕后归因或关键人物命运提前定性');
   if (_hasPlotUnclaimedReward) _plotHeadNotes.push('未兑现 `[□]` 与已错失 `[✕]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项');
 _%>
   已跟踪任务<% if (_plotHeadNotes.length) { %>（<%- _plotHeadNotes.join('；') %>）<% } %>:
@@ -159,9 +161,9 @@ _%>
   const _metaBit = _metaParts.join('，');
   const _statusBit = it.accepted ? `已接取:${it.formalTaskName}` : (it.intent ? '★已锁定' : it.way);
   const _plotTitle = _stripBackendTags(it.title) || it.title;
-  const _plotTruth = _stripPlotTruth(it.truth);
+  const _plotTruth = it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full;
 _%>
-    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
+    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (!it.isProbeBlackbox && it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
 <% }) _%>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>

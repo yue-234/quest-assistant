@@ -311,6 +311,27 @@ const _qbItems = _qbRawList
     const isEventChain = _hasEventChainTag(truth) || _hasEventChainTag(title) || _txt(r['来源']).trim() === '事件链';
     const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
     const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
+    const truthSplit = _splitPlotTruth(truth);
+    const expandedExplicit = r['展开'] === true;
+    const hasProbeAutoUnlock = claimedCount > 0
+      || lostCount > 0
+      || Boolean(effectiveAdvanceReason)
+      || Boolean(stagedKey)
+      || notesParsed.rows.some((n) => n.status === '已核实' || n.status === '已推翻' || n.status === '已准备');
+    const isProbeBlackbox = Boolean(
+      cat === '本地主线'
+      && !isEventChain
+      && truthSplit.hasSplit
+      && !expandedExplicit
+      && !hasProbeAutoUnlock,
+    );
+    const allMicroTags = cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [];
+    const visibleMicroTags = isProbeBlackbox
+      ? allMicroTags.filter((m) => m.publicSummary)
+      : allMicroTags;
+    const probeExpandPath = _qbListIsArr
+      ? `/事件/任务情报板/列表/${idx}/展开`
+      : `/事件/任务情报板/列表/${_escPtr(rawKey)}/展开`;
     return {
       id,
       rawKey,
@@ -324,8 +345,13 @@ const _qbItems = _qbRawList
       deadline: deadlineRaw,
       summary: _txt(r['摘要']).trim(),
       truth,
+      truthSplit,
+      expandedExplicit,
+      isProbeBlackbox,
+      probeExpandPath,
       isEventChain,
-      microTags: cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [],
+      microTags: allMicroTags,
+      visibleMicroTags,
       fuseInfo: isEventChain ? null : _extractFuse(truth),
       isRace: isEventChain ? false : isRace,
       isAftershockStage1: isEventChain ? false : isAftershockStage1,
@@ -812,6 +838,20 @@ const _qbHasStoryItem = (_qbNeedResetList ? _qbShownItems : _qbItems).some((it) 
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
   : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
+const _qbActiveStoryLocalPlotItems = _qbPlotItems.filter((it) => !it.isEventChain && it.category !== '支线任务');
+const _qbHasProbeBlackboxActive = _qbActiveStoryLocalPlotItems.some((it) => it.isProbeBlackbox);
+const _qbHasNonProbeStoryLocalActive = _qbActiveStoryLocalPlotItems.some((it) => !it.isProbeBlackbox);
+const _qbAllStoryLocalProbe = _qbActiveStoryLocalPlotItems.length > 0 && !_qbHasNonProbeStoryLocalActive;
+const _qbHasVisibleRewardClaimItems = _qbItems.some(
+  (it) => !it.isEventChain && (it.intent || it.accepted) && it.rewardItems.length > 0 && (!it.isProbeBlackbox || _qbNeedResetList),
+);
+const _qbHasVisibleStoryLocalLossItems = _qbItems.some(
+  (it) => !it.isEventChain
+    && it.category !== '支线任务'
+    && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
+    && it.rewardItems.length > 0
+    && (!it.isProbeBlackbox || it.isRace || Boolean(it.advanceLoss)),
+);
 const _qbBoardCatalogItems = _qbNeedResetList
   ? []
   : _qbItems.filter((it) => !it.accepted && !it.intent && !it.mentioned);
@@ -1293,7 +1333,7 @@ if (_qbHasStoryOrLocalActive) {
     const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
       && !isAftershockStage2;
     let matchedAny = false;
-    if (isAftershockStage2 && _skeletonMap['悬疑反转']) {
+    if (isAftershockStage2 && _skeletonMap['悬疑反转'] && !it.isProbeBlackbox) {
       _activeSkeletonSet.add(_skeletonMap['悬疑反转']);
       matchedAny = true;
     }
@@ -1301,7 +1341,7 @@ if (_qbHasStoryOrLocalActive) {
       if (isAftershock && !sk.aftershockHost) continue;
       const tagToken = `【${sk.tag}】`;
       if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
-        _activeSkeletonSet.add(sk);
+        if (!(it.isProbeBlackbox && sk.mystery)) _activeSkeletonSet.add(sk);
         matchedAny = true;
       }
     }
@@ -1309,7 +1349,7 @@ if (_qbHasStoryOrLocalActive) {
       const oldToken = `【${oldTag}】`;
       const skObj = _skeletonMap[newTag];
       if (skObj && (!isAftershock || skObj.aftershockHost) && (it.truth.includes(oldToken) || it.title.includes(oldToken))) {
-        _activeSkeletonSet.add(skObj);
+        if (!(it.isProbeBlackbox && skObj.mystery)) _activeSkeletonSet.add(skObj);
         matchedAny = true;
       }
     }
@@ -1322,5 +1362,5 @@ if (_qbHasStoryOrLocalActive) {
 const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk));
 const _qbHasHookMicro = _activeEventHooks.some((h) => h.micros && h.micros.length > 0);
 const _qbHasActiveMicro = (_qbHasStoryOrLocalActive
-  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0))
+  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.visibleMicroTags && it.visibleMicroTags.length > 0))
   || _qbHasHookMicro;

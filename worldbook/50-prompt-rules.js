@@ -1,13 +1,14 @@
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前呈现对应约定、迹象、破绽或现场状况后再判定结案；多人协作时，常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担';
 const _sideRhythmRule = '支线任务限本区单点闭环直接推进，不设反转；单轮只推进 1 个场面节点，前往现场时停在抵达接触或状况显现，不代写 <user> 应对与直接结案；达成单次目标或交付后直接完结，不顺延加派同类委托';
-const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往行动现场（含接取后前往现场）时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证、揭开 `幕后真相` 或因实力占优跳过现场交互直接结案；没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证。<user> 未明示前往时不代写跨地点转场；只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现；但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工。如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相`、`机制门槛` 与未兑现 `[□]` 或已错失 `[✕]` 非货币项，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案';
-const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}围绕任务目标、现场实情与各方立场自然推进，随 <user> 介入实时改变局势（允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，核心矛盾落定后直接收尾）；不临时引入缺乏铺垫的反派或万能解法`;
-const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按公开委托目标与现场实情正面推进，随 <user> 行动应对具体阻力并解决事态，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法`;
+const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮至多推进 1 个场面节点，遇新阻碍、疑点或抉择就停下（不自造障碍同轮解开）；<user> 未明示前往时不代写跨地转场。按 <user> 意图自然分流：休整、日常出行或探索支线时允许零推进并暂停主线牵引；常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑；<user> 明示速战速决且实力或情报允许时，跳过前置铺垫，将阻碍折算为现场变招或当场代价。同行伙伴按职级与专长自主分担常规事务，不代演 <user> 言行；<user> 处于非指挥岗位时，领队按编制运作，不越级征询，也不把多线事务压给 <user> 一人。如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项，也不把正文留白的异常单独列为盘查选项或借队友视角聚焦';
+const _naturalDivergeRule = '允许围绕人物动机、当地风土与现场环境自然生发插曲、岔路或意外解法；零推进须至少带出 1 处新细节、人物反应或环境反馈，不塞入重复跑腿、无新信息盘问或机械拖延阻力';
+const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}围绕任务目标、现场实情与各方立场自然推进，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局，不临时引入缺少铺垫的反派或万能解法`;
+const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按公开委托目标与现场实情正面推进，节点间允许闲笔与人情摩擦，随 <user> 行动应对具体阻力并解决事态，不设隐瞒与暗中疑点，终局不临时引入缺少铺垫的反派或万能解法`;
 const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
 const _twistBeatLine = _activeSkeletons.length > 0
   ? (_activeHasMysterySk
-    ? `当前主线围绕${_qbHasStoryActive ? '跨城多方动态博弈' : '各方立场与线索'}自然演化，随 <user> 介入实时改变局势（允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，存在隐情时不由单方 NPC 初次接触就直接说破）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`
-    : `当前主线围绕既定目标与现场实情自然推进（${_qbHasStoryActive ? '剧情任务按跨城局势演化，' : ''}随 <user> 行动写出目标或环境的真实应对，允许 <user> 凭借实力、协作或策略提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`)
+    ? `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局（存在隐情时不由单方 NPC 初次接触直接说破）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`
+    : `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`)
   : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatNeutral);
 const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery);
 const _allowedAftershockHosts = _skeletonDefs.filter(
@@ -87,7 +88,9 @@ const _sideCoverText = _qbFreeRewardMode
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
   : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : (_activeSkeletons.length > 0 ? '按所选骨架收束' : '按任务目标与实情收束'));
-const _evolveStopTail = '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以仍有后续或增设多重钥匙封印为由强行续段或追加同类委托';
+const _evolveStopTail = _qbAllStoryLocalProbe
+  ? ''
+  : '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托';
 const _evolveRuleLine = (_hasMysteryActive
   ? `按 <user> 介入顺序依据各方诉求与 \`真相\` 实时演化（提前查证、站队或改变原有局势都会真实改写后续反应${_qbHasStoryActive ? '与跨地态势' : ''}）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解时不草率完结，不合并多条主线一战收尾`
   : (_twistBeatLine === _twistBeatPositive
@@ -112,7 +115,7 @@ const _leadTitleSet = new Set(
     .filter(Boolean),
 );
 const _canSeedFuse = (it) => {
-  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo) return false;
+  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo || it.isProbeBlackbox) return false;
   if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) return false;
   if (it.fuseInfo.isAftershock && it.lostCount > 0) return false;
   if (_leadTitleSet.has(_stripBackendTags(it.title) || it.title)) return false;
@@ -185,17 +188,23 @@ const _cooldownDecHint = (it) => {
   return `｜非余震主线正常结案同步降冷却：${patch}`;
 };
 const _fmtMicroHint = (it, isPlotSide) => {
-  if (!it.microTags || !it.microTags.length || it.category === '支线任务') return '';
+  const tags = isPlotSide ? (it.visibleMicroTags || it.microTags) : (it.isProbeBlackbox ? [] : it.microTags);
+  if (!tags || !tags.length || it.category === '支线任务') return '';
   if (!it.rewardItems || !it.rewardItems.length) {
     if (isPlotSide) {
-      return `｜机制门槛（未满足按普通完成处理并折损深层秘藏成色）：${it.microTags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+      return `｜机制门槛（未满足按普通完成处理并折损深层秘藏成色）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
     }
-    return `｜结案核对（触发时按普通完成处理，无需写失效Patch）：${it.microTags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+    return `｜结案核对（触发时按普通完成处理，无需写失效Patch）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
   }
   if (isPlotSide) {
-    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
   }
-  return `｜结案核对（触发时按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+  return `｜结案核对（触发时按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+};
+const _probeExpandHint = (it) => {
+  if (!_emitUpdate || !_hasQb || !it.accepted || !it.isProbeBlackbox || !it.probeExpandPath) return '';
+  const patch = JSON.stringify({ op: 'insert', path: it.probeExpandPath, value: true });
+  return `｜解锁后段（抵达核心现场、遭遇实质阻力、查实关键线索或展开正式交锋时写入，解锁后半段隐藏剧情与结算）：${patch}`;
 };
 const _hasActiveTeamQuest = _qbShownItems.some((it) => !it.isEventChain
   && (it.accepted || it.intent || it.mentioned)
@@ -399,8 +408,8 @@ const _raceClearPatchHint = (it) => {
 const _fmtRewards = (it) => it.rewardItems
   .map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`)
   .join('、');
-const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
-const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && !it.isProbeBlackbox && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (!it.isProbeBlackbox || _qbTouchBoard) && (it.remainingSlots.length > 0 || it.lostCount > 0));
 const _unclaimedRewardSecretRule = '`预期收益` 中未兑现 `[□]` 与已错失 `[✕]`（含 `本步失效`）的非货币项，除 `摘要` 已公开写明外，在接洽、推进、折损传闻与转场全程都按未公开的额外收获处理：只提明面定额货币、已公开报酬或品质概括，禁止在正文（对话、旁白与告示）、`<task_info>` 奖励栏或行动选项（含选项思考与转场选项）中报出具体名称或品类，也不得借「约定」、传闻或错失惋惜点破，仅在实际交付、拾取或兑现揭晓当轮再按预设栏位具象化发放';
 const _fmtAdvLoss = (it) => {
   const adv = it.advanceLoss;
@@ -521,7 +530,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   const nt = _stripTaskTitle(_stripBackendTags(it.title) || it.title);
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
-const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
+const _qbHasRegularDiarySource = _qbHasNonProbeStoryLocalActive
   || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive

@@ -1,9 +1,19 @@
 const _allMicroTagPatterns = Array.from(new Set([..._microDefs.map((m) => m.tag), ...Object.keys(_oldMicroAliases)]));
 const _allSkeletonTagPatterns = Array.from(new Set([..._skeletonDefs.map((s) => s.tag), ...Object.keys(_oldSkeletonAliases)]));
+const _mysterySkeletonTagPatterns = Array.from(new Set([
+  ..._skeletonDefs.filter((s) => s.mystery).map((s) => s.tag),
+  ...Object.entries(_oldSkeletonAliases)
+    .filter(([, mapped]) => _skeletonMap[mapped] && _skeletonMap[mapped].mystery)
+    .map(([oldTag]) => oldTag),
+]));
 const _microTagNames = _allMicroTagPatterns.join('|');
 const _skeletonTagNames = _allSkeletonTagPatterns.join('|');
+const _mysterySkeletonTagNames = _mysterySkeletonTagPatterns.join('|');
 const _backendTagRe = new RegExp(`[【\\[]\\s*(?:假象余震(?:二段)?|事件链|${_skeletonTagNames}|${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _microTagStripRe = new RegExp(`[【\\[]\\s*(?:${_microTagNames})\\s*[】\\]]\\s*`, 'g');
+const _mysterySkeletonStripRe = _mysterySkeletonTagNames
+  ? new RegExp(`[【\\[]\\s*(?:${_mysterySkeletonTagNames})\\s*[】\\]]\\s*`, 'g')
+  : null;
 const _stripBackendTags = (s) => _txt(s).replace(_backendTagRe, '').trim();
 const _hasEventChainTag = (s) => /[【\[]\s*事件链\s*[】\]]/.test(_txt(s));
 const _hasAftershockTag = (s) => /[【\[]\s*假象余震\s*[】\]]/.test(_txt(s));
@@ -12,11 +22,11 @@ const _hasAftershockFuse = (s) => /余震引信\s*[：:]/.test(_txt(s));
 const _extractFuse = (truthRaw) => {
   const s = _txt(truthRaw).trim();
   if (!s) return null;
-  const am = s.match(/(?:[｜|]\s*)?余震引信\s*[：:]\s*([^｜|\n]+)/);
+  const am = s.match(/(?:[｜|]\s*)?余震引信\s*[：:]\s*([^｜|\r\n]+)/);
   if (am && am[1].trim()) {
     return { kind: '假象余震', text: _stripBackendTags(am[1].trim()) || am[1].trim(), isAftershock: true };
   }
-  const sm = s.match(/(?:[｜|]\s*)?后续引信\s*[：:]\s*([^｜|\n]+)/);
+  const sm = s.match(/(?:[｜|]\s*)?后续引信\s*[：:]\s*([^｜|\r\n]+)/);
   if (sm && sm[1].trim()) {
     return { kind: '因果后续', text: _stripBackendTags(sm[1].trim()) || sm[1].trim(), isAftershock: false };
   }
@@ -25,9 +35,28 @@ const _extractFuse = (truthRaw) => {
 const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
   .replace(/[【\[]\s*(?:假象余震(?:二段)?|事件链)\s*[】\]]\s*/g, '')
   .replace(_microTagStripRe, '')
-  .replace(/(?:[｜|]\s*)?(?:余震引信|后续引信)\s*[：:][^｜|\n]*/g, '')
+  .replace(/(?:[｜|]\s*)?(?:余震引信|后续引信)\s*[：:][^｜|\r\n]*/g, '')
   .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
   .trim();
+const _splitPlotTruth = (truthRaw) => {
+  const stripped = _stripPlotTruth(truthRaw);
+  if (!stripped) return { hasSplit: false, front: '', back: '', probeFront: '', full: '' };
+  const m = stripped.match(/^([\s\S]*?)[｜|]\s*后段\s*[：:]\s*([\s\S]*)$/);
+  if (!m) {
+    return { hasSplit: false, front: stripped, back: '', probeFront: stripped, full: stripped };
+  }
+  const front = m[1].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  const back = m[2].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  if (!back) {
+    const cleanOnly = front || stripped.replace(/[｜|]\s*后段\s*[：:]\s*$/, '').trim();
+    return { hasSplit: false, front: cleanOnly, back: '', probeFront: cleanOnly, full: cleanOnly };
+  }
+  const probeFront = (_mysterySkeletonStripRe ? front.replace(_mysterySkeletonStripRe, '') : front)
+    .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
+    .trim();
+  const full = front ? `${front}；${back}` : back;
+  return { hasSplit: true, front, back, probeFront, full };
+};
 const _extractMicroTags = (truthRaw) => {
   const s = _txt(truthRaw);
   if (!s) return [];

@@ -291,10 +291,20 @@ const _wildSkeletonSoftBan = new Set(_qa.WILD_SKELETON_SOFT_BAN);
 const _oppMicroBan = new Set(_qa.OPPORTUNITY_MICRO_BAN);
 const _allMicroTagPatterns = Array.from(new Set([..._microDefs.map((m) => m.tag), ...Object.keys(_oldMicroAliases)]));
 const _allSkeletonTagPatterns = Array.from(new Set([..._skeletonDefs.map((s) => s.tag), ...Object.keys(_oldSkeletonAliases)]));
+const _mysterySkeletonTagPatterns = Array.from(new Set([
+  ..._skeletonDefs.filter((s) => s.mystery).map((s) => s.tag),
+  ...Object.entries(_oldSkeletonAliases)
+    .filter(([, mapped]) => _skeletonMap[mapped] && _skeletonMap[mapped].mystery)
+    .map(([oldTag]) => oldTag),
+]));
 const _microTagNames = _allMicroTagPatterns.join('|');
 const _skeletonTagNames = _allSkeletonTagPatterns.join('|');
+const _mysterySkeletonTagNames = _mysterySkeletonTagPatterns.join('|');
 const _backendTagRe = new RegExp(`[【\\[]\\s*(?:假象余震(?:二段)?|事件链|${_skeletonTagNames}|${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _microTagStripRe = new RegExp(`[【\\[]\\s*(?:${_microTagNames})\\s*[】\\]]\\s*`, 'g');
+const _mysterySkeletonStripRe = _mysterySkeletonTagNames
+  ? new RegExp(`[【\\[]\\s*(?:${_mysterySkeletonTagNames})\\s*[】\\]]\\s*`, 'g')
+  : null;
 const _stripBackendTags = (s) => _txt(s).replace(_backendTagRe, '').trim();
 const _hasEventChainTag = (s) => /[【\[]\s*事件链\s*[】\]]/.test(_txt(s));
 const _hasAftershockTag = (s) => /[【\[]\s*假象余震\s*[】\]]/.test(_txt(s));
@@ -303,11 +313,11 @@ const _hasAftershockFuse = (s) => /余震引信\s*[：:]/.test(_txt(s));
 const _extractFuse = (truthRaw) => {
   const s = _txt(truthRaw).trim();
   if (!s) return null;
-  const am = s.match(/(?:[｜|]\s*)?余震引信\s*[：:]\s*([^｜|\n]+)/);
+  const am = s.match(/(?:[｜|]\s*)?余震引信\s*[：:]\s*([^｜|\r\n]+)/);
   if (am && am[1].trim()) {
     return { kind: '假象余震', text: _stripBackendTags(am[1].trim()) || am[1].trim(), isAftershock: true };
   }
-  const sm = s.match(/(?:[｜|]\s*)?后续引信\s*[：:]\s*([^｜|\n]+)/);
+  const sm = s.match(/(?:[｜|]\s*)?后续引信\s*[：:]\s*([^｜|\r\n]+)/);
   if (sm && sm[1].trim()) {
     return { kind: '因果后续', text: _stripBackendTags(sm[1].trim()) || sm[1].trim(), isAftershock: false };
   }
@@ -316,9 +326,28 @@ const _extractFuse = (truthRaw) => {
 const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
   .replace(/[【\[]\s*(?:假象余震(?:二段)?|事件链)\s*[】\]]\s*/g, '')
   .replace(_microTagStripRe, '')
-  .replace(/(?:[｜|]\s*)?(?:余震引信|后续引信)\s*[：:][^｜|\n]*/g, '')
+  .replace(/(?:[｜|]\s*)?(?:余震引信|后续引信)\s*[：:][^｜|\r\n]*/g, '')
   .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
   .trim();
+const _splitPlotTruth = (truthRaw) => {
+  const stripped = _stripPlotTruth(truthRaw);
+  if (!stripped) return { hasSplit: false, front: '', back: '', probeFront: '', full: '' };
+  const m = stripped.match(/^([\s\S]*?)[｜|]\s*后段\s*[：:]\s*([\s\S]*)$/);
+  if (!m) {
+    return { hasSplit: false, front: stripped, back: '', probeFront: stripped, full: stripped };
+  }
+  const front = m[1].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  const back = m[2].replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
+  if (!back) {
+    const cleanOnly = front || stripped.replace(/[｜|]\s*后段\s*[：:]\s*$/, '').trim();
+    return { hasSplit: false, front: cleanOnly, back: '', probeFront: cleanOnly, full: cleanOnly };
+  }
+  const probeFront = (_mysterySkeletonStripRe ? front.replace(_mysterySkeletonStripRe, '') : front)
+    .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
+    .trim();
+  const full = front ? `${front}；${back}` : back;
+  return { hasSplit: true, front, back, probeFront, full };
+};
 const _extractMicroTags = (truthRaw) => {
   const s = _txt(truthRaw);
   if (!s) return [];
@@ -1933,6 +1962,27 @@ const _qbItems = _qbRawList
     const isEventChain = _hasEventChainTag(truth) || _hasEventChainTag(title) || _txt(r['来源']).trim() === '事件链';
     const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
     const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
+    const truthSplit = _splitPlotTruth(truth);
+    const expandedExplicit = r['展开'] === true;
+    const hasProbeAutoUnlock = claimedCount > 0
+      || lostCount > 0
+      || Boolean(effectiveAdvanceReason)
+      || Boolean(stagedKey)
+      || notesParsed.rows.some((n) => n.status === '已核实' || n.status === '已推翻' || n.status === '已准备');
+    const isProbeBlackbox = Boolean(
+      cat === '本地主线'
+      && !isEventChain
+      && truthSplit.hasSplit
+      && !expandedExplicit
+      && !hasProbeAutoUnlock,
+    );
+    const allMicroTags = cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [];
+    const visibleMicroTags = isProbeBlackbox
+      ? allMicroTags.filter((m) => m.publicSummary)
+      : allMicroTags;
+    const probeExpandPath = _qbListIsArr
+      ? `/事件/任务情报板/列表/${idx}/展开`
+      : `/事件/任务情报板/列表/${_escPtr(rawKey)}/展开`;
     return {
       id,
       rawKey,
@@ -1946,8 +1996,13 @@ const _qbItems = _qbRawList
       deadline: deadlineRaw,
       summary: _txt(r['摘要']).trim(),
       truth,
+      truthSplit,
+      expandedExplicit,
+      isProbeBlackbox,
+      probeExpandPath,
       isEventChain,
-      microTags: cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [],
+      microTags: allMicroTags,
+      visibleMicroTags,
       fuseInfo: isEventChain ? null : _extractFuse(truth),
       isRace: isEventChain ? false : isRace,
       isAftershockStage1: isEventChain ? false : isAftershockStage1,
@@ -2434,6 +2489,20 @@ const _qbHasStoryItem = (_qbNeedResetList ? _qbShownItems : _qbItems).some((it) 
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
   : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
+const _qbActiveStoryLocalPlotItems = _qbPlotItems.filter((it) => !it.isEventChain && it.category !== '支线任务');
+const _qbHasProbeBlackboxActive = _qbActiveStoryLocalPlotItems.some((it) => it.isProbeBlackbox);
+const _qbHasNonProbeStoryLocalActive = _qbActiveStoryLocalPlotItems.some((it) => !it.isProbeBlackbox);
+const _qbAllStoryLocalProbe = _qbActiveStoryLocalPlotItems.length > 0 && !_qbHasNonProbeStoryLocalActive;
+const _qbHasVisibleRewardClaimItems = _qbItems.some(
+  (it) => !it.isEventChain && (it.intent || it.accepted) && it.rewardItems.length > 0 && (!it.isProbeBlackbox || _qbNeedResetList),
+);
+const _qbHasVisibleStoryLocalLossItems = _qbItems.some(
+  (it) => !it.isEventChain
+    && it.category !== '支线任务'
+    && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
+    && it.rewardItems.length > 0
+    && (!it.isProbeBlackbox || it.isRace || Boolean(it.advanceLoss)),
+);
 const _qbBoardCatalogItems = _qbNeedResetList
   ? []
   : _qbItems.filter((it) => !it.accepted && !it.intent && !it.mentioned);
@@ -2915,7 +2984,7 @@ if (_qbHasStoryOrLocalActive) {
     const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
       && !isAftershockStage2;
     let matchedAny = false;
-    if (isAftershockStage2 && _skeletonMap['悬疑反转']) {
+    if (isAftershockStage2 && _skeletonMap['悬疑反转'] && !it.isProbeBlackbox) {
       _activeSkeletonSet.add(_skeletonMap['悬疑反转']);
       matchedAny = true;
     }
@@ -2923,7 +2992,7 @@ if (_qbHasStoryOrLocalActive) {
       if (isAftershock && !sk.aftershockHost) continue;
       const tagToken = `【${sk.tag}】`;
       if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
-        _activeSkeletonSet.add(sk);
+        if (!(it.isProbeBlackbox && sk.mystery)) _activeSkeletonSet.add(sk);
         matchedAny = true;
       }
     }
@@ -2931,7 +3000,7 @@ if (_qbHasStoryOrLocalActive) {
       const oldToken = `【${oldTag}】`;
       const skObj = _skeletonMap[newTag];
       if (skObj && (!isAftershock || skObj.aftershockHost) && (it.truth.includes(oldToken) || it.title.includes(oldToken))) {
-        _activeSkeletonSet.add(skObj);
+        if (!(it.isProbeBlackbox && skObj.mystery)) _activeSkeletonSet.add(skObj);
         matchedAny = true;
       }
     }
@@ -2944,7 +3013,7 @@ if (_qbHasStoryOrLocalActive) {
 const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk));
 const _qbHasHookMicro = _activeEventHooks.some((h) => h.micros && h.micros.length > 0);
 const _qbHasActiveMicro = (_qbHasStoryOrLocalActive
-  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.microTags && it.microTags.length > 0))
+  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.visibleMicroTags && it.visibleMicroTags.length > 0))
   || _qbHasHookMicro;
 // 角色羁绊专属任务线（50 突破锁 × 100 终章篇）与冒险日记角色附记在场防 OOC 回喂。
 const _parseBondTier = (raw) => {
@@ -3889,14 +3958,15 @@ const _storyArcUpdatePatchGuide = (() => {
 
 const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前呈现对应约定、迹象、破绽或现场状况后再判定结案；多人协作时，常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担';
 const _sideRhythmRule = '支线任务限本区单点闭环直接推进，不设反转；单轮只推进 1 个场面节点，前往现场时停在抵达接触或状况显现，不代写 <user> 应对与直接结案；达成单次目标或交付后直接完结，不顺延加派同类委托';
-const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮只推进 1 个场面或行动节点，出现新障碍、阻拦、疑点或抉择口就停下（不自造障碍又当轮解开，不先演完再问）。初遇、接取或首次前往行动现场（含接取后前往现场）时，只写到接洽、谈妥条件，或初遇阻拦、抵达入口察觉异常，不连跨场景进入内部查出核心物证、揭开 `幕后真相` 或因实力占优跳过现场交互直接结案；没有针对性追问或实地撞见矛盾前，委托人及其他 NPC 按 `幕后真相` 中各自的知情范围与立场行动（不知情方按表面认知与性格行事，不无故心虚遮掩或阻挠查证；知情或隐瞒方只流露微弱破绽），不主动点名嫌疑人，也不主动找出、出示或点明隐藏破绽与关键物证。<user> 未明示前往时不代写跨地点转场；只写动身、前往或点名目的地不构成连续推进授权，未写明的中间动作与进场后结果不代写；仅当 <user> 明确要求连续推进、直接动手或现场紧急时，顺势推进到首个新障碍或代价显现；但核心真相或关键障碍已当面查实、<user> 转入交接或返程时，可合并常规搬运与返程直达交付结算现场。正文只客观写出可见、可听的异常现象与言行出入，不代写 <user> 的精细观察、心理推理或主动起疑，保持 <user> 原有的性格、粗细心程度与注意范围；不强迫将 <user> 设为唯一主导者：同行伙伴、关联 NPC 与团队成员按职级与专长自主处理常规决策、分派、交涉与善后（不代演 <user> 言行）；但面对暗中伪装或未暴露破绽，同行伙伴在正文里只流露符合身份的轻度神态或泛泛直觉，在 <user> 主动追问、提醒或委托后再展开细查；<user> 处于普通随员或非指挥岗位时，领队与各岗位成员按常规编制运作，不越级征询 <user> 意见，不把超出职权的带队指挥、核心决策或机密核对派给 <user>，也不把多线事务同时交给 <user> 一人，只按实际岗位安排具体细节分工。如果预设在正文后输出行动选项（含队友或 NPC 视角及下一场景转场选项），选项与选项思考只按公开目标、明面局势、<user> 已主动关注的事项及既有性格编写；不引用后台 `幕后真相`、`机制门槛` 与未兑现 `[□]` 或已错失 `[✕]` 非货币项，在 <user> 主动关注、追问、委托核查或已查实前，不把正文留白的异常细节、可疑举动或隐蔽地点单独列为盘查、质问、追查或转场选项，也不通过队友或 NPC 视角聚焦这类留白，不跳过查证直接给出破局方案';
-const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}围绕任务目标、现场实情与各方立场自然推进，随 <user> 介入实时改变局势（允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，核心矛盾落定后直接收尾）；不临时引入缺乏铺垫的反派或万能解法`;
-const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按公开委托目标与现场实情正面推进，随 <user> 行动应对具体阻力并解决事态，不设隐瞒与暗中疑点，终局不临时引入缺乏铺垫的反派或万能解法`;
+const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮至多推进 1 个场面节点，遇新阻碍、疑点或抉择就停下（不自造障碍同轮解开）；<user> 未明示前往时不代写跨地转场。按 <user> 意图自然分流：休整、日常出行或探索支线时允许零推进并暂停主线牵引；常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑；<user> 明示速战速决且实力或情报允许时，跳过前置铺垫，将阻碍折算为现场变招或当场代价。同行伙伴按职级与专长自主分担常规事务，不代演 <user> 言行；<user> 处于非指挥岗位时，领队按编制运作，不越级征询，也不把多线事务压给 <user> 一人。如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项，也不把正文留白的异常单独列为盘查选项或借队友视角聚焦';
+const _naturalDivergeRule = '允许围绕人物动机、当地风土与现场环境自然生发插曲、岔路或意外解法；零推进须至少带出 1 处新细节、人物反应或环境反馈，不塞入重复跑腿、无新信息盘问或机械拖延阻力';
+const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}围绕任务目标、现场实情与各方立场自然推进，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局，不临时引入缺少铺垫的反派或万能解法`;
+const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按公开委托目标与现场实情正面推进，节点间允许闲笔与人情摩擦，随 <user> 行动应对具体阻力并解决事态，不设隐瞒与暗中疑点，终局不临时引入缺少铺垫的反派或万能解法`;
 const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
 const _twistBeatLine = _activeSkeletons.length > 0
   ? (_activeHasMysterySk
-    ? `当前主线围绕${_qbHasStoryActive ? '跨城多方动态博弈' : '各方立场与线索'}自然演化，随 <user> 介入实时改变局势（允许 <user> 凭借策略、情报或实力提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理，存在隐情时不由单方 NPC 初次接触就直接说破）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`
-    : `当前主线围绕既定目标与现场实情自然推进（${_qbHasStoryActive ? '剧情任务按跨城局势演化，' : ''}随 <user> 行动写出目标或环境的真实应对，允许 <user> 凭借实力、协作或策略提前解决核心矛盾，含直接追问、求助旁人或由同行伙伴分担处理）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺乏铺垫的反派或万能解法`)
+    ? `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局（存在隐情时不由单方 NPC 初次接触直接说破）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`
+    : `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`)
   : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatNeutral);
 const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery);
 const _allowedAftershockHosts = _skeletonDefs.filter(
@@ -3976,7 +4046,9 @@ const _sideCoverText = _qbFreeRewardMode
 const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
   ? '正面推进'
   : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : (_activeSkeletons.length > 0 ? '按所选骨架收束' : '按任务目标与实情收束'));
-const _evolveStopTail = '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点、新中间人或押金、堵路、锁门等障碍拖延交接返程；既定目标或单次交付完成后直接结案，清算剩余有效收益，不以仍有后续或增设多重钥匙封印为由强行续段或追加同类委托';
+const _evolveStopTail = _qbAllStoryLocalProbe
+  ? ''
+  : '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托';
 const _evolveRuleLine = (_hasMysteryActive
   ? `按 <user> 介入顺序依据各方诉求与 \`真相\` 实时演化（提前查证、站队或改变原有局势都会真实改写后续反应${_qbHasStoryActive ? '与跨地态势' : ''}）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解时不草率完结，不合并多条主线一战收尾`
   : (_twistBeatLine === _twistBeatPositive
@@ -4001,7 +4073,7 @@ const _leadTitleSet = new Set(
     .filter(Boolean),
 );
 const _canSeedFuse = (it) => {
-  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo) return false;
+  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo || it.isProbeBlackbox) return false;
   if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) return false;
   if (it.fuseInfo.isAftershock && it.lostCount > 0) return false;
   if (_leadTitleSet.has(_stripBackendTags(it.title) || it.title)) return false;
@@ -4074,17 +4146,23 @@ const _cooldownDecHint = (it) => {
   return `｜非余震主线正常结案同步降冷却：${patch}`;
 };
 const _fmtMicroHint = (it, isPlotSide) => {
-  if (!it.microTags || !it.microTags.length || it.category === '支线任务') return '';
+  const tags = isPlotSide ? (it.visibleMicroTags || it.microTags) : (it.isProbeBlackbox ? [] : it.microTags);
+  if (!tags || !tags.length || it.category === '支线任务') return '';
   if (!it.rewardItems || !it.rewardItems.length) {
     if (isPlotSide) {
-      return `｜机制门槛（未满足按普通完成处理并折损深层秘藏成色）：${it.microTags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+      return `｜机制门槛（未满足按普通完成处理并折损深层秘藏成色）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
     }
-    return `｜结案核对（触发时按普通完成处理，无需写失效Patch）：${it.microTags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+    return `｜结案核对（触发时按普通完成处理，无需写失效Patch）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
   }
   if (isPlotSide) {
-    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
   }
-  return `｜结案核对（触发时按普通完成划除第 1 栏）：${it.microTags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+  return `｜结案核对（触发时按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+};
+const _probeExpandHint = (it) => {
+  if (!_emitUpdate || !_hasQb || !it.accepted || !it.isProbeBlackbox || !it.probeExpandPath) return '';
+  const patch = JSON.stringify({ op: 'insert', path: it.probeExpandPath, value: true });
+  return `｜解锁后段（抵达核心现场、遭遇实质阻力、查实关键线索或展开正式交锋时写入，解锁后半段隐藏剧情与结算）：${patch}`;
 };
 const _hasActiveTeamQuest = _qbShownItems.some((it) => !it.isEventChain
   && (it.accepted || it.intent || it.mentioned)
@@ -4288,8 +4366,8 @@ const _raceClearPatchHint = (it) => {
 const _fmtRewards = (it) => it.rewardItems
   .map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`)
   .join('、');
-const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
-const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && !it.isProbeBlackbox && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (!it.isProbeBlackbox || _qbTouchBoard) && (it.remainingSlots.length > 0 || it.lostCount > 0));
 const _unclaimedRewardSecretRule = '`预期收益` 中未兑现 `[□]` 与已错失 `[✕]`（含 `本步失效`）的非货币项，除 `摘要` 已公开写明外，在接洽、推进、折损传闻与转场全程都按未公开的额外收获处理：只提明面定额货币、已公开报酬或品质概括，禁止在正文（对话、旁白与告示）、`<task_info>` 奖励栏或行动选项（含选项思考与转场选项）中报出具体名称或品类，也不得借「约定」、传闻或错失惋惜点破，仅在实际交付、拾取或兑现揭晓当轮再按预设栏位具象化发放';
 const _fmtAdvLoss = (it) => {
   const adv = it.advanceLoss;
@@ -4410,7 +4488,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   const nt = _stripTaskTitle(_stripBackendTags(it.title) || it.title);
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
-const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
+const _qbHasRegularDiarySource = _qbHasNonProbeStoryLocalActive
   || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
@@ -4903,6 +4981,7 @@ _%>
 <% } _%>
 <% if (_qbHasStoryOrLocalActive) { _%>
     单轮步幅: <%- _stepPaceRule %>
+    自然发散: <%- _naturalDivergeRule %>
     节奏: <%- _rhythmRule %>
     波折节拍: <%- _twistBeatLine %>
 <% if (_qbHasActiveMicro) { _%>
@@ -4911,7 +4990,7 @@ _%>
     演化与完结: <%- _evolveRuleLine %>
     层级与串联: <%- _tierSequelRule %>
 <% } _%>
-<% if (_qbHasNonChainActive) { _%>
+<% if (_qbHasNonChainActive && (_qbOnlyFreeRewardActive || !_qbAllStoryLocalProbe || _qbHasSideActive)) { _%>
     收益边界: <%- _rewardBoundaryPlotRule %>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>
@@ -4968,7 +5047,8 @@ _%>
 <% } } _%>
 <% if (_qbPlotItems.length) {
   const _plotHeadNotes = [];
-  if (_qbPlotItems.some((it) => !!_stripPlotTruth(it.truth))) _plotHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
+  if (_qbPlotItems.some((it) => !!(it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full))) _plotHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
+  if (_qbHasProbeBlackboxActive) _plotHeadNotes.push('初探阶段未解禁后段前，不对幕后归因或关键人物命运提前定性');
   if (_hasPlotUnclaimedReward) _plotHeadNotes.push('未兑现 `[□]` 与已错失 `[✕]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项');
 _%>
   已跟踪任务<% if (_plotHeadNotes.length) { %>（<%- _plotHeadNotes.join('；') %>）<% } %>:
@@ -4980,9 +5060,9 @@ _%>
   const _metaBit = _metaParts.join('，');
   const _statusBit = it.accepted ? `已接取:${it.formalTaskName}` : (it.intent ? '★已锁定' : it.way);
   const _plotTitle = _stripBackendTags(it.title) || it.title;
-  const _plotTruth = _stripPlotTruth(it.truth);
+  const _plotTruth = it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full;
 _%>
-    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
+    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- _statusBit %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _plotTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if (it.summary) { %>｜摘要：<%- it.summary %><% } %><% if (_plotTruth) { %>｜幕后真相：<%- _plotTruth %><% } %><% if (!it.accepted && it.guide) { %>｜引导：<%- it.guide %><% } %><% if (it.isRace && it.stagedRumors.length && !_isIsolatedLoc) { %>｜待揭晓风声：<%- it.stagedRumors.join('；') %><% } %><% if (!it.isProbeBlackbox && it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } %><%- _fmtMicroHint(it, true) %>
 <% }) _%>
 <% } _%>
 <% if (_qbHasAnyNotes) { _%>
@@ -5064,7 +5144,7 @@ _%>
 <% } else if (_emitPlot && _storyArcEffectiveActive) {
   const _sa = _storyArcEffectiveActive;
 _%>
-<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %><% if (_storyArcActivePriorLine) { %>｜往期回顾：<%- _storyArcActivePriorLine %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
+<%- _ind %>    剧情篇章（<%- _sa.title %>｜<%- _sa.rank %>级｜<%- _sa.stage %><% if (_sa.season >= 2) { %>｜第<%- _sa.season %>季<% } %><% if (_sa.away) { %>｜分道<% } %>）: 主角「<%- _sa.hero.name %>」（<%- _sa.hero.source %><% if (_sa.hero.identity) { %>｜<%- _sa.hero.identity %><% } %>）<% if (_sa.hero.obsession) { %>｜执念：<%- _sa.hero.obsession %><% } %><% if (_sa.hero.impression) { %>｜印象：<%- _sa.hero.impression %><% } %><% if (_sa.situation) { %>｜现状：<%- _sa.situation %><% } %><% if (_sa.recaps.length) { %>｜前情：<%- _sa.recaps.join('；') %><% } %><% if (_storyArcActivePriorLine) { %>｜往期回顾：<%- _storyArcActivePriorLine %><% } %>。以主角成长弧光为主轴，<user> 为局中关键参与者（不套用委托骨架、微词条、6 栏收益与行动笔记，不写 `/任务列表`）；后台 `执念` 与 `印象` 仅作幕后参考，随互动自然融入言行、神态与心理（不直接复述）；`现状` 中未公开的隐情不在旁白或选项中点破；各角色按知情范围与可见言行反应，未显露隐情不无故自曝也不凭空看穿，对可见异常或追问按性格试探、掩饰、部分吐露或顺势挑明，不替 <user> 察觉或表态；主角按实力与性格判断进退，悬殊或受挫时会变通或撤退；<user> 代劳只解决眼前危机、不化解核心阻碍，长期代劳时主角会转向依赖或改换定位，不强行顿悟；单拍至少经 2~3 次实质互动推进后再跨拍，不因单次武力压制同轮跳拍（仅凭有效策略或极端介入提前破局时顺势跨拍，仅 `终局` 可彻底收束）<% if (_storyArcStagePaceHint) { %>；本拍节奏：<%- _storyArcStagePaceHint %><% } %>；<%- _storyArcSourceRule(_sa.hero.source) %>；<%- _storyArcRewardClause %><% if (_sa.pendingWrap) { %>；本轮自然收束：自然写出分道或淡出并归档<% } else if (_storyArcAwayDue) { %>；分道满 <%- _storyAwayAdvanceDays %> 日：借传闻或重逢自然透出主角独自推进后的变化（隔绝环境不强行安排信使）<% } else if (_storyArcClimaxQuiet) { %>；终局高潮期暂缓无关本地委托招揽<% } %>
 <% } else if (_emitPlot && _storyArcPendingPlotLine) { _%>
 <%- _ind %>    <%- _storyArcPendingPlotLine %>
 <% } else if (_emitPlot && _storyArcOmenPlotLine) { _%>
@@ -5077,7 +5157,7 @@ _%>
 <% } _%>
 <%- _ind %>    接取: <user> 明确应承、谈妥条件或已在正文对板上目标投入实际行动（出发、勘查、追查、介入现场）时，无需口头声明，直接按原 `标题` 写入 `/任务列表`（仅查看、闲聊，或 NPC 提及新委托与后续而 <user> 未追问应承时不写入）；写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制原话、未查实的作案定性或未出现的特定证据形态；`奖励` 只写明面定额货币、`摘要` 已公开报酬及「另含对应品质额外收获」，不得提前写入其余未兑现 `[□]` 非货币项的名称或品类<% if (_qbFreeRewardMode || _qbHasActiveFreeReward) { %>；无固定报酬机遇写「现场探索自得」<% } %>
 <%- _ind %>    更新: 未接取任务状态冻结（不演进、不产生世界后果、不写入 `进展` 字段），仅在任务情报板维护；已接取后进展、状态、目标与时限变动只更新 `/任务列表/<任务名>` 既有字段，不双写任务情报板，原条目保留在板上追踪 `预期收益`
-<%- _ind %>    完结移出: <% if (_qbOnlySideActive && !_qbHasEventChainActive && !_qbTouchBoard && !_qbClosedTitles.length) { %>支线任务完结或彻底失败移出 `/任务列表` 的同轮（无固定 `预期收益` 的自由探索项失败或放弃时先在 `/任务列表` 标明 `已失败` 或 `已放弃`），直接执行该条 `完结移出` Patch 从任务情报板删除（无需再写 `兑现Patch`）；未接取支线单回合接取并完结同样移出；同轮移除多条数组项时按索引从大到小倒序 `remove`（或整个列表用 `replace` 写入 `/事件/任务情报板/列表`）<% } else if (_qbTouchBoard || _qbHasAnyActive || _qbClosedTitles.length) { %>任务圆满完结（含单环支线或一次性结算任务）或彻底失败移出 `/任务列表` 的同轮（无固定 `预期收益` 的自由探索项失败、折损或放弃时在 `/任务列表` 标明 `已失败`/`普通完成`/`已放弃`），直接执行该条 `完结移出` Patch 从任务情报板删除（无需再写 `兑现Patch` 或 `失效Patch`）；如果带 `预期收益` 的剧情或本地主线按普通完成结案（未满足微词条门槛或出现客观失误导致第 1 栏核心失效），同轮先按 `失效Patch` 划除第 1 栏并按 `兑现Patch` 补齐其余已发栏位（`/任务列表` 状态可记 `普通完成`），再执行 `完结移出`（不留种一阶段 `假象余震`）；未接取支线单回合接取并完结同样移出；同轮移除多条数组项时按索引从大到小倒序 `remove`（或整个列表用 `replace` 写入 `/事件/任务情报板/列表`）<% } else { %>未接取支线单回合接取并完结时从 `/事件/任务情报板/列表` 移除；其余任务移出 `/任务列表` 的同轮从任务情报板移除（无需再写 `兑现Patch` 或 `失效Patch`）<% } %><%- _seedFuseMergeNote %>
+<%- _ind %>    完结移出: <% if (_qbOnlySideActive && !_qbHasEventChainActive && !_qbTouchBoard && !_qbClosedTitles.length) { %>支线任务完结或彻底失败移出 `/任务列表` 的同轮（无固定 `预期收益` 的自由探索项失败或放弃时先在 `/任务列表` 标明 `已失败` 或 `已放弃`），直接执行该条 `完结移出` Patch 从任务情报板删除（无需再写 `兑现Patch`）；未接取支线单回合接取并完结同样移出；同轮移除多条数组项时按索引从大到小倒序 `remove`（或整个列表用 `replace` 写入 `/事件/任务情报板/列表`）<% } else if (_qbTouchBoard || _qbHasAnyActive || _qbClosedTitles.length) { %>任务圆满完结（含单环支线或一次性结算任务）或彻底失败移出 `/任务列表` 的同轮（无固定 `预期收益` 的自由探索项失败、折损或放弃时在 `/任务列表` 标明 `已失败`/`普通完成`/`已放弃`），直接执行该条 `完结移出` Patch 从任务情报板删除（无需再写 `兑现Patch` 或 `失效Patch`）；如果带 `预期收益` 的剧情或本地主线按普通完成结案（未满足微词条门槛或出现客观失误导致第 1 栏核心失效），同轮先按 `失效Patch` 划除第 1 栏并按 `兑现Patch` 补齐其余已发栏位（`/任务列表` 状态可记 `普通完成`），再执行 `完结移出`（不留种一阶段 `假象余震`）；未接取支线单回合接取并完结同样移出；同轮既有子字段更新（如写入 `展开`）又有数组 `remove` 时，先执行子字段更新，最后按索引从大到小倒序 `remove`（或整个列表用 `replace` 写入 `/事件/任务情报板/列表`）<% } else { %>未接取支线单回合接取并完结时从 `/事件/任务情报板/列表` 移除；其余任务移出 `/任务列表` 的同轮从任务情报板移除（无需再写 `兑现Patch` 或 `失效Patch`）<% } %><%- _seedFuseMergeNote %>
 <% if (_qbTouchBoard || _qbHasLocked) { _%>
 <%- _ind %>    锁定与换区: `★已锁定` 与 `已接取` 跨区及重扫保留；仅跨城或跨大区触发换区，同城地点变更不换区
 <% } _%>
@@ -5167,7 +5247,7 @@ _%>
 <%- _ind %>      基础: `id`、`类别`（本地主线/支线任务）、`等级`（D~S；支线最高 B 级）、`标题`（5~10 字日式西幻白话短语，优选 6~9 字，不带 `（个人）` 后缀，团队任务可附 `（团队）`；写明具体委托事由、目标魔物或待查物件，可用 1 个「的」，同板各条变换句式，避免单一「地名+物件」结构；禁用古风四字格、文言缩写、双地名拼接、同字叠用、末尾附方式词、多层「的」及「与/和/及/、」并列，不泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋）、`方式`（单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、黑市悬赏、查证、探索或无雇主的主动机会与突发目击按形态选悬赏、周旋、调查、探索、危机或异象，不把隐秘事务写成公开招募）、`引导`（公开委托/悬赏写告示处或联络人；非公开、地下渠道或主动机会写黑市中间人、私下接洽场所、传闻旧档、实地踩点或戒备漏洞，不登上公开公告板）、`地点`（只写当前阶段已知的单个起始地点，设在当前驻地或直接相邻的周边区域；涉及战斗、狩猎、采集或异象探索的行动点自然落到城郊、商道、林地、古迹或周边据点；禁止用 `→` 或「A至B」串联多站跨镇路线、提前透露后续目的地，或生成初始行动点远在跨省及其他大区的远程任务）、`摘要`（按对应渠道口吻平实陈述已知需求、事件起因或目标机会，公开委托/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但/可/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改/掉包/投毒」）或未出现的特定证据形态（如「人证账本/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类）、`预期收益`（字符串数组）
 <% } _%>
 <%- _ind %>      条件字段（`时限`）: 仅当存在明确外部截止节点时填写，包括推荐标 `｜限时` 的骨架或微词条（如多方竞速、护送突围、协同守防周期袭扰、主次取舍）、挂接当前区域限时活动或突发紧急事件；对照当前世界时间按紧迫度填写绝对日期（如 `<%- _day || '复兴纪元488年-4月-16日' %>`）。常规悬赏、采集、清剿与一般调查默认不设时限，直接省略 `时限` 键（不填「无/不限/长期」等占位词）；同批新建任务中带 `时限` 的总数控制在 0~2 条（本地主线优先占用，满 2 条后其余任务省略该键，摘要也不写「当日交货」等截止措辞）
-<%- _ind %>      附加: 本地主线附加 `真相`（1~3 句隐藏设定，仅后台保存不展示也不泄露给 <user>）：<% if (_hasCustomGenPrefs) { %>开头写定所选骨架标签 `【4字骨架】` 并按下方推荐附<%- _localHasPureFallback ? ' `[4字词条]`（推荐标明纯骨架时不附）' : ' 1 个 `[4字词条]`' %>（都禁止写入公开 `标题` 或 `摘要`）<% } else { %>选用下方推荐骨架时，开头写定 `【4字骨架】` 并按推荐附<%- _localHasPureFallback ? ' `[4字词条]`（推荐标明纯骨架时不附）' : ' `[4字词条]`' %>；直接自由原创时不强加标签与微词条（标签都禁止写入公开 `标题` 或 `摘要`）<% } %><% if (_allowAftershockSlot) { %>，如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」，改以 `【假象余震】` 开头并按下方「稀缺伏笔槽」选用兼容骨架与微词条<% } %>；写明单个核心矛盾的真实阻碍来源、<user> 介入后目标、对手或环境的应对方式、触发普通完成的客观条件，以及至少一条不违背微词条前提的可行处置<%- _qbOpportunityMode ? '与现场深层秘藏获益收束路径' : (_qbWildRescan ? '与现场战利品或处置收束路径' : '与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）') %>，不要千篇一律写成雇主骗人后一战收尾，避免只列限制却缺少收尾方案。同步附 `更新日`（<%- _day ? `填 \`${_day}\`` : '填当前世界日期' %>，不留空，支线不写）；未接取时不写 `进展` 字段（不填「尚未接取」「暂无」等占位文本）
+<%- _ind %>      附加: 本地主线附加 `真相`（仅后台保存不展示也不泄露给 <user>），分两段以 `｜后段：` 分隔：前段写定骨架标签与微词条（<% if (_hasCustomGenPrefs) { %>开头写定所选骨架标签 `【4字骨架】` 并按下方推荐附<%- _localHasPureFallback ? ' `[4字词条]`（推荐标明纯骨架时不附）' : ' 1 个 `[4字词条]`' %><% } else { %>选用下方推荐骨架时开头写定 `【4字骨架】` 并按推荐附<%- _localHasPureFallback ? ' `[4字词条]`（推荐标明纯骨架时不附）' : ' `[4字词条]`' %>；直接自由原创时不强加标签与微词条<% } %><% if (_allowAftershockSlot) { %>；启用下方「稀缺伏笔槽」时改以 `【假象余震】` 开头并搭配兼容骨架与微词条<% } %>，都禁止写入公开 `标题` 或 `摘要`）、明面起因与初探可遇的表层阻力（复合调查主线可按需附 2~3 个切入方向）；后段写明核心症结、中后段变数、触发普通完成的客观条件，以及至少一条不违背微词条前提的可行处置<%- _qbOpportunityMode ? '与现场深层秘藏获益收束路径' : (_qbWildRescan ? '与现场战利品或处置收束路径' : '与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）') %>（正面骨架写生态、工序或战术瓶颈，不强编雇主骗局；`摘要` 不写入 `｜后段：` 内容<% if (_allowAftershockSlot) { %>；启用 `【假象余震】` 时 `｜余震引信：` 放全串末尾<% } %>）。同步附 `更新日`（<%- _day ? `填 \`${_day}\`` : '填当前世界日期' %>，不留空，支线不写）；未接取时不写 `进展` 字段（不填「尚未接取」「暂无」等占位文本）
 <%- _ind %>      骨架与词条: <% if (_usedSkeletonTags.size > 0) { %>当前保留任务已占骨架：<%- Array.from(_usedSkeletonTags).map((t) => '【' + t + '】').join('、') %>，新生成尽量错开；<% } %>本轮本地主线推荐：<%- _localRecCombos.map(_fmtRecCombo).join('；') %><% if (_hasCustomGenPrefs) { %>（推荐骨架为中立结构，按上方立场视角、关注方向与委托风格偏好调整；如果推荐组合与当地设定明显冲突，可改用另一组推荐，或在不违反互斥前提下微调兼容微词条，禁止自创互斥组合）<% } else { %>（推荐骨架为中立结构，仅供参考，可按当地风土选用 1~2 组，也可不套用骨架与微词条直接自由原创；如果推荐组合与当地设定明显冲突，可换用另一组或微调兼容微词条，禁止自创互斥组合）<% } %>
 <% if (_qbMode === 'rescan' && _qbDroppedTitles.length > 0) { _%>
 <%- _ind %>      本轮避重（刚替换的旧任务，不换名重出同类题材）: <%- _qbDroppedTitles.join('、') %>
@@ -5202,7 +5282,7 @@ _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>档案参考: <%- _advDlcGenProfileRule %>
 <% } _%>
 <%- _ind %>    层级匹配: 任务等级与正面敌对生命层级对应（<%- _tierMapText %>），设计任务与 `真相` 时，正面敌对、阻拦、主动攻击或追杀 <user> 的角色不得高于任务对应层级（仅 S 级任务可出现六层神话与七层成神对手）；任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务
-<%- _ind %>    预期收益: <%- _genRewardSpecLine %><% if (_qbHasTrackedRewardSlots && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
+<%- _ind %>    预期收益: <%- _genRewardSpecLine %><% if (_qbHasVisibleRewardClaimItems && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
 <% if (_emitPlot && (_qbHasNonChainActive || _qbHasEventChainActive || _qbHasFormalOnlyActive || _advDlcPlotRule)) { _%>
 <% if (!_qbHasNonChainActive) { _%>
@@ -5250,6 +5330,7 @@ _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>联动: <%- _advDlcPlotRule %>
 <% } _%>
 <%- _ind %>    单轮步幅: <%- _stepPaceRule %>
+<%- _ind %>    自然发散: <%- _naturalDivergeRule %>
 <%- _ind %>    节奏: <%- _rhythmRule %>
 <%- _ind %>    波折节拍: <%- _twistBeatLine %>
 <% if (_qbHasActiveMicro) { _%>
@@ -5263,22 +5344,22 @@ _%>
 <% if (_raceWindowLine) { _%>
 <%- _ind %>    竞速窗口: <%- _raceWindowLine %>
 <% } _%>
-<% if (!_qbNeedGen) { _%>
-<%- _ind %>    收益兑现: <%- _batchClaimRule %><% if (_qbHasTrackedRewardSlots && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
+<% if (!_qbNeedGen && (_qbOnlyFreeRewardActive || !_qbAllStoryLocalProbe || _qbHasSideActive)) { _%>
+<%- _ind %>    收益兑现: <%- (_qbHasNonProbeStoryLocalActive || _qbOnlyFreeRewardActive) ? _batchClaimRule : _sideBatchClaimRule %><% if (_qbHasVisibleRewardClaimItems && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
-<% if (_qbHasActiveStoryLocalRewardSlots) { _%>
+<% if (_qbHasVisibleStoryLocalLossItems) { _%>
 <%- _ind %>    折损与失效: <%- _lossRuleBody %><% if (_qbLostMergeInBody) { %><%- _qbLostMergeNote %><% } %>
 <% } _%>
 <% } _%>
-<% } else if (!_emitPlot && ((_qbHasNonChainActive && (!_qbNeedGen || _qbHasActiveStoryLocalRewardSlots)) || _advDlcUpdateTurninRule)) { _%>
+<% } else if (!_emitPlot && (((_qbHasNonChainActive && !_qbNeedGen && (_qbOnlyFreeRewardActive || !_qbAllStoryLocalProbe || _qbHasSideActive)) || _qbHasVisibleStoryLocalLossItems) || _advDlcUpdateTurninRule)) { _%>
 <%- _ind %>  推进与兑现:
-<% if (_qbHasNonChainActive && !_qbNeedGen) { _%>
-<%- _ind %>    收益兑现: <%- _qbHasStoryOrLocalActive ? _batchClaimRule : _sideBatchClaimRule %><% if (_qbHasTrackedRewardSlots && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
+<% if (_qbHasNonChainActive && !_qbNeedGen && (_qbOnlyFreeRewardActive || !_qbAllStoryLocalProbe || _qbHasSideActive)) { _%>
+<%- _ind %>    收益兑现: <%- (_qbHasNonProbeStoryLocalActive || _qbOnlyFreeRewardActive) ? _batchClaimRule : _sideBatchClaimRule %><% if (_qbHasVisibleRewardClaimItems && _qbClaimRule) { %><%- _qbClaimRule %><% } %>
 <% } _%>
 <% if (_advDlcUpdateTurninRule) { _%>
 <%- _ind %>    <%- _advDlcProfile.orgName %>交割结算: <%- _advDlcUpdateTurninRule %>
 <% } _%>
-<% if (_qbHasActiveStoryLocalRewardSlots) { _%>
+<% if (_qbHasVisibleStoryLocalLossItems) { _%>
 <%- _ind %>    折损与失效: <%- _lossRuleBody %><% if (_qbLostMergeInBody) { %><%- _qbLostMergeNote %><% } %>
 <% } _%>
 <% } _%>
@@ -5300,7 +5381,7 @@ _%>
 <% if (_emitPlot && _hasRaceStage && _isIsolatedLoc) { _%>
 <%- _ind %>  隔绝留白: <%- _isolatedQuietRule %>
 <% } _%>
-<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外探索配额」为当前野外区域生成 2~3 条非公开机遇（至少 1 条本地主线 + 1~2 条支线，省略 `预期收益`；<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，带 `预期收益` 的保留项写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀（省略该字段的机遇项不补写）；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 <%- _genLocalQuota %>本地主线 + <%- _qbOpportunityMode ? '2 条支线机遇（全部非公开，省略 `预期收益`）' : '2~3 条支线任务' %><% } else { %>当前没有需保留的旧任务，按当前区域全新生成 <%- _qbOpportunityMode ? '1~2 条本地主线 + 2 条支线机遇（全部非公开，省略 `预期收益`）' : '2 条本地主线 + 2~3 条支线任务' %><% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日不变，不重编、不新增 `进展`，带 `预期收益` 的保留项写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀（省略该字段的机遇项不补写）；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 <%- _qbOpportunityMode ? '1~2 条本地主线 + 2 条支线机遇（全部非公开，省略 `预期收益`）' : '2 条本地主线 + 2~3 条支线任务' %><% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀，省略该字段的机遇项不补写）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 <%- _genLocalQuota %>本地主线 + <%- _qbOpportunityMode ? '2 条支线机遇（全部非公开，省略 `预期收益`）' : '2~3 条支线任务' %><% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbOpportunityMode) { %>（全部非公开机遇，省略 `预期收益`）<% } %><% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_noLocation) { %>地点未记录（暂缓自动初始化，待写入实际地点后再同步）：<% } else if (_qbQuietFrozen) { %>特殊或私密空间常规停留（不生成本地任务，暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveQuietSpace) { %>特殊或私密空间常规停留（尚未初始化，离开进入常规区域前暂缓自动初始化）：<% } else if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasTrackedRewardSlots && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进、结案或擦肩过客出场时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleRescan && !_storyArcAwayDue && !_encounterWritesOmen && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'init' || _qbMode === 'relocate') && _region.name) { %>；即使本轮正文转入野外或特殊空间，`区域` 与 `区域键` 仍按「<%- _region.name %>」写入<% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
+<%- _ind %>  本轮指令（<%- _region.name || '未记录' %><% if (_worldTime) { %>｜<%- _worldTime %><% } %>）: <% if (_qbWildRescan) { %><% if (_qbRescanIsWildExplore) { %><user> 已启动当前野外区域机遇探索（免费）：<% } else if (_isNullCore) { %><user> 已启动今日免费野外区域重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动野外区域重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先按上方词条规则为当前野外区域写入 1~2 条现状词条，并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务含旧剧情任务同步刷新），<% } else { %>当前没有需保留的旧任务，<% } %>按上方「野外探索配额」为当前野外区域生成 2~3 条非公开机遇（至少 1 条本地主线 + 1~2 条支线，省略 `预期收益`；<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日与 `展开` 标记不变（`真相` 含 `｜后段：` 时原样保留，不截断或重编），不重编、不新增 `进展`，带 `预期收益` 的保留项写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀（省略该字段的机遇项不补写）；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% } else if (_qbMode === 'rescan') { %><% if (_isNullCore) { %><user> 已启动今日免费地区情报重扫（每日 1 次）：<% } else { %><user> 已支付 <%- _data.questBoard.rescanFp %> FP 启动地区情报重扫：<% } %><% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 <%- _genLocalQuota %>本地主线 + <%- _qbOpportunityMode ? '2 条支线机遇（全部非公开，省略 `预期收益`）' : '2~3 条支线任务' %><% } else { %>当前没有需保留的旧任务，按当前区域全新生成 <%- _qbOpportunityMode ? '1~2 条本地主线 + 2 条支线机遇（全部非公开，省略 `预期收益`）' : '2 条本地主线 + 2~3 条支线任务' %><% } %>（<% if (_qbShownItems.length > 0) { %>下方列出的保留项在 `列表` 中保持原 `id`/等级/内容/更新日与 `展开` 标记不变（`真相` 含 `｜后段：` 时原样保留，不截断或重编），不重编、不新增 `进展`，带 `预期收益` 的保留项写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀（省略该字段的机遇项不补写）；<% } %>未列出的旧未接取未锁定任务不保留，整个列表用 `<%- _qbExistKeys.includes('列表') ? 'replace' : 'insert' %>` 写入 `列表`）<% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'init') { %>首次初始化任务情报板：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；再<% } %>生成 <%- _qbOpportunityMode ? '1~2 条本地主线 + 2 条支线机遇（全部非公开，省略 `预期收益`）' : '2 条本地主线 + 2~3 条支线任务' %><% if (_localAftermathShown.length > 0) { %>，并记录区域访问日<% } %><% } else if (_qbMode === 'relocate') { %>已跨区域迁入「<%- _region.name %>」（原「<%- _qbRegionName %>」）：<% if (_localAftermathShown.length === 0) { %>先为当前区域写入 3 条差异化色阶的初始常驻词条（禁止纯色；当地正有短期活动时额外叠加 1~<%- _maxTempAftermath %> 条限时词条），并记录区域访问日；随后<% } else if (_awayDays === null) { %>返回旧区域（首次记录访问日）：没有明确剧情变故或到期预告事件时保持原词条不变，并记录区域访问日；随后<% } else if (_revisitDue) { %>返回旧区域（已离开 <%- _awayDays %> 天）：按上方词条规则演进或改写本区最多 1 条词条（没有明显变化时保持不变），并更新区域访问日；随后<% } else { %>返回旧区域（离开不足 <%- _regionRevisitDays %> 天）：没有明确剧情变故或到期预告事件时保持原词条不变，并更新区域访问日；随后<% } %><% if (_qbShownItems.length > 0) { %>保留下方现有项（保持原 `展开` 标记及 `真相` 中的 `｜后段：` 原样不变，写回 `预期收益` 时去掉 `[n□]`/`[n✓]`/`[n✕]` 前缀，省略该字段的机遇项不补写）<% if (_qbNeedAdv) { %>并推进<%- _advTargetLabel %><% } %>，<% } else { %>当前没有需保留的旧任务，<% if (_qbNeedAdv) { %>推进<%- _advTargetLabel %>并<% } %><% } %>按新区生成 <%- _genLocalQuota %>本地主线 + <%- _qbOpportunityMode ? '2 条支线机遇（全部非公开，省略 `预期收益`）' : '2~3 条支线任务' %><% if (_storyArcNeedClearOmen) { %>；并按上方「剧情篇章更新」清理未锁定旧剧情前兆<% } %><% } else if (_qbMode === 'refill') { %>补足空缺：按当前区域补足未接取的本地主线或支线空缺<% if (_qbOpportunityMode) { %>（全部非公开机遇，省略 `预期收益`）<% } %><% if (_qbNeedAdv) { %>，并推进<%- _advTargetLabel %><% } %><% } else if (_qbMode === 'advance') { %><%- _advModeLead %>：按上方「剧情演进」推进标注 `待演进` 的条目<% } else { %><% if (_noLocation) { %>地点未记录（暂缓自动初始化，待写入实际地点后再同步）：<% } else if (_qbQuietFrozen) { %>特殊或私密空间常规停留（不生成本地任务，暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveQuietSpace) { %>特殊或私密空间常规停留（尚未初始化，离开进入常规区域前暂缓自动初始化）：<% } else if (_qbWildFrozen) { %>野外冒险区常规停留（暂留「<%- _qbRegionName || _qbRegionKey %>」情报板）：<% } else if (_effectiveWildRegion && !_qbRegionKey && !_qbRegionName) { %>野外冒险区常规停留（尚未初始化，抵达城镇或启动免费探索前暂缓自动初始化）：<% } else if (_isIsolatedLoc && !_qbRegionKey && !_qbRegionName) { %>隔绝环境常规停留（尚未初始化，离开隔绝环境前暂缓自动初始化）：<% } else { %>同区域常规停留：<% } %><% if (_qbBoardCatalogItems.length) { %>正文达「接取」条件时按原标题写入 `/任务列表`，<% } %><% if (_qbHasVisibleRewardClaimItems && _hasQb) { %>发放板上收益时按 `兑现Patch` 写入，发生折损失效时按 `失效Patch` 写入，<% } %>发生重大剧情或事件链变故时按规则更新区域或世界词条<% if (_qbShowLoreRule) { %>，有真实风土体验时按规则记录旅途见闻<% } %><% if (_hookForceDiary.length) { %>，并按下方「事件链定制接入」写入任务日记<% } %><% if (_bondHasAnyUpdateWork) { %>，有角色羁绊启幕、推进或结案时按上方「角色羁绊更新」写入<% } %><% if (_storyArcHasAnyUpdateWork) { %>，有剧情篇章启幕、推进、分道演进、结案或擦肩过客出场时按上方「剧情篇章更新」写入<% } %>，其余仅移除过期或已完结项<% if (_qbDropStaleWildExplore) { %>，并按上方路径移除过期野外探索标记<% } %><% if (!_dueLead && !_qbDropStaleRescan && !_storyArcAwayDue && !_encounterWritesOmen && !(_storyArcEffectiveActive && _storyArcEffectiveActive.pendingWrap)) { %>；以上都没有变动（含本轮刚跨城）时跳过写入任务情报板<% } else if (_dueLead) { %>；本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信<% } %><% } %><% if (!_qbWildRescan && (_qbMode === 'rescan' || _qbMode === 'init' || _qbMode === 'relocate') && _region.name) { %>；即使本轮正文转入野外或特殊空间，`区域` 与 `区域键` 仍按「<%- _region.name %>」写入<% } %><% if (_qbClosedTitles.length) { %>（同步将已完结任务移出任务情报板：<%- _qbClosedTitles.join('、') %>）<% } %>
 <% if (_dueLead) {
   const _leadRemovePath = (_rawLeads.length > 1 || _seedCandidatesCount > 0)
     ? `/事件/任务情报板/导演状态/待引爆/${_dueLead.idx}`
@@ -5365,13 +5446,15 @@ _%>
 <% } } _%>
 <% if (_qbShownItems.length) {
   const _hasShownBoardTruth = _emitPlot && _qbShownItems.some((it) => {
-    if (!_stripPlotTruth(it.truth)) return false;
+    const _tShown = it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full;
+    if (!_tShown) return false;
     if (it.accepted && !_qbTouchBoard) return it.category !== '支线任务';
     const _keep = _qbTouchBoard && ((_keepStoryOnReset && it.category === '剧情任务') || it.intent || it.accepted || _qbMode === 'refill' || _qbMode === 'advance');
     return _keep || it.mentioned || it.accepted;
   });
   const _boardHeadNotes = [];
   if (_hasShownBoardTruth) _boardHeadNotes.push('`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露');
+  if (_emitPlot && _qbHasProbeBlackboxActive) _boardHeadNotes.push('初探阶段未解禁后段前，不对幕后归因或关键人物命运提前定性');
   if (_hasShownBoardUnclaimedReward) _boardHeadNotes.push('未兑现 `[□]` 与已错失 `[✕]`/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项');
 _%>
 <%- _ind %>  板上任务<% if (_boardHeadNotes.length) { %>（<%- _boardHeadNotes.join('；') %>）<% } %>:
@@ -5384,14 +5467,19 @@ _%>
   if (_locBit) _metaParts.push(_locBit);
   if (it.deadline) _metaParts.push(`时限 ${it.deadline}`);
   if (_keep && it.updatedDay) _metaParts.push(`更新日 ${it.updatedDay}`);
+  if (_keep && it.expandedExplicit) _metaParts.push('已展开');
   const _metaBit = _metaParts.join('，');
   const _dispTitle = _stripBackendTags(it.title) || it.title;
-  const _dispTruth = _stripPlotTruth(it.truth);
+  const _dispTruth = _preserveFull ? _stripPlotTruth(it.truth) : (it.isProbeBlackbox ? it.truthSplit.probeFront : it.truthSplit.full);
 _%>
 <% if (it.accepted && !_qbTouchBoard) { _%>
-<%- _ind %>    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜已接取:<%- it.formalTaskName %><% if (it.deadline) { %>｜时限:<%- it.deadline %><% } %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>]<% if (_emitPlot && it.category !== '支线任务' && it.summary) { %> 摘要：<%- it.summary %><% } %><% if (_emitPlot && it.category !== '支线任务' && _dispTruth) { %>｜幕后真相：<%- _dispTruth %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %>｜兑现Patch：<%- _claimPatchHint(it) %><% if (it.advanceLoss) { %><%- _fmtAdvLoss(it) %><% } else if (it.category !== '支线任务' && !it.isEventChain && _hasQb) { %>｜失效Patch：<%- _lostPatchHint(it) %><% } %><% } else if (it.isRace && it.advanceReason) { %><%- _fmtAdvLoss(it) %><% } %><%- _fmtMicroHint(it, _emitPlot) %><% if (_removePatchHint(it)) { %>｜完结移出：<%- _removePatchHint(it) %><% } %><%- _seedFuseHint(it) %><%- _cooldownDecHint(it) %><%- _diaryContinueHint(it) %>
+<% if (it.isProbeBlackbox) { _%>
+<%- _ind %>    - [<%- it.id %>｜<%- it.category %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜已接取:<%- it.formalTaskName %><% if (it.deadline) { %>｜时限:<%- it.deadline %><% } %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>]<% if (_emitPlot && it.summary) { %> 摘要：<%- it.summary %><% } %><% if (_emitPlot && _dispTruth) { %>｜幕后真相：<%- _dispTruth %><% } %><% if (it.advanceLoss) { %><%- _fmtAdvLoss(it) %><% } else if (it.isRace && it.rewardItems.length && _hasQb) { %>｜失效Patch：<%- _lostPatchHint(it) %><% } %><%- _fmtMicroHint(it, _emitPlot) %><%- _probeExpandHint(it) %><% if (_removePatchHint(it)) { %>｜完结移出：<%- _removePatchHint(it) %><% } %>
 <% } else { _%>
-<%- _ind %>    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- it.way %><% if (it.accepted) { %>｜已接取:<%- it.formalTaskName %><% } else if (it.intent) { %>｜★已锁定<% } %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _dispTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if ((_emitPlot || _preserveFull) && (_showDetail || (it.accepted && it.category !== '支线任务')) && it.summary) { %>｜摘要：<%- it.summary %><% } %><% if ((_emitPlot || _preserveFull) && (_showDetail || it.accepted) && _dispTruth) { %>｜幕后真相：<%- _dispTruth %><% } %><% if ((!it.accepted || _preserveFull) && it.guide) { %>｜引导：<%- it.guide %><% } %><% if ((it.intent || it.accepted) && it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %>｜兑现Patch：<%- _claimPatchHint(it) %><% if (it.advanceLoss) { %><%- _fmtAdvLoss(it) %><% } else if (it.category !== '支线任务' && !it.isEventChain && _hasQb) { %>｜失效Patch：<%- _lostPatchHint(it) %><% } %><% } else if ((it.intent || it.accepted) && it.isRace && it.advanceReason) { %><%- _fmtAdvLoss(it) %><% } else if (it.mentioned && it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %><% } else if (_showDetail && it.rewards.length) { %>｜预期收益：<%- it.rewards.join('、') %><% } %><%- _fmtMicroHint(it, _emitPlot) %><% if (it.accepted && _removePatchHint(it)) { %>｜完结移出：<%- _removePatchHint(it) %><% } %><%- _seedFuseHint(it) %><%- _cooldownDecHint(it) %><%- _diaryContinueHint(it) %>
+<%- _ind %>    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜已接取:<%- it.formalTaskName %><% if (it.deadline) { %>｜时限:<%- it.deadline %><% } %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>]<% if (_emitPlot && it.category !== '支线任务' && it.summary) { %> 摘要：<%- it.summary %><% } %><% if (_emitPlot && it.category !== '支线任务' && _dispTruth) { %>｜幕后真相：<%- _dispTruth %><% } %><% if (it.rewardItems.length) { %>｜预期收益：<%- _fmtRewards(it) %>｜兑现Patch：<%- _claimPatchHint(it) %><% if (it.advanceLoss) { %><%- _fmtAdvLoss(it) %><% } else if (it.category !== '支线任务' && !it.isEventChain && _hasQb) { %>｜失效Patch：<%- _lostPatchHint(it) %><% } %><% } else if (it.isRace && it.advanceReason) { %><%- _fmtAdvLoss(it) %><% } %><%- _fmtMicroHint(it, _emitPlot) %><% if (_removePatchHint(it)) { %>｜完结移出：<%- _removePatchHint(it) %><% } %><%- _seedFuseHint(it) %><%- _cooldownDecHint(it) %><%- _diaryContinueHint(it) %>
+<% } _%>
+<% } else { _%>
+<%- _ind %>    - [<%- it.id %>｜<%- it.category %><% if (it.isEventChain) { %>｜事件链<% } %>｜<%- /[级阶]$/.test(it.rank) ? it.rank : `${it.rank}级` %>｜<%- it.way %><% if (it.accepted) { %>｜已接取:<%- it.formalTaskName %><% } else if (it.intent) { %>｜★已锁定<% } %><% if (it.advanceReason) { %>｜待演进:<%- it.advanceReason %><% } %>] <%- _dispTitle %><% if (_metaBit) { %>（<%- _metaBit %>）<% } %><% if ((_emitPlot || _preserveFull) && (_showDetail || (it.accepted && it.category !== '支线任务')) && it.summary) { %>｜摘要：<%- it.summary %><% } %><% if ((_emitPlot || _preserveFull) && (_showDetail || it.accepted) && _dispTruth) { %>｜幕后真相：<%- _dispTruth %><% } %><% if ((!it.accepted || _preserveFull) && it.guide) { %>｜引导：<%- it.guide %><% } %><% if ((it.intent || it.accepted) && it.rewardItems.length && (!it.isProbeBlackbox || _preserveFull)) { %>｜预期收益：<%- _fmtRewards(it) %>｜兑现Patch：<%- _claimPatchHint(it) %><% if (it.advanceLoss) { %><%- _fmtAdvLoss(it) %><% } else if (it.category !== '支线任务' && !it.isEventChain && _hasQb) { %>｜失效Patch：<%- _lostPatchHint(it) %><% } %><% } else if ((it.intent || it.accepted) && it.isRace && it.advanceReason) { %><%- _fmtAdvLoss(it) %><% } else if (it.mentioned && it.rewardItems.length && !it.isProbeBlackbox) { %>｜预期收益：<%- _fmtRewards(it) %><% } else if (_showDetail && it.rewards.length && (!it.isProbeBlackbox || _preserveFull)) { %>｜预期收益：<%- it.rewards.join('、') %><% } %><%- _fmtMicroHint(it, _emitPlot) %><% if (it.accepted && it.isProbeBlackbox) { %><%- _probeExpandHint(it) %><% } %><% if (it.accepted && _removePatchHint(it)) { %>｜完结移出：<%- _removePatchHint(it) %><% } %><%- _seedFuseHint(it) %><%- _cooldownDecHint(it) %><%- _diaryContinueHint(it) %>
 <% } _%>
 <% }) _%>
 <% } _%>
