@@ -2005,7 +2005,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const antiArchaicRe = /严禁|务必|切勿|尚无|建表|笔记桶|购物清单/;
   assert.doesNotMatch(updActive, /未建立笔记的已接取任务|本轮同步接取项|首轮例外/, '常态已有笔记轮不得输出未建笔记或待接取规则');
 
-  assert.match(updEmptyNotes, /未建立笔记的已接取任务可结合上一轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象/, '刚接取空笔记轮应允许结合接取经过从 c1 起补建并沿用最多 2 条上限');
+  assert.match(updEmptyNotes, /未建立笔记的已接取任务仅本轮涉及该任务时，可结合上轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象/, '刚接取空笔记轮仅在本轮涉及该任务时允许结合接取经过从 c1 起补建并沿用最多 2 条上限');
   assert.match(updEmptyNotes, /每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论/, '笔记规则应统一 2 条上限并防止凑数与代记推论');
   assert.doesNotMatch(updEmptyNotes, /最多新建 3 条/, '不得残留 3 条数字锚点');
   assert.doesNotMatch(updEmptyNotes, antiArchaicRe, '刚接取空笔记轮不得含反回潮词与内部黑话');
@@ -2068,7 +2068,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
     },
   };
   const updMixed = renderEjs(mixedNotesStat, { source: updTpl });
-  assert.match(updMixed, /未建立笔记的已接取任务（可结合上一轮接取经过与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）/, '混合轮应同时覆盖未建笔记已接取与待接取任务并统一限最多 2 条');
+  assert.match(updMixed, /未建立笔记的已接取任务（仅本轮涉及该任务时，可结合上轮接取经过与本轮正文）与本轮同步写入 `\/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）/, '混合轮应同时覆盖未建笔记已接取与待接取任务并统一限最多 2 条');
   assert.doesNotMatch(updMixed, antiArchaicRe, '混合轮不得含反回潮词与内部黑话');
 
   // 已有笔记的已接取任务 + 待接取空桶：分支 3 必须明确主语「待接取项」
