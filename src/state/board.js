@@ -335,7 +335,10 @@ export function questBoardState(stat, current = {}) {
       const rawStage = safeStr(r['阶段']).trim();
       const storyStage = normStoryStage(rawStage);
       // 纯黑箱：只读取面向玩家卷宗展示的公开动态字段，不读取定调/阻力/真相
-      const storyPeople = safeStr(r['人物']).replace(/[\r\n]+/g, ' ').trim();
+      const rawStoryPeople = r['人物'];
+      const storyPeople = Array.isArray(rawStoryPeople)
+        ? rawStoryPeople.map((x) => safeStr(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('｜')
+        : safeStr(rawStoryPeople).replace(/[\r\n]+/g, ' ').trim();
       const storyStatus = safeStr(r['现状']).replace(/[\r\n]+/g, ' ').trim();
       const rawStoryRecaps = r['纪要'];
       const storyRecaps = Array.isArray(rawStoryRecaps)

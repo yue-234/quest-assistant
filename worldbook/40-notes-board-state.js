@@ -315,7 +315,10 @@ const _qbItems = _qbRawList
     const storyStage = rawStage ? _normStoryStage(rawStage) : '';
     const storyTone = _txt(r['定调']).replace(/[\r\n]+/g, ' ').trim();
     const storyObstacle = _txt(r['阻力']).replace(/[\r\n]+/g, ' ').trim();
-    const storyPeople = _txt(r['人物']).replace(/[\r\n]+/g, ' ').trim();
+    const rawStoryPeople = r['人物'];
+    const storyPeople = Array.isArray(rawStoryPeople)
+      ? rawStoryPeople.map((x) => _txt(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('｜')
+      : _txt(rawStoryPeople).replace(/[\r\n]+/g, ' ').trim();
     const storyStatus = _txt(r['现状']).replace(/[\r\n]+/g, ' ').trim();
     const rawStoryRecaps = r['纪要'];
     const hasStoryRecapsArr = Array.isArray(rawStoryRecaps);

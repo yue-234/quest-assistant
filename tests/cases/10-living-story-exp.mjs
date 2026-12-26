@@ -128,11 +128,30 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p2, /后台定调: 生态渗水与劳资摩擦，不硬拐幕后阴谋/);
   assert.match(p2, /必碰阻力（强推留瑕疵并折损圆满收获）：\[控制损失\]/);
   assert.match(u2, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/q1\/现状`/);
+  assert.match(u2, /有新出场公开人物用 `replace \/事件\/任务情报板\/列表\/q1\/人物`（单行字符串，禁止 `\/-`）/);
+  assert.match(u2, /更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（值为字符串数组/);
   assert.match(u2, /跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
   assert.match(u2, /本地主线或剧情任务结案且留下可见变化/);
   assert.match(u2, /仅在本轮有真实风土体验且不重复本轮日记正文内容时/);
   assert.match(u2, /在板待接[\s\S]*\[主线\|C\|键:q3\]灰锚酒馆的缺页账簿/);
   assert.match(u2, /按标注的「键\/索引」（非标题）在 `\/事件\/任务情报板\/列表\/<键或索引>` 逐键 `insert`：`阶段`="起势"/);
+
+  // 人物若被模型偶发写成数组，世界书与前端解析均应自动拼接为单行字符串兜底
+  const arrPeopleStat = structuredClone(activeStat);
+  arrPeopleStat.事件.任务情报板.列表.q1['人物'] = ['老盐工巴顿', '堤岸管事哈根'];
+  const pArrPeople = renderEjs(arrPeopleStat, { source: plotSrc });
+  assert.match(pArrPeople, /出场人物：老盐工巴顿｜堤岸管事哈根/);
+  const parsedBoardArr = questBoardState(arrPeopleStat);
+  assert.equal(parsedBoardArr.items.find((x) => x.id === 'q1')?.storyPeople, '老盐工巴顿｜堤岸管事哈根');
+
+  // 仅含控制键（如生成偏好）时，init 模式必须走补建路径禁止整块覆写
+  const ctrlOnlyStat = {
+    世界: { 地点: '矮人领-铁炉堡-熔炉广场', 时间: '复兴纪元488年-4月-18日' },
+    事件: { 任务情报板: { 生成偏好: { 版本: 2, 大类: { mystery: 'off' } } } },
+  };
+  const uCtrlOnly = renderEjs(ctrlOnlyStat, { source: updateSrc });
+  assertCleanOutput(uCtrlOnly, 'living-ctrl-only-init');
+  assert.match(uCtrlOnly, /补建任务情报板基础字段（按上方路径逐键 `insert`，禁止整块 `insert`\/`replace`）/);
 
   // 已有笔记桶时，提示须强制以完整对象写入，禁止拆写子字段
   const noteStat = structuredClone(activeStat);
