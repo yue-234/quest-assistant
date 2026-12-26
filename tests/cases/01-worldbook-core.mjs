@@ -150,6 +150,21 @@ test('EJS relocate 模式：跨城迁移保留剧情任务与已锁定项', () =
   assert.doesNotMatch(out, /酒馆杂务/);
   assert.match(out, /外部事件隔离:/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯/);
+
+  const outWithAftermath = renderEjs({
+    ...stat,
+    事件: {
+      任务情报板: {
+        ...stat.事件.任务情报板,
+        余波: { 铁炉堡: ['[绿]【矿炉平稳】旧矿道检修完成，铁矿供应正常。'] },
+      },
+    },
+  });
+  assert.match(
+    outWithAftermath,
+    /对已有区域键用 `replace`、新区域键用 `insert` 更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（禁止整块覆写 `\/事件\/任务情报板\/余波`）/,
+    '跨区迁入且已有旧区余波时应显式禁止整块覆写 /余波',
+  );
 });
 
 test('EJS refill 模式：未接取不足 3 条时触发补足空缺，满 3 条保持常规停留', () => {
