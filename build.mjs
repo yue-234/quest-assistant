@@ -99,9 +99,13 @@ export function worldbookFilename(version = WORLDBOOK_VERSION) {
   return `命定任务助手世界书${ver}.json`;
 }
 
-/** 判断版本号是否为开发测试版（支持 `-dev` 与 `-dev.1` / `-dev.2` 等递增序号）。 */
+/** 判断版本号是否为开发测试版（支持 `-dev`、`-exp` 及其 `.N` 递增序号）。 */
+export function isExpVersion(version) {
+  return /-exp(?:\.\d+)?$/i.test(String(version ?? '').trim());
+}
+
 export function isDevVersion(version) {
-  return /-dev(?:\.\d+)?$/i.test(String(version ?? '').trim());
+  return /-(?:dev|exp)(?:\.\d+)?$/i.test(String(version ?? '').trim());
 }
 
 /** 生成标准酒馆导入脚本 JSON 文件名（测试版带版本号后缀，正式版固定为「命定任务助手脚本.json」）。 */
@@ -512,17 +516,24 @@ export function buildRemoteLoaderCode(defaultRef = 'main') {
 /** 构造可直接导入酒馆脚本助手（TavernHelper）的标准 JSON 脚本文件。 */
 export function buildScriptJson(version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
+  const isExp = isExpVersion(ver);
   const isDev = isDevVersion(ver);
   const wbName = worldbookFilename(worldbookVersion);
   return {
     type: 'script',
     enabled: true,
-    name: isDev ? `命定任务助手（${ver} 测试版）` : '命定任务助手（远程自动更新）',
-    id: isDev ? '9f6e4c12-260d-4e5a-b7c8-1a2b3c4d5e60' : '4e2a8d7c-91b4-4a62-8c53-7d9e1f0a2b34',
-    content: buildRemoteLoaderCode(isDev ? 'dev' : 'main'),
-    info: isDev
-      ? `命定任务助手 ${ver} 内测版（默认跟随 dev 分支，内置四节点自动回退；设置页可当次热切调试版本，刷新后自动回到 dev 分支）。测试期间请暂时关闭正式版任务助手脚本，并配套导入「${wbName}」。`
-      : `命定任务助手远程自动更新版（默认跟随 main 分支最新构建，内置 jsDelivr 四节点自动回退，可在设置页随时切回并固定历史版本）。请配套导入「${wbName}」。`,
+    name: isExp
+      ? `命定任务助手（${ver} 实验版）`
+      : (isDev ? `命定任务助手（${ver} 测试版）` : '命定任务助手（远程自动更新）'),
+    id: isExp
+      ? 'a3d9f120-8e4b-4b71-9c03-6f2a8e5d1b49'
+      : (isDev ? '9f6e4c12-260d-4e5a-b7c8-1a2b3c4d5e60' : '4e2a8d7c-91b4-4a62-8c53-7d9e1f0a2b34'),
+    content: buildRemoteLoaderCode(isExp ? 'exp/living-story' : (isDev ? 'dev' : 'main')),
+    info: isExp
+      ? `命定任务助手 ${ver} 独立实验版（默认跟随 exp/living-story 分支，与正式版及 dev 测试版完全隔离）。实验期间请暂时关闭其他版本任务助手脚本，并配套导入「${wbName}」。`
+      : (isDev
+        ? `命定任务助手 ${ver} 内测版（默认跟随 dev 分支，内置四节点自动回退；设置页可当次热切调试版本，刷新后自动回到 dev 分支）。测试期间请暂时关闭正式版任务助手脚本，并配套导入「${wbName}」。`
+        : `命定任务助手远程自动更新版（默认跟随 main 分支最新构建，内置 jsDelivr 四节点自动回退，可在设置页随时切回并固定历史版本）。请配套导入「${wbName}」。`),
     button: {
       enabled: false,
       buttons: [],
@@ -542,15 +553,20 @@ export const OFFLINE_BUNDLE_PRELUDE =
 /** 构造本地离线版标准酒馆 JSON 脚本文件（直接内嵌完整打包脚本，无任何网络与 CDN 缓存依赖）。 */
 export function buildOfflineScriptJson(finalCode, version = SCRIPT_VERSION, worldbookVersion = WORLDBOOK_VERSION) {
   const ver = String(version ?? '').trim();
+  const isExp = isExpVersion(ver);
   const isDev = isDevVersion(ver);
   const wbName = worldbookFilename(worldbookVersion);
   return {
     type: 'script',
     enabled: true,
-    name: `命定任务助手（${ver} 本地离线版）`,
-    id: isDev ? '7b4d2a91-63e0-4c8f-9a12-5e8b7c6d4f31' : '6c3e9f82-54a1-4b7d-8e21-3a9c5b4d2f18',
+    name: isExp ? `命定任务助手（${ver} 本地实验版）` : `命定任务助手（${ver} 本地离线版）`,
+    id: isExp
+      ? 'c8e4b719-3f2a-4d65-a814-2b9c7e3f6a82'
+      : (isDev ? '7b4d2a91-63e0-4c8f-9a12-5e8b7c6d4f31' : '6c3e9f82-54a1-4b7d-8e21-3a9c5b4d2f18'),
     content: `${OFFLINE_BUNDLE_PRELUDE}${String(finalCode ?? '')}`,
-    info: `命定任务助手 ${ver} 本地离线版（直接内置完整脚本，无外网与 CDN 缓存依赖且不受正式版版本锁定影响；导入后请暂时关闭远程自动更新版避免重复挂载，并配套导入「${wbName}」）。`,
+    info: isExp
+      ? `命定任务助手 ${ver} 本地实验版（直接内置完整脚本，无外网与 CDN 依赖，独立 UUID 与正式版/dev 测试版完全隔离；导入后请暂时关闭其他版本脚本，并配套导入「${wbName}」）。`
+      : `命定任务助手 ${ver} 本地离线版（直接内置完整脚本，无外网与 CDN 缓存依赖且不受正式版版本锁定影响；导入后请暂时关闭远程自动更新版避免重复挂载，并配套导入「${wbName}」）。`,
     button: {
       enabled: false,
       buttons: [],

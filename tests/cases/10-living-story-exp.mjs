@@ -151,7 +151,8 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   };
   const uCtrlOnly = renderEjs(ctrlOnlyStat, { source: updateSrc });
   assertCleanOutput(uCtrlOnly, 'living-ctrl-only-init');
-  assert.match(uCtrlOnly, /补建任务情报板基础字段（按上方路径逐键 `insert`，禁止整块 `insert`\/`replace`）/);
+  assert.match(uCtrlOnly, /`\/事件\/任务情报板` 已存在且仅含控制字段（禁止对其执行 `insert` 或 `replace`，无需再建空对象）/);
+  assert.match(uCtrlOnly, /补建任务情报板基础字段（按上方路径逐键 `insert`）：/);
 
   // 已有笔记桶时，提示须强制以完整对象写入，禁止拆写子字段
   const noteStat = structuredClone(activeStat);
