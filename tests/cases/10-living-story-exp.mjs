@@ -131,6 +131,16 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(u2, /跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
   assert.match(u2, /本地主线或剧情任务结案且留下可见变化/);
   assert.match(u2, /仅在本轮有真实风土体验且不重复本轮日记正文内容时/);
+  assert.match(u2, /在板待接[\s\S]*\[主线\|C\|键:q3\]灰锚酒馆的缺页账簿/);
+  assert.match(u2, /按标注的「键\/索引」（非标题）在 `\/事件\/任务情报板\/列表\/<键或索引>` 逐键 `insert`：`阶段`="起势"/);
+
+  // 已有笔记桶时，提示须强制以完整对象写入，禁止拆写子字段
+  const noteStat = structuredClone(activeStat);
+  noteStat.事件.任务情报板.笔记 = {
+    q1: { c1: { 来源: '管事', 标签: '夜光异响', 状态: '备忘', 内容: '退潮后地窖传出刮擦声。' } },
+  };
+  const uNote = renderEjs(noteStat, { source: updateSrc });
+  assert.match(uNote, /以完整对象 `insert \/事件\/任务情报板\/笔记\/<笔记键>\/<可用键>`（禁止拆写子字段/);
 
   // 跨城迁入时，对象型列表仅移除未锁定旧键 q2、不整块覆写已接取的 q1
   const relocStat = structuredClone(activeStat);

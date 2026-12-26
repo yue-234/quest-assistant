@@ -323,7 +323,7 @@ const _qbItems = _qbRawList
       ? rawStoryRecaps.map((x) => _txt(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).slice(-5)
       : (_txt(rawStoryRecaps).trim() ? [_txt(rawStoryRecaps).replace(/[\r\n]+/g, ' ').trim()] : []);
     const storyHasDynamic = Boolean(storyStage || storyStatus || storyPeople || storyRecaps.length || storyTone || storyObstacle);
-    const isDynamicLocal = Boolean(cat === '本地主线' && !isEventChain && !truth);
+    const isDynamicLocal = Boolean(cat === '本地主线' && !isEventChain && !truth && rewardItems.length === 0);
     const itemPath = _qbListIsArr
       ? `/事件/任务情报板/列表/${idx}`
       : `/事件/任务情报板/列表/${_escPtr(rawKey)}`;
