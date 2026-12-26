@@ -108,6 +108,10 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p1, /演进引导: 本条尚未进入起势阶段/);
   assert.match(u1, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/q1` 下逐键 insert/);
   assert.match(u1, /`人物` 与 `现状` 仅写公开已知信息/);
+  // 微词条池不被截断：后排词条（现场调试、通用与悬疑词条）全部进入原地立项候选池
+  for (const tag of ['现场调试', '遵守禁忌', '控制损失', '隐秘行动', '核实真伪', '活捉审问']) {
+    assert.ok(u1.includes(tag), `原地立项微词条池不应截断遗漏「${tag}」`);
+  }
   assert.doesNotMatch(u1, /展开后段|假象余震/);
 
   // 已立项进入起势：1150 单任务展示公开动态 + 后台定调 + 必碰阻力；update 产出原地演进 Patch
@@ -221,6 +225,44 @@ test('exp/living-story：四大类偏好关闭悬疑交涉时贯通生成与原�
   assert.match(pOut, /已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局/);
   assert.match(uOut, /兑现Patch：/);
   assert.match(uOut, /已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局/);
+  // 关闭悬疑交涉时，原地立项池应剔除悬疑微词条，同时保留后排工坊/通用微词条
+  assert.match(uOut, /现场调试/);
+  assert.match(uOut, /控制损失/);
+  assert.doesNotMatch(uOut, /核实真伪|活捉审问/);
+
+  // 「★偏好」大类应优先拉动题材破框种子（至少命中 1 条对应偏好大类切面）
+  const craftSeedTexts = [
+    '挑剔名厨重金求购的稀有魔物食材',
+    '孤僻工匠悬赏征求的罕见原料',
+    '走失在郊野的珍稀驯养魔宠',
+  ];
+  for (const day of ['复兴纪元488年-5月-1日', '复兴纪元488年-5月-5日', '复兴纪元488年-5月-9日', '复兴纪元488年-5月-13日', '复兴纪元488年-5月-17日']) {
+    const craftPrefInit = {
+      世界: { 地点: '苍风王国-星辉城', 时间: day },
+      事件: { 任务情报板: { 生成偏好: { 版本: 2, 大类: { craft: 'prefer' } } } },
+    };
+    const uCraft = renderEjs(craftPrefInit, { source: updateSrc });
+    assert.ok(
+      craftSeedTexts.some((t) => uCraft.includes(t)),
+      `craft 偏好在 ${day} 的题材破框应至少命中 1 条生产建造切面`,
+    );
+  }
+  const mysterySeedTexts = [
+    '冒名顶替者的通缉与城外追捕',
+    '当地居民反复出现的同一梦境',
+    '条款苛刻的离奇遗嘱风波',
+  ];
+  for (const day of ['复兴纪元488年-6月-1日', '复兴纪元488年-6月-5日', '复兴纪元488年-6月-9日']) {
+    const mysPrefInit = {
+      世界: { 地点: '苍风王国-星辉城', 时间: day },
+      事件: { 任务情报板: { 生成偏好: { 版本: 2, 大类: { mystery: 'prefer' } } } },
+    };
+    const uMys = renderEjs(mysPrefInit, { source: updateSrc });
+    assert.ok(
+      mysterySeedTexts.some((t) => uMys.includes(t)),
+      `mystery 偏好在 ${day} 的题材破框应至少命中 1 条悬疑交涉切面`,
+    );
+  }
 });
 
 test('exp/living-story：前端纯黑箱状态解析、卷宗动态进展与主线封蜡回执（排除支线/事件链/原版）', () => {

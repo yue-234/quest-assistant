@@ -100,7 +100,7 @@ const _livingStagePatchHint = (it) => {
   if (!_emitUpdate || !_hasQb || !it.isDynamicLocal) return '';
   if (!it.accepted && !it.intent && !it.mentioned) return '';
   const p = it.itemPath;
-  const microPool = _genMicroPool.length ? _genMicroPool.map((m) => m.tag).slice(0, 10).join('/') : '攻打弱点/控制损失/严守工序/遵守禁忌/隐秘行动/活捉审问/核实真伪/主次取舍';
+  const microPool = _genMicroPool.length ? _genMicroPool.map((m) => m.tag).join('/') : '攻打弱点/控制损失/严守工序/遵守禁忌/隐秘行动/活捉审问/核实真伪/主次取舍';
   if (!it.storyStage) {
     const prefTail = _livingPrefToneGuard ? `（${_livingPrefToneGuard}）` : '';
     return `｜原地立项（首次实质介入时在 \`${p}\` 下逐键 insert，不覆写整条；\`人物\` 与 \`现状\` 仅写公开已知信息）：\`阶段\`="起势"、\`定调\`="<12~25字后台基调${prefTail}>"、\`阻力\`="<从 ${microPool} 中选1个贴合本局的词条名，也可附简短现场难题>"、\`人物\`="<已出场的1~2名公开人物与可见处境，单行字符串、用顿号或竖线分隔>"、\`现状\`="<40~90字仅公开已知局面与眼前障碍>"、\`纪要\`=[]`;

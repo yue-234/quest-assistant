@@ -1193,28 +1193,51 @@ const _genRecMicros = _needGenRoll
 const _isSeedGroupAllowed = (g) => g === 'common' || (_prefGroupModes[g] !== 'off' && _hasAllowedSkInGroup(g));
 const _isSeedStanceAllowed = (st) => !st || _qbStance === 'auto' || st === _qbStance;
 const _isSeedAllowedForStance = (s) => (s.strictStance ? _qbStance === s.stance : _isSeedStanceAllowed(s.stance));
+const _preferGroupSet = new Set(_preferGroupKeys);
+const _isSeedPreferred = (s) => _preferGroupSet.size > 0 && _preferGroupSet.has(s.group);
+const _pickSparksWithPref = (pool, count) => {
+  if (!pool.length || count <= 0) return [];
+  if (!_preferGroupSet.size) return _pickFrom(pool, count, _genRng);
+  const prefPool = pool.filter(_isSeedPreferred);
+  if (!prefPool.length) return _pickFrom(pool, count, _genRng);
+  const picked = _pickFrom(prefPool, 1, _genRng);
+  if (picked.length < count) {
+    const used = new Set(picked.map((s) => s.text));
+    const rest = pool.filter((s) => !used.has(s.text));
+    picked.push(..._pickFrom(rest, count - picked.length, _genRng));
+  }
+  return picked;
+};
+const _pickPairedSparks = (poolA, poolB) => {
+  const prefA = _preferGroupSet.size > 0 && poolA.some(_isSeedPreferred);
+  const prefB = _preferGroupSet.size > 0 && poolB.some(_isSeedPreferred);
+  const forceA = prefA && (!prefB || _genRng() < 0.5);
+  const forceB = prefB && !forceA;
+  const picked = [];
+  if (poolA.length) picked.push(...(forceA ? _pickSparksWithPref(poolA, 1) : _pickFrom(poolA, 1, _genRng)));
+  if (poolB.length) picked.push(...(forceB ? _pickSparksWithPref(poolB, 1) : _pickFrom(poolB, 1, _genRng)));
+  return picked;
+};
 const _genSparks = (_needGenRoll && !_qbFocus)
   ? (() => {
     if (_qbWildRescan) {
       if (_qbOpportunityMode) {
         const oppWild = _wildSparkDefs.filter((s) => !s.living && _isSeedGroupAllowed(s.group));
         const oppWildAll = _wildSparkDefs.filter((s) => !s.living);
-        return _pickFrom(oppWild.length ? oppWild : oppWildAll, 2, _genRng);
+        return _pickSparksWithPref(oppWild.length ? oppWild : oppWildAll, 2);
       }
       const allowedWild = _wildSparkDefs.filter((s) => _isSeedGroupAllowed(s.group) && _isSeedAllowedForStance(s));
       const stanceFallbackWild = _wildSparkDefs.filter((s) => _isSeedAllowedForStance(s));
-      const picked = [];
       const uwLivingPool = _qbStance === 'underworld'
         ? allowedWild.filter((s) => s.living && s.stance === 'underworld')
         : [];
       const livingPool = uwLivingPool.length ? uwLivingPool : allowedWild.filter((s) => s.living);
       const envPool = allowedWild.filter((s) => !s.living);
-      if (livingPool.length) picked.push(..._pickFrom(livingPool, 1, _genRng));
-      if (envPool.length) picked.push(..._pickFrom(envPool, 1, _genRng));
+      const picked = _pickPairedSparks(livingPool, envPool);
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const rest = allowedWild.filter((s) => !pickedSet.has(s.text));
-        picked.push(..._pickFrom(rest, 2 - picked.length, _genRng));
+        picked.push(..._pickSparksWithPref(rest, 2 - picked.length));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
@@ -1225,11 +1248,11 @@ const _genSparks = (_needGenRoll && !_qbFocus)
     }
     if (_qbOpportunityMode) {
       const oppAllowed = _townOppSparkDefs.filter((s) => _isSeedGroupAllowed(s.group));
-      const picked = _pickFrom(oppAllowed, 2, _genRng);
+      const picked = _pickSparksWithPref(oppAllowed, 2);
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const wildExtra = _wildSparkDefs.filter((s) => !s.living && _isSeedGroupAllowed(s.group) && !pickedSet.has(s.text));
-        picked.push(..._pickFrom(wildExtra, 2 - picked.length, _genRng));
+        picked.push(..._pickSparksWithPref(wildExtra, 2 - picked.length));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
@@ -1242,16 +1265,16 @@ const _genSparks = (_needGenRoll && !_qbFocus)
     const stanceAllowedTown = groupAllowedTown.filter((s) => _isSeedStanceAllowed(s.stance));
     if (_qbStance === 'underworld') {
       const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
-      const picked = _pickFrom(privPool, 2, _genRng);
+      const picked = _pickSparksWithPref(privPool, 2);
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const pubFallback = stanceAllowedTown.filter((s) => s.ch === 'public' && !pickedSet.has(s.text));
-        picked.push(..._pickFrom(pubFallback, 2 - picked.length, _genRng));
+        picked.push(..._pickSparksWithPref(pubFallback, 2 - picked.length));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
         const relaxStancePriv = groupAllowedTown.filter((s) => s.ch === 'private' && !pickedSet.has(s.text));
-        picked.push(..._pickFrom(relaxStancePriv, 2 - picked.length, _genRng));
+        picked.push(..._pickSparksWithPref(relaxStancePriv, 2 - picked.length));
       }
       if (picked.length < 2) {
         const pickedSet = new Set(picked.map((s) => s.text));
@@ -1262,13 +1285,11 @@ const _genSparks = (_needGenRoll && !_qbFocus)
     }
     const pubPool = stanceAllowedTown.filter((s) => s.ch === 'public');
     const privPool = stanceAllowedTown.filter((s) => s.ch === 'private');
-    const picked = [];
-    if (pubPool.length) picked.push(..._pickFrom(pubPool, 1, _genRng));
-    if (privPool.length) picked.push(..._pickFrom(privPool, 1, _genRng));
+    const picked = _pickPairedSparks(pubPool, privPool);
     if (picked.length < 2) {
       const pickedSet = new Set(picked.map((s) => s.text));
       const sameStanceRest = stanceAllowedTown.filter((s) => !pickedSet.has(s.text));
-      picked.push(..._pickFrom(sameStanceRest, 2 - picked.length, _genRng));
+      picked.push(..._pickSparksWithPref(sameStanceRest, 2 - picked.length));
     }
     if (picked.length < 2) {
       const pickedSet = new Set(picked.map((s) => s.text));
