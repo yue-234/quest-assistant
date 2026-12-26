@@ -222,6 +222,14 @@ export function questBoardState(stat, current = {}) {
   const unreadReceiptCount = receipts.filter((r) => !r.read).length;
 
   const matchedFormalKeys = new Set();
+  const boardStance = normalizeQuestStance(board['行动立场']);
+  const normStoryStage = (raw) => {
+    const s = safeStr(raw).trim();
+    if (!s) return '';
+    if (/终局|终幕|结局|收束|最终/.test(s)) return '终局';
+    if (/变局|转折|深入|二幕|中段/.test(s)) return '变局';
+    return '起势';
+  };
 
   const boardItems = rawList
     .map(({ entry, rawKey, idx }) => {
@@ -324,6 +332,20 @@ export function questBoardState(stat, current = {}) {
       const parsedNotes = noteHit
         ? parseTaskNotesBucket(noteHit.rawBucket, notesKey)
         : { notes: [], groups: [], counts: emptyNoteCounts() };
+      const rawStage = safeStr(r['阶段']).trim();
+      const storyStage = normStoryStage(rawStage);
+      // 纯黑箱：只读取面向玩家卷宗展示的公开动态字段，不读取定调/阻力/真相
+      const storyPeople = safeStr(r['人物']).replace(/[\r\n]+/g, ' ').trim();
+      const storyStatus = safeStr(r['现状']).replace(/[\r\n]+/g, ' ').trim();
+      const rawStoryRecaps = r['纪要'];
+      const storyRecaps = Array.isArray(rawStoryRecaps)
+        ? rawStoryRecaps.map((x) => safeStr(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).slice(-5)
+        : (safeStr(rawStoryRecaps).trim() ? [safeStr(rawStoryRecaps).replace(/[\r\n]+/g, ' ').trim()] : []);
+      const isFreeExplore = Boolean(
+        rewardItems.length === 0
+        && !isEventChain
+        && (boardStance === 'opportunity' || (wildRegion && !wildFrozen)),
+      );
       return {
         id,
         hasExplicitId,
@@ -348,6 +370,11 @@ export function questBoardState(stat, current = {}) {
         deadlineDaysLeft,
         summary,
         progress,
+        storyStage,
+        storyPeople,
+        storyStatus,
+        storyRecaps,
+        isFreeExplore,
         updatedDay: itemUpdatedDay,
         accepted,
         fromFormalOnly: false,
@@ -760,7 +787,7 @@ export function questBoardState(stat, current = {}) {
     mode: focusInfo.mode,
     active: !!focusInfo.text && !isOnceFocusExpired(board, current),
   };
-  const stance = normalizeQuestStance(board['行动立场']);
+  const stance = boardStance;
   const rawGenPrefs = board['生成偏好'];
   const hasLegacyPrefs = isLegacyBoardGenPrefsValue(rawGenPrefs);
   const genPrefs = hasLegacyPrefs ? defaultQuestGenPrefs() : normalizeQuestGenPrefs(rawGenPrefs);

@@ -39,7 +39,14 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
     const lostCnt = rewards.filter((rw) => (!rw.claimed && rw.lost) || rw.state === 'lost').length;
     const hasDiary = typeof r.diaryIndex === 'number' && r.diaryIndex >= 0;
 
-    const card = el('article', `qh-receipt-card ${meta.cls}${!r.read ? ' is-unread' : ''}`);
+    const isStoryOrLocalSeal = !r.isEventChainReceipt
+      && !r.isFormalId
+      && r.category !== '支线任务'
+      && (r.category === '本地主线' || r.category === '剧情任务');
+    const card = el(
+      'article',
+      `qh-receipt-card ${meta.cls}${!r.read ? ' is-unread' : ''}${isStoryOrLocalSeal ? ' is-chronicle-seal' : ''}`,
+    );
     const receiptCatLabel = r.isEventChainReceipt
       ? '事件链'
       : (r.isFormalId ? '原版任务' : r.category);
@@ -55,6 +62,14 @@ export function renderReceiptsStrip(receipts, { onDismiss, onJumpDiary, mysteryR
     card.append(el('div', 'qh-receipt-name', r.displayTitle || r.title || '未命名委托'));
     if (r.reason) {
       card.append(el('p', 'qh-receipt-reason', r.reason));
+    }
+    if (isStoryOrLocalSeal) {
+      const sealNote = r.outcome === 'done'
+        ? (hasDiary ? '此段始末已封蜡入册，风物与见闻自有留痕。' : '此案已封蜡落定，当地风声渐平。')
+        : (r.outcome === 'degraded'
+          ? '虽已了结，仍有缺憾留于旧痕之中。'
+          : '此事未果，旧痕与教训留待日后。');
+      card.append(el('p', 'qh-receipt-seal-note', sealNote));
     }
 
     if (rewards.length > 0) {
@@ -147,20 +162,23 @@ export function renderQuestRewardsBox(
     : rewardItems.filter((r) => !r.claimed && r.lost).length;
   const isEmptyChainRewards = rewardItems.length === 0 && !!item.isEventChain;
   const isEmptyFormalRewards = rewardItems.length === 0 && !item.isEventChain && !!item.fromFormalOnly;
-  const isFreeExploreRewards = rewardItems.length === 0 && !item.isEventChain && !item.fromFormalOnly;
+  const isFreeExploreRewards = rewardItems.length === 0 && !item.isEventChain && !item.fromFormalOnly && item.isFreeExplore === true;
+  const isNaturalSettleRewards = rewardItems.length === 0 && !item.isEventChain && !item.fromFormalOnly && !isFreeExploreRewards;
   const rewardTitle = isEmptyChainRewards
     ? '预期收益 · 随事件链揭晓'
     : (isEmptyFormalRewards
       ? '预期收益 · 随剧情揭晓'
       : (isFreeExploreRewards
         ? '机遇探索 · 自由收获'
-        : (claimedCount > 0 && lostCount > 0
-          ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
-          : (lostCount > 0
-            ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
-            : (claimedCount > 0
-              ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
-              : `预期收益 · ${totalSlots} 栏`)))));
+        : (isNaturalSettleRewards
+          ? '报酬与收获 · 随事态结算'
+          : (claimedCount > 0 && lostCount > 0
+            ? `预期收益 · 共 ${totalSlots} 栏（兑现 ${claimedCount} · 失效 ${lostCount}）`
+            : (lostCount > 0
+              ? `预期收益 · 已失效 ${lostCount} / ${totalSlots} 栏`
+              : (claimedCount > 0
+                ? `预期收益 · 已兑现 ${claimedCount} / ${totalSlots} 栏`
+                : `预期收益 · ${totalSlots} 栏`))))));
   const canEditThisQuest = !!(questEditRewards && item.accepted && !item.fromFormalOnly && !item.isEventChain && rewardItems.length > 0);
   const useMystery = rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY && !canEditThisQuest;
   const rewardNote = item.isEventChain
@@ -169,13 +187,15 @@ export function renderQuestRewardsBox(
       ? (useMystery ? '来自原版任务列表 · 仅示品质' : '来自原版任务列表，只读展示')
       : (isFreeExploreRewards
         ? '无固定报酬 · 收获随现场探索取得'
-        : (canEditThisQuest
-          ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
-            ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
-            : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
-          : (questEditRewards
-            ? '接取后可在修改模式中切换收益状态'
-            : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕')))));
+        : (isNaturalSettleRewards
+          ? '按委托约定与实际表现自然结算'
+          : (canEditThisQuest
+            ? (rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY
+              ? '已临时展开明文：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭'
+              : '修改模式：点击下方收益轮换（待获得 / 已兑现 ✓ / 已失效 ✕），可在「设置」关闭')
+            : (questEditRewards
+              ? '接取后可在修改模式中切换收益状态'
+              : (useMystery ? '神秘预告 · 仅示品质 · 兑现揭晓' : '模糊预告 · 兑现打 ✓ · 错失标 ✕'))))));
 
   const rewardHeadRight = el('div', 'qh-rewards-head-right', [
     canEditThisQuest
@@ -407,6 +427,10 @@ export function renderQuestRewardsBox(
   } else if (isFreeExploreRewards) {
     rewardBox.append(
       el('div', 'qh-quest-reward-empty is-opportunity', '无固定报酬，收获随现场探索深度与抉择自行取得。'),
+    );
+  } else if (isNaturalSettleRewards) {
+    rewardBox.append(
+      el('div', 'qh-quest-reward-empty is-natural', '明面报酬见上方摘要，最终收获随事态推进、当事方财力与现场表现自然结算。'),
     );
   } else {
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));

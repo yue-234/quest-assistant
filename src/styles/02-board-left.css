@@ -405,6 +405,16 @@
 .qh-receipt-card.is-abandoned {
   border-left-color: #7c6d5d;
 }
+.qh-receipt-card.is-chronicle-seal {
+  border-color: rgba(162, 118, 46, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(196, 152, 74, 0.14);
+}
+.qh-receipt-seal-note {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--qh-ink-muted);
+  font-style: italic;
+}
 
 .qh-receipt-top {
   display: flex;

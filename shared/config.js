@@ -47,7 +47,7 @@ export const DATA = {
      */
     categories: {
       剧情任务: { max: 2, rewardSlots: 6, qualityShift: 0, crossRegion: true },
-      本地主线: { max: 2, rewardSlots: 3, qualityShift: 0, crossRegion: false },
+      本地主线: { max: 3, rewardSlots: 3, qualityShift: 0, crossRegion: false },
       支线任务: { max: 3, rewardSlots: 2, qualityShift: 0, crossRegion: false },
     },
     maxItems: 7,

@@ -312,7 +312,8 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     el('span', 'qh-qbadge qh-qbadge--way', item.way || '委托接取'),
   ]);
   if (item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--accepted', '进行中'));
-  if (item.progress) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', '局势变动'));
+  if (item.accepted && item.storyStage) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', item.storyStage));
+  if (item.progress && !item.storyStatus) badges.append(el('span', 'qh-qbadge qh-qbadge--progress', '局势变动'));
   if (item.intent && !item.accepted) badges.append(el('span', 'qh-qbadge qh-qbadge--intent', '★ 已锁定'));
   if (item.staleRegion) badges.append(el('span', 'qh-qbadge qh-qbadge--stale', '异地旧档'));
 
@@ -379,8 +380,40 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     detailScroll.append(el('p', 'qh-quest-summary', item.summary));
   }
 
-  // 最新进展条
-  if (item.progress) {
+  // 本地主线原地演进公开动态（仅展示公开已知现状、人物与前情纪要）
+  const hasStoryDynamic = Boolean(
+    item.accepted
+    && (item.storyStatus || item.storyPeople || (Array.isArray(item.storyRecaps) && item.storyRecaps.length > 0)),
+  );
+  if (hasStoryDynamic) {
+    const dynChildren = [
+      el('div', 'qh-quest-progress-head', [
+        el('span', 'qh-quest-progress-label', '当前局势'),
+        item.storyStage ? el('span', 'qh-quest-progress-day', `阶段 · ${item.storyStage}`) : null,
+      ]),
+    ];
+    if (item.storyPeople) {
+      dynChildren.push(el('div', 'qh-quest-story-people', `出场人物：${item.storyPeople}`));
+    }
+    if (item.storyStatus) {
+      dynChildren.push(el('div', 'qh-quest-progress-text', item.storyStatus));
+    }
+    if (Array.isArray(item.storyRecaps) && item.storyRecaps.length > 0) {
+      const recapDetails = el('details', 'qh-quest-story-recaps', [
+        el('summary', 'qh-quest-story-recaps-sum', `前情纪要 (${item.storyRecaps.length})`),
+        el(
+          'ul',
+          'qh-quest-story-recaps-list',
+          item.storyRecaps.map((line) => el('li', null, line)),
+        ),
+      ]);
+      dynChildren.push(recapDetails);
+    }
+    detailScroll.append(el('div', 'qh-quest-progress is-living-story', dynChildren));
+  }
+
+  // 最新进展条（已有更详细的原地现状且内容不重复时才额外补充）
+  if (item.progress && (!item.storyStatus || !item.storyStatus.includes(item.progress))) {
     const progMeta = item.isEventChain
       ? '同步自事件链'
       : (item.accepted ? '同步自任务面板' : item.updatedDay);

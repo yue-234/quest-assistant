@@ -636,6 +636,12 @@ html[data-qh-theme="dark"] {
 .qh[data-theme="dark"] .qh-quest-progress-label {
   color: #f0be6e;
 }
+.qh[data-theme="dark"] .qh-quest-story-recaps-sum {
+  color: #f0be6e;
+}
+.qh[data-theme="dark"] .qh-receipt-card.is-chronicle-seal {
+  border-color: rgba(214, 168, 92, 0.38);
+}
 
 .qh[data-theme="dark"] .qh-quest-guide {
   background: rgba(87, 184, 191, 0.1);

@@ -1,57 +1,42 @@
-const _microFairPlayRule = '所有影响圆满结案的微词条门槛不得设为未提前告知的隐性条件，按下方各条「机制门槛」在接取、进场或行动前呈现对应约定、迹象、破绽或现场状况后再判定结案；多人协作时，常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担';
-const _sideRhythmRule = '支线任务限本区单点闭环直接推进，不设反转；单轮只推进 1 个场面节点，前往现场时停在抵达接触或状况显现，不代写 <user> 应对与直接结案；达成单次目标或交付后直接完结，不顺延加派同类委托';
-const _stepPaceRule = '只限制叙述跨度，不限制 <user> 行动空间：单轮至多推进 1 个场面节点，遇到新阻碍、疑点或抉择就停下（不自造障碍同轮解开）；<user> 未明示前往时不代写跨地转场。按 <user> 意图自然分流：休整、日常相处或探索支线时让主线退居背景，围绕当下互动展开，不强行把话题拉回任务；常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑；<user> 明示速战速决且实力或情报允许时，跳过前置铺垫，将阻碍折算为现场变招或当场代价。同行伙伴按职级与专长自主分担常规事务，不代演 <user> 言行；<user> 处于非指挥岗位时，领队按编制运作，不越级征询，也不把多线事务压给 <user> 一人。如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项，也不把正文留白的异常单独列为盘查选项或借队友视角聚焦';
-const _naturalDivergeRule = '已接任务只是当前生活的一部分，不把世界写成只围着委托运转的布景。推进途中自然融入当地风土、路途细节、人物私心与同伴互动，自然承接 <user> 的任务外话题；不跨段直奔结局，也不原地空转复读，日常相处通过具体生活变化、关系进展或背景风声推动场景流动，不加入重复跑腿、没有新信息的盘问或强行拦路的新委托';
-const _twistBeatNeutral = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}围绕任务目标、现场实情与各方立场自然推进，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局，不临时引入缺少铺垫的反派或万能解法`;
-const _twistBeatPositive = `${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}按公开委托目标与现场实情正面推进，节点间允许闲笔与人情摩擦，随 <user> 行动应对具体阻力并解决事态，不设隐瞒与暗中疑点，终局不临时引入缺少铺垫的反派或万能解法`;
-const _activeHasMysterySk = _activeSkeletons.some((sk) => sk.mystery || sk.group === 'mystery');
-const _twistBeatLine = _activeSkeletons.length > 0
-  ? (_activeHasMysterySk
-    ? `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局（存在隐情时不由单方 NPC 初次接触直接说破）；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`
-    : `骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局；当前活跃骨架：${_activeSkeletons.map((sk) => sk.beatDesc).join('；')}；不临时引入缺少铺垫的反派或万能解法`)
-  : (_hasPlainAftershock && !_hasLegacyNonAftershock ? _twistBeatPositive : _twistBeatNeutral);
-const _hasMysteryActive = _activeSkeletons.some((sk) => sk.mystery);
-const _allowedAftershockHosts = _skeletonDefs.filter(
-  (sk) => sk.aftershockHost && _isSkeletonAllowed(sk) && (!_qbOpportunityMode || !_oppSkeletonBan.has(sk.tag)),
-);
-const _fallbackAftershockHosts = _skeletonDefs.filter(
-  (sk) => sk.aftershockHost && (!_qbOpportunityMode || !_oppSkeletonBan.has(sk.tag)),
-);
-const _aftershockHostTagsText = (_allowedAftershockHosts.length ? _allowedAftershockHosts : _fallbackAftershockHosts)
-  .map((sk) => `【${sk.tag}】`).join('/');
-const _aftershockBannedMicrosText = _microDefs
-  .filter((m) => m.aftershockBanned && (!_qbFreeRewardMode || !_oppMicroBan.has(m.tag)))
-  .map((m) => `[${m.tag}]`).join('/');
+const _microFairPlayRule = '阻力要先在现场显现迹象、约定或破绽，禁止事后追认未告知禁忌；同伴仅按专长协助，不代替 <user> 跳过核心阻力';
+const _sideRhythmRule = '支线任务限本区单点闭环直接推进，不设反转；单轮至多推进 1 个场面节点，遇到新阻碍或抉择就停下，不代写 <user> 应对与直接结案；达成单次目标或交付后直接完结，不顺延加派同类委托';
+const _plotIronRules = [
+  '防早泄与步幅: 单轮至多推进 1 个场面节点，遇到新阻碍、疑点或抉择就停下（不自造障碍同轮解开），不代写 <user> 观察、推理、决策与跨地转场；各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定；原卡 `/任务列表` 与 `<task_info>` 只反映当前公开局势，不用于催促草率结案',
+  '有感阻力不卡关: 即使高战力或强队友同行，本条「阻力」也要先正面面对 1 次（优先取环境限制、情报缺口、目标保全或人情利益摩擦，不让低阶敌手越级反打，也不刻意制造 <user> 失误）；允许硬推或替代过关，但要写出具体瑕疵、现场损耗与人物态度变化并折损圆满收获；同伴仅按专长协助，不代替 <user> 跳过核心阻力；<user> 处于非指挥岗位时领队按编制运作，不越级征询',
+  '自由生长: 任务是旅途的一部分，推进中自然融入当地风土、人物私心与同伴互动；<user> 休整或日常相处时让任务退居背景，日常通过具体生活变化推动场景流动，不原地复读也不强行插入无关新委托；本地主线顺 <user> 行动与选择自然演进（`起势`→`变局`→`终局`，不锁定回合数，不强行转向幕后阴谋），仅在 `终局` 或 <user> 明确要求快速结束时结案',
+];
+const _stepPaceRule = _plotIronRules[0];
 const _genPrefRuleText = (() => {
   if (!_qbNeedGen || !_hasCustomGenPrefs) return '';
   const parts = [];
   if (_preferGroupNames.length) {
     parts.push(_qbFreeRewardMode
-      ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）`
-      : `偏好「${_preferGroupNames.join('、')}」（本地主线已优先推荐；支线任务优先安排 1~2 条贴合该风格的直接委托）`);
+      ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线与支线机遇优先贴合该风格）`
+      : `偏好「${_preferGroupNames.join('、')}」（本轮本地主线与支线委托优先贴合该风格）`);
   }
-  const hasAsStage2InFlight = _hasActiveAftershockStage2 || (_dueLead && _dueLead.kind === '假象余震');
-  const hasMysteryMicroInRecs = [..._localRecCombos, ...(_aftershockHostCombo ? [_aftershockHostCombo] : [])]
-    .some((c) => (c.micros || []).some((m) => m.group === 'mystery'));
   if (_prefNoMystery) {
     parts.push(
-      (_qbFreeRewardMode
-        ? `当前已关闭悬疑交涉，本轮新建的${_qbWildRescan ? '野外机遇' : '机遇'}按明面目标直截了当推进，没有实证时按寻常异象、生态或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动发起的潜行探索、黑市变现或劫掠行动按原意图直接推进，不生硬美化或改写成误会）`
-        : '当前已关闭悬疑交涉，本轮新建的本地委托与支线按明面目标直截了当推进，没有实证时按寻常事故、利益或冲突处理，禁止擅自改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠行动按原意图直接推进，不生硬美化或改写成误会）')
-      + (hasMysteryMicroInRecs ? '；其中保留的侦察或交涉微词条仅作为明面行动手法，不借此引出假委托或幕后阴谋' : '')
-      + (hasAsStage2InFlight ? '；正在推进的【假象余震二段】与因果引爆追查除外' : ''),
+      _qbFreeRewardMode
+        ? `当前已关闭悬疑交涉，本轮新建的${_qbWildRescan ? '野外机遇' : '机遇'}与后续定调按明面生态、异象或冲突直接推进，禁止改写为雇主骗局、幕后黑手或连环查案（<user> 主动发起的潜行探索、黑市变现或劫掠按原意图直接推进）`
+        : '当前已关闭悬疑交涉，本轮新建的本地主线、支线与后续定调按明面目标、事故、利益或生态冲突直接推进，禁止改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠按原意图直接推进）',
     );
   }
   const otherOffNames = _prefNoMystery
     ? _offGroupNames.filter((name) => name !== _prefGroupLabels.mystery)
     : _offGroupNames;
   if (otherOffNames.length) {
-    const bypassHostInOff = _aftershockHostCombo && !_isSkeletonAllowed(_aftershockHostCombo.sk);
-    parts.push(
-      `当前已停用「${otherOffNames.join('、')}」主轴风格`
-      + (bypassHostInOff ? '（稀缺伏笔槽推荐宿主除外）' : ''),
-    );
+    parts.push(`当前已停用「${otherOffNames.join('、')}」风格，新建与后续定调避开该方向`);
   }
+  return parts.join('；');
+})();
+const _livingPrefToneGuard = (() => {
+  const parts = [];
+  if (_preferGroupNames.length) parts.push(`优先贴合「${_preferGroupNames.join('、')}」风格`);
+  if (_prefNoMystery) parts.push('已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局、幕后黑手或连环查案');
+  const otherOff = _prefNoMystery
+    ? _offGroupNames.filter((n) => n !== _prefGroupLabels.mystery)
+    : _offGroupNames;
+  if (otherOff.length) parts.push(`避开已停用的「${otherOff.join('、')}」方向`);
   return parts.join('；');
 })();
 const _sideFocusKinds = [];
@@ -85,126 +70,46 @@ const _sideCoverText = _qbFreeRewardMode
       : (_qbStance === 'auto'
         ? `${_sideBaseCoverText}（如果 <user> 偏地下、反派或特定专长，按上方立场视角取材，不必凑齐全部品类）`
         : _sideBaseCoverText)));
-const _rhythmLocalText = _twistBeatLine === _twistBeatPositive
-  ? '正面推进'
-  : (_hasMysteryActive ? '推进中含 1 次偏差或取舍' : (_activeSkeletons.length > 0 ? '按所选骨架收束' : '按任务目标与实情收束'));
-const _evolveStopTail = _qbAllStoryLocalProbe
-  ? ''
-  : '；核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托';
-const _evolveRuleLine = (_hasMysteryActive
-  ? `按 <user> 介入顺序依据各方诉求与 \`真相\` 实时演化（提前查证、站队或改变原有局势都会真实改写后续反应${_qbHasStoryActive ? '与跨地态势' : ''}）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报转入遗物、地下渠道或敌对势力，改走高代价替代路径；关键矛盾未解时不草率完结，不合并多条主线一战收尾`
-  : (_twistBeatLine === _twistBeatPositive
-    ? '按 <user> 介入顺序围绕公开目标与实情正面演化；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，线索与途径转入遗物、备选路径或第三方，改走高代价替代路径；既定目标未落实时不草率完结，不合并多条主线一战收尾'
-    : (_activeSkeletons.length > 0
-      ? '按 <user> 介入顺序围绕各方诉求、所选骨架与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实时不草率完结，不合并多条主线一战收尾'
-      : '按 <user> 介入顺序围绕各方诉求、既定目标与 `真相` 实时演化（站队、周旋或提前解决核心矛盾都会真实改写后续局势）；交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进、不靠巧合化解，情报与途径转入遗物、地下渠道或竞争方，改走高代价替代路径；关键矛盾未落实时不草率完结，不合并多条主线一战收尾')))
-  + _evolveStopTail;
+const _evolveRuleLine = '按 <user> 介入顺序围绕各方诉求与现场实情实时演化；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解，线索与途径转入遗物、第三方或高代价替代路径；不合并多条主线一战收尾；核心平息或既定目标完成后直接收束结算，结案当轮用自然白话写出至少 1 处当场可见变化、在场人物态度反馈或留下的实体痕迹，不强行续段';
 const _showDirectorStateMeta = _hasDirector
-  && (_aftershockCooldown > 0 || _validLeadCount > 0 || _interludeActive)
-  && (_qbTouchBoard || _qbHasAnyActive || _qbNeedAdv || _qbClosedTitles.length > 0 || !!_dueLead);
-const _keptLeads = _rawLeads.filter((ld, i) => (!_dueLead || i !== _dueLead.idx) && _isLeadActive(ld));
-const _keptHasAftershock = _keptLeads.some((ld) => _txt(_obj(ld)['类型']).trim() === '假象余震');
-const _remainingLeadsAfterDue = _keptLeads.length;
-const _leadTitleSet = new Set(
-  _rawLeads
-    .filter(_isLeadActive)
-    .map((ld) => {
-      const raw = _txt(_obj(ld)['标题'] || _obj(ld)['任务标题'] || _obj(ld)['原标题']).trim();
-      return _stripBackendTags(raw) || raw;
-    })
-    .filter(Boolean),
-);
-const _canSeedFuse = (it) => {
-  if (!_emitUpdate || !_hasQb || !it.accepted || !it.fuseInfo || it.isProbeBlackbox) return false;
-  if (_hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title)) return false;
-  if (it.fuseInfo.isAftershock && it.lostCount > 0) return false;
-  if (_leadTitleSet.has(_stripBackendTags(it.title) || it.title)) return false;
-  if (_keptLeads.length >= 2) return false;
-  if (it.fuseInfo.isAftershock && _keptHasAftershock) return false;
-  return true;
-};
-const _seedCandidatesCount = _qbShownItems.filter(_canSeedFuse).length;
-const _hasSeedAftershockCandidate = _qbShownItems.some((it) => _canSeedFuse(it) && it.fuseInfo.isAftershock);
-const _canCooldownDec = (it) => {
-  if (!_emitUpdate || !_hasDirector || _aftershockCooldown <= 0 || !it.accepted) return false;
-  if (_canSeedFuse(it) || it.category === '支线任务') return false;
-  const isAs = _hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth);
-  return !(isAs && !_hasAftershockSecondTag(it.truth) && !_hasAftershockSecondTag(it.title));
-};
-const _cooldownDecCount = _qbShownItems.filter(_canCooldownDec).length;
-const _needDirectorMergeNote = _emitUpdate && (
-  (_seedCandidatesCount + _cooldownDecCount) >= 2
-  || (!!_dueLead && (_seedCandidatesCount >= 1 || _cooldownDecCount >= 1))
-  || (_seedCandidatesCount >= 1 && _keptLeads.length >= 1)
-);
-const _seedFuseMergeNote = _needDirectorMergeNote
-  ? `；同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch，不重复覆写或移除同一路径：如果已整体移除 \`/事件/任务情报板/导演状态\`，不再为它的子路径写 Patch；多条符合留种条件的带引信任务同轮结案时合并写入同一个 \`待引爆\` 数组（连同原有未引爆留存总上限 2 条且 \`假象余震\` 至多 1 条，满额不额外追加）；只要同轮包含一阶段 \`假象余震\` 圆满留种，\`余震冷却\` 统一设为 \`${_aftershockCdBase}\`；多条非余震主线同轮正常结案且没有一阶段 \`假象余震\` 留种时，冷却按实际结案条数累计扣减（最低 \`0\`），归零且没有剩余或新增 \`待引爆\` 时直接整块 \`remove\` \`/事件/任务情报板/导演状态\``
-  : '';
-const _seedFuseHint = (it) => {
-  if (!_canSeedFuse(it)) return '';
-  const cleanTitle = _stripBackendTags(it.title) || it.title;
-  const leadRegion = _txt(it.location || _region.name).trim();
-  const leadObj = {
-    '标题': cleanTitle,
-    '类型': it.fuseInfo.kind,
-    '引信': it.fuseInfo.text || '一阶段遗留物理矛盾',
-    '写入日': _day,
-    '触发后消息数': _msgCount + 3,
-    '过期消息数': _msgCount + 13,
-  };
-  if (leadRegion) leadObj['区域'] = leadRegion;
-  const cdVal = it.fuseInfo.isAftershock ? _aftershockCdBase : (_aftershockCooldown > 0 ? _aftershockCooldown - 1 : 0);
-  const seedTail = it.fuseInfo.isAftershock
-    ? '（仅一阶段圆满结案且没有失效栏位时写入，普通完成、彻底失败或放弃时不写；正文正面推进，不提前点破引信）'
-    : '（仅正常完结写入，彻底失败或放弃时不写；正文正面推进，不提前点破引信）';
-  if (!_hasDirector) {
-    const val = it.fuseInfo.isAftershock
-      ? { '余震冷却': cdVal, '待引爆': [leadObj] }
-      : { '待引爆': [leadObj] };
-    return `｜本轮结案留种：${JSON.stringify({ op: 'insert', path: '/事件/任务情报板/导演状态', value: val })}${seedTail}`;
-  }
-  const leadPatch = _hasPendingLeadsArr
-    ? JSON.stringify({ op: 'insert', path: '/事件/任务情报板/导演状态/待引爆/-', value: leadObj })
-    : JSON.stringify({ op: _hasPendingLeadsKey ? 'replace' : 'insert', path: '/事件/任务情报板/导演状态/待引爆', value: [leadObj] });
-  if (it.fuseInfo.isAftershock || _aftershockCooldown > 0) {
-    const cdPatch = JSON.stringify({
-      op: _hasCooldownKey ? 'replace' : 'insert',
-      path: '/事件/任务情报板/导演状态/余震冷却',
-      value: cdVal,
-    });
-    return `｜本轮结案留种：${leadPatch} 与 ${cdPatch}${seedTail}`;
-  }
-  return `｜本轮结案留种：${leadPatch}${seedTail}`;
-};
-const _cooldownDecHint = (it) => {
-  if (!_canCooldownDec(it)) return '';
-  if (_needDirectorMergeNote) {
-    return '｜非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）';
-  }
-  const nextCd = Math.max(0, _aftershockCooldown - 1);
-  const patch = nextCd === 0 && _remainingLeadsAfterDue === 0 && _seedCandidatesCount === 0
-    ? JSON.stringify({ op: 'remove', path: '/事件/任务情报板/导演状态' })
-    : JSON.stringify({ op: _hasCooldownKey ? 'replace' : 'insert', path: '/事件/任务情报板/导演状态/余震冷却', value: nextCd });
-  return `｜非余震主线正常结案同步降冷却：${patch}`;
-};
+  && _interludeActive
+  && (_qbTouchBoard || _qbHasAnyActive || _qbNeedAdv || _qbClosedTitles.length > 0);
+const _seedFuseMergeNote = '';
+const _seedFuseHint = () => '';
+const _cooldownDecHint = () => '';
 const _fmtMicroHint = (it, isPlotSide) => {
-  const tags = isPlotSide ? (it.visibleMicroTags || it.microTags) : (it.isProbeBlackbox ? [] : it.microTags);
-  if (!tags || !tags.length || it.category === '支线任务') return '';
+  const tags = it.microTags || [];
+  if (it.category === '支线任务') return '';
+  if (!tags.length) {
+    if (it.storyObstacle && isPlotSide) return `｜必碰阻力：${it.storyObstacle}`;
+    if (it.storyObstacle && !isPlotSide) return `｜阻力核对（强推未守按普通完成降档结算）：${it.storyObstacle}`;
+    return '';
+  }
   if (!it.rewardItems || !it.rewardItems.length) {
     if (isPlotSide) {
-      return `｜机制门槛（未满足按普通完成处理并折损深层秘藏成色）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+      return `｜必碰阻力（强推留瑕疵并折损圆满收获）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
     }
-    return `｜结案核对（触发时按普通完成处理，无需写失效Patch）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+    return `｜阻力核对（强推未守按普通完成降档结算，无需写失效Patch）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
   }
   if (isPlotSide) {
-    return `｜机制门槛（未满足按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+    return `｜必碰阻力（强推留瑕疵并划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
   }
   return `｜结案核对（触发时按普通完成划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
 };
-const _probeExpandHint = (it) => {
-  if (!_emitUpdate || !_hasQb || !it.accepted || !it.isProbeBlackbox || !it.probeExpandPath) return '';
-  const patch = JSON.stringify({ op: it.hasExpandKey ? 'replace' : 'insert', path: it.probeExpandPath, value: true });
-  return `｜展开后段（初探后取得实质突破、查实关键矛盾、完成核心筹备、正面交锋或强行破局时写入，开启后段剧情与结算；仅首次碰头、听取委托、初看表层现场或盘问未果时不展开）：${patch}`;
+const _livingStagePatchHint = (it) => {
+  if (!_emitUpdate || !_hasQb || !it.isDynamicLocal) return '';
+  if (!it.accepted && !it.intent && !it.mentioned) return '';
+  const p = it.itemPath;
+  const microPool = _genMicroPool.length ? _genMicroPool.map((m) => m.tag).slice(0, 10).join('/') : '攻打弱点/控制损失/严守工序/遵守禁忌/隐秘行动/活捉审问/核实真伪/主次取舍';
+  if (!it.storyStage) {
+    const prefTail = _livingPrefToneGuard ? `（${_livingPrefToneGuard}）` : '';
+    return `｜原地立项（首次实质介入时在 \`${p}\` 下逐键 insert，不覆写整条；\`人物\` 与 \`现状\` 仅写公开已知信息）：\`阶段\`="起势"、\`定调\`="<12~25字后台基调${prefTail}>"、\`阻力\`="<从 ${microPool} 中选1个贴合本局的词条名，也可附简短现场难题>"、\`人物\`="<已出场的1~2名公开人物与可见处境>"、\`现状\`="<40~90字仅公开已知局面与眼前障碍>"、\`纪要\`=[]`;
+  }
+  const recapPatch = it.hasStoryRecapsArr
+    ? `{ "op": "insert", "path": ${JSON.stringify(`${p}/纪要/-`)}, "value": "<30~55字公开前情>" }`
+    : `{ "op": "insert", "path": ${JSON.stringify(`${p}/纪要`)}, "value": ["<30~55字公开前情>"] }`;
+  const nextStage = it.storyStage === '起势' ? '变局' : (it.storyStage === '变局' ? '终局' : '终局(可结案)');
+  return `｜原地演进（当前\`${it.storyStage}\`；常规推进用 \`replace ${p}/现状\`，有新出场公开人物更新 \`${p}/人物\`，换地更新 \`${p}/地点\`；经实质突破跨入\`${nextStage}\`时 \`replace ${p}/阶段\` 并追加 \`${recapPatch}\`；\`人物/现状/纪要\` 仅写公开实情）`;
 };
 const _hasActiveTeamQuest = _qbShownItems.some((it) => !it.isEventChain
   && (it.accepted || it.intent || it.mentioned)
@@ -232,9 +137,9 @@ const _freeHumanLootActiveTail = _hasActiveFreeHumanTarget ? _freeHumanLootText 
 const _freeHumanLootGenTail = ((_qbWildRescan && !_qbOpportunityMode) || _hasActiveFreeHumanTarget)
   ? _freeHumanLootText
   : '';
-const _freeRewardPlotRule = `自由探索机遇不设固定报酬，收获仅限现场实存的${_freeRewardLootScope}；${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}；高危秘藏与巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
-const _freeRewardUpdateRule = `自由探索机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}；${_emitPlot ? _freeRewardBatchCap : _freeRewardBatchCapUpd}${_freeHumanLootActiveTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
-const _freeRewardMixedTail = `；未设 \`预期收益\` 的自由探索机遇不走栏位兑现或划除，按任务等级封顶品质（本地主线成品装备至多 1 件，${_freeRewardSideEquipCap}），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室，取得核心收获后写明已搜空${_freeHumanLootActiveTail}`;
+const _freeRewardPlotRule = `${_qbFreeRewardMode ? '自由探索机遇' : '本地任务'}不预设固定栏位账单，结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}；圆满给足额明面报酬与契合核心收获，强推未守阻力或出现客观失误给明面报酬或降 1 档并留瑕疵，彻底失败零新收获）；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
+const _freeRewardUpdateRule = `未设 \`预期收益\` 的本地任务与自由机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；结案按任务等级、当事方财力与现场实存自然结算（圆满给足额明面报酬与契合核心收获，强推未守阻力或出现客观失误只给明面报酬或降 1 档，彻底失败零新收获；${_freeRewardQualityCap}；${_emitPlot ? _freeRewardBatchCap : _freeRewardBatchCapUpd}${_freeHumanLootActiveTail}）；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
+const _freeRewardMixedTail = `；未设 \`预期收益\` 的本地任务与自由机遇不走栏位兑现或划除，结案按任务等级封顶品质与当事方财力自然结算（本地主线成品装备至多 1 件，${_freeRewardSideEquipCap}），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室${_freeHumanLootActiveTail}`;
 const _rewardScaleAllTail = _rewardScaleIsGenerous
   ? (_qbHasStoryActive
     ? '；仅剧情任务圆满结案时第 1 栏核心品质可+1 档、最高神话，总值与成品来源匹配委托人财力与事件规模'
@@ -262,18 +167,12 @@ const _rewardBoundaryQualityBit = _rewardScaleIsGenerous
   : `品质按 D普通/C优良/B稀有/A史诗/S传说封顶（${_qbHasStoryActive ? '剧情与本地主线' : '本地主线'}核心原等级、中坚降 1 档、基础降 2 档，都最低普通${_qbHasSideActive ? '，支线原等级封顶' : ''}）；货币按同级委托基准与委托人财力计发，额外实物折价合计不超过同级基准（高价成品装备或技能书除外），仅秘藏、缴获、工坊试制或权贵重赏可发放成品装备，按 \`预期收益\` 栏位具象化结算且不额外加赠`;
 const _rewardBoundaryPlotRule = _qbOnlyFreeRewardActive
   ? _freeRewardPlotRule
-  : (((_qbOnlySideActive || _qbAllStoryLocalProbe)
+  : (((_qbOnlySideActive)
     ? `\`预期收益\` 中已标 \`[✓]\` 不重复发放；彻底失败零新收益结案；达成公开目标如实兑现剩余有效 \`[□]\`，不得以态度或常规擦伤额外克扣${_teamShareBit}；支线按原等级封顶（D普通/C优良/B稀有），${_rewardScaleIsGenerous ? '总值匹配委托基准与委托人财力' : '总值匹配委托基准与委托人财力，不发放武器、防具与饰品'}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`
-    : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条微词条门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未满足微词条门槛或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`)
+    : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条阻力门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未守阻力或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`)
     + (_qbHasActiveFreeReward ? _freeRewardMixedTail : ''));
 const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
-  ? (_qbFreeRewardMode
-    ? `本批机遇不设固定雇主赏金，省略 \`预期收益\` 字段；收获仅限现场实存的${_freeRewardLootScope}，${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；高危秘藏或强敌巢穴可侧重稀缺实物与珍材以体现寻宝价值，禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}`
-    : '每栏只写 1 个概括性独立品类与合理数量（不把两样物品并入同一栏；核心成品固定 `×1`，常规耗材 `×1~3`，禁止写入估值金额括号备注，禁止生成「唯一」品质及声望、经验、积分等虚构数值），品质与货币沿用<技能装备道具生成规则>与<经济价格指南>（基础对应 D普通/C优良/B稀有/A史诗/S传说）。总值与来源红线：设货币栏时按同级委托基准、委托人财力与涉案利益足额计发（不因附带常规实物而折半扣减），货币至多占 1 栏且不放在本地主线第 1 栏；其余非货币栏位作为额外收获，折价合计不超过同级委托基准（单件价值已超基准的高价成品装备或技能书除外，此时不叠加满额现金，货币改写少量尾款或不设货币栏）；团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人；成品装备（武器、防具、饰品）仅限高危秘藏出土、强敌缴获、工坊试制或富商、大贵族与组织高层针对高危事件的核心重赏（公会仅代发委托人出资，不替普通委托贴补高价装备），日常纠纷、民间调停与常规跑腿禁止发放成品装备；D~B 级任务一律禁止发放技能书（技能书仅 A/S 级契合势力传承的核心长线极稀缺出现，且不与成品装备叠加）。'
-      + (_rewardScaleIsGenerous
-        ? '低阶红线与分栏（丰厚越级）：D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸；C 级全栏最高优良，禁用武器与上述防具，单人 C 级禁用饰品（满足上述来源时，C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件饰品或同阶实用工具）。本地主线（3 栏：第 1 栏原等级核心，满足来源时至多 1 件核心成品，S 级最高传说；第 2 栏降 1 档，最低普通，写材料、凭证或补给；第 3 栏降 2 档，最低普通，写货币、折扣券或人情）；支线任务（2 栏，D~B 级原等级封顶：第 1 栏写货币、素材或凭证，B 级讨伐或探索满足来源时可放 1 件同阶实用道具或实用装备；第 2 栏降 1 档，最低普通，写常规补给、零散素材、折扣券或人情）。'
-        : '低阶红线与分栏（原版写实）：D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸；C 级全栏最高优良，禁用武器、防具与装备图纸，单人 C 级禁用饰品（满足上述来源时，单人 C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件同阶实用工具或轻量饰品）。本地主线（3 栏：1 核心 / 2 中坚 / 3 基础）按核心原等级、中坚降 1 档、基础降 2 档（最低普通，S 级最高传说）：核心优先特制消耗品、核心素材、高权重凭证或盟约（仅满足来源与预算时可放至多 1 件成品，B 级起优先降档实用装备、同阶饰品或图纸，全任务成品装备至多 1 件）；中坚写素材、补给或调阅许可；基础写货币、基础补给、通行凭证、引荐信、折扣券或人情。支线任务（2 栏，D~B 级原等级封顶，全等级禁用武器、防具与饰品）：第 1 栏写货币、同阶素材、消耗品或凭证（B 级讨伐或探索可放至多 1 件优良非攻防实用工具）；第 2 栏降 1 档，最低普通，写基础补给、零散素材、折扣券或人情。')
-      + `推进已锁定或已接取任务时按剧情实际得失时机兑现（途中确有收获即时记录，事后交付项结案一并结清），圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放${_qbHasActiveFreeReward ? _freeRewardMixedTail : ''}${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}`)
+  ? (`本批新建本地主线与支线一律省略 \`预期收益\` 字段，不预设 3 栏/2 栏账单，也不写 \`兑现Patch\` 或 \`失效Patch\`；城镇委托在 \`摘要\` 中自然交代明面定额货币或大致报酬方向，野外与机遇探索不设固定雇主赏金；结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}）`)
   : '';
 const _playerRankTarget = [
   '',
@@ -306,11 +205,8 @@ const _sideHighTierAnchor = (_playerLifeTier >= 3)
 const _ind = '';
 const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
 const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级任务可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
-const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联`;
+const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为远景存在或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；<user> 主动追查后续时，可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续，休整或无意深入时利落收束，不强行无限拔高`;
 const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
-const _rhythmRule = _qbHasStoryActive
-  ? `已接取的剧情任务跨城多线推进并错开骨架（跨区不触发恶化，连续未推进满 ${_storyAdvanceDays} 天对手或局势自行演进 1 步，有明确时限且剩余超过 14 天时放宽到 10 天，未过时限不直接判彻底失败；跨地进入新阶段时在 \`/任务列表\` 既有字段中动态刷新目标与时限说明）；本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救；支线限本区单点闭环直接推进，不设反转`
-  : `本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），${_rhythmLocalText}，限时项拖过关键节点关闭最优窗口转入补救${_qbHasSideActive ? '；支线限本区单点闭环直接推进，不设反转' : ''}`;
 const _willEmitAdvLostPatch = (it) => {
   const adv = it.advanceLoss;
   if (!adv || adv.failClose || !adv.nextLost || !adv.nextLost.length) return false;
@@ -408,8 +304,8 @@ const _raceClearPatchHint = (it) => {
 const _fmtRewards = (it) => it.rewardItems
   .map((r) => `[${r.slot}${r.claimed ? '✓' : (r.lost ? '✕' : '□')}]${r.text}`)
   .join('、');
-const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && !it.isProbeBlackbox && (it.remainingSlots.length > 0 || it.lostCount > 0));
-const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (!it.isProbeBlackbox || _qbNeedResetList) && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasPlotUnclaimedReward = _qbPlotItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
+const _hasShownBoardUnclaimedReward = _qbShownItems.some((it) => !it.isEventChain && (it.remainingSlots.length > 0 || it.lostCount > 0));
 const _unclaimedRewardSecretRule = '`预期收益` 中未兑现 `[□]` 与已错失 `[✕]`（含 `本步失效`）的非货币项，除 `摘要` 已公开写明外，在接洽、推进、折损传闻与转场全程都按未公开的额外收获处理：只提明面定额货币、已公开报酬或品质概括，禁止在正文（对话、旁白与告示）、`<task_info>` 奖励栏或行动选项（含选项思考与转场选项）中报出具体名称或品类，也不得借「约定」、传闻或错失惋惜点破，仅在实际交付、拾取或兑现揭晓当轮再按预设栏位具象化发放';
 const _fmtAdvLoss = (it) => {
   const adv = it.advanceLoss;
@@ -530,7 +426,7 @@ const _qbHasNonOffEventChainActive = _qbItems.some((it) => {
   const nt = _stripTaskTitle(_stripBackendTags(it.title) || it.title);
   return !_hookOffDiary.some((h) => h.title === it.title || (nt && _stripTaskTitle(h.title) === nt));
 });
-const _qbHasRegularDiarySource = _qbHasNonProbeStoryLocalActive
+const _qbHasRegularDiarySource = _qbHasStoryOrLocalActive
   || Boolean(_storyArcEffectiveActive)
   || _qbHasFormalOnlyActive
   || _qbHasNonOffEventChainActive
@@ -745,7 +641,7 @@ const _notesBootstrapClause = (() => {
   }
   return '';
 })();
-const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进并结算，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格、立场与依据强弱自然回应，带出可推进的局面变化，不强行让对方失态或原地僵持）；未准备不设道具门槛：备忘里记录的听闻或障碍不构成前置条件，通过现场魔法、替代办法、自身能力或直接解决源头同样有效且不影响圆满；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假，笔记状态不参与成败、奖励与微词条判定。';
+const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格与依据强弱自然回应）；未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵与圆满折损；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假。';
 const _qbHasAnyExistingNoteRows = _qbNoteTargets.some((t) => t.rows && t.rows.length > 0);
 const _showCommissionRule = _emitPlot && !_qbOnlyFreeRewardActive && (!_qbNeedGen || _qbHasNonChainActive) && _qbItems.some((it) => !it.isEventChain && (it.accepted || it.intent || it.mentioned));
 const _commissionResourceRule = _qbOnlySideActive
@@ -894,7 +790,7 @@ const _advDlcShowBoardListing = Boolean(
   && _qbOpenPublicItems.length > 0,
 );
 const _advDlcBoardListingRule = _advDlcShowBoardListing
-  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台 \`真相\` 或微词条；所填条目的明面报酬按原档位足额呈现定额货币（高价成品按原栏尾款/免货币），可附「另含对应品质额外收获」或摘要已公开便利，不提前列出未兑现 \`[□]\` 非货币项，不为了凑满 3 项而添加超标物品，空位再按当地设定补足；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
+  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台定调、阻力或真相；所填条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」），如实展示现有公开项、不必为凑满 3 项硬编超标或换皮委托；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
   : '';
 const _advDlcShowTurninAlign = Boolean(
   _advDlcProfile

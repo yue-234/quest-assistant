@@ -1,0 +1,294 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ejsSource,
+  renderEjs,
+  assertCleanOutput,
+  questBoardState,
+  createMiniDom,
+} from '../helpers/env.mjs';
+import { renderQuestRewardsBox, renderReceiptsStrip } from '../../src/ui/rewardsAndReceipts.js';
+
+const plotSrc = ejsSource
+  .replace("const _wbRole = 'all';", "const _wbRole = 'plot';")
+  .replace('// @role all', '// @role plot');
+const updateSrc = ejsSource
+  .replace("const _wbRole = 'all';", "const _wbRole = 'update';")
+  .replace('// @role all', '// @role update');
+
+test('exp/living-story：init 薄引子生成规范（无预制真相与预期收益、风土差异检验、对象字典优先、零假象余震）', () => {
+  const stat = {
+    世界: { 地点: '海风港-下港码头', 时间: '复兴纪元488年-4月-16日' },
+    主角: { 生命层级: '二层' },
+    任务列表: {},
+    事件: {},
+  };
+  const updOut = renderEjs(stat, { source: updateSrc });
+  const plotOut = renderEjs(stat, { source: plotSrc });
+  assertCleanOutput(updOut, 'living-init-update');
+  assert.ok(plotOut.includes('<任务情报板>'));
+  assert.doesNotMatch(plotOut, /严禁|务必|切勿|底牌|玩家/);
+
+  assert.match(updOut, /生成规格（薄引子架构；品质与禁项沿用<任务与委托规则>/);
+  assert.match(updOut, /换到其他城邦不应直接成立/);
+  assert.match(updOut, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
+  assert.match(updOut, /`列表` 优先用短 ID 对象字典便于增量增删/);
+  assert.doesNotMatch(updOut, /稀缺伏笔槽|假象余震|余震引信|｜后段：|设计任务与 `真相` 时/);
+  assert.doesNotMatch(updOut, /严禁|务必|切勿|底牌|玩家/);
+});
+
+test('exp/living-story：本地主线原地立项与原地演进（1150 三条铁律 + 单任务绑定 + 防卷宗剧透 + 对象型增量刷新保护）', () => {
+  const baseStat = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-5月-10日' },
+    任务列表: {
+      旧盐堤的夜哨: { 状态: '进行中', 地点: '星辉城·旧盐堤', 进展: '已前往旧盐堤查看' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-5月-10日',
+        余波: { 星辉城: ['[黄]【盐税吃紧】码头盐价连涨三日。'] },
+        列表: {
+          q1: {
+            id: 'q1',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '旧盐堤的夜哨',
+            方式: '悬赏',
+            引导: '码头告示栏',
+            地点: '星辉城·旧盐堤',
+            摘要: '退潮后的旧盐堤夜里渗出微光，管事公开悬赏查明异响并保住头批海盐。',
+            更新日: '复兴纪元488年-5月-10日',
+          },
+          q2: {
+            id: 'q2',
+            类别: '支线任务',
+            等级: 'C',
+            标题: '清点漏雨的盐麻袋',
+            方式: '委托',
+            引导: '盐仓记账棚',
+            地点: '星辉城·码头',
+            摘要: '帮管事清点一批受潮麻袋，定额 60 银币。',
+          },
+          q3: {
+            id: 'q3',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '灰锚酒馆的缺页账簿',
+            方式: '调查',
+            引导: '灰锚酒馆',
+            地点: '星辉城·下港',
+            摘要: '酒馆老板丢了一本记着船员赊账的旧账簿，酬劳 90 银币。',
+            更新日: '复兴纪元488年-5月-10日',
+          },
+          q4: {
+            id: 'q4',
+            类别: '支线任务',
+            等级: 'D',
+            标题: '修补防波堤灯架',
+            方式: '委托',
+            引导: '灯塔工坊',
+            地点: '星辉城·外堤',
+            摘要: '帮灯塔学徒送两根备用铜杆，酬劳 40 银币。',
+          },
+        },
+      },
+    },
+  };
+
+  // 刚接取、未写阶段：触发原地立项指引 + 1150 演进引导
+  const p1 = renderEjs(baseStat, { source: plotSrc });
+  const u1 = renderEjs(baseStat, { source: updateSrc });
+  assertCleanOutput(u1, 'living-start-update');
+  assert.match(p1, /防早泄与步幅:/);
+  assert.match(p1, /有感阻力不卡关:/);
+  assert.match(p1, /自由生长:/);
+  assert.match(p1, /演进引导: 本条尚未进入起势阶段/);
+  assert.match(u1, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/q1` 下逐键 insert/);
+  assert.match(u1, /`人物` 与 `现状` 仅写公开已知信息/);
+  assert.doesNotMatch(u1, /展开后段|假象余震/);
+
+  // 已立项进入起势：1150 单任务展示公开动态 + 后台定调 + 必碰阻力；update 产出原地演进 Patch
+  const activeStat = structuredClone(baseStat);
+  Object.assign(activeStat.事件.任务情报板.列表.q1, {
+    阶段: '起势',
+    定调: '生态渗水与劳资摩擦，不硬拐幕后阴谋',
+    阻力: '控制损失',
+    人物: '独臂老盐工巴顿｜盐堤管事',
+    现状: '夜探旧盐堤撞见巴顿私撬暗闸，巡港提灯正沿防波堤逼近。',
+    纪要: ['接下盐堤夜哨悬赏，夜探码头听见堤脚低沉刮擦声。'],
+  });
+  const p2 = renderEjs(activeStat, { source: plotSrc });
+  const u2 = renderEjs(activeStat, { source: updateSrc });
+  assertCleanOutput(u2, 'living-active-update');
+  assert.match(p2, /公开动态: 出场人物：独臂老盐工巴顿｜盐堤管事｜现状：夜探旧盐堤撞见巴顿私撬暗闸/);
+  assert.match(p2, /前情纪要: 接下盐堤夜哨悬赏/);
+  assert.match(p2, /后台定调: 生态渗水与劳资摩擦，不硬拐幕后阴谋/);
+  assert.match(p2, /必碰阻力（强推留瑕疵并折损圆满收获）：\[控制损失\]/);
+  assert.match(u2, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/q1\/现状`/);
+  assert.match(u2, /跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
+  assert.match(u2, /本地主线或剧情任务结案且留下可见变化/);
+  assert.match(u2, /仅在本轮有真实风土体验且不重复本轮日记正文内容时/);
+
+  // 跨城迁入时，对象型列表仅移除未锁定旧键 q2、不整块覆写已接取的 q1
+  const relocStat = structuredClone(activeStat);
+  relocStat.世界.地点 = '钢铁城邦-铁炉堡';
+  const uReloc = renderEjs(relocStat, { source: updateSrc });
+  assertCleanOutput(uReloc, 'living-reloc-update');
+  assert.match(uReloc, /对象型 `列表` 禁止整块覆写已接取或锁定项：先 `remove` 未锁定旧键（`\/事件\/任务情报板\/列表\/q2`、`\/事件\/任务情报板\/列表\/q3`、`\/事件\/任务情报板\/列表\/q4`）/);
+  assert.match(uReloc, /保留动态：阶段:起势 \/ 定调:生态渗水与劳资摩擦/);
+});
+
+test('exp/living-story：四大类偏好关闭悬疑交涉时贯通生成与原地立项定调护栏，且兼容老档真相与 3 栏预期收益', () => {
+  const prefStat = {
+    世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-5月-12日' },
+    任务列表: {
+      城郊旧案: { 状态: '进行中', 地点: '星辉城' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: 'xinghui',
+        区域: '星辉城',
+        更新日: '复兴纪元488年-5月-12日',
+        生成偏好: { 版本: 2, 大类: { combat: 'prefer', mystery: 'off' } },
+        列表: [
+          {
+            id: 'legacy1',
+            类别: '本地主线',
+            等级: 'B',
+            标题: '城郊旧案',
+            方式: '委托',
+            引导: '公会板',
+            地点: '星辉城',
+            摘要: '旧档测试任务。',
+            预期收益: ['精钢护腕', '稀有草药', '120银币'],
+            真相: '【正面强攻】[攻打弱点]前段表层阻力｜后段：核心症结与结算路径',
+            展开: false,
+          },
+          {
+            id: 'dyn1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '风车谷的断翼狮鹫',
+            方式: '悬赏',
+            引导: '公会板',
+            地点: '星辉城·风车谷',
+            摘要: '风车谷盘踞着一只断翼狮鹫，农会悬赏驱离，定额 120 银币。',
+          },
+        ],
+      },
+    },
+  };
+
+  // 老档真相中的 ｜后段： 应自动清洗拼接为单段，且继续兼容 3 栏预期收益兑现 Patch
+  const chat = [{ is_user: true, mes: '我想接风车谷的断翼狮鹫' }];
+  const pOut = renderEjs(prefStat, { source: plotSrc, chat });
+  const uOut = renderEjs(prefStat, { source: updateSrc, chat });
+  assert.match(pOut, /后台实情: 【正面强攻】前段表层阻力；核心症结与结算路径/);
+  assert.doesNotMatch(pOut, /｜后段：/);
+  assert.match(pOut, /已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局/);
+  assert.match(uOut, /兑现Patch：/);
+  assert.match(uOut, /已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局/);
+});
+
+test('exp/living-story：前端纯黑箱状态解析、卷宗动态进展与主线封蜡回执（排除支线/事件链/原版）', () => {
+  const prevDoc = globalThis.document;
+  const createNode = (tag) => ({
+    tagName: String(tag).toUpperCase(),
+    className: '',
+    attrs: {},
+    children: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k]; },
+    addEventListener() {},
+    appendChild(c) {
+      if (c != null && c !== false) this.children.push(c);
+      return c;
+    },
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        this.children.push(typeof item === 'string' ? { textContent: item, children: [] } : item);
+      }
+    },
+    get textContent() { return this.children.map((c) => c.textContent || '').join(''); },
+    set textContent(v) { this.children = [{ textContent: String(v), children: [] }]; },
+    findAll(pred, out = []) {
+      if (pred(this)) out.push(this);
+      for (const c of this.children) if (c && typeof c.findAll === 'function') c.findAll(pred, out);
+      return out;
+    },
+  });
+  globalThis.document = {
+    createElement: createNode,
+    createElementNS: (_ns, tag) => createNode(tag),
+    createTextNode: (t) => ({ textContent: String(t), children: [] }),
+  };
+  try {
+    const stat = {
+      世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-5月-12日' },
+      任务列表: {
+        旧盐堤的夜哨: { 状态: '进行中', 地点: '星辉城·旧盐堤', 进展: '已前往旧盐堤' },
+      },
+      事件: {
+        任务情报板: {
+          区域键: 'xinghui',
+          区域: '星辉城',
+          更新日: '复兴纪元488年-5月-12日',
+          列表: {
+            q1: {
+              id: 'q1',
+              类别: '本地主线',
+              等级: 'B',
+              标题: '旧盐堤的夜哨',
+              方式: '悬赏',
+              引导: '码头告示栏',
+              地点: '星辉城·旧盐堤',
+              摘要: '查明旧盐堤夜光，定额 180 银币。',
+              阶段: '变局',
+              定调: '绝不能泄露的后台定调',
+              阻力: '控制损失',
+              人物: '独臂老盐工巴顿｜盐堤管事',
+              现状: '石匠行会当场撕破脸，大潮将在今夜回涨。',
+              纪要: ['夜探盐堤救下巴顿。'],
+            },
+          },
+        },
+      },
+    };
+    const qb = questBoardState(stat);
+    assert.equal(qb.items.length, 1);
+    const it = qb.items[0];
+    assert.equal(it.storyStage, '变局');
+    assert.equal(it.storyPeople, '独臂老盐工巴顿｜盐堤管事');
+    assert.equal(it.storyStatus, '石匠行会当场撕破脸，大潮将在今夜回涨。');
+    assert.deepEqual(it.storyRecaps, ['夜探盐堤救下巴顿。']);
+    assert.equal(it.isFreeExplore, false);
+    assert.equal('storyTone' in it, false, '前端状态对象禁止暴露后台定调');
+    assert.equal('storyObstacle' in it, false, '前端状态对象禁止暴露后台阻力');
+
+    // 无预期收益的常规城镇本地主线显示「报酬与收获 · 随事态结算」，不误标为机遇探索
+    const rwEl = renderQuestRewardsBox(it);
+    assert.match(rwEl.textContent, /报酬与收获 · 随事态结算/);
+    assert.doesNotMatch(rwEl.textContent, /机遇探索 · 自由收获/);
+
+    // 回执封蜡质感：仅本地主线/剧情任务命中，严格排除支线、事件链与原版任务
+    const rcEl = renderReceiptsStrip([
+      { id: 'r1', category: '本地主线', rank: 'B', displayTitle: '旧盐堤的夜哨', outcome: 'done', diaryIndex: 0 },
+      { id: 'r2', category: '支线任务', rank: 'C', displayTitle: '清点盐袋', outcome: 'done', diaryIndex: -1 },
+      { id: 'r3', category: '本地主线', rank: '事件链', displayTitle: '异界来客', outcome: 'done', isEventChainReceipt: true },
+      { id: 'r4', category: '支线任务', rank: '原版', displayTitle: '原版任务', outcome: 'done', isFormalId: true },
+    ]);
+    const cards = rcEl.findAll((n) => String(n.className || '').includes('qh-receipt-card'));
+    assert.equal(cards.length, 4);
+    assert.equal(cards[0].className.includes('is-chronicle-seal'), true);
+    assert.match(cards[0].textContent, /此段始末已封蜡入册，风物与见闻自有留痕/);
+    assert.equal(cards[1].className.includes('is-chronicle-seal'), false);
+    assert.equal(cards[2].className.includes('is-chronicle-seal'), false);
+    assert.equal(cards[3].className.includes('is-chronicle-seal'), false);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

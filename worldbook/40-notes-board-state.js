@@ -311,32 +311,67 @@ const _qbItems = _qbRawList
     const isEventChain = _hasEventChainTag(truth) || _hasEventChainTag(title) || _txt(r['来源']).trim() === '事件链';
     const effectiveAdvanceReason = isEventChain ? '' : advanceReason;
     const effectiveAdvanceLoss = isEventChain ? null : advanceLoss;
-    const truthSplit = _splitPlotTruth(truth);
-    const hasExpandKey = Object.prototype.hasOwnProperty.call(r, '展开');
-    const expandedExplicit = r['展开'] === true;
-    const hasProbeAutoUnlock = claimedCount > 0
-      || lostCount > 0
-      || Boolean(effectiveAdvanceReason)
-      || Boolean(stagedKey)
-      || notesParsed.rows.some((n) => n.status === '已核实' || n.status === '已推翻' || n.status === '已准备');
-    const isProbeBlackbox = Boolean(
-      cat === '本地主线'
-      && !isEventChain
-      && truthSplit.hasSplit
-      && !expandedExplicit
-      && !hasProbeAutoUnlock,
-    );
-    const allMicroTags = cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [];
-    const visibleMicroTags = isProbeBlackbox
-      ? allMicroTags.filter((m) => m.publicSummary)
-      : allMicroTags;
-    const probeExpandPath = _qbListIsArr
-      ? `/事件/任务情报板/列表/${idx}/展开`
-      : `/事件/任务情报板/列表/${_escPtr(rawKey)}/展开`;
+    const rawStage = _txt(r['阶段']).trim();
+    const storyStage = rawStage ? _normStoryStage(rawStage) : '';
+    const storyTone = _txt(r['定调']).replace(/[\r\n]+/g, ' ').trim();
+    const storyObstacle = _txt(r['阻力']).replace(/[\r\n]+/g, ' ').trim();
+    const storyPeople = _txt(r['人物']).replace(/[\r\n]+/g, ' ').trim();
+    const storyStatus = _txt(r['现状']).replace(/[\r\n]+/g, ' ').trim();
+    const rawStoryRecaps = r['纪要'];
+    const hasStoryRecapsArr = Array.isArray(rawStoryRecaps);
+    const storyRecaps = hasStoryRecapsArr
+      ? rawStoryRecaps.map((x) => _txt(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).slice(-5)
+      : (_txt(rawStoryRecaps).trim() ? [_txt(rawStoryRecaps).replace(/[\r\n]+/g, ' ').trim()] : []);
+    const storyHasDynamic = Boolean(storyStage || storyStatus || storyPeople || storyRecaps.length || storyTone || storyObstacle);
+    const isDynamicLocal = Boolean(cat === '本地主线' && !isEventChain && !truth);
+    const itemPath = _qbListIsArr
+      ? `/事件/任务情报板/列表/${idx}`
+      : `/事件/任务情报板/列表/${_escPtr(rawKey)}`;
+    const plotTruth = _stripPlotTruth(truth);
+    const microFromTruth = cat !== '支线任务' && !isEventChain ? _extractMicroTags(truth) : [];
+    const microFromObstacle = (() => {
+      if (cat === '支线任务' || isEventChain || !storyObstacle) return [];
+      const out = [];
+      const seen = new Set(microFromTruth.map((m) => m.tag));
+      const direct = _resolveMicroTag(storyObstacle);
+      const directDef = _microDefs.find((m) => m.tag === direct);
+      if (directDef && !seen.has(directDef.tag)) {
+        seen.add(directDef.tag);
+        out.push(directDef);
+      }
+      for (const m of _microDefs) {
+        if (!seen.has(m.tag) && storyObstacle.includes(m.tag)) {
+          seen.add(m.tag);
+          out.push(m);
+        }
+      }
+      return out;
+    })();
+    const allMicroTags = [...microFromTruth, ...microFromObstacle];
+    const itemSkeletons = (() => {
+      if (cat === '支线任务' || isEventChain || !truth) return [];
+      const out = [];
+      const seen = new Set();
+      for (const sk of _skeletonDefs) {
+        if ((truth.includes(`【${sk.tag}】`) || title.includes(`【${sk.tag}】`)) && !seen.has(sk.tag)) {
+          seen.add(sk.tag);
+          out.push(sk);
+        }
+      }
+      for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
+        const skObj = _skeletonMap[newTag];
+        if (skObj && (truth.includes(`【${oldTag}】`) || title.includes(`【${oldTag}】`)) && !seen.has(skObj.tag)) {
+          seen.add(skObj.tag);
+          out.push(skObj);
+        }
+      }
+      return out;
+    })();
     return {
       id,
       rawKey,
       rawIdx: idx,
+      itemPath,
       category: cat,
       rank: _txt(r['等级']).trim() || 'C',
       title,
@@ -346,17 +381,22 @@ const _qbItems = _qbRawList
       deadline: deadlineRaw,
       summary: _txt(r['摘要']).trim(),
       truth,
-      truthSplit,
-      hasExpandKey,
-      expandedExplicit,
-      isProbeBlackbox,
-      probeExpandPath,
+      plotTruth,
+      storyStage,
+      storyTone,
+      storyObstacle,
+      storyPeople,
+      storyStatus,
+      storyRecaps,
+      hasStoryRecapsArr,
+      storyHasDynamic,
+      isDynamicLocal,
+      skeletons: itemSkeletons,
       isEventChain,
       microTags: allMicroTags,
-      visibleMicroTags,
-      fuseInfo: isEventChain ? null : _extractFuse(truth),
+      fuseInfo: null,
       isRace: isEventChain ? false : isRace,
-      isAftershockStage1: isEventChain ? false : isAftershockStage1,
+      isAftershockStage1: false,
       stagedKey,
       stagedLost,
       stagedRumors,
@@ -840,20 +880,18 @@ const _qbHasStoryItem = (_qbNeedResetList ? _qbShownItems : _qbItems).some((it) 
 const _qbPlotItems = _qbNeedResetList
   ? _qbItems.filter(_keepInReset)
   : _qbItems.filter((it) => it.accepted || it.intent || it.mentioned);
-const _qbActiveStoryLocalPlotItems = _qbPlotItems.filter((it) => !it.isEventChain && it.category !== '支线任务');
-const _qbHasProbeBlackboxActive = _qbActiveStoryLocalPlotItems.some((it) => it.isProbeBlackbox);
-const _qbHasNonProbeStoryLocalActive = _qbActiveStoryLocalPlotItems.some((it) => !it.isProbeBlackbox);
-const _qbAllStoryLocalProbe = _qbActiveStoryLocalPlotItems.length > 0 && !_qbHasNonProbeStoryLocalActive;
 const _qbHasVisibleRewardClaimItems = _qbItems.some(
-  (it) => !it.isEventChain && (it.intent || it.accepted) && it.rewardItems.length > 0 && (!it.isProbeBlackbox || _qbNeedResetList),
+  (it) => !it.isEventChain && (it.intent || it.accepted) && it.rewardItems.length > 0,
 );
 const _qbHasVisibleStoryLocalLossItems = _qbItems.some(
   (it) => !it.isEventChain
     && it.category !== '支线任务'
     && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
-    && it.rewardItems.length > 0
-    && (!it.isProbeBlackbox || it.isRace || Boolean(it.advanceLoss)),
+    && it.rewardItems.length > 0,
 );
+const _qbDropKeys = (_qbNeedResetList && !_qbListIsArr)
+  ? _qbItems.filter((it) => !_keepInReset(it) && it.rawKey).map((it) => it.rawKey)
+  : [];
 const _qbBoardCatalogItems = _qbNeedResetList
   ? []
   : _qbItems.filter((it) => !it.accepted && !it.intent && !it.mentioned);
@@ -863,49 +901,8 @@ const _qbHasLocked = _qbItems.some((it) => it.intent);
 const _qbHasAnyAccepted = _qbItems.some((it) => it.accepted) || _qbHasFormalOnlyActive;
 const _qbHasAcceptedStory = _qbItems.some((it) => it.accepted && !it.isEventChain && it.category === '剧情任务');
 const _showInterludeNotice = _interludeActive && !_eventYieldActive && !_qbNeedGen && !_qbHasAcceptedStory && !_storyArcActive && !_storyArcPending;
-const _dueLead = (() => {
-  if (_eventYieldActive || _isSkipRescanGen || _qbNeedResetList || _qbMode === 'init' || _interludeActive || _hasActiveBondInBoard || _storyArcClimax || !_rawLeads.length) return null;
-  for (let i = 0; i < _rawLeads.length; i += 1) {
-    const ld = _obj(_rawLeads[i]);
-    const text = _txt(ld['引信'] || ld['内容'] || ld['矛盾'] || ld['异常']).trim();
-    if (!text) continue;
-    const rawTitle = _txt(ld['标题'] || ld['任务标题'] || ld['原标题']).trim();
-    const title = _stripBackendTags(rawTitle) || rawTitle || '原委托';
-    const kind = _txt(ld['类型']).trim() || '假象余震';
-    const region = _txt(ld['区域'] || ld['地点']).trim();
-    const sameRegion = !region || !_region.name || region === _region.name || region.includes(_region.name) || _region.name.includes(region);
-    const rawExp = _txt(ld['过期消息数']).trim();
-    if (rawExp !== '' && Number.isFinite(Number(rawExp)) && _msgCount > Number(rawExp)) continue;
-    const rawTrig = _txt(ld['触发后消息数']).trim();
-    let triggered = false;
-    if (rawTrig !== '' && Number.isFinite(Number(rawTrig))) {
-      triggered = _msgCount >= Number(rawTrig);
-    } else {
-      const trigDay = _txt(ld['触发日']).trim();
-      if (trigDay) {
-        const trigOrd = _dayOrdinal(trigDay);
-        if (_curDayOrd !== null && trigOrd !== null) {
-          triggered = _curDayOrd >= trigOrd;
-        } else if (_day) {
-          const normTrigDay = _normalizeDay(trigDay);
-          triggered = !!normTrigDay && normTrigDay === _day;
-        }
-      } else {
-        const leadDay = _txt(ld['写入日'] || ld['结案日'] || ld['日期'] || ld['更新日']).trim();
-        const leadOrd = _dayOrdinal(leadDay);
-        if (_curDayOrd !== null && leadOrd !== null) {
-          triggered = _curDayOrd > leadOrd;
-        } else if (_day && leadDay) {
-          const normLeadDay = _normalizeDay(leadDay);
-          triggered = !!normLeadDay && normLeadDay !== _day;
-        }
-      }
-    }
-    if (!triggered) continue;
-    return { idx: i, title, text, kind, region, sameRegion };
-  }
-  return null;
-})();
+// 实验分支已停用假象余震，老档残留待引爆静默跳过不再引爆
+const _dueLead = null;
 const _prefGroupLabels = {
   combat: '战斗对抗',
   craft: '生产建造',
@@ -1179,24 +1176,17 @@ const _hasBoardAftershock = _qbNeedGen && _qbShownItems.some(
 const _qbShownLocalCount = _qbShownItems.filter(
   (it) => !it.isEventChain && it.category === '本地主线',
 ).length;
-const _allowAftershockSlot = _needGenRoll
-  && !_qbWildRescan
-  && _aftershockCooldown <= 0
-  && _validLeadCount === 0
-  && !_hasBoardAftershock
-  && !(_qbMode === 'refill' && _qbShownLocalCount >= 2);
-const _aftershockHostCombo = _allowAftershockSlot
-  ? (() => {
-    const hostScope = (sk) => sk.aftershockHost && (!_qbOpportunityMode || !_oppSkeletonBan.has(sk.tag));
-    const hosts = _pickSkeletonsForScope(hostScope, 1, _genRng);
-    const chosen = hosts.length
-      ? hosts
-      : _pickSkeletonsForScope(hostScope, 1, _genRng, { bypassPrefs: true });
-    if (!chosen.length) return null;
-    const sk = chosen[0];
-    return { sk, micros: _pickMicrosForSkeleton(sk, _genRng, true, new Set()) };
-  })()
-  : null;
+const _allowAftershockSlot = false;
+const _aftershockHostCombo = null;
+const _genAllowedMicros = _microDefs.filter(
+  (m) => _isMicroAllowed(m)
+    && (!_qbOpportunityMode || !_oppMicroBan.has(m.tag))
+    && (!_prefNoMystery || m.group !== 'mystery'),
+);
+const _genMicroPool = _genAllowedMicros.length ? _genAllowedMicros : _microDefs.filter(_isMicroAllowed);
+const _genRecMicros = _needGenRoll
+  ? _pickFrom(_genMicroPool, Math.min(3, _genMicroPool.length), _genRng)
+  : [];
 const _isSeedGroupAllowed = (g) => g === 'common' || (_prefGroupModes[g] !== 'off' && _hasAllowedSkInGroup(g));
 const _isSeedStanceAllowed = (st) => !st || _qbStance === 'auto' || st === _qbStance;
 const _isSeedAllowedForStance = (s) => (s.strictStance ? _qbStance === s.stance : _isSeedStanceAllowed(s.stance));
@@ -1330,39 +1320,19 @@ let _hasActiveAftershockStage2 = false;
 if (_qbHasStoryOrLocalActive) {
   for (const it of _qbPlotItems) {
     if (it.category === '支线任务') continue;
-    const isAftershockStage2 = _hasAftershockSecondTag(it.truth) || _hasAftershockSecondTag(it.title);
-    if (isAftershockStage2 && !it.isProbeBlackbox) _hasActiveAftershockStage2 = true;
-    const isAftershock = (_hasAftershockTag(it.truth) || _hasAftershockTag(it.title) || _hasAftershockFuse(it.truth))
-      && !isAftershockStage2;
-    let matchedAny = false;
-    if (isAftershockStage2 && _skeletonMap['悬疑反转'] && !it.isProbeBlackbox) {
-      _activeSkeletonSet.add(_skeletonMap['悬疑反转']);
-      matchedAny = true;
+    for (const sk of (it.skeletons || [])) {
+      _activeSkeletonSet.add(sk);
     }
-    for (const sk of _skeletonDefs) {
-      if (isAftershock && !sk.aftershockHost) continue;
-      const tagToken = `【${sk.tag}】`;
-      if (it.truth.includes(tagToken) || it.title.includes(tagToken)) {
-        if (!(it.isProbeBlackbox && sk.mystery)) _activeSkeletonSet.add(sk);
-        matchedAny = true;
-      }
-    }
-    for (const [oldTag, newTag] of Object.entries(_oldSkeletonAliases)) {
-      const oldToken = `【${oldTag}】`;
-      const skObj = _skeletonMap[newTag];
-      if (skObj && (!isAftershock || skObj.aftershockHost) && (it.truth.includes(oldToken) || it.title.includes(oldToken))) {
-        if (!(it.isProbeBlackbox && skObj.mystery)) _activeSkeletonSet.add(skObj);
-        matchedAny = true;
-      }
-    }
-    if (!matchedAny) {
-      if (isAftershock) _hasPlainAftershock = true;
-      else _hasLegacyNonAftershock = true;
+    if (!it.skeletons || !it.skeletons.length) {
+      _hasLegacyNonAftershock = true;
     }
   }
 }
 const _activeSkeletons = _skeletonDefs.filter((sk) => _activeSkeletonSet.has(sk));
 const _qbHasHookMicro = _activeEventHooks.some((h) => h.micros && h.micros.length > 0);
 const _qbHasActiveMicro = (_qbHasStoryOrLocalActive
-  && _qbPlotItems.some((it) => it.category !== '支线任务' && it.visibleMicroTags && it.visibleMicroTags.length > 0))
+  && _qbPlotItems.some((it) => it.category !== '支线任务' && ((it.microTags && it.microTags.length > 0) || Boolean(it.storyObstacle))))
   || _qbHasHookMicro;
+const _qbActiveDynamicLocals = _qbPlotItems.filter((it) => !it.isEventChain && it.category === '本地主线' && it.isDynamicLocal);
+const _qbHasDynamicLocalActive = _qbActiveDynamicLocals.length > 0;
+const _qbHasLegacyTruthActive = _qbPlotItems.some((it) => !it.isEventChain && it.category !== '支线任务' && Boolean(it.plotTruth));

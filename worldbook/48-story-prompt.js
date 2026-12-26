@@ -86,6 +86,7 @@ const _storyArcOmenMentioned = Boolean(
   && _storyArcOmen.kind !== '擦肩'
   && _lastUserMsgRaw
   && ((_storyArcOmen.heroName && _lastUserMsgRaw.includes(_storyArcOmen.heroName))
+    || (_storyArcOmenHeroShort.length >= 2 && _lastUserMsgRaw.includes(_storyArcOmenHeroShort))
     || (_storyArcOmen.title && _lastUserMsgRaw.includes(_storyArcOmen.title))),
 );
 const _storyArcOmenRelevant = Boolean(

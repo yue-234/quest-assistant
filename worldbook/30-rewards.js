@@ -1,19 +1,9 @@
 const _allMicroTagPatterns = Array.from(new Set([..._microDefs.map((m) => m.tag), ...Object.keys(_oldMicroAliases)]));
 const _allSkeletonTagPatterns = Array.from(new Set([..._skeletonDefs.map((s) => s.tag), ...Object.keys(_oldSkeletonAliases)]));
-const _mysterySkeletonTagPatterns = Array.from(new Set([
-  ..._skeletonDefs.filter((s) => s.mystery).map((s) => s.tag),
-  ...Object.entries(_oldSkeletonAliases)
-    .filter(([, mapped]) => _skeletonMap[mapped] && _skeletonMap[mapped].mystery)
-    .map(([oldTag]) => oldTag),
-]));
 const _microTagNames = _allMicroTagPatterns.join('|');
 const _skeletonTagNames = _allSkeletonTagPatterns.join('|');
-const _mysterySkeletonTagNames = _mysterySkeletonTagPatterns.join('|');
 const _backendTagRe = new RegExp(`[【\\[]\\s*(?:假象余震(?:二段)?|事件链|${_skeletonTagNames}|${_microTagNames})\\s*[】\\]]\\s*`, 'g');
 const _microTagStripRe = new RegExp(`[【\\[]\\s*(?:${_microTagNames})\\s*[】\\]]\\s*`, 'g');
-const _mysterySkeletonStripRe = _mysterySkeletonTagNames
-  ? new RegExp(`[【\\[]\\s*(?:${_mysterySkeletonTagNames})\\s*[】\\]]\\s*`, 'g')
-  : null;
 const _stripBackendTags = (s) => _txt(s).replace(_backendTagRe, '').trim();
 const _hasEventChainTag = (s) => /[【\[]\s*事件链\s*[】\]]/.test(_txt(s));
 const _hasAftershockTag = (s) => /[【\[]\s*假象余震\s*[】\]]/.test(_txt(s));
@@ -36,31 +26,10 @@ const _stripPlotTruth = (truthRaw) => _txt(truthRaw)
   .replace(/[【\[]\s*(?:假象余震(?:二段)?|事件链)\s*[】\]]\s*/g, '')
   .replace(_microTagStripRe, '')
   .replace(/(?:[｜|]\s*)?(?:余震引信|后续引信)\s*[：:][^｜|\r\n]*/g, '')
+  .replace(/[｜|]\s*后段\s*[：:]\s*/g, '；')
+  .replace(/^后段\s*[：:]\s*/, '')
   .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
   .trim();
-const _splitPlotTruth = (truthRaw) => {
-  const stripped = _stripPlotTruth(truthRaw);
-  if (!stripped) return { hasSplit: false, front: '', back: '', probeFront: '', full: '' };
-  const headM = stripped.match(/^后段\s*[：:]\s*([\s\S]*)$/);
-  const midM = headM ? null : stripped.match(/^([\s\S]*?)[｜|]\s*后段\s*[：:]\s*([\s\S]*)$/);
-  if (!headM && !midM) {
-    return { hasSplit: false, front: stripped, back: '', probeFront: stripped, full: stripped };
-  }
-  const front = (midM ? midM[1] : '').replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '').trim();
-  const back = (headM ? headM[1] : midM[2])
-    .replace(/[｜|]\s*后段\s*[：:]\s*/g, '；')
-    .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
-    .trim();
-  if (!back) {
-    const cleanOnly = front || stripped.replace(/^(?:[\s\S]*?[｜|]\s*)?后段\s*[：:]\s*$/, '').trim();
-    return { hasSplit: false, front: cleanOnly, back: '', probeFront: cleanOnly, full: cleanOnly };
-  }
-  const probeFront = (_mysterySkeletonStripRe ? front.replace(_mysterySkeletonStripRe, '') : front)
-    .replace(/^\s*[｜|；;]+\s*|\s*[｜|；;]+\s*$/g, '')
-    .trim();
-  const full = front ? `${front}；${back}` : back;
-  return { hasSplit: true, front, back, probeFront, full };
-};
 const _extractMicroTags = (truthRaw) => {
   const s = _txt(truthRaw);
   if (!s) return [];
