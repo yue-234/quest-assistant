@@ -108,7 +108,7 @@ const _livingStagePatchHint = (it) => {
   const microPool = _genMicroPool.length ? _genMicroPool.map((m) => m.tag).join('/') : '攻打弱点/控制损失/严守工序/遵守禁忌/隐秘行动/活捉审问/核实真伪/主次取舍';
   if (!it.storyStage) {
     const prefTail = _livingPrefToneGuard ? `（${_livingPrefToneGuard}）` : '';
-    return `｜原地立项（首次实质介入时在 \`${p}\` 下逐键 insert，不覆写整条；\`人物\` 与 \`现状\` 仅写公开已知信息，尚未到场时仅记已接触或提及的人物与出发前情况，不同轮跨地凑齐字段）：\`阶段\`="起势"、\`定调\`="<12~25字后台基调${prefTail}>"、\`阻力\`="<从 ${microPool} 选1个贴合词条，可附简短预期难点，到场后按实景细化>"、\`人物\`="<已出场或已提及的1~2名公开人物与处境，单行字符串、顿号或竖线分隔>"、\`现状\`="<40~90字当前公开局面>"、\`纪要\`=[]`;
+    return `｜原地立项（首次实质介入时在 \`${p}\` 下逐键 insert 子路径如 \`.../阶段\`，不覆写整条对象；\`人物\` 与 \`现状\` 仅写公开已知信息，尚未到场时仅记已接触或提及的人物与出发前情况，不同轮跨地凑齐字段）：\`阶段\`="起势"、\`定调\`="<12~25字后台基调${prefTail}>"、\`阻力\`="<原样取自 ${microPool} 任一词条名，不自造；可附冒号与简短预期难点，到场后细化>"、\`人物\`="<已出场或提及的非 <user> 公开人物与处境，单行字符串、顿号或竖线分隔；无旁人写空串>"、\`现状\`="<40~90字当前公开局面>"、\`纪要\`=[]（首轮保持空数组）`;
   }
   const recapPatch = it.hasStoryRecapsArr
     ? `{ "op": "insert", "path": ${JSON.stringify(`${p}/纪要/-`)}, "value": "<30~55字公开前情>" }`
@@ -118,7 +118,7 @@ const _livingStagePatchHint = (it) => {
     : (it.storyStage === '变局'
       ? `仅当核心冲突摊开进入收尾决断、跨入\`终局\`时 \`replace ${p}/阶段\` 并追加 \`${recapPatch}\``
       : `收尾出现关键节点时追加 \`${recapPatch}\`，完结同轮按「完结移出」删除`);
-  return `｜原地演进（当前\`${it.storyStage}\`；常规推进用 \`replace ${p}/现状\`，有新出场公开人物用 \`replace ${p}/人物\`（单行字符串，禁止 \`/-\`），换地更新 \`${p}/地点\`；${stageAdvanceTail}；\`人物/现状/纪要\` 仅写公开实情）`;
+  return `｜原地演进（当前\`${it.storyStage}\`；常规推进用 \`replace ${p}/现状\` 并同步 \`/任务列表\` 进展，有新出场公开人物用 \`replace ${p}/人物\`（单行字符串，禁止 \`/-\`），换地更新 \`${p}/地点\`；${stageAdvanceTail}；\`人物/现状/纪要\` 仅写公开实情，\`人物\` 不填 <user>）`;
 };
 const _hasActiveTeamQuest = _qbShownItems.some((it) => !it.isEventChain
   && (it.accepted || it.intent || it.mentioned)
@@ -700,12 +700,12 @@ const _renderBoardCatalog = (indent) => {
     });
     return `${indent}在板可接（${compactReason}，不主动展开；${replyCond}按原标题与渠道回应，不改名重编）: ${items.join('、')}\n`;
   }
-  const restNoPushTail = '；<user> 休整或无意深入时不主动招揽';
+  const restNoPushTail = '；<user> 休整或无意深入时不主动招揽，刚接取或结案当轮不顺带引出其他条目';
   const head = _qbWildBoardUnmuted
     ? `${indent}在板可接（当前野外区域机遇，仅面向 <user> 的同阶常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
     : (_qbOpportunityMode
       ? `${indent}在板可接（当前「机遇探索」高宝藏地点与主动机遇，仅面向 <user> 的同阶常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，日常或探索途中按剧情自然察觉传闻、残图、痕迹或异象，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
-      : `${indent}在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务）:`);
+      : `${indent}在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表；接取未到场委托先停在打听或出发前，不同轮跨地直达${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务）:`);
   const rows = _qbBoardCatalogItems.map((it) => {
     const t = _stripBackendTags(it.title) || it.title;
     const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');

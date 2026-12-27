@@ -107,10 +107,14 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p1, /自由生长:/);
   assert.match(p1, /演进引导: 本条尚未进入起势阶段[\s\S]*不提前定性或跨地直达/);
   assert.match(p1, /途中遇到第一处环境或路线阻滞、可疑痕迹或第三方介入就停在现场交由 <user> 应对/);
-  assert.match(u1, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/q1` 下逐键 insert/);
+  assert.match(p1, /接取未到场委托先停在打听或出发前，不同轮跨地直达；<user> 休整或无意深入时不主动招揽，刚接取或结案当轮不顺带引出其他条目/);
+  assert.match(u1, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/q1` 下逐键 insert 子路径如 `\.\.\.\/阶段`，不覆写整条对象/);
   assert.match(u1, /`人物` 与 `现状` 仅写公开已知信息，尚未到场时仅记已接触或提及的人物与出发前情况，不同轮跨地凑齐字段/);
-  assert.doesNotMatch(p1, /接单|一键化解|跳去见/);
-  assert.doesNotMatch(u1, /接单|一键化解|若仅在/);
+  assert.match(u1, /非 <user> 公开人物与处境[\s\S]*无旁人写空串/);
+  assert.match(u1, /`纪要`=\[\]（首轮保持空数组）/);
+  assert.match(u1, /接取新版 `本地主线` 按下方「原地立项」逐键 `insert` 子路径（待接项按标注的「键\/索引」，不覆写整条对象）/);
+  assert.doesNotMatch(p1, /接单|一键化解|跳去见|顺嘴推销/);
+  assert.doesNotMatch(u1, /接单|一键化解|若仅在|顺嘴推销/);
   // 微词条池不被截断：后排词条（现场调试、通用与悬疑词条）全部进入原地立项候选池
   for (const tag of ['现场调试', '遵守禁忌', '控制损失', '隐秘行动', '核实真伪', '活捉审问']) {
     assert.ok(u1.includes(tag), `原地立项微词条池不应截断遗漏「${tag}」`);
@@ -135,14 +139,24 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p2, /后台定调: 生态渗水与劳资摩擦，不硬拐幕后阴谋/);
   assert.match(p2, /本拍步幅: 聚焦接洽、启程与第一层阻碍；遇到第一处阻滞、痕迹或第三方就停下，单纯抵达不算`变局`/);
   assert.match(p2, /必碰阻力（强推留瑕疵并折损圆满收获）：\[控制损失\]/);
-  assert.match(u2, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/q1\/现状`/);
+  assert.match(u2, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/q1\/现状` 并同步 `\/任务列表` 进展/);
   assert.match(u2, /有新出场公开人物用 `replace \/事件\/任务情报板\/列表\/q1\/人物`（单行字符串，禁止 `\/-`）/);
+  assert.match(u2, /`人物` 不填 <user>）/);
+  assert.match(u2, /同步更新 `\/任务列表\/<任务名>\/进展`（简短公开进度）与地点/);
   assert.match(u2, /更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（值为字符串数组/);
   assert.match(u2, /单纯抵达不算）跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
   assert.match(u2, /本地主线或剧情任务结案且留下可见变化/);
   assert.match(u2, /仅在本轮有真实风土体验且不重复本轮日记正文内容时/);
   assert.match(u2, /在板待接[\s\S]*\[主线\|C\|键:q3\]灰锚酒馆的缺页账簿/);
   assert.match(u2, /按标注的「键\/索引」（非标题）在 `\/事件\/任务情报板\/列表\/<键或索引>` 逐键 `insert`：`阶段`="起势"[\s\S]*未到场时仅按已知填写，不同轮跨地凑齐/);
+
+  // 0 锁定纯口语接取：待接笔记标题行应提示无摘要外新线索时不写入，且在板可接带纯口语接取防跨地
+  const pendingOnlyStat = structuredClone(baseStat);
+  pendingOnlyStat.任务列表 = {};
+  const uPendingMention = renderEjs(pendingOnlyStat, { source: updateSrc, chat: [{ is_user: true, mes: '我想接旧盐堤的夜哨' }] });
+  assert.match(uPendingMention, /行动笔记对象（路径 `\/事件\/任务情报板\/笔记\/<笔记键>`，不改写其他任务键；刚接取且无摘要外新线索时不写入/);
+  const pOral = renderEjs(pendingOnlyStat, { source: plotSrc, chat: [{ is_user: true, mes: '把那个盐堤夜里响动那单记我名下' }] });
+  assert.match(pOral, /接取未到场委托先停在打听或出发前，不同轮跨地直达/);
 
   // 终局阶段：本拍步幅切换为终局，且 update 不再提示 replace .../阶段（防把阶段误写为脏值）
   const climaxStat = structuredClone(activeStat);
