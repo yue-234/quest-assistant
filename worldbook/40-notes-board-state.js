@@ -144,6 +144,7 @@ if (_qbListIsArr) {
   }
 }
 const _qbClosedTitles = [];
+const _rankTierMap = { D: 1, C: 2, B: 3, A: 4, S: 5, '1阶': 1, '2阶': 2, '3阶': 3, '4阶': 4, '5阶': 5 };
 const _qbItems = _qbRawList
   .map(({ entry, rawKey, idx }) => {
     const r = _obj(entry);
@@ -371,7 +372,6 @@ const _qbItems = _qbRawList
       return out;
     })();
     const rawRank = _txt(r['等级']).trim();
-    const _rankTierMap = { D: 1, C: 2, B: 3, A: 4, S: 5, '1阶': 1, '2阶': 2, '3阶': 3, '4阶': 4, '5阶': 5 };
     const normRank = (!rawRank || /[~～]/.test(rawRank))
       ? ''
       : _qa.normalizeQuestRank(rawRank, { fallback: '', allowSpecial: true });

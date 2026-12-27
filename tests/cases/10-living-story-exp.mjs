@@ -505,8 +505,69 @@ test('exp/living-story：高阶裁撤低阶支线、自由空位补板门控与�
     },
   };
   const uOnlyLocked = renderEjs(highOnlyLocked, { source: updateSrc });
-  assert.match(uOnlyLocked, /补足空缺：按当前区域补足未接取的本地主线薄引子空缺/);
+  assert.match(uOnlyLocked, /补足空缺：按当前区域补足未接取的本地主线薄引子空缺；<user> 本轮主动追查后续时，优先按上方「剧情追加」写入/);
   assert.doesNotMatch(uOnlyLocked, /或支线空缺/);
+
+  // 4) 城镇 rescan 与 relocate 高阶同样裁撤低阶支线；静默空间不输出冗余追查提示
+  const highTownRescan = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-3日' },
+    事件: {
+      任务情报板: {
+        区域键: '瓦伦蒂亚',
+        区域: '瓦伦蒂亚',
+        更新日: '复兴纪元488年-6月-2日',
+        待重扫: { 消息数: '2', 进度: '2', 花费FP: 100 },
+        列表: {
+          q1: { id: 'q1', 类别: '本地主线', 等级: 'A', 标题: '深港的旧契约', 方式: '调查', 引导: '黑市中间人', 地点: '瓦伦蒂亚-下城区', 摘要: '打听旧港封库失窃案。' },
+        },
+      },
+    },
+  };
+  const uTownRescan = renderEjs(highTownRescan, {
+    source: updateSrc,
+    chat: [{ is_user: true, mes: '重新打听城里消息' }],
+    lastUserMessageId: 0,
+  });
+  assert.match(uTownRescan, /全新生成 2~3 条本地主线薄引子（/);
+  assert.doesNotMatch(uTownRescan, /支线任务（|2~3 条支线任务/);
+
+  const highRelocate = {
+    主角: { 生命层级: '第四层级', 等级: 14 },
+    世界: { 地点: '铁炉堡-主城广场', 时间: '复兴纪元488年-6月-4日' },
+    事件: {
+      任务情报板: {
+        区域键: '红叶镇',
+        区域: '红叶镇',
+        更新日: '复兴纪元488年-6月-2日',
+        列表: {
+          q_old: { id: 'q_old', 类别: '本地主线', 等级: 'B', 标题: '古战场边的商队', 方式: '委托', 引导: '告示栏', 地点: '红叶镇', 摘要: '商队失联。' },
+        },
+      },
+    },
+  };
+  const uRelocate = renderEjs(highRelocate, { source: updateSrc });
+  assert.match(uRelocate, /已跨区域迁入「铁炉堡」/);
+  assert.match(uRelocate, /按新区生成 2~3 条本地主线薄引子（/);
+  assert.doesNotMatch(uRelocate, /支线任务（|2~3 条支线任务/);
+
+  const quietSpaceStat = {
+    主角: { 生命层级: '第三层级', 等级: 10 },
+    世界: { 地点: '苍穹神国-核心大殿', 时间: '复兴纪元488年-6月-4日' },
+    事件: {
+      任务情报板: {
+        区域键: '红叶镇',
+        区域: '红叶镇',
+        更新日: '复兴纪元488年-6月-2日',
+        列表: {
+          q1: { id: 'q1', 类别: '本地主线', 等级: 'B', 标题: '古战场边的商队', 方式: '委托', 引导: '告示栏', 地点: '红叶镇', 摘要: '商队失联。' },
+        },
+      },
+    },
+  };
+  const uQuiet = renderEjs(quietSpaceStat, { source: updateSrc });
+  assert.match(uQuiet, /特殊或私密空间常规停留/);
+  assert.doesNotMatch(uQuiet, /主动追查后续时按上方「剧情追加」写入/);
 });
 
 test('exp/living-story：高阶打低危终局可选留钩子门控（不跳变局、层级差、礼让拦截、脏值安全与多终局去重）', () => {
@@ -568,9 +629,45 @@ test('exp/living-story：高阶打低危终局可选留钩子门控（不跳变�
     assert.doesNotMatch(out, hookRe, `脏等级 ${JSON.stringify(dirtyRank)} 不得误触发终局留钩子`);
   }
 
-  // 4) 礼让态（原版主线事件开启）拦截留钩子
+  // 4) 礼让态拦截：原版主线事件开启 / 100 档羁绊进行中 / 剧情篇章高潮态均不注入留钩子
   const pYield = renderEjs(makeLocalEndgameStat({ extraEvent: { 开启: true, 结束: false, 标题: '无尽城大冒险！' } }), { source: plotSrc });
   assert.doesNotMatch(pYield, hookRe);
+
+  const bond100Stat = makeLocalEndgameStat();
+  bond100Stat['事件']['任务情报板']['羁绊'] = {
+    进行中: { 角色: '芙蕾雅', 档位: 100, 标题: '星海誓约', 阶段: '终局', 开启日: '复兴纪元488年-6月-1日' },
+  };
+  assert.doesNotMatch(renderEjs(bond100Stat, { source: plotSrc }), hookRe, '100 档羁绊进行中不得注入终局留钩子');
+
+  const storyClimaxStat = makeLocalEndgameStat();
+  storyClimaxStat['事件']['任务情报板']['剧情'] = {
+    进行中: { 标题: '雾海终章', 角色: '莉娜', 阶段: '终局', 状态: '进行中', 地点: '红叶镇', 更新日: '复兴纪元488年-6月-5日' },
+  };
+  assert.doesNotMatch(renderEjs(storyClimaxStat, { source: plotSrc }), hookRe, '剧情篇章高潮态不得注入终局留钩子');
+
+  // 4.5) 老档静态任务 / 事件链 / 支线任务均不误触发终局留钩子
+  const nonDynamicStat = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '红叶镇-镇中广场', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {
+      老档旧任务: { 状态: '进行中', 地点: '红叶镇', 进展: '收尾中' },
+      联动事件链: { 状态: '进行中', 地点: '红叶镇', 进展: '收尾中' },
+      顺手小支线: { 状态: '进行中', 地点: '红叶镇', 进展: '收尾中' },
+    },
+    事件: {
+      任务情报板: {
+        区域键: '红叶镇',
+        区域: '红叶镇',
+        更新日: '复兴纪元488年-6月-5日',
+        列表: {
+          q_old: { id: 'q_old', 类别: '本地主线', 等级: 'B', 标题: '老档旧任务', 方式: '委托', 引导: '告示栏', 地点: '红叶镇', 摘要: '旧版任务。', 真相: '旧版预写真相。', 预期收益: ['金币 ×300'], 阶段: '终局' },
+          q_chain: { id: 'q_chain', 类别: '本地主线', 等级: 'B', 标题: '【事件链】联动事件链', 方式: '委托', 引导: '告示栏', 地点: '红叶镇', 摘要: '事件链任务。', 阶段: '终局' },
+          q_side: { id: 'q_side', 类别: '支线任务', 等级: 'C', 标题: '顺手小支线', 方式: '委托', 引导: '告示栏', 地点: '红叶镇', 摘要: '小型支线。', 阶段: '终局' },
+        },
+      },
+    },
+  };
+  assert.doesNotMatch(renderEjs(nonDynamicStat, { source: plotSrc }), hookRe, '老档静态任务、事件链与支线均不得触发终局留钩子');
 
   // 5) 同轮两条合格低危主线同处终局：留钩子最多输出 1 次
   const pDup = renderEjs(makeLocalEndgameStat({
