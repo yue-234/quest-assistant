@@ -2,7 +2,7 @@ const _microFairPlayRule = '阻力要先在现场显现迹象、约定或破绽�
 const _sideRhythmRule = '支线任务限本区单点闭环直接推进，不设反转；单轮至多推进 1 个场面节点，遇到新阻碍或抉择就停下，不代写 <user> 应对与直接结案；达成单次目标或交付后直接完结，不顺延加派同类委托';
 const _plotIronRules = [
   '防早泄与步幅: 单轮至多推进 1 个场面节点，不代写 <user> 跨地转场、观察推理与决策；在公会或告示栏接取委托尚未到场时，本轮停在接取、打听或出发前，不同轮跨地会见未在场委托人或直达现场；途中遇到第一处环境或路线阻滞、可疑痕迹或第三方介入就停在现场交由 <user> 应对，不自造障碍同轮代写破解并直达目标地；各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定；原卡 `/任务列表` 与 `<task_info>` 只反映当前公开局势，不用于催促草率结案',
-  '有感阻力不卡关: 即使高战力或强队友同行，本条「阻力」也要先正面面对 1 次（优先取环境限制、情报缺口、目标保全或人情利益摩擦，不让低阶敌手越级反打，也不刻意制造 <user> 失误）；允许硬推或替代过关，但要写出具体瑕疵、现场损耗与人物态度变化并折损圆满收获；同伴仅按专长协助，不代替 <user> 跳过核心阻力；<user> 处于非指挥岗位时领队按编制运作，不越级征询',
+  '有感阻力不卡关: 即使高战力或强队友同行，本条「阻力」也要先正面面对 1 次（优先取环境限制、情报缺口、目标保全或人情利益摩擦，不让低阶敌手越级反打，也不刻意制造 <user> 失误）；允许硬推或替代过关，但要写出具体瑕疵、现场损耗与人物态度变化，不给圆满额外收获；同伴仅按专长协助，不代替 <user> 跳过核心阻力；<user> 处于非指挥岗位时领队按编制运作，不越级征询',
   '自由生长: 任务是旅途的一部分，推进中自然融入当地风土、人物私心与同伴互动；<user> 休整或日常相处时让任务退居背景，日常通过具体生活变化推动场景流动，不原地复读也不强行插入无关新委托；本地主线顺 <user> 行动与选择自然演进（不锁定回合数，不强行转向幕后阴谋：`起势`接洽启程与探查→`变局`由计划受阻、第三方介入或实质转折触发，单纯抵达不算→`终局`核心决断收尾），仅在 `终局` 或 <user> 明确要求快速结束时结案（单轮交手不直接从 `起势` 一步结案）',
 ];
 const _stepPaceRule = _plotIronRules[0];
@@ -82,14 +82,14 @@ const _fmtMicroHint = (it, isPlotSide) => {
   if (it.category === '支线任务') return '';
   if (!tags.length) {
     if (it.storyObstacle && isPlotSide) return `｜必碰阻力：${it.storyObstacle}`;
-    if (it.storyObstacle && !isPlotSide) return `｜阻力核对（强推未守按普通完成降档结算）：${it.storyObstacle}`;
+    if (it.storyObstacle && !isPlotSide) return `｜阻力核对（硬推跳过不给圆满额外收获）：${it.storyObstacle}`;
     return '';
   }
   if (!it.rewardItems || !it.rewardItems.length) {
     if (isPlotSide) {
-      return `｜必碰阻力（强推留瑕疵并折损圆满收获）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
+      return `｜必碰阻力（强推留瑕疵，不给圆满额外收获）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
     }
-    return `｜阻力核对（强推未守按普通完成降档结算，无需写失效Patch）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
+    return `｜阻力核对（触发时不给圆满额外收获）：${tags.map((m) => `[${m.tag}]${m.updDesc}`).join('；')}`;
   }
   if (isPlotSide) {
     return `｜必碰阻力（强推留瑕疵并划除第 1 栏）：${tags.map((m) => `[${m.tag}]${m.plotDesc}`).join('；')}`;
@@ -127,14 +127,13 @@ const _teamShareBit = _hasActiveTeamQuest
   ? '；团队委托按<任务与委托规则>分账，货币按 <user> 份额结算，非货币栏位默认归 <user>'
   : '';
 const _rewardScaleIsGenerous = _qbRewardScale === 'generous';
-const _freeRewardLootScope = '秘藏、遗物、古籍、稀有素材或战利品';
-const _freeRewardSideEquipCap = _rewardScaleIsGenerous
-  ? '支线任务仅 B 级可放至多 1 件实用装备或道具'
-  : '支线任务禁用武器、防具与饰品';
+const _freeRewardSideEquipCap = (_qbSkipLowSide && !_qbHasSideActive)
+  ? ''
+  : (_rewardScaleIsGenerous ? '，支线仅 B 级可给至多 1 件实用装备或道具' : '，支线禁用武器、防具与饰品');
 const _freeRewardQualityCap = _rewardScaleIsGenerous
-  ? `按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；高危秘藏或强敌巢穴圆满收束时核心秘藏可+1 档，最高神话；D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书；本地主线全任务成品装备至多 1 件，${_freeRewardSideEquipCap}）`
-  : `按任务等级封顶品质（D普通/C优良/B稀有/A史诗/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；本地主线全任务成品装备至多 1 件，${_freeRewardSideEquipCap}）`;
-const _freeRewardBatchCap = '单处地点全程只结算 1 批核心收获（外围仅限线索、常规补给或少量低阶素材），反复搜查未预设的暗格或密室时不凭空生成额外高价值物品，取得核心收获后写明该处已搜空并推动结案';
+  ? `品质按任务等级封顶（D普通/C优良/B稀有/A史诗/S传说；高危秘藏或强敌巢穴圆满收束时核心秘藏可+1 档，最高神话；D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书；单条本地主线成品装备至多 1 件${_freeRewardSideEquipCap}）`
+  : `品质按任务等级封顶（D普通/C优良/B稀有/A史诗/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；单条本地主线成品装备至多 1 件${_freeRewardSideEquipCap}）`;
+const _freeRewardBatchCap = '单处地点全程只结算 1 批核心收获，外围仅给线索、常规补给或低阶素材，反复搜查未预设的暗格或密室时不凭空追加高价值物品，取得后写明已搜空并推动结案';
 const _freeRewardBatchCapUpd = '单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品';
 const _freeHumanLootTargetRe = /匪|盗|贼|流寇|溃兵|通缉|逃犯|亡命|走私|商队|车队|佣兵|哨所|(?<!废弃)矿场|(?<!无主)营地|教团|探险队|冒险(?:者)?小队|劫掠/;
 const _hasActiveFreeHumanTarget = _qbShownItems.some((it) => !it.isEventChain
@@ -146,9 +145,16 @@ const _freeHumanLootActiveTail = _hasActiveFreeHumanTarget ? _freeHumanLootText 
 const _freeHumanLootGenTail = ((_qbWildRescan && !_qbOpportunityMode) || _hasActiveFreeHumanTarget)
   ? _freeHumanLootText
   : '';
-const _freeRewardPlotRule = `${_qbFreeRewardMode ? '自由探索机遇' : '本地任务'}不预设固定栏位账单，结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}；圆满给足额明面报酬与契合核心收获，强推未守阻力或出现客观失误给明面报酬或降 1 档并留瑕疵，彻底失败零新收获）；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
-const _freeRewardUpdateRule = `未设 \`预期收益\` 的本地任务与自由机遇省略 \`预期收益\` 字段、不写 \`兑现Patch\` 或 \`失效Patch\`；结案按任务等级、当事方财力与现场实存自然结算（圆满给足额明面报酬与契合核心收获，强推未守阻力或出现客观失误只给明面报酬或降 1 档，彻底失败零新收获；${_freeRewardQualityCap}；${_emitPlot ? _freeRewardBatchCap : _freeRewardBatchCapUpd}${_freeHumanLootActiveTail}）；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}`;
-const _freeRewardMixedTail = `；未设 \`预期收益\` 的本地任务与自由机遇不走栏位兑现或划除，结案按任务等级封顶品质与当事方财力自然结算（本地主线成品装备至多 1 件，${_freeRewardSideEquipCap}），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室${_freeHumanLootActiveTail}`;
+const _freeRewardSettleSummary = _qbOnlySideActive
+  ? '支线按委托约定或现场常规收获结算，彻底失败无新收获'
+  : `${_qbHasSideActive ? '本地主线圆满结案除明面赏金外，按任务等级、当事方财力与现场实存额外给出契合的实用物品、特产素材、装备或人情回报（实物 D~C 级 1 件，B~S 级 1~2 件），支线按委托约定或现场常规收获结算' : '圆满结案除明面赏金外，按任务等级、当事方财力与现场实存额外给出契合的实用物品、特产素材、装备或人情回报（实物 D~C 级 1 件，B~S 级 1~2 件）'}；强推留瑕疵或客观失误仅给明面报酬，无雇主机遇仅给外围基础素材，彻底失败无新收获`;
+const _freeRewardPlotRule = `${_qbFreeRewardMode ? '自由机遇' : '本地任务'}不预设固定栏位账单，结案自然结算：${_freeRewardSettleSummary}；${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`;
+const _freeRewardUpdateRule = _emitPlot
+  ? `未设 \`预期收益\` 的本地任务与自由机遇不写 \`兑现Patch\` 或 \`失效Patch\`，结案自然结算：${_freeRewardSettleSummary}；${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagAllRule}`
+  : `未设 \`预期收益\` 的本地任务与自由机遇不写 \`兑现Patch\` 或 \`失效Patch\`，结案按剧情引导条的自然结算结果入库；禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagUpdRule}`;
+const _freeRewardMixedTail = _emitPlot
+  ? `；未设 \`预期收益\` 的本地任务与自由机遇不走栏位兑现或划除，结案自然结算：${_freeRewardSettleSummary}；${_freeRewardQualityCap}；${_freeRewardBatchCap}${_freeHumanLootActiveTail}`
+  : '；未设 `预期收益` 的本地任务与自由机遇不走栏位兑现或划除，按剧情引导条的自然结算结果入库';
 const _rewardScaleAllTail = _rewardScaleIsGenerous
   ? (_qbHasStoryActive
     ? '；仅剧情任务圆满结案时第 1 栏核心品质可+1 档、最高神话，总值与成品来源匹配委托人财力与事件规模'
@@ -181,7 +187,7 @@ const _rewardBoundaryPlotRule = _qbOnlyFreeRewardActive
     : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条阻力门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未守阻力或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`)
     + (_qbHasActiveFreeReward ? _freeRewardMixedTail : ''));
 const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
-  ? (`本批新建${_qbSkipLowSide ? '本地主线' : '本地主线与支线'}一律省略 \`预期收益\` 字段，不预设 3 栏/2 栏账单，也不写 \`兑现Patch\` 或 \`失效Patch\`；城镇委托在 \`摘要\` 中自然交代明面定额货币或大致报酬方向，野外与机遇探索不设固定雇主赏金；结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}）`)
+  ? (`本批新建${_qbSkipLowSide ? '本地主线' : '本地主线与支线'}一律省略 \`预期收益\` 字段，不预设 3 栏/2 栏账单，也不写 \`兑现Patch\` 或 \`失效Patch\`；城镇委托在 \`摘要\` 中自然交代明面定额货币或大致报酬方向，野外与机遇探索不设固定雇主赏金；结案按任务等级、当事方财力与现场实存自然结算：${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}`)
   : '';
 const _playerRankTarget = [
   '',
