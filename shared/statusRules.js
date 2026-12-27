@@ -113,7 +113,7 @@ export function cleanStoryStatus(raw) {
   if (!s) return '';
   for (let i = 0; i < 4; i += 1) {
     const prev = s;
-    s = s.replace(/^(?:公开动态\s*[:：]\s*)?(?:出场人物|人物)\s*[:：][\s\S]{0,200}?[|｜]\s*(?:当前)?现状\s*[:：]\s*/, '').trim();
+    s = s.replace(/^(?:公开动态\s*[:：]\s*)?(?:出场人物|人物)\s*[:：][\s\S]{0,200}?(?:[|｜；;]\s*|\s+)(?:当前)?现状\s*[:：]\s*/, '').trim();
     s = s.replace(/^(?:公开动态|当前现状|现状)\s*[:：]\s*/, '').trim();
     if (s === prev) break;
   }

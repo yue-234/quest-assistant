@@ -183,6 +183,12 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.equal(parsedQ1?.storyPeople, '老盐工巴顿｜堤岸管事哈根');
   assert.equal(parsedQ1?.storyStatus, '米洛汇报了目前的现状：假发悬在断刺上。');
 
+  // 新两行格式（换行分隔、无竖线）同样应完整剥离
+  const twoLineStat = structuredClone(activeStat);
+  twoLineStat.事件.任务情报板.列表.q1['现状'] = '出场人物: 巴恩｜托比\n当前现状: 假发悬在断刺上。';
+  assert.equal(questBoardState(twoLineStat).items.find((x) => x.id === 'q1')?.storyStatus, '假发悬在断刺上。');
+  assert.match(renderEjs(twoLineStat, { source: plotSrc }), /当前现状: 假发悬在断刺上。/);
+
   // 仅含控制键（如生成偏好）时，init 模式必须走补建路径禁止整块覆写
   const ctrlOnlyStat = {
     世界: { 地点: '矮人领-铁炉堡-熔炉广场', 时间: '复兴纪元488年-4月-18日' },
