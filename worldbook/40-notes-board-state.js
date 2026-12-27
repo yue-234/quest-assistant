@@ -370,13 +370,20 @@ const _qbItems = _qbRawList
       }
       return out;
     })();
+    const rawRank = _txt(r['等级']).trim();
+    const _rankTierMap = { D: 1, C: 2, B: 3, A: 4, S: 5, '1阶': 1, '2阶': 2, '3阶': 3, '4阶': 4, '5阶': 5 };
+    const normRank = (!rawRank || /[~～]/.test(rawRank))
+      ? ''
+      : _qa.normalizeQuestRank(rawRank, { fallback: '', allowSpecial: true });
+    const rankTier = _rankTierMap[normRank] || 0;
     return {
       id,
       rawKey,
       rawIdx: idx,
       itemPath,
       category: cat,
-      rank: _txt(r['等级']).trim() || 'C',
+      rank: rawRank || 'C',
+      rankTier,
       title,
       way: _txt(r['方式']).trim() || '委托',
       guide: _txt(r['引导'] || r['切入']).trim(),
@@ -496,7 +503,19 @@ const _consumeEmptyOnceFocusInGen = !!(
 const _qbBaseKeys = ['区域键', '区域', '更新日', '列表'];
 const _qbExistKeys = _hasQb ? _qbBaseKeys.filter((k) => Object.prototype.hasOwnProperty.call(_qb, k)) : [];
 const _qbMissKeys = _hasQb ? _qbBaseKeys.filter((k) => !Object.prototype.hasOwnProperty.call(_qb, k)) : _qbBaseKeys;
+const _qbSkipLowSide = _playerLifeTier >= 4;
 const _qbOpenCount = _qbItems.filter((it) => !it.accepted).length;
+const _qbFreeOpenCount = _qbItems.filter((it) => !it.accepted && !it.intent && !it.isEventChain && it.category !== '剧情任务').length;
+const _isHighTierLowRiskLocal = (it) => Boolean(
+  _qbSkipLowSide
+  && it
+  && it.isDynamicLocal
+  && !it.isEventChain
+  && it.category !== '支线任务'
+  && it.rankTier >= 1
+  && it.rankTier <= 4
+  && it.rankTier <= _playerLifeTier - 2,
+);
 const _unsafeHookKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _parseHooksObj = (raw) => {
   if (!raw) return null;
@@ -768,7 +787,7 @@ const _qbMode = _qbEffectiveRescanDue
     ? 'init'
     : (!_qbPauseAutoGen && _qbRegionChanged
       ? 'relocate'
-      : (!_qbPauseAutoGen && _qbOpenCount < 3 && !_qbPauseRefill
+      : (!_qbPauseAutoGen && (_qbSkipLowSide ? _qbFreeOpenCount < 1 : _qbOpenCount < 3) && !_qbPauseRefill
         ? 'refill'
         : (_storyDue.length > 0 ? 'advance' : 'maintain'))));
 const _qbWildRescan = _qbMode === 'rescan' && _effectiveWildRegion;

@@ -11,14 +11,14 @@ const _genPrefRuleText = (() => {
   const parts = [];
   if (_preferGroupNames.length) {
     parts.push(_qbFreeRewardMode
-      ? `偏好「${_preferGroupNames.join('、')}」（本轮本地主线与支线机遇优先贴合该风格）`
-      : `偏好「${_preferGroupNames.join('、')}」（本轮本地主线与支线委托优先贴合该风格）`);
+      ? `偏好「${_preferGroupNames.join('、')}」（本轮${_qbSkipLowSide ? '本地主线机遇' : '本地主线与支线机遇'}优先贴合该风格）`
+      : `偏好「${_preferGroupNames.join('、')}」（本轮${_qbSkipLowSide ? '本地主线委托' : '本地主线与支线委托'}优先贴合该风格）`);
   }
   if (_prefNoMystery) {
     parts.push(
       _qbFreeRewardMode
         ? `当前已关闭悬疑交涉，本轮新建的${_qbWildRescan ? '野外机遇' : '机遇'}与后续定调按明面生态、异象或冲突直接推进，禁止改写为雇主骗局、幕后黑手或连环查案（<user> 主动发起的潜行探索、黑市变现或劫掠按原意图直接推进）`
-        : '当前已关闭悬疑交涉，本轮新建的本地主线、支线与后续定调按明面目标、事故、利益或生态冲突直接推进，禁止改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠按原意图直接推进）',
+        : `当前已关闭悬疑交涉，本轮新建的${_qbSkipLowSide ? '本地主线' : '本地主线、支线'}与后续定调按明面目标、事故、利益或生态冲突直接推进，禁止改写为雇主骗局、幕后黑手或连环查案（<user> 主动承接或发起的潜行刺杀、黑市交易或劫掠按原意图直接推进）`,
     );
   }
   const otherOffNames = _prefNoMystery
@@ -181,7 +181,7 @@ const _rewardBoundaryPlotRule = _qbOnlyFreeRewardActive
     : `\`预期收益\` 中已标 \`[✓]\` 不重复发放；已标 \`[✕]\` 本任务不再发放（如果 <user> 在剧情外另行设法追回，按正常剧情判定成败）；彻底失败零新收益结案；公开主目标全部达成且本条阻力门槛全部满足（没有中途折损）时按圆满结案全额兑现剩余有效 \`[□]\`；仅达成公开主目标但明确未守阻力或出现目标损毁、证物毁灭、关键目标死亡等客观失误时，按普通完成划除第 1 栏核心奖励，其余未失效 \`[□]\` 照常发放，不得以态度或常规擦伤额外克扣${_teamShareBit}；${_rewardBoundaryQualityBit}，禁止生成「唯一」品质及声望、经验、积分等虚构数值；${_userNewItemBagPlotRule}`)
     + (_qbHasActiveFreeReward ? _freeRewardMixedTail : ''));
 const _genRewardSpecLine = (_emitUpdate && _qbNeedGen)
-  ? (`本批新建本地主线与支线一律省略 \`预期收益\` 字段，不预设 3 栏/2 栏账单，也不写 \`兑现Patch\` 或 \`失效Patch\`；城镇委托在 \`摘要\` 中自然交代明面定额货币或大致报酬方向，野外与机遇探索不设固定雇主赏金；结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}）`)
+  ? (`本批新建${_qbSkipLowSide ? '本地主线' : '本地主线与支线'}一律省略 \`预期收益\` 字段，不预设 3 栏/2 栏账单，也不写 \`兑现Patch\` 或 \`失效Patch\`；城镇委托在 \`摘要\` 中自然交代明面定额货币或大致报酬方向，野外与机遇探索不设固定雇主赏金；结案按任务等级、当事方财力与现场实存自然结算（${_freeRewardQualityCap}；${_freeRewardBatchCapUpd}${_freeHumanLootGenTail}；禁止生成「唯一」品质及声望、经验、积分等虚构数值${_qbHasNonChainActive ? `；${_emitPlot ? _userNewItemBagAllRule : _userNewItemBagUpdRule}` : ''}）`)
   : '';
 const _playerRankTarget = [
   '',
@@ -208,7 +208,7 @@ const _antiLowFewShotTail = (_qbShownItems.length > 0 || (!_qbWildRescan && _qbM
 const _genRankGuideRule = (_emitUpdate && _qbNeedGen)
   ? `按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级${_playerTierClause}${_highTierChannelTail}${_antiLowFewShotTail}`
   : '';
-const _sideHighTierAnchor = (_playerLifeTier >= 3)
+const _sideHighTierAnchor = (_playerLifeTier === 3)
   ? (_qbFreeRewardMode ? '在当地上限内优先 C~B 级，避免连续生成 D 级低阶机遇，' : '在当地上限内优先 C~B 级，避免连续生成 D 级低价委托，')
   : '';
 const _ind = '';
@@ -702,10 +702,10 @@ const _renderBoardCatalog = (indent) => {
   }
   const restNoPushTail = '；<user> 休整或无意深入时不主动招揽，刚接取或结案当轮不顺带引出其他条目';
   const head = _qbWildBoardUnmuted
-    ? `${indent}在板可接（当前野外区域机遇，仅面向 <user> 的同阶常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
+    ? `${indent}在板可接（当前野外区域机遇，仅面向 <user> 的常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
     : (_qbOpportunityMode
-      ? `${indent}在板可接（当前「机遇探索」高宝藏地点与主动机遇，仅面向 <user> 的同阶常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，日常或探索途中按剧情自然察觉传闻、残图、痕迹或异象，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
-      : `${indent}在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表；接取未到场委托先停在打听或出发前，不同轮跨地直达${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务）:`);
+      ? `${indent}在板可接（当前「机遇探索」高宝藏地点与主动机遇，仅面向 <user> 的常规探索，沿用原标题与内容，不改名、合并或重编；都是非公开项，禁止写成公告板张贴，日常或探索途中按剧情自然察觉传闻、残图、痕迹或异象，不照抄全表${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务）:`
+      : `${indent}在板可接（仅面向 <user> 的常规本地委托，沿用原标题与内容，不改名、合并或重编；仅「公开」项可出现在公会、市政或集市公告板，「非公开」项禁止公开张贴并按引导自然引出；按剧情需要带出，不照抄全表；接取未到场委托先停在打听或出发前，不同轮跨地直达${restNoPushTail}；实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务）:`);
   const rows = _qbBoardCatalogItems.map((it) => {
     const t = _stripBackendTags(it.title) || it.title;
     const catShort = it.category === '剧情任务' ? '剧情' : (it.category === '本地主线' ? '主线' : '支线');

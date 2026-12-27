@@ -53,6 +53,7 @@ export {
   matchFormalTaskWith,
   QUEST_STANCE_VALUES,
   normalizeQuestStance,
+  normalizeQuestRank,
   LIFE_TIER_QUALITY_MAP,
   parseLifeTier,
 } from './statusRules.js';

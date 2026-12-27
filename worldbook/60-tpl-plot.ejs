@@ -145,7 +145,7 @@ _%>
   if (_hasPlotUnclaimedReward) _plotHeadNotes.push('未兑现 `[□]` 与已错失 `[✕]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项');
 _%>
   已跟踪任务<% if (_plotHeadNotes.length) { %>（<%- _plotHeadNotes.join('；') %>）<% } %>:
-<% _qbPlotItems.forEach((it) => {
+<% let _emittedEndgameHook = false; _qbPlotItems.forEach((it) => {
   const _locBit = it.location && it.location !== _region.name ? it.location : '';
   const _metaParts = [];
   if (_locBit) _metaParts.push(_locBit);
@@ -177,8 +177,15 @@ _%>
 <% } else if (it.isDynamicLocal && !it.storyStage) { _%>
       演进引导: 本条尚未进入起势阶段，顺着当前场所自然展开接洽、打听或出发准备，结合当地风土与 <user> 意图推进<% if (_livingPrefToneGuard) { %>（<%- _livingPrefToneGuard %>）<% } %>，不提前定性或跨地直达
 <% } _%>
-<% if (it.isDynamicLocal && it.storyStage && _livingStagePaceMap[it.storyStage]) { _%>
-      本拍步幅: <%- _livingStagePaceMap[it.storyStage] %>
+<% if (it.isDynamicLocal && it.storyStage && _livingStagePaceMap[it.storyStage]) {
+  const _emitHighTierHook = it.storyStage === '终局'
+    && _isHighTierLowRiskLocal(it)
+    && !_storyArcYieldActive
+    && !_storyArcClimaxQuiet
+    && !_emittedEndgameHook;
+  if (_emitHighTierHook) _emittedEndgameHook = true;
+_%>
+      本拍步幅: <%- _livingStagePaceMap[it.storyStage] %><% if (_emitHighTierHook) { %>；契合现场时，收尾可以顺带透出一条指向邻近高危区或大城的高阶异常线索，留给 <user> 决定是否追查；不契合就直接收尾，不硬塞幕后阴谋<% } %>
 <% } _%>
 <% if (_skLine) { _%>
       戏剧骨架: <%- _skLine %>

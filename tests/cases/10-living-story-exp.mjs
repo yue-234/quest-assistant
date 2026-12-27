@@ -405,3 +405,194 @@ test('exp/living-story：前端纯黑箱状态解析、卷宗动态进展与主�
     globalThis.document = prevDoc;
   }
 });
+
+test('exp/living-story：高阶裁撤低阶支线、自由空位补板门控与跨区剧情追加闭环', () => {
+  // 1) 4 层及以上在城镇 init / 机遇探索 / 野外重扫时统一裁撤低阶支线，且公会板多条保底 1 条公开
+  const highInitStat = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-1日' },
+  };
+  const uHighInit = renderEjs(highInitStat, { source: updateSrc });
+  assert.match(uHighInit, /类别`（本地主线）、`等级`（D~S）/);
+  assert.match(uHighInit, /优先非公开渠道，多条时留 1 条在公会板公开展示/);
+  assert.match(uHighInit, /生成 2~3 条本地主线薄引子/);
+  assert.doesNotMatch(uHighInit, /支线任务（|2~3 条支线任务|支线最高 B 级|避免连续生成 D 级/);
+
+  const highOppInit = {
+    主角: { 生命层级: '第四层级', 等级: 14 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-1日' },
+    事件: { 任务情报板: { 行动立场: 'opportunity' } },
+  };
+  const uHighOpp = renderEjs(highOppInit, { source: updateSrc });
+  assert.match(uHighOpp, /生成 2 条本地主线薄引子（全部非公开）/);
+  assert.doesNotMatch(uHighOpp, /支线任务（|1~2 条支线机遇/);
+
+  const highWildRescan = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '无尽树海', 时间: '复兴纪元488年-6月-1日' },
+    事件: {
+      任务情报板: {
+        区域键: '无尽树海',
+        区域: '无尽树海',
+        更新日: '复兴纪元488年-6月-1日',
+        待重扫: { 消息数: '2', 进度: '2', 花费FP: 100 },
+        列表: {},
+      },
+    },
+  };
+  const uHighWild = renderEjs(highWildRescan, {
+    source: updateSrc,
+    chat: [{ is_user: true, mes: '继续探索无尽树海' }],
+    lastUserMessageId: 0,
+  });
+  assert.match(uHighWild, /2~3 条 `本地主线`/);
+  assert.match(uHighWild, /全部为本地主线/);
+  assert.doesNotMatch(uHighWild, /1~2 条 `支线任务`|1~2 条支线/);
+
+  // 2) 低阶（3 层与未初始化 0 层）保持原有支线配额与 3 层 C~B 锚定
+  const tier3Init = {
+    主角: { 生命层级: '第三层级', 等级: 10 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-1日' },
+  };
+  const uTier3 = renderEjs(tier3Init, { source: updateSrc });
+  assert.match(uTier3, /支线任务（2~3 条，D~B 级/);
+  assert.match(uTier3, /在当地上限内优先 C~B 级，避免连续生成 D 级低价委托/);
+  assert.match(uTier3, /至少 1~2 条走公开渠道供公会板展示/);
+
+  const tier0Init = {
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-1日' },
+  };
+  const uTier0 = renderEjs(tier0Init, { source: updateSrc });
+  assert.match(uTier0, /支线任务（2~3 条，D~B 级/);
+
+  // 3) 高阶补板阈值改用自由未接未锁数 < 1：留 1 条自由未接时不补板；仅剩锁定项时正常补板
+  const highOneFree = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-2日' },
+    事件: {
+      任务情报板: {
+        区域键: '瓦伦蒂亚',
+        区域: '瓦伦蒂亚',
+        更新日: '复兴纪元488年-6月-2日',
+        列表: {
+          q1: { id: 'q1', 类别: '本地主线', 等级: 'A', 标题: '深港的旧契约', 方式: '调查', 引导: '黑市中间人', 地点: '瓦伦蒂亚-下城区', 摘要: '打听旧港封库失窃案。' },
+        },
+      },
+    },
+  };
+  const uOneFree = renderEjs(highOneFree, { source: updateSrc });
+  const pOneFree = renderEjs(highOneFree, { source: plotSrc });
+  assert.match(uOneFree, /同区域常规停留/);
+  assert.match(uOneFree, /<user> 主动追查后续时按上方「剧情追加」写入/);
+  assert.match(uOneFree, /按目标地（限邻近区域）上限定级/);
+  assert.doesNotMatch(uOneFree, /补足空缺/);
+  assert.match(pOneFree, /在板可接（仅面向 <user> 的常规本地委托/);
+  assert.doesNotMatch(pOneFree, /与板上等级相符的/);
+
+  const highOnlyLocked = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    世界: { 地点: '瓦伦蒂亚-中城区', 时间: '复兴纪元488年-6月-2日' },
+    事件: {
+      任务情报板: {
+        区域键: '瓦伦蒂亚',
+        区域: '瓦伦蒂亚',
+        更新日: '复兴纪元488年-6月-2日',
+        意向: ['q1'],
+        列表: {
+          q1: { id: 'q1', 类别: '本地主线', 等级: 'A', 标题: '深港的旧契约', 方式: '调查', 引导: '黑市中间人', 地点: '瓦伦蒂亚-下城区', 摘要: '打听旧港封库失窃案。' },
+        },
+      },
+    },
+  };
+  const uOnlyLocked = renderEjs(highOnlyLocked, { source: updateSrc });
+  assert.match(uOnlyLocked, /补足空缺：按当前区域补足未接取的本地主线薄引子空缺/);
+  assert.doesNotMatch(uOnlyLocked, /或支线空缺/);
+});
+
+test('exp/living-story：高阶打低危终局可选留钩子门控（不跳变局、层级差、礼让拦截、脏值安全与多终局去重）', () => {
+  const hookRe = /契合现场时，收尾可以顺带透出一条指向邻近高危区或大城的高阶异常线索，留给 <user> 决定是否追查；不契合就直接收尾，不硬塞幕后阴谋/;
+
+  const makeLocalEndgameStat = ({ tierText = '第五层级', lvl = 18, rank = 'B', stage = '终局', extraEvent = {}, extraList = {} } = {}) => ({
+    主角: { 生命层级: tierText, 等级: lvl },
+    世界: { 地点: '红叶镇-镇中广场', 时间: '复兴纪元488年-6月-5日' },
+    任务列表: {
+      古战场边的商队: { 状态: '进行中', 地点: '红叶镇-古战场外围', 进展: '已找到商队残骸' },
+      ...Object.fromEntries(Object.values(extraList).map((it) => [it.标题, { 状态: '进行中', 地点: it.地点 || '红叶镇', 进展: '推进中' }])),
+    },
+    事件: {
+      ...extraEvent,
+      任务情报板: {
+        区域键: '红叶镇',
+        区域: '红叶镇',
+        更新日: '复兴纪元488年-6月-5日',
+        列表: {
+          q1: {
+            id: 'q1',
+            类别: '本地主线',
+            等级: rank,
+            标题: '古战场边的商队',
+            方式: '委托',
+            引导: '红叶镇公会告示栏',
+            地点: '红叶镇-古战场外围',
+            摘要: '商队在古战场外围失联。',
+            阶段: stage,
+            定调: '常规调查与护卫救援',
+            阻力: '控制损失',
+            人物: '幸存车夫马库斯',
+            现状: '外围腐骨犬群已溃散，车队残骸正在清理。',
+            纪要: ['接下委托前往古战场外围。'],
+          },
+          ...extraList,
+        },
+      },
+    },
+  });
+
+  // 1) 5 层打 B 级：起势绝不跳过变局也不出钩子；进入终局命中留钩子
+  const pStart = renderEjs(makeLocalEndgameStat({ stage: '起势' }), { source: plotSrc });
+  assert.match(pStart, /本拍步幅: 聚焦接洽、启程与第一层阻碍/);
+  assert.doesNotMatch(pStart, hookRe);
+
+  const pHit = renderEjs(makeLocalEndgameStat({ stage: '终局', rank: 'B' }), { source: plotSrc });
+  assert.match(pHit, hookRe);
+
+  // 2) 6 层打 A 级（差 2 档且 <= 4）命中；5 层打 A 级（仅差 1 档）、5 层打 S 级、4 层打 B 级均不命中
+  assert.match(renderEjs(makeLocalEndgameStat({ tierText: '第六层级', lvl: 22, rank: 'A' }), { source: plotSrc }), hookRe);
+  assert.doesNotMatch(renderEjs(makeLocalEndgameStat({ tierText: '第五层级', lvl: 18, rank: 'A' }), { source: plotSrc }), hookRe);
+  assert.doesNotMatch(renderEjs(makeLocalEndgameStat({ tierText: '第五层级', lvl: 18, rank: 'S' }), { source: plotSrc }), hookRe);
+  assert.doesNotMatch(renderEjs(makeLocalEndgameStat({ tierText: '第四层级', lvl: 14, rank: 'B' }), { source: plotSrc }), hookRe);
+
+  // 3) 脏值等级（空串 / EX / 原版 / A~S / 6阶）均不抛错且绝不误触发
+  for (const dirtyRank of ['', 'EX', '原版', 'A~S', 'D~C', '6阶']) {
+    const out = renderEjs(makeLocalEndgameStat({ tierText: '第六层级', lvl: 22, rank: dirtyRank }), { source: plotSrc });
+    assert.doesNotMatch(out, hookRe, `脏等级 ${JSON.stringify(dirtyRank)} 不得误触发终局留钩子`);
+  }
+
+  // 4) 礼让态（原版主线事件开启）拦截留钩子
+  const pYield = renderEjs(makeLocalEndgameStat({ extraEvent: { 开启: true, 结束: false, 标题: '无尽城大冒险！' } }), { source: plotSrc });
+  assert.doesNotMatch(pYield, hookRe);
+
+  // 5) 同轮两条合格低危主线同处终局：留钩子最多输出 1 次
+  const pDup = renderEjs(makeLocalEndgameStat({
+    extraList: {
+      q2: {
+        id: 'q2',
+        类别: '本地主线',
+        等级: 'C',
+        标题: '西郊磨坊的异响',
+        方式: '调查',
+        引导: '镇民传闻',
+        地点: '红叶镇-西郊磨坊',
+        摘要: '废弃磨坊夜里传出异响。',
+        阶段: '终局',
+        定调: '排查旧磨坊异动',
+        阻力: '核实真伪',
+        人物: '磨坊守夜人',
+        现状: '地窖暗门已经打开，来源水落石出。',
+        纪要: ['夜探西郊磨坊。'],
+      },
+    },
+  }), { source: plotSrc });
+  const matches = pDup.match(new RegExp(hookRe.source, 'g')) || [];
+  assert.equal(matches.length, 1, '同轮多个合格终局仅允许输出 1 次留钩子提示');
+});
