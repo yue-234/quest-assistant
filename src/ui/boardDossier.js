@@ -412,8 +412,8 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     detailScroll.append(el('div', 'qh-quest-progress is-living-story', dynChildren));
   }
 
-  // 最新进展条（已有更详细的原地现状且内容不重复时才额外补充；叠放在当前局势下方时降为青灰次级卡片）
-  if (item.progress && (!item.storyStatus || !item.storyStatus.includes(item.progress))) {
+  // 最新进展条（已有原地「当前局势」现状时省略，避免与同步自任务面板的复述内容重复）
+  if (item.progress && !item.storyStatus) {
     const progMeta = item.isEventChain
       ? '同步自事件链'
       : (item.accepted ? '同步自任务面板' : item.updatedDay);

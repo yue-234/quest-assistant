@@ -735,15 +735,21 @@ test('exp/living-story：新版委托右栏 UI 分层（当前局势与最新进
     const activeItem = qb.items.find((x) => x.id === 'q1');
     const openItem = qb.items.find((x) => x.id === 'q2');
 
-    // 已接取活线：当前局势主卡 + 最新进展次级 is-panel-sync + 委托指引 + 精简底栏 + 精简收益条
+    // 已接取活线：已有「当前局势」现状时省略重复的「最新进展」卡；保留委托指引、精简底栏与精简收益条
     const activeHtml = renderQuestDossier(activeItem).innerHTML || '';
     assert.match(activeHtml, /qh-quest-progress is-living-story/);
-    assert.match(activeHtml, /qh-quest-progress is-panel-sync/);
+    assert.doesNotMatch(activeHtml, /最新进展/);
     assert.match(activeHtml, /qh-quest-guide-label[^>]*>(?:<div>)?委托指引</);
     assert.doesNotMatch(activeHtml, /qh-quest-guide-label[^>]*>(?:<div>)?接取指引</);
     assert.match(activeHtml, /✓ 已接取并追踪中 · 进展自动同步/);
     assert.doesNotMatch(activeHtml, /收益按实际进度与结案兑现/);
     assert.match(activeHtml, /qh-quest-rewards[^"]*is-compact-note/);
+
+    // 无 storyStatus 的已接取任务（如老档/支线/刚接未立项）：仍照常显示「最新进展」
+    const noStatusItem = { ...activeItem, storyStatus: '', storyPeople: '', storyRecaps: [] };
+    const noStatusHtml = renderQuestDossier(noStatusItem).innerHTML || '';
+    assert.match(noStatusHtml, /最新进展/);
+    assert.doesNotMatch(noStatusHtml, /is-living-story/);
 
     // 未接取悬赏：保留原「悬赏指引」，并渲染紧凑版随事态结算条
     const openHtml = renderQuestDossier(openItem).innerHTML || '';
