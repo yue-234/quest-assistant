@@ -7,7 +7,6 @@ import {
   MICRO_ROLES,
   MICRO_ROLE_LABELS,
   MIN_ENABLED_MICROS,
-  SKELETON_CATALOG,
   MICRO_CATALOG,
   PREF_PRESETS,
   countEnabledMicroRoles,
@@ -44,12 +43,12 @@ const STANCE_OPTIONS = [
   {
     key: 'opportunity',
     label: '机遇探索',
-    hint: '全部生成非公开高宝藏地点与主动探索机遇（无公开委托与固定报酬，收获随探索深度与抉择自得，自动剔除雇主委托向骨架与词条）',
+    hint: '全部生成非公开高宝藏地点与主动探索机遇（无公开委托与固定报酬，收获随探索深度与抉择自得，自动剔除雇主委托向阻力词条）',
   },
   {
     key: 'underworld',
     label: '地下与反派',
-    hint: '强制切向黑市悬赏、地下密托、无雇主主动机会与双向词条颠覆（21 骨架全保留，仅切渠道与演绎视角）',
+    hint: '强制切向黑市悬赏、地下密托、无雇主主动机会与双向词条颠覆（仅切渠道与演绎视角）',
   },
 ];
 
@@ -109,11 +108,7 @@ export function renderQuestCustomizeView({
   const validation = validateQuestGenPrefs(prefs);
   const summaryText = summarizeQuestGenPrefs(savedNorm);
 
-  const disabledSkSet = new Set(prefs.disabledSkeletons);
   const disabledMcSet = new Set(prefs.disabledMicros);
-  const enabledSkCount = SKELETON_CATALOG.filter(
-    (s) => prefs.groups[s.group] !== PREF_GROUP_MODES.OFF && !disabledSkSet.has(s.tag),
-  ).length;
   const microRoleCounts = countEnabledMicroRoles(prefs);
   const enabledMcCount = microRoleCounts.total;
   const enabledPerfCount = microRoleCounts.performance;
@@ -138,39 +133,7 @@ export function renderQuestCustomizeView({
   const toggleGroupMode = (groupKey, mode) => {
     const next = normalizeQuestGenPrefs(prefs);
     next.groups[groupKey] = mode;
-    if (mode !== PREF_GROUP_MODES.OFF) {
-      const groupSks = SKELETON_CATALOG.filter((s) => s.group === groupKey);
-      if (groupSks.length > 0 && groupSks.every((s) => next.disabledSkeletons.includes(s.tag))) {
-        const groupSkTags = new Set(groupSks.map((s) => s.tag));
-        next.disabledSkeletons = next.disabledSkeletons.filter((t) => !groupSkTags.has(t));
-      }
-    }
-    onUpdateDraftPrefs?.(next);
-  };
-
-  const toggleSkeleton = (sk) => {
-    const next = normalizeQuestGenPrefs(prefs);
-    const groupSks = SKELETON_CATALOG.filter((s) => s.group === sk.group);
-    if (next.groups[sk.group] === PREF_GROUP_MODES.OFF) {
-      next.groups[sk.group] = PREF_GROUP_MODES.NORMAL;
-      const keepDisabled = new Set(next.disabledSkeletons);
-      for (const item of groupSks) {
-        if (item.tag === sk.tag) keepDisabled.delete(item.tag);
-        else keepDisabled.add(item.tag);
-      }
-      next.disabledSkeletons = SKELETON_CATALOG.map((s) => s.tag).filter((t) => keepDisabled.has(t));
-      onUpdateDraftPrefs?.(next);
-      return;
-    }
-    const idx = next.disabledSkeletons.indexOf(sk.tag);
-    if (idx >= 0) {
-      next.disabledSkeletons.splice(idx, 1);
-    } else {
-      next.disabledSkeletons.push(sk.tag);
-      if (groupSks.every((s) => next.disabledSkeletons.includes(s.tag))) {
-        next.groups[sk.group] = PREF_GROUP_MODES.OFF;
-      }
-    }
+    next.disabledSkeletons = [];
     onUpdateDraftPrefs?.(next);
   };
 
@@ -525,7 +488,7 @@ export function renderQuestCustomizeView({
   if (prefsDetailOpen) {
     const detailTopBar = makeTopBar(
       '← 返回上一级',
-      '词条明细配置 · 主轴骨架与正交微词条',
+      '过程阻力明细 · 本地主线阻力池',
       () => (onBackDetail ? onBackDetail() : onToggleDetail?.()),
       'qh-cust-detail-back-btn',
     );
@@ -542,94 +505,49 @@ export function renderQuestCustomizeView({
       !validation.ok ? renderNoteCallout(validation.error, 'warn') : null,
     ]);
 
-    const skeletonWarn = !validation.ok && String(validation.error || '').startsWith('主轴骨架校验未通过');
-    const microWarn = !validation.ok && String(validation.error || '').startsWith('微词条校验未通过');
-
-    const skeletonCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', [
-      el('div', 'qh-cust-detail-pane-head', [
-        el('div', 'qh-cust-detail-pane-title-row', [
-          el('div', 'qh-sheet-kicker', 'MAIN SKELETONS · 主轴骨架'),
-          el('span', 'qh-cust-count-badge' + (skeletonWarn ? ' is-warn' : ''), `已启用 ${enabledSkCount}/${SKELETON_CATALOG.length}`),
+    const microWarn = !validation.ok && String(validation.error || '').startsWith('过程阻力校验未通过');
+    const renderMicroGroupRow = (mg) => {
+      const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
+      const list = MICRO_CATALOG.filter((m) => m.group === mg.key);
+      return el('div', 'qh-cust-tag-row', [
+        el('div', 'qh-cust-tag-group-label', [
+          el('span', null, mg.label),
+          groupOff
+            ? el('span', 'qh-cust-indep-tip', mg.key === 'mystery' ? '悬疑已关 · 立项自动避开' : '大类已关 · 阻力仍可单选')
+            : null,
         ]),
-        el('div', 'qh-cust-subhead', '仅用于本地主线（剧情篇章按人物成长线独立展开，不套用此列表）。关闭某大类时整组骨架停用；点击单个停用骨架可单独恢复并重新启用该大类。'),
-      ]),
-      ...PREF_GROUPS.map((g) => {
-        const groupOff = prefs.groups[g.key] === PREF_GROUP_MODES.OFF;
-        const list = SKELETON_CATALOG.filter((s) => s.group === g.key);
-        return el('div', 'qh-cust-tag-row', [
-          el('div', 'qh-cust-tag-group-label', [
-            el('span', null, g.label),
-            groupOff ? el('span', 'qh-cust-off-tip', '主轴已关') : null,
-          ]),
-          el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((sk) => {
-            const enabled = !groupOff && !disabledSkSet.has(sk.tag);
-            return el(
-              'button',
-              'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off') + (groupOff ? ' is-group-off' : ''),
-              [
-                el('span', 'qh-cust-tag-name', sk.tag),
-              ],
-              {
-                type: 'button',
-                title: `${sk.summary}（点击${enabled ? '停用' : '启用'}）`,
-                'aria-pressed': enabled ? 'true' : 'false',
-              },
-              { click: () => toggleSkeleton(sk) },
-            );
-          })),
-        ]);
-      }),
-    ]);
+        el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((mc) => {
+          const enabled = !disabledMcSet.has(mc.tag);
+          const isPerf = mc.role === MICRO_ROLES.PERFORMANCE;
+          const roleLabel = MICRO_ROLE_LABELS[mc.role] || '演出';
+          return el(
+            'button',
+            'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
+            [
+              el('span', 'qh-cust-tag-name', mc.tag),
+              el('span', 'qh-cust-tag-role ' + (isPerf ? 'is-performance' : 'is-tactical'), roleLabel),
+            ],
+            {
+              type: 'button',
+              title: `[${roleLabel}] ${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
+              'aria-pressed': enabled ? 'true' : 'false',
+            },
+            { click: () => toggleMicro(mc) },
+          );
+        })),
+      ]);
+    };
 
-    const microCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', [
-      el('div', 'qh-cust-detail-pane-head', [
-        el('div', 'qh-cust-detail-pane-title-row', [
-          el('div', 'qh-sheet-kicker', 'ORTHOGONAL MICROS · 正交微词条'),
-          el('div', 'qh-cust-count-group', [
-            el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
-            el(
-              'span',
-              'qh-cust-count-badge is-role-perf',
-              `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`,
-            ),
-            el(
-              'span',
-              'qh-cust-count-badge is-role-tact',
-              `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`,
-            ),
-          ]),
+    const microHead = el('div', 'qh-cust-detail-pane-head', [
+      el('div', 'qh-cust-detail-pane-title-row', [
+        el('div', 'qh-sheet-kicker', 'PROCESS OBSTACLES · 过程阻力词条'),
+        el('div', 'qh-cust-count-group', [
+          el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
+          el('span', 'qh-cust-count-badge is-role-perf', `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`),
+          el('span', 'qh-cust-count-badge is-role-tact', `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`),
         ]),
-        el('div', 'qh-cust-subhead', `仅用于本地主线，不受上方大类开关限制，可任意单选并混搭；至少保留 ${MIN_ENABLED_MICROS} 个。`),
       ]),
-      ...MICRO_DISPLAY_GROUPS.map((mg) => {
-        const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
-        const list = MICRO_CATALOG.filter((m) => m.group === mg.key);
-        return el('div', 'qh-cust-tag-row', [
-          el('div', 'qh-cust-tag-group-label', [
-            el('span', null, mg.label),
-            groupOff ? el('span', 'qh-cust-indep-tip', '主轴已关 · 词条独立可用') : null,
-          ]),
-          el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((mc) => {
-            const enabled = !disabledMcSet.has(mc.tag);
-            const isPerf = mc.role === MICRO_ROLES.PERFORMANCE;
-            const roleLabel = MICRO_ROLE_LABELS[mc.role] || '演出';
-            return el(
-              'button',
-              'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
-              [
-                el('span', 'qh-cust-tag-name', mc.tag),
-                el('span', 'qh-cust-tag-role ' + (isPerf ? 'is-performance' : 'is-tactical'), roleLabel),
-              ],
-              {
-                type: 'button',
-                title: `[${roleLabel}] ${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
-                'aria-pressed': enabled ? 'true' : 'false',
-              },
-              { click: () => toggleMicro(mc) },
-            );
-          })),
-        ]);
-      }),
+      el('div', 'qh-cust-subhead', `用于本地主线原地立项时的过程阻力候选池，可按喜好自由勾选；至少保留 ${MIN_ENABLED_MICROS} 项。`),
     ]);
 
     if (compact) {
@@ -637,20 +555,30 @@ export function renderQuestCustomizeView({
         detailTopBar,
         detailToolbar,
         el('div', 'qh-cust-detail-pocket-body', [
-          skeletonCol,
-          el('div', 'qh-setting-divider'),
-          microCol,
+          el('div', 'qh-cust-subblock qh-cust-detail-pane', [
+            microHead,
+            ...MICRO_DISPLAY_GROUPS.map(renderMicroGroupRow),
+          ]),
         ]),
       ]);
     }
+
+    const leftKeys = new Set(['combat', 'craft']);
+    const leftGroups = MICRO_DISPLAY_GROUPS.filter((mg) => leftKeys.has(mg.key));
+    const rightGroups = MICRO_DISPLAY_GROUPS.filter((mg) => !leftKeys.has(mg.key));
+    const leftCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', [
+      microHead,
+      ...leftGroups.map(renderMicroGroupRow),
+    ]);
+    const rightCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', rightGroups.map(renderMicroGroupRow));
 
     return el('div', 'qh-customize-wrap qh-customize-detail-wrap', [
       detailTopBar,
       detailToolbar,
       el('div', 'qh-spread qh-spread--customize qh-spread--cust-detail', [
-        el('section', 'qh-page-sheet qh-page-left qh-cust-detail-col', [skeletonCol]),
+        el('section', 'qh-page-sheet qh-page-left qh-cust-detail-col', [leftCol]),
         el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
-        el('section', 'qh-page-sheet qh-page-right qh-cust-detail-col', [microCol]),
+        el('section', 'qh-page-sheet qh-page-right qh-cust-detail-col', [rightCol]),
       ]),
     ]);
   }
@@ -911,12 +839,7 @@ export function renderQuestCustomizeView({
   ]);
 
   const groupCards = el('div', 'qh-cust-groups', PREF_GROUPS.map((g) => {
-    const groupSks = SKELETON_CATALOG.filter((s) => s.group === g.key);
-    const skDisabledCount = groupSks.filter((s) => disabledSkSet.has(s.tag)).length;
-    const mode = prefs.groups[g.key] || PREF_GROUP_MODES.NORMAL;
-    const effectiveMode = (mode !== PREF_GROUP_MODES.OFF && skDisabledCount === groupSks.length)
-      ? PREF_GROUP_MODES.OFF
-      : mode;
+    const effectiveMode = prefs.groups[g.key] || PREF_GROUP_MODES.NORMAL;
 
     const modeBtn = (targetMode, label) => {
       const isAct = effectiveMode === targetMode;
@@ -934,9 +857,6 @@ export function renderQuestCustomizeView({
       el('div', 'qh-cust-group-main', [
         el('div', 'qh-cust-group-title-row', [
           el('span', 'qh-cust-group-name', g.label),
-          effectiveMode !== PREF_GROUP_MODES.OFF && skDisabledCount > 0
-            ? el('span', 'qh-cust-group-subbadge', `已停 ${skDisabledCount} 骨架`)
-            : null,
         ]),
         el('div', 'qh-cust-group-desc', g.shortDesc),
       ]),
@@ -953,8 +873,8 @@ export function renderQuestCustomizeView({
     'qh-cust-detail-entry',
     [
       el('div', 'qh-cust-detail-entry-main', [
-        el('div', 'qh-cust-detail-entry-title', `词条明细配置（${SKELETON_CATALOG.length} 骨架 · ${MICRO_CATALOG.length} 微词条）`),
-        el('div', 'qh-cust-detail-entry-sub', `当前启用 ${enabledSkCount}/${SKELETON_CATALOG.length} 主轴骨架 · ${enabledMcCount}/${MICRO_CATALOG.length} 微词条（演出 ${enabledPerfCount} / 博弈 ${enabledTactCount}）`),
+        el('div', 'qh-cust-detail-entry-title', `过程阻力明细（${MICRO_CATALOG.length} 项）`),
+        el('div', 'qh-cust-detail-entry-sub', `当前启用 ${enabledMcCount}/${MICRO_CATALOG.length} 项过程阻力（演出 ${enabledPerfCount} / 博弈 ${enabledTactCount}）`),
       ]),
       el('span', 'qh-cust-detail-entry-arrow', '进入配置 →'),
     ],
@@ -963,12 +883,12 @@ export function renderQuestCustomizeView({
   );
 
   const prefsSection = el('section', 'qh-setting-group qh-cust-section', [
-    el('div', 'qh-sheet-kicker', 'STYLE & TAGS · 风格偏好与词条'),
-    el('h2', 'qh-sheet-title', '任务风格偏好与词条开关'),
+    el('div', 'qh-sheet-kicker', 'STYLE & OBSTACLES · 风格偏好与阻力'),
+    el('h2', 'qh-sheet-title', '任务风格偏好与过程阻力'),
     el(
       'div',
       'qh-setting-hint',
-      '设为「⭐偏好」时，不仅剧情/主线优先抽取该类，支线也会优先生成对应方向委托；关闭某大类只停用主轴骨架，微词条依然可单独勾选混搭；一键预设会同步设定对应风格的大类开关与明细词条，进入词条明细可继续按需开关。',
+      '设为「⭐偏好」时，题材破框、本地主线与支线都会优先贴合该风格；关闭某大类时，新建与后续定调都会避开该方向；点击下方可按需细调本地主线的过程阻力池。',
     ),
     makePresetRow(),
     makeCustomPresetsSection(),

@@ -773,3 +773,47 @@ test('exp/living-story：新版委托右栏 UI 分层（当前局势与最新进
     globalThis.document = prevDoc;
   }
 });
+
+test('exp/living-story：移除失效主轴骨架 UI 与按需隐藏老档预期收益设置', async () => {
+  const { renderQuestCustomizeView } = await import('../../src/ui/customizeView.js');
+  const { renderSettingsView } = await import('../../src/ui/settingsPage.js');
+  const { validateQuestGenPrefs, summarizeQuestGenPrefs, defaultQuestGenPrefs } = await import('../../src/questPrefs.js');
+
+  // 1) 偏好校验不再受旧 disabledSkeletons 阻拦，仅校验大类 >= 2 与过程阻力 >= 10
+  const withOldDisabledSk = { ...defaultQuestGenPrefs(), disabledSkeletons: ['正面强攻', '孤胆攻坚', '围点打援', '斩首袭杀', '珍稀采集', '打造试制'] };
+  assert.equal(validateQuestGenPrefs(withOldDisabledSk).ok, true);
+  assert.equal(summarizeQuestGenPrefs(withOldDisabledSk), '全部均衡', '已失效的旧骨架停用项不计入摘要计数');
+
+  const tooFewGroups = { ...defaultQuestGenPrefs(), groups: { combat: 'normal', craft: 'off', explore: 'off', mystery: 'off' } };
+  const grpRes = validateQuestGenPrefs(tooFewGroups);
+  assert.equal(grpRes.ok, false);
+  assert.match(grpRes.error, /风格偏好校验未通过/);
+
+  // 2) 委托定制二级页与三级过程阻力明细页：零主轴骨架残留，PC 左右双页对开铺排
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const prefs = defaultQuestGenPrefs();
+    const lv2Html = renderQuestCustomizeView({ savedPrefs: prefs, draftPrefs: prefs, prefsDetailOpen: false }).innerHTML || '';
+    assert.match(lv2Html, /过程阻力明细（23 项）/);
+    assert.doesNotMatch(lv2Html, /主轴骨架|21 骨架|正交微词条/);
+
+    const lv3Html = renderQuestCustomizeView({ savedPrefs: prefs, draftPrefs: prefs, prefsDetailOpen: true }).innerHTML || '';
+    assert.match(lv3Html, /过程阻力明细 · 本地主线阻力池/);
+    assert.match(lv3Html, /PROCESS OBSTACLES · 过程阻力词条/);
+    assert.doesNotMatch(lv3Html, /MAIN SKELETONS|主轴骨架/);
+
+    // 3) 设置页「预期收益显示」仅在存在老档 3 栏任务时显示，新档默认隐藏
+    const newSaveSettingsHtml = renderSettingsView({ compact: false, hasLegacyRewards: false }).innerHTML || '';
+    assert.doesNotMatch(newSaveSettingsHtml, /预期收益显示|神秘品质盲盒/);
+    assert.match(newSaveSettingsHtml, /任务奖励尺度/);
+
+    const legacySaveSettingsHtml = renderSettingsView({ compact: false, hasLegacyRewards: true }).innerHTML || '';
+    assert.match(legacySaveSettingsHtml, /预期收益显示（老存档兼容）/);
+    assert.match(legacySaveSettingsHtml, /神秘品质盲盒/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

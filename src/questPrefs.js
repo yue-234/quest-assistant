@@ -181,45 +181,22 @@ export function serializeQuestGenPrefs(prefs) {
 }
 
 /**
- * 校验偏好合法性（21 骨架 × 23 微词条专职服务本地主线：骨架至少保留 2 个风格大类与 2 个可用骨架；微词条独立于主类开关，总数 ≥ 10、覆盖 ≥ 2 阶段且至少 4 个可搭配当前启用骨架）。
+ * 校验偏好合法性：风格大类至少保留 2 个启用中；过程阻力（微词条）总数 ≥ 10。
  * 返回 { ok: true } 或 { ok: false, error: string }。
  */
 export function validateQuestGenPrefs(prefs) {
   const norm = normalizeQuestGenPrefs(prefs);
-  const disabledSk = new Set(norm.disabledSkeletons);
-  const disabledMc = new Set(norm.disabledMicros);
 
-  const enabledGroups = PREF_GROUPS.filter((g) => {
-    if (norm.groups[g.key] === PREF_GROUP_MODES.OFF) return false;
-    return SKELETON_CATALOG.some((sk) => sk.group === g.key && !disabledSk.has(sk.tag));
-  });
+  const enabledGroups = PREF_GROUPS.filter((g) => norm.groups[g.key] !== PREF_GROUP_MODES.OFF);
   if (enabledGroups.length < 2) {
-    return { ok: false, error: '主轴骨架校验未通过：为保证委托多样性，请至少保留 2 个启用中的风格大类' };
+    return { ok: false, error: '风格偏好校验未通过：为保证委托多样性，请至少保留 2 个启用中的风格大类' };
   }
 
-  const enabledSkeletons = SKELETON_CATALOG.filter(
-    (sk) => norm.groups[sk.group] !== PREF_GROUP_MODES.OFF && !disabledSk.has(sk.tag),
-  );
-  if (enabledSkeletons.length < 2) {
-    return { ok: false, error: `主轴骨架校验未通过：本地主线可用骨架不足 2 个（当前 ${enabledSkeletons.length} 个），请多保留至少 1 个骨架` };
-  }
-
-  // 微词条独立校验：不再因所属主轴大类设为 off 而剔除；要求总数 ≥ 10
-  const enabledMicros = MICRO_CATALOG.filter((m) => !disabledMc.has(m.tag));
   const roleCounts = countEnabledMicroRoles(norm);
   if (roleCounts.total < MIN_ENABLED_MICROS) {
     return {
       ok: false,
-      error: `微词条校验未通过：正交微词条至少保留 ${MIN_ENABLED_MICROS} 个（当前 ${roleCounts.total} 个，演出 ${roleCounts.performance} / 博弈 ${roleCounts.tactical}）`,
-    };
-  }
-
-  // 防死胡同检查：至少 4 个微词条可挂入当前启用骨架
-  const usableMicros = enabledMicros.filter((m) => enabledSkeletons.some((sk) => !sk.incompatMicros.includes(m.tag)));
-  if (usableMicros.length < 4) {
-    return {
-      ok: false,
-      error: `微词条校验未通过：能实际搭配当前主轴骨架的微词条不足 4 个（当前 ${usableMicros.length} 个），请多保留兼容微词条`,
+      error: `过程阻力校验未通过：过程阻力至少保留 ${MIN_ENABLED_MICROS} 项（当前 ${roleCounts.total} 项，演出 ${roleCounts.performance} / 博弈 ${roleCounts.tactical}）`,
     };
   }
 
@@ -249,9 +226,9 @@ export function summarizeQuestGenPrefs(prefs) {
   const prefers = PREF_GROUPS.filter((g) => norm.groups[g.key] === PREF_GROUP_MODES.PREFER).map((g) => `偏好${g.label}`);
   const offs = PREF_GROUPS.filter((g) => norm.groups[g.key] === PREF_GROUP_MODES.OFF).map((g) => `关${g.label}`);
   const parts = [...prefers, ...offs];
-  const fineOff = norm.disabledSkeletons.length + norm.disabledMicros.length;
-  if (fineOff > 0) parts.push(`停用 ${fineOff} 项细则`);
-  return parts.join(' · ') || '自定义';
+  const fineOff = norm.disabledMicros.length;
+  if (fineOff > 0) parts.push(`停用 ${fineOff} 项阻力`);
+  return parts.join(' · ') || '全部均衡';
 }
 
 export function readStoredQuestPrefs(readStorage) {

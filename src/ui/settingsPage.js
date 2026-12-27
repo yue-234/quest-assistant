@@ -188,7 +188,7 @@ export function switchEditMode(enabled) {
   if (changed) {
     toast(
       next
-        ? '已开启修改模式：可前往「委托板」调整收益、「羁绊任务」解 50 锁或「风物志」删除词条（合上手记自动关闭）'
+        ? '已开启修改模式：可在「羁绊任务」解 50 锁，或在「风物志」「行动笔记」删除条目（合上手记自动关闭）'
         : '已关闭修改模式',
       'ok',
     );
@@ -242,7 +242,7 @@ export function switchBondRewardPrefs(patch = {}) {
   }
 }
 
-export function renderSettingsView({ compact }) {
+export function renderSettingsView({ compact, hasLegacyRewards = false }) {
   const meta = getVersionMeta();
   const verVal = ui.verDraftText !== null
     ? ui.verDraftText
@@ -452,45 +452,49 @@ export function renderSettingsView({ compact }) {
         { click: () => switchMotionPref(false) },
       ),
     ]),
-    el('div', 'qh-setting-divider'),
-    el('div', 'qh-setting-label', '预期收益显示'),
-    el('div', 'qh-setting-choices', [
-      el(
-        'button',
-        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? ' is-active' : ''),
-        [
-          el('div', 'qh-setting-choice-top', [
-            el('span', 'qh-setting-choice-name', '神秘品质盲盒'),
-            el('span', 'qh-setting-choice-badge', '默认'),
-          ]),
-          el('div', 'qh-setting-choice-desc', '仅展示品质色信封与封口印，已兑现后自动拆封揭晓，修改模式临时展开'),
-        ],
-        {
-          type: 'button',
-          role: 'radio',
-          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? 'true' : 'false',
-          'data-reward-display': REWARD_DISPLAY_MODES.MYSTERY,
-        },
-        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.MYSTERY) },
-      ),
-      el(
-        'button',
-        'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? ' is-active' : ''),
-        [
-          el('div', 'qh-setting-choice-top', [
-            el('span', 'qh-setting-choice-name', '完整明文列表'),
-          ]),
-          el('div', 'qh-setting-choice-desc', '直接列出每栏预期收益名称与数量'),
-        ],
-        {
-          type: 'button',
-          role: 'radio',
-          'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? 'true' : 'false',
-          'data-reward-display': REWARD_DISPLAY_MODES.DETAIL,
-        },
-        { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
-      ),
-    ]),
+    ...(hasLegacyRewards
+      ? [
+        el('div', 'qh-setting-divider'),
+        el('div', 'qh-setting-label', '预期收益显示（老存档兼容）'),
+        el('div', 'qh-setting-choices', [
+          el(
+            'button',
+            'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? ' is-active' : ''),
+            [
+              el('div', 'qh-setting-choice-top', [
+                el('span', 'qh-setting-choice-name', '神秘品质盲盒'),
+                el('span', 'qh-setting-choice-badge', '默认'),
+              ]),
+              el('div', 'qh-setting-choice-desc', '仅展示品质色信封与封口印，已兑现后自动拆封揭晓，修改模式临时展开'),
+            ],
+            {
+              type: 'button',
+              role: 'radio',
+              'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.MYSTERY ? 'true' : 'false',
+              'data-reward-display': REWARD_DISPLAY_MODES.MYSTERY,
+            },
+            { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.MYSTERY) },
+          ),
+          el(
+            'button',
+            'qh-setting-choice' + (ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? ' is-active' : ''),
+            [
+              el('div', 'qh-setting-choice-top', [
+                el('span', 'qh-setting-choice-name', '完整明文列表'),
+              ]),
+              el('div', 'qh-setting-choice-desc', '直接列出每栏预期收益名称与数量'),
+            ],
+            {
+              type: 'button',
+              role: 'radio',
+              'aria-checked': ui.rewardDisplayMode === REWARD_DISPLAY_MODES.DETAIL ? 'true' : 'false',
+              'data-reward-display': REWARD_DISPLAY_MODES.DETAIL,
+            },
+            { click: () => switchRewardDisplayMode(REWARD_DISPLAY_MODES.DETAIL) },
+          ),
+        ]),
+      ]
+      : []),
     el('div', 'qh-setting-divider'),
     el('div', 'qh-setting-label', '任务奖励尺度'),
     el('div', 'qh-setting-choices', [

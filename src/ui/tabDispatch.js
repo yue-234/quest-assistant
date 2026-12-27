@@ -871,7 +871,10 @@ export function render(options = {}) {
         },
       });
     } else if (ui.activeTab === 'settings') {
-      view = renderSettingsView({ compact });
+      const hasLegacyRewards = Array.isArray(qb?.items) && qb.items.some(
+        (it) => Array.isArray(it?.rewardItems) && it.rewardItems.length > 0,
+      );
+      view = renderSettingsView({ compact, hasLegacyRewards });
     } else if (ui.boardSubPage === 'customize') {
       view = renderCustomizeSubPage(stateNow, qb, { curChatId, compact });
     } else if (ui.boardSubPage === 'storySpace') {
