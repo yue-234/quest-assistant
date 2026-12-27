@@ -107,6 +107,19 @@ export function cleanRewardText(raw) {
     .trim();
 }
 
+/** 清洗模型偶发抄入 `现状` 字段的回喂模板前缀（如「公开动态：出场人物：...｜现状：」「当前现状：」「现状：」）。 */
+export function cleanStoryStatus(raw) {
+  let s = safeStr(raw).replace(/[\r\n]+/g, ' ').trim();
+  if (!s) return '';
+  for (let i = 0; i < 4; i += 1) {
+    const prev = s;
+    s = s.replace(/^(?:公开动态\s*[:：]\s*)?(?:出场人物|人物)\s*[:：][\s\S]{0,200}?[|｜]\s*(?:当前)?现状\s*[:：]\s*/, '').trim();
+    s = s.replace(/^(?:公开动态|当前现状|现状)\s*[:：]\s*/, '').trim();
+    if (s === prev) break;
+  }
+  return s;
+}
+
 export const RANK_CN_STAGE_MAP = { 一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6' };
 
 /** 将显式等级字段（如「EX」「S级」「五阶」「5阶」「原版」）归一为稳定标签。 */

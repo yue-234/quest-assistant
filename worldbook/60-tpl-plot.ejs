@@ -163,8 +163,11 @@ _%>
 <% } else if (!it.accepted && it.guide) { _%>
       切入指引: <%- it.guide %>
 <% } _%>
-<% if (it.storyPeople || it.storyStatus) { _%>
-      公开动态: <% if (it.storyPeople) { %>出场人物：<%- it.storyPeople %><% if (it.storyStatus) { %>｜<% } %><% } %><% if (it.storyStatus) { %>现状：<%- it.storyStatus %><% } %>
+<% if (it.storyPeople) { _%>
+      出场人物: <%- it.storyPeople %>
+<% } _%>
+<% if (it.storyStatus) { _%>
+      当前现状: <%- it.storyStatus %>
 <% } _%>
 <% if (it.storyRecaps && it.storyRecaps.length) { _%>
       前情纪要: <%- it.storyRecaps.join('；') %>

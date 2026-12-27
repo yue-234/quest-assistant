@@ -319,7 +319,7 @@ const _qbItems = _qbRawList
     const storyPeople = Array.isArray(rawStoryPeople)
       ? rawStoryPeople.map((x) => _txt(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('｜')
       : _txt(rawStoryPeople).replace(/[\r\n]+/g, ' ').trim();
-    const storyStatus = _txt(r['现状']).replace(/[\r\n]+/g, ' ').trim();
+    const storyStatus = _qa.cleanStoryStatus(r['现状']);
     const rawStoryRecaps = r['纪要'];
     const hasStoryRecapsArr = Array.isArray(rawStoryRecaps);
     const storyRecaps = hasStoryRecapsArr

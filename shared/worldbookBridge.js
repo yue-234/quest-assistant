@@ -45,6 +45,7 @@ export {
   CLAIMED_MARK_RE,
   LOST_MARK_RE,
   cleanRewardText,
+  cleanStoryStatus,
   isClosedTaskStatus,
   classifyQuestChannel,
   PRIVATE_UNDERWORLD_CUE_RE,

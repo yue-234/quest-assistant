@@ -134,7 +134,9 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   const p2 = renderEjs(activeStat, { source: plotSrc });
   const u2 = renderEjs(activeStat, { source: updateSrc });
   assertCleanOutput(u2, 'living-active-update');
-  assert.match(p2, /公开动态: 出场人物：独臂老盐工巴顿｜盐堤管事｜现状：夜探旧盐堤撞见巴顿私撬暗闸/);
+  assert.match(p2, /出场人物: 独臂老盐工巴顿｜盐堤管事/);
+  assert.match(p2, /当前现状: 夜探旧盐堤撞见巴顿私撬暗闸/);
+  assert.doesNotMatch(p2, /公开动态:/);
   assert.match(p2, /前情纪要: 接下盐堤夜哨悬赏/);
   assert.match(p2, /后台定调: 生态渗水与劳资摩擦，不硬拐幕后阴谋/);
   assert.match(p2, /本拍步幅: 聚焦接洽、启程与第一层阻碍；遇到第一处阻滞、痕迹或第三方就停下，单纯抵达不算`变局`/);
@@ -168,13 +170,18 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(uClimax, /原地演进（当前`终局`[\s\S]*完结同轮按「完结移出」删除/);
   assert.doesNotMatch(uClimax, /replace \/事件\/任务情报板\/列表\/q1\/阶段/);
 
-  // 人物若被模型偶发写成数组，世界书与前端解析均应自动拼接为单行字符串兜底
+  // 人物若被模型偶发写成数组，世界书与前端解析均应自动拼接为单行字符串兜底；现状若误抄模板前缀应双端剥离且不误伤正文
   const arrPeopleStat = structuredClone(activeStat);
   arrPeopleStat.事件.任务情报板.列表.q1['人物'] = ['老盐工巴顿', '堤岸管事哈根'];
+  arrPeopleStat.事件.任务情报板.列表.q1['现状'] = '出场人物：公会女接待员｜巴恩｜托比｜现状：出场人物：巴恩｜现状：米洛汇报了目前的现状：假发悬在断刺上。';
   const pArrPeople = renderEjs(arrPeopleStat, { source: plotSrc });
-  assert.match(pArrPeople, /出场人物：老盐工巴顿｜堤岸管事哈根/);
+  assert.match(pArrPeople, /出场人物: 老盐工巴顿｜堤岸管事哈根/);
+  assert.match(pArrPeople, /当前现状: 米洛汇报了目前的现状：假发悬在断刺上。/);
+  assert.doesNotMatch(pArrPeople, /当前现状: (?:公开动态|出场人物|现状)/);
   const parsedBoardArr = questBoardState(arrPeopleStat);
-  assert.equal(parsedBoardArr.items.find((x) => x.id === 'q1')?.storyPeople, '老盐工巴顿｜堤岸管事哈根');
+  const parsedQ1 = parsedBoardArr.items.find((x) => x.id === 'q1');
+  assert.equal(parsedQ1?.storyPeople, '老盐工巴顿｜堤岸管事哈根');
+  assert.equal(parsedQ1?.storyStatus, '米洛汇报了目前的现状：假发悬在断刺上。');
 
   // 仅含控制键（如生成偏好）时，init 模式必须走补建路径禁止整块覆写
   const ctrlOnlyStat = {

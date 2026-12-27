@@ -46,6 +46,7 @@ import {
   CLAIMED_MARK_RE,
   LOST_MARK_RE,
   cleanRewardText,
+  cleanStoryStatus,
   normalizeQuestRank,
   extractFormalQuestRank,
   formatQuestRankLabel,
@@ -339,7 +340,7 @@ export function questBoardState(stat, current = {}) {
       const storyPeople = Array.isArray(rawStoryPeople)
         ? rawStoryPeople.map((x) => safeStr(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('｜')
         : safeStr(rawStoryPeople).replace(/[\r\n]+/g, ' ').trim();
-      const storyStatus = safeStr(r['现状']).replace(/[\r\n]+/g, ' ').trim();
+      const storyStatus = cleanStoryStatus(r['现状']);
       const rawStoryRecaps = r['纪要'];
       const storyRecaps = Array.isArray(rawStoryRecaps)
         ? rawStoryRecaps.map((x) => safeStr(x).replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).slice(-5)
