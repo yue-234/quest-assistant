@@ -1996,7 +1996,7 @@ const _qbItems = _qbRawList
       return out;
     })();
     const rawRank = _txt(r['等级']).trim();
-    const normRank = (!rawRank || /[~～]/.test(rawRank))
+    const normRank = (!rawRank || /[~～\-—–/／至到]/.test(rawRank))
       ? ''
       : _qa.normalizeQuestRank(rawRank, { fallback: '', allowSpecial: true });
     const rankTier = _rankTierMap[normRank] || 0;
@@ -2129,7 +2129,7 @@ const _qbExistKeys = _hasQb ? _qbBaseKeys.filter((k) => Object.prototype.hasOwnP
 const _qbMissKeys = _hasQb ? _qbBaseKeys.filter((k) => !Object.prototype.hasOwnProperty.call(_qb, k)) : _qbBaseKeys;
 const _qbSkipLowSide = _playerLifeTier >= 4;
 const _qbOpenCount = _qbItems.filter((it) => !it.accepted).length;
-const _qbFreeOpenCount = _qbItems.filter((it) => !it.accepted && !it.intent && !it.isEventChain && it.category !== '剧情任务').length;
+const _qbFreeOpenCount = _qbItems.filter((it) => !it.accepted && !it.intent && !it.isEventChain && it.category !== '剧情任务' && (!_qbSkipLowSide || it.category !== '支线任务')).length;
 const _isHighTierLowRiskLocal = (it) => Boolean(
   _qbSkipLowSide
   && it

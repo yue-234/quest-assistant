@@ -188,7 +188,7 @@ export function switchEditMode(enabled) {
   if (changed) {
     toast(
       next
-        ? '已开启修改模式：可在「羁绊任务」解 50 锁，或在「风物志」「行动笔记」删除条目（合上手记自动关闭）'
+        ? '已开启修改模式：可在「风物志」「行动笔记」删除条目，或在「羁绊任务」为单角色手动纠错（合上手记自动关闭）'
         : '已关闭修改模式',
       'ok',
     );
@@ -716,11 +716,11 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
     ? '防误触保护，保持只读与老档神秘盲盒状态'
     : '防误触保护，保持只读状态';
   const editOnDesc = hasLegacyRewards
-    ? '可调整老档收益，或在「羁绊任务」解 50 锁、「风物志」「行动笔记」删条目'
-    : '可在「羁绊任务」解 50 锁，或在「风物志」「行动笔记」删除条目';
+    ? '可调整老档收益，或在「风物志」「行动笔记」删条目、「羁绊」单角色纠错'
+    : '可在「风物志」「行动笔记」删除条目，或在「羁绊任务」为单角色手动纠错';
   const editHintText = hasLegacyRewards
     ? '开启后，老存档已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。'
-    : '开启后可解除羁绊 50 锁或删除多余词条与笔记；合上手记或切换对话后会自动恢复关闭防误触。';
+    : '开启后可删除多余词条与笔记，或在羁绊页为异常角色手动纠错；合上手记或切换对话后会自动恢复关闭防误触。';
 
   const editGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'EDIT MODE · 数据纠错与词条维护'),

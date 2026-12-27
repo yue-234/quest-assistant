@@ -323,34 +323,28 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
     assert.doesNotMatch(m.plotDesc, /；/, `微词条 [${m.tag}] 的 plotDesc 不应内含中文分号`);
   }
 
-  // 2) 分开合法性校验 + 解耦独立性：骨架大类>=2、跨城/本地各>=2；微词条独立于主类off，且最少6个、跨2阶段、防死锁
+  // 2) 分开合法性校验 + 解耦独立性：风格大类 >= 2；过程阻力独立于主类 off，最少 10 个、演/博各 >= 5
   const onlyOneGroup = { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } };
   const res1 = validateQuestGenPrefs(onlyOneGroup);
   assert.equal(res1.ok, false);
-  assert.match(res1.error, /主轴骨架校验未通过/);
+  assert.match(res1.error, /风格偏好校验未通过/);
   assert.doesNotMatch(res1.error, /余震/);
 
+  // 遗留 disabledSkeletons 不再拦截新版风格校验（保留只读字段兼容）
   const onlyMysteryAndCraft = {
     groups: { combat: 'off', craft: 'normal', explore: 'off', mystery: 'normal' },
-    disabledSkeletons: ['打造试制', '工程修筑', '重振产业', '活体驯养', '悬疑反转', '阵营调停', '骗局反制', '违约追讨', '拼图寻踪'], // 仅剩 珍稀采集(craft) + 旧案重查(mystery) -> 2 大类 2 骨架 ok
+    disabledSkeletons: ['打造试制', '工程修筑', '重振产业', '活体驯养', '悬疑反转', '阵营调停', '骗局反制', '违约追讨', '拼图寻踪', '旧案重查'],
   };
   assert.equal(validateQuestGenPrefs(onlyMysteryAndCraft).ok, true);
-  const lowLocal = {
-    ...onlyMysteryAndCraft,
-    disabledSkeletons: [...onlyMysteryAndCraft.disabledSkeletons, '旧案重查'],
-  };
-  const resLowLocal = validateQuestGenPrefs(lowLocal);
-  assert.equal(resLowLocal.ok, false);
-  assert.match(resLowLocal.error, /主轴骨架校验未通过/);
 
-  // 微词条仅剩 2 个或 5 个时应被单独拦截（底线升级为总数 ≥ 10 且演/博各 ≥ 5）
+  // 过程阻力仅剩 2 个或 5 个时应被单独拦截（底线升级为总数 ≥ 10 且演/博各 ≥ 5）
   const onlyTwoMicros = {
     groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
     disabledMicros: MICRO_CATALOG.filter((m) => m.tag !== '攻打弱点' && m.tag !== '资源调度').map((m) => m.tag),
   };
   const resTwoMicros = validateQuestGenPrefs(onlyTwoMicros);
   assert.equal(resTwoMicros.ok, false);
-  assert.match(resTwoMicros.error, /微词条校验未通过：正交微词条至少保留 10 个（当前 2 个，演出 1 \/ 博弈 1）/);
+  assert.match(resTwoMicros.error, /过程阻力校验未通过：过程阻力至少保留 10 项（当前 2 项，演出 1 \/ 博弈 1）/);
 
   const onlyFiveMicros = {
     groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
@@ -358,9 +352,9 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
   };
   const resFiveMicros = validateQuestGenPrefs(onlyFiveMicros);
   assert.equal(resFiveMicros.ok, false);
-  assert.match(resFiveMicros.error, /微词条校验未通过：正交微词条至少保留 10 个（当前 5 个/);
+  assert.match(resFiveMicros.error, /过程阻力校验未通过：过程阻力至少保留 10 项（当前 5 项/);
 
-  // 即使关闭生产与悬疑大类，只要独立勾选满 5 演出 + 5 博弈（跨阶段且跨城兼容），同样允许通过（彻底解耦）
+  // 即使关闭生产与悬疑大类，只要独立勾选满 5 演出 + 5 博弈，同样允许通过（彻底解耦）
   const decoupledTenMicros = {
     groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'off' },
     disabledMicros: MICRO_CATALOG
@@ -370,7 +364,7 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
       ].includes(m.tag))
       .map((m) => m.tag),
   };
-  assert.equal(validateQuestGenPrefs(decoupledTenMicros).ok, true, '关闭生产与悬疑大类后，独立勾选满 5 演 + 5 博跨阶段兼容微词条应可通过');
+  assert.equal(validateQuestGenPrefs(decoupledTenMicros).ok, true, '关闭生产与悬疑大类后，独立勾选满 5 演 + 5 博过程阻力应可通过');
 
   // 仅保留 1 阶段词条（当前 23 词条单阶段最多 8 条，直接由底线 ≥10 拦截）
   const noPhaseSplit = {
@@ -379,7 +373,7 @@ test('委托定制：21 骨架 × 23 微词条双端一致、解耦分开校验�
   };
   const resPhase = validateQuestGenPrefs(noPhaseSplit);
   assert.equal(resPhase.ok, false);
-  assert.match(resPhase.error, /微词条校验未通过/);
+  assert.match(resPhase.error, /过程阻力校验未通过/);
 
   // 2.5) 旧版标签名自动映射与隐藏剥离兼容（含原料保真/原料完好合并至严防破损）
   const legacyPrefNorm = normalizeQuestGenPrefs({
@@ -929,19 +923,21 @@ test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单�
     });
 
     const level2Text = collectText(pcLevel2Tree);
-    assert.doesNotMatch(level2Text, /余震/, '前端定制二级页绝不能出现任何「余震」字样');
-    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-spread--customize')).length, 1, 'PC 二级页应渲染双页布局');
-    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-group-card')).length, 4, '二级页应展示 4 大风格分组卡');
-    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-tag-chip')).length, 0, '二级页不再内嵌折叠词条芯片，改由入口跳转三级页');
-    assert.match(level2Text, /当前启用 21\/21 主轴骨架 · 23\/23 微词条（演出 11 \/ 博弈 12）/);
+    assert.doesNotMatch(level2Text, /余震/, '前端定制页绝不能出现任何「余震」字样');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-spread--customize')).length, 1, 'PC 委托定制页应渲染双页布局');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-group-card')).length, 4, '委托定制页应展示 4 大风格分组卡');
+    assert.equal(findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-tag-chip')).length, 0, '过程阻力抽屉默认收起');
+    assert.match(level2Text, /当前启用 23\/23 项过程阻力（演出 11 \/ 博弈 12）/);
+    assert.match(level2Text, /展开细调 ▾/);
     findAll(pcLevel2Tree, (n) => n.classList.contains('qh-focus-save'))[0].click();
     assert.deepEqual(focusSaved, { t: '魔物巢穴', m: 'long' });
     findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-detail-entry'))[0].click();
-    assert.equal(detailOpen, true, '点击词条明细入口应切换到三级页');
+    assert.equal(detailOpen, true, '点击过程阻力明细入口应原地展开抽屉');
     findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-back-btn'))[0].click();
-    assert.equal(backed, true, '二级页返回按钮应触发返回委托板');
+    assert.equal(backed, true, '定制页返回按钮应触发返回委托板');
 
-    // 2) PC 宽幅三级页渲染：左栏 21 骨架、右栏 23 微词条、顶部内置 4 套一键预设与保存栏、返回上一级入口
+    // 2) PC 右页原地展开过程阻力抽屉（保留左页行动立场与关注方向，展示全部 23 项过程阻力词条，不含失效骨架）
+    let toggleDetailCalled = false;
     const pcDetailTree = renderQuestCustomizeView({
       focus: { text: '魔物巢穴', mode: 'long', active: true },
       savedPrefs: defaultQuestGenPrefs(),
@@ -949,45 +945,36 @@ test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单�
       prefsDetailOpen: true,
       hasUnsavedPrefs: true,
       compact: false,
-      onBackDetail: () => { backedDetail = true; },
+      onToggleDetail: () => { toggleDetailCalled = true; },
       onUpdateDraftPrefs: (p) => { draft = p; },
       onApplyPreset: (p) => { draft = normalizeQuestGenPrefs(p); },
       onSavePrefs: (p) => { savedResult = p; },
     });
 
     const fullText = collectText(pcDetailTree);
-    assert.doesNotMatch(fullText, /余震/, '前端定制三级页绝不能出现任何「余震」字样');
-    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-spread--cust-detail')).length, 1, 'PC 三级页应渲染宽幅左右双栏');
-    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-detail-toolbar')).length, 1, '三级页顶部应有预设与操作工具栏');
-    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-preset-btn')).length, 4, '三级页顶部应内置 4 套一键预设');
-    assert.match(fullText, /← 返回上一级/);
-    const leftCol = findAll(pcDetailTree, (n) => n.classList.contains('qh-page-left'))[0];
+    assert.doesNotMatch(fullText, /余震|主轴骨架|← 返回上一级/, '展开态不得出现余震、失效骨架或废弃三级页返回');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-spread--customize')).length, 1, '展开态仍在委托定制双页内原地展开');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-micro-drawer')).length, 1, '右页应渲染原地过程阻力抽屉');
+    assert.equal(findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-preset-btn')).length, 4, '应展示 4 套一键预设');
+    assert.match(fullText, /收起明细 ▴/);
     const rightCol = findAll(pcDetailTree, (n) => n.classList.contains('qh-page-right'))[0];
-    const leftBadge = findAll(leftCol, (n) => n.classList.contains('qh-cust-count-badge'))[0];
     const rightBadge = findAll(rightCol, (n) => n.classList.contains('qh-cust-count-badge'))[0];
-    assert.equal(collectText(leftBadge), '已启用 21/21');
-    assert.equal(leftBadge.classList.contains('is-warn'), false);
     assert.equal(collectText(rightBadge), '已启用 23/23');
     assert.equal(rightBadge.classList.contains('is-warn'), false);
     const resetBtnDirty = findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-reset-btn'))[0];
     assert.equal(resetBtnDirty.disabled, false, '有未保存调整时「恢复全部均衡」按钮不应禁用');
     const pcCleanLevel2ResetBtn = findAll(pcLevel2Tree, (n) => n.classList.contains('qh-cust-reset-btn'))[0];
     assert.equal(pcCleanLevel2ResetBtn.disabled, true, '默认均衡且无未保存调整时「恢复全部均衡」按钮应禁用');
-    const leftChips = findAll(leftCol, (n) => n.classList.contains('qh-cust-tag-chip'));
-    const rightChips = findAll(rightCol, (n) => n.classList.contains('qh-cust-tag-chip'));
-    assert.equal(leftChips.length, 21, '三级页左栏应展示全部 21 个主轴骨架');
-    assert.equal(rightChips.length, 23, '三级页右栏应展示全部 23 个正交微词条');
-    const chipNodes = findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-tag-chip'));
-    assert.equal(chipNodes.length, 44, '三级页共应展示 21 骨架 + 23 微词条 = 44 枚词条芯片');
+    const chipNodes = findAll(rightCol, (n) => n.classList.contains('qh-cust-tag-chip'));
+    assert.equal(chipNodes.length, 23, '原地抽屉应展示全部 23 项过程阻力词条');
     const renderedChipNames = new Set(
       chipNodes.map((n) => collectText(findAll(n, (c) => c.classList.contains('qh-cust-tag-name'))[0])),
     );
-    const expectedChipNames = new Set([...SKELETON_CATALOG.map((s) => s.tag), ...MICRO_CATALOG.map((m) => m.tag)]);
-    assert.deepEqual(Array.from(renderedChipNames).sort(), Array.from(expectedChipNames).sort(), '全部 44 枚芯片名须与 21 骨架 + 23 微词条精确一对一匹配');
-    assert.match(fullText, /战斗对抗.*生产建造.*探索守防.*悬疑交涉/);
-    assert.match(fullText, /侦察与交涉词条/);
+    const expectedChipNames = new Set(MICRO_CATALOG.map((m) => m.tag));
+    assert.deepEqual(Array.from(renderedChipNames).sort(), Array.from(expectedChipNames).sort(), '全部 23 枚芯片名须与过程阻力目录精确一对一匹配');
+    assert.match(fullText, /战斗行动词条.*生产建造词条.*通用行动条件.*侦察与交涉词条/);
 
-    // 禁用 1 骨架 + 2 微词条时，二级页大类卡片角标只统计骨架（「已停 1 骨架」），入口副标题精准统计启用数
+    // 停用 2 项过程阻力时，入口副标题精准统计启用数（忽略遗留 disabledSkeletons）
     const badgeTestTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: {
@@ -998,20 +985,19 @@ test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单�
       prefsDetailOpen: false,
     });
     const badgeText = collectText(badgeTestTree);
-    assert.match(badgeText, /已停 1 骨架/);
-    assert.doesNotMatch(badgeText, /已停 [23]/);
-    assert.match(badgeText, /当前启用 20\/21 主轴骨架 · 21\/23 微词条（演出 9 \/ 博弈 12）/);
+    assert.doesNotMatch(badgeText, /已停 1 骨架/);
+    assert.match(badgeText, /当前启用 21\/23 项过程阻力（演出 9 \/ 博弈 12）/);
 
-    // 在三级页内点击「← 返回上一级」、切换预设、点击保存
-    findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-detail-back-btn'))[0].click();
-    assert.equal(backedDetail, true, '三级页「← 返回上一级」应触发返回二级页回调');
+    // 点击折叠条收起、切换预设、点击保存
+    findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-detail-entry'))[0].click();
+    assert.equal(toggleDetailCalled, true, '点击折叠条应触发原地收起');
     findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-preset-btn'))[1].click();
     assert.equal(draft.groups.combat, 'prefer');
     assert.equal(draft.groups.mystery, 'off');
     findAll(pcDetailTree, (n) => n.classList.contains('qh-cust-save-btn'))[0].click();
-    assert.ok(savedResult, '三级页应支持直接点击保存风格偏好');
+    assert.ok(savedResult, '展开态应支持直接点击保存风格偏好');
 
-    // 触发大类 off 时：1) 对应分组的微词条仍保持独立可单选且不被 disabled；2) 单点明细骨架芯片只点亮被点击骨架
+    // 大类 off 时，对应分组的过程阻力词条仍保持独立可单选且不被 disabled
     let toggleDraft = {
       groups: { combat: 'off', craft: 'normal', explore: 'normal', mystery: 'off' },
       disabledSkeletons: [],
@@ -1027,46 +1013,36 @@ test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单�
     const stealthChip = findAll(offGroupTree, (n) => n.classList.contains('qh-cust-tag-chip'))
       .find((n) => collectText(n).includes('隐秘行动'));
     assert.ok(stealthChip);
-    assert.equal(stealthChip.disabled, false, '关闭悬疑交涉大类时，「隐秘行动」微词条芯片不应被禁用');
+    assert.equal(stealthChip.disabled, false, '关闭悬疑交涉大类时，「隐秘行动」过程阻力芯片不应被禁用');
     stealthChip.click();
     assert.equal(toggleDraft.disabledMicros.includes('隐秘行动'), true, '点击「隐秘行动」应独立切换其启用状态');
 
-    const combatChip = findAll(offGroupTree, (n) => n.classList.contains('qh-cust-tag-chip'))
-      .find((n) => collectText(n).includes('正面强攻'));
-    assert.ok(combatChip);
-    combatChip.click();
-    assert.equal(toggleDraft.groups.combat, 'normal', '点击 off 组内单骨架应将该组设为 normal');
-    assert.equal(toggleDraft.disabledSkeletons.includes('正面强攻'), false, '被点击的骨架应处于启用态');
-    assert.equal(toggleDraft.disabledSkeletons.includes('悬赏狩猎'), true, '同组未被点击的骨架应保持停用');
-
-    // 移动端二级页 + 移动端独立三级页（顶栏「← 返回上一级」与底线拦截）
+    // 移动端收起态与原地展开态 + 底线拦截
     const mobileLevel2Tree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: defaultQuestGenPrefs(),
       prefsDetailOpen: false,
       compact: true,
     });
-    assert.equal(findAll(mobileLevel2Tree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端二级页应渲染单页竖排布局');
+    assert.equal(findAll(mobileLevel2Tree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端应渲染单页竖排布局');
 
-    let mobileBackDetail = false;
+    let mobileToggleDetail = false;
     const invalidMobileDetailTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: { groups: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' } },
       prefsDetailOpen: true,
       compact: true,
-      onToggleDetail: () => { mobileBackDetail = true; },
+      onToggleDetail: () => { mobileToggleDetail = true; },
     });
-    assert.equal(findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-pocket-cust-detail')).length, 1, '手机端三级页应渲染独立竖排视图');
-    assert.match(collectText(invalidMobileDetailTree), /← 返回上一级/);
-    findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-detail-back-btn'))[0].click();
-    assert.equal(mobileBackDetail, true, '未单独传 onBackDetail 时「← 返回上一级」应兜底触发 onToggleDetail');
+    assert.equal(findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-pocket-customize')).length, 1, '手机端展开态应仍在同一页竖排布局');
+    assert.equal(findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-micro-drawer')).length, 1, '手机端展开态应渲染原地过程阻力抽屉');
+    findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-detail-entry'))[0].click();
+    assert.equal(mobileToggleDetail, true, '手机端点击折叠条应触发 onToggleDetail');
     const saveBtn = findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-save-btn'))[0];
-    assert.equal(saveBtn.disabled, true, '违反底线时三级页保存按钮必须禁用');
+    assert.equal(saveBtn.disabled, true, '违反底线时保存按钮必须禁用');
     assert.match(collectText(invalidMobileDetailTree), /至少保留 2 个启用中的风格大类/);
-    const invalidBadges = findAll(invalidMobileDetailTree, (n) => n.classList.contains('qh-cust-count-badge'));
-    assert.equal(invalidBadges[0].classList.contains('is-warn'), true, '主轴骨架不足 2 组时左栏计数徽章应高亮 .is-warn');
 
-    // 微词条少于 6 个时右栏计数徽章高亮 .is-warn 且禁保存
+    // 过程阻力少于 10 项时计数徽章高亮 .is-warn 且禁保存
     const microInvalidTree = renderQuestCustomizeView({
       savedPrefs: defaultQuestGenPrefs(),
       draftPrefs: {
@@ -1082,7 +1058,7 @@ test('委托定制二级页与宽幅三级页 DOM 交互：PC双栏与手机单�
       (n) => n.classList.contains('qh-cust-count-badge'),
     )[0];
     assert.equal(collectText(microBadRightBadge), '已启用 5/23');
-    assert.equal(microBadRightBadge.classList.contains('is-warn'), true, '微词条不足 6 个时右栏计数徽章应高亮 .is-warn');
+    assert.equal(microBadRightBadge.classList.contains('is-warn'), true, '过程阻力不足 10 项时计数徽章应高亮 .is-warn');
     assert.equal(findAll(microInvalidTree, (n) => n.classList.contains('qh-cust-save-btn'))[0].disabled, true);
   } finally {
     globalThis.document = prevDoc;

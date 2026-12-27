@@ -157,9 +157,6 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
           ps.focusComposing = false;
           render({ resetScroll: true });
         },
-        onBackDetail: () => {
-          exitCustDetailToLevel2({ restoreFocus: true });
-        },
         onStanceChange: (nextStance) => void run(
           '已更新当前存档行动立场',
           (s) => setQuestStance(s, nextStance),
@@ -315,7 +312,7 @@ export function renderCustomizeSubPage(stateNow, qb, { curChatId, compact }) {
         onToggleDetail: () => {
           ui.prefsDetailOpen = !ui.prefsDetailOpen;
           clearCustomPresetPanelUi();
-          render({ resetScroll: true });
+          render();
         },
         onOpenCustomPanel: (panelMode, opts = {}) => {
           ui.custPresetPanel = panelMode || '';

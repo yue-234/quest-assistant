@@ -3048,43 +3048,43 @@ test('热更新增强回归：+dev 比较、头部 @version 脏缓存拦截与 r
     .find((b) => b.classList.contains('is-prefer'))
     .click(); // 制造未保存风格草稿
   custDoc.querySelector('.qh-cust-detail-entry').click();
-  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'), '点击词条明细入口应进入宽幅三级页');
+  assert.ok(custDoc.querySelector('.qh-cust-micro-drawer'), '点击过程阻力明细入口应原地展开抽屉');
+  assert.equal(custDoc.querySelector('.qh-cust-detail-entry').getAttribute('aria-expanded'), 'true', '展开后入口按钮应标记 aria-expanded=true');
 
-  // 在三级页点选关闭单个正交微词条，验证与二级页草稿共享
+  // 在原地抽屉点选关闭单个过程阻力词条，验证与当前页草稿实时同步
   const stealthChipBtn = custDoc.querySelector('.qh-page-right').querySelectorAll('.qh-cust-tag-chip')
     .find((n) => nodeText(n).includes('隐秘行动'));
-  assert.ok(stealthChipBtn, '三级页右栏应渲染「隐秘行动」微词条芯片');
+  assert.ok(stealthChipBtn, '原地抽屉应渲染「隐秘行动」过程阻力芯片');
   stealthChipBtn.click();
   assert.equal(
     nodeText(custDoc.querySelector('.qh-page-right').querySelector('.qh-cust-count-badge')),
     '已启用 14/23',
-    '默认纯正冒险（15/23）停用 1 枚微词条后右栏计数徽章应同步更新为 14/23',
+    '默认纯正冒险（15/23）停用 1 项阻力后计数徽章应同步更新为 14/23',
   );
 
-  // 关闭动画期（.qh-closing）按下 Escape 不得触发三级页退回重建
+  // 关闭动画期（.qh-closing）按下 Escape 不得收起抽屉或退出定制页
   custRoot.classList.add('qh-closing');
   custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
-  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'), '.qh-closing 动画期按 Escape 不得重建退回二级页');
+  assert.ok(custDoc.querySelector('.qh-cust-micro-drawer'), '.qh-closing 动画期按 Escape 不得收起过程阻力抽屉');
   custRoot.classList.remove('qh-closing');
 
-  // 正常态在三级页按 Escape：先退回二级页（非直接退回委托板）、保留关注方向与风格草稿，并恢复焦点到入口按钮
+  // 正常态展开抽屉时按 Escape：先原地收起阻力抽屉（非直接退回委托板）、保留关注方向与风格草稿，并恢复焦点到入口按钮
   custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
-  assert.equal(custDoc.querySelector('.qh-spread--cust-detail'), null, 'Escape 应先退出三级页');
-  assert.ok(custDoc.querySelector('.qh-spread--customize'), '退出三级页后应停留在委托定制二级页');
-  assert.equal(custDoc.querySelector('.qh-focus-input').value, '潜入北港黑市', '返回二级页后关注方向输入草稿不得丢失');
-  assert.equal(custDoc.querySelectorAll('.qh-focus-mode')[1].classList.contains('is-active'), true, '返回二级页后模式草稿不得丢失');
-  assert.match(nodeText(custDoc.querySelector('.qh-cust-topbar-pill')), /风格有未保存调整/, '三级页的风格变更草稿应延续至二级页');
-  assert.match(nodeText(custDoc.querySelector('.qh-cust-detail-entry-sub')), /14\/23 微词条（演出 9 \/ 博弈 5）/, '返回二级页后入口副标题统计应即时反映三级页修改');
-  assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'), '退回二级页后焦点应恢复到词条明细入口按钮');
+  assert.equal(custDoc.querySelector('.qh-cust-micro-drawer'), null, 'Escape 应先收起原地过程阻力抽屉');
+  assert.ok(custDoc.querySelector('.qh-spread--customize'), '收起抽屉后应仍停留在委托定制页');
+  assert.equal(custDoc.querySelector('.qh-focus-input').value, '潜入北港黑市', '收起抽屉后关注方向输入草稿不得丢失');
+  assert.equal(custDoc.querySelectorAll('.qh-focus-mode')[1].classList.contains('is-active'), true, '收起抽屉后模式草稿不得丢失');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-topbar-pill')), /风格有未保存调整/, '抽屉内的风格变更草稿应保持有效');
+  assert.match(nodeText(custDoc.querySelector('.qh-cust-detail-entry-sub')), /14\/23 项过程阻力（演出 9 \/ 博弈 5）/, '收起后入口副标题统计应即时反映修改');
+  assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'), '收起抽屉后焦点应恢复到过程阻力入口按钮');
 
-  // 再次进入三级页点「← 返回上一级」并继续按 Escape 退回委托板，验证逐级导航完整闭环
+  // 再次点入口展开/收起，再按 Escape 退回委托板，验证逐级导航完整闭环
   custDoc.querySelector('.qh-cust-detail-entry').click();
-  assert.ok(custDoc.querySelector('.qh-spread--cust-detail'));
-  custDoc.querySelector('.qh-cust-detail-back-btn').click();
-  assert.equal(custDoc.querySelector('.qh-spread--cust-detail'), null, '点击「← 返回上一级」应返回二级页');
-  assert.equal(custDoc.activeElement, custDoc.querySelector('.qh-cust-detail-entry'));
+  assert.ok(custDoc.querySelector('.qh-cust-micro-drawer'));
+  custDoc.querySelector('.qh-cust-detail-entry').click();
+  assert.equal(custDoc.querySelector('.qh-cust-micro-drawer'), null, '再次点击入口折叠条应原地收起抽屉');
   custDoc.dispatchEvent({ type: 'keydown', key: 'Escape' });
-  assert.equal(custDoc.querySelector('.qh-spread--customize'), null, '在二级页按 Escape 应退出定制页回到委托板');
+  assert.equal(custDoc.querySelector('.qh-spread--customize'), null, '抽屉收起后按 Escape 应退出定制页回到委托板');
   assert.ok(custDoc.querySelector('.qh-focus-toggle'), '退出定制页后应恢复委托板视图');
 
   // 6h) 真实 panel.js 自定义命名方案持久化（模拟浏览器刷新不重置）+ 导入导出 + 改名/两步删除闭环

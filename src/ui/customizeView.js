@@ -73,7 +73,6 @@ export function renderQuestCustomizeView({
   custIoError = '',
   custConfirmDeleteId = '',
   onBack,
-  onBackDetail,
   onStanceChange,
   onFocusDraftChange,
   onFocusModeChange,

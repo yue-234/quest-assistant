@@ -327,7 +327,7 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
   assert.match(frozenOut, /同区域常规停留/);
   assert.doesNotMatch(frozenOut, /待演进/);
   // 常规长显仅输出无剧透的公开摘要目录，绝不泄露幕后真相与未兑现具体收益，且豁免高阶同伴与高阶队伍
-  assert.match(frozenOut, /在板可接（仅面向 <user>、与板上等级相符的常规本地委托，沿用原标题与内容，不改名、合并或重编/);
+  assert.match(frozenOut, /在板可接（仅面向 <user> 的常规本地委托，沿用原标题与内容，不改名、合并或重编/);
   assert.match(frozenOut, /实力明显高于板上等级的同伴或高阶队伍可按自身层级另接外部高阶委托或组织调令，不写入本板，也不强行安排他们接取板上低阶委托；突发遭遇或同伴私事也可另起任务/);
   assert.match(frozenOut, /白石暗潮：远方商路异动/);
   assert.match(frozenOut, /商队失联/);
@@ -2631,7 +2631,7 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
     },
   }));
   assert.equal(importedLowTotal.ok, false, '微词条总数不足 10 的外部导入方案应被拦截');
-  assert.match(importedLowTotal.error, /正交微词条至少保留 10 个/);
+  assert.match(importedLowTotal.error, /过程阻力至少保留 10 项/);
 
   // 5) 委托定制 DOM：演出/博弈标识与实时计数 + 首次点开重置提示条展示与关闭
   const prevDoc = globalThis.document;

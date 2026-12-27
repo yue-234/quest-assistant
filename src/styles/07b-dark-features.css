@@ -505,11 +505,6 @@
   color: #8ee0e6;
 }
 
-.qh[data-theme="dark"] .qh-cust-detail-toolbar {
-  background: rgba(26, 22, 18, 0.78);
-  border-color: rgba(201, 157, 86, 0.24);
-}
-
 .qh[data-theme="dark"] .qh-cust-count-badge {
   background: rgba(87, 184, 191, 0.14);
   border-color: rgba(87, 184, 191, 0.38);

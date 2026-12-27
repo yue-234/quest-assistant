@@ -3561,6 +3561,17 @@ test('剧情篇章礼让透明提示：readStoryArcState 透出 3 类礼让源 +
     const actHtml = renderStoryBanner(readStoryArcState(actStat, { chatCount: 10 })).innerHTML || '';
     assert.match(actHtml, /qh-story-status-pill is-yield[^>]*>(?:<div>)?礼让中/);
     assert.match(actHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让主线事件「无尽城大冒险！」，本篇章暂缓推进，待该事件结束后恢复；若已离开该事件请检查原版事件状态/);
+
+    // 2e) bond100 礼让分流：展示「终章结束」且不附带检查原版事件提示
+    ui.storyLauncherOpen = true;
+    const bondHtml = renderStoryBanner(saBond).innerHTML || '';
+    assert.match(bondHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让「芙蕾雅」100 档羁绊终章，现在预约将待该终章结束后自动启幕/);
+    assert.doesNotMatch(bondHtml, /检查原版事件状态/);
+
+    // 2f) eventHook 礼让分流：展示「事件结束」且不附带检查原版事件提示
+    const hookHtml = renderStoryBanner(saHook).innerHTML || '';
+    assert.match(hookHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让事件链「赤焰秘境」，现在预约将待该事件结束后自动启幕/);
+    assert.doesNotMatch(hookHtml, /检查原版事件状态/);
   } finally {
     ui.storyLauncherOpen = prevLauncher;
     ui.storyExpanded = prevExpanded;

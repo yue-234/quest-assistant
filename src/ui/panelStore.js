@@ -278,7 +278,7 @@ export function resetTransientFocusUi({ focusToggle = false, collapse = true } =
 export function exitCustDetailToLevel2({ restoreFocus = true } = {}) {
   ui.prefsDetailOpen = false;
   clearCustomPresetPanelUi();
-  render({ resetScroll: true });
+  render();
   if (restoreFocus && !host.isCoarsePointer?.() && ps.root) {
     const entryBtn = ps.root.querySelector('.qh-cust-detail-entry');
     if (entryBtn && typeof entryBtn.focus === 'function') host.safeFocus(entryBtn);
