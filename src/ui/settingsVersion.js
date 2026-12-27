@@ -370,10 +370,10 @@ export function syncVersionControls() {
       if (ui.worldbookInfo?.found) {
         const bookSuffix = ui.worldbookInfo.bookName ? `（${ui.worldbookInfo.bookName}）` : '';
         if (ui.worldbookInfo.dualMode) {
-          const titleList = Array.isArray(ui.worldbookInfo.titles) && ui.worldbookInfo.titles.length
-            ? ui.worldbookInfo.titles.join(' + ')
-            : (ui.worldbookInfo.title || '任务助手');
-          wbSubEl.textContent = `当前识别双条目：${titleList}${bookSuffix}`;
+          const titleLines = Array.isArray(ui.worldbookInfo.titles) && ui.worldbookInfo.titles.length
+            ? ui.worldbookInfo.titles.map((t) => `· ${t}`).join('\n')
+            : `· ${ui.worldbookInfo.title || '任务助手'}`;
+          wbSubEl.textContent = `当前识别双条目${bookSuffix}：\n${titleLines}`;
         } else {
           wbSubEl.textContent = `当前识别条目：${ui.worldbookInfo.title || '任务助手'}${bookSuffix}`;
         }

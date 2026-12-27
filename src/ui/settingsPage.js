@@ -153,7 +153,7 @@ export function switchRewardScale(nextScale) {
   if (changed) {
     toast(
       normalized === REWARD_SCALES.GENEROUS
-        ? '已切换为「丰厚越级」奖励尺度（剧情篇章终局及既有剧情任务的核心回报可 +1 档，后续新建、重扫及结算生效）'
+        ? '已切换为「丰厚越级」奖励尺度（剧情篇章终局及高危秘藏核心回报可 +1 档，后续新建、重扫及结算生效）'
         : '已切换为「原版写实」奖励尺度（遵循原版价格与低阶装备限制，后续新建、重扫及结算生效）',
       'ok',
     );
@@ -523,7 +523,7 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
           el('div', 'qh-setting-choice-top', [
             el('span', 'qh-setting-choice-name', '丰厚越级'),
           ]),
-          el('div', 'qh-setting-choice-desc', '剧情篇章终局（及既有剧情任务）核心回报品质可 +1 档，仍遵循委托人财力与合理来源限制'),
+          el('div', 'qh-setting-choice-desc', '剧情篇章终局、高危秘藏或强敌巢穴圆满收束时核心回报品质可 +1 档（最高神话），并放宽 C 级装备图纸与 B 级支线限制，仍遵循财力与合理来源'),
         ],
         {
           type: 'button',
@@ -712,6 +712,16 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
     ]),
   ]);
 
+  const editOffDesc = hasLegacyRewards
+    ? '防误触保护，保持只读与老档神秘盲盒状态'
+    : '防误触保护，保持只读状态';
+  const editOnDesc = hasLegacyRewards
+    ? '可调整老档收益，或在「羁绊任务」解 50 锁、「风物志」「行动笔记」删条目'
+    : '可在「羁绊任务」解 50 锁，或在「风物志」「行动笔记」删除条目';
+  const editHintText = hasLegacyRewards
+    ? '开启后，老存档已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。'
+    : '开启后可解除羁绊 50 锁或删除多余词条与笔记；合上手记或切换对话后会自动恢复关闭防误触。';
+
   const editGroup = el('section', 'qh-setting-group', [
     el('div', 'qh-sheet-kicker', 'EDIT MODE · 数据纠错与词条维护'),
     el('h2', 'qh-sheet-title', '修改模式'),
@@ -724,7 +734,7 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
             el('span', 'qh-setting-choice-name', '关闭修改'),
             el('span', 'qh-setting-choice-badge', '默认'),
           ]),
-          el('div', 'qh-setting-choice-desc', '防误触保护，保持只读与神秘盲盒状态'),
+          el('div', 'qh-setting-choice-desc', editOffDesc),
         ],
         {
           type: 'button',
@@ -741,7 +751,7 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
           el('div', 'qh-setting-choice-top', [
             el('span', 'qh-setting-choice-name', '开启修改'),
           ]),
-          el('div', 'qh-setting-choice-desc', '可在「委托板」调整已接取收益、「风物志」删除词条'),
+          el('div', 'qh-setting-choice-desc', editOnDesc),
         ],
         {
           type: 'button',
@@ -752,11 +762,7 @@ export function renderSettingsView({ compact, hasLegacyRewards = false }) {
         { click: () => switchEditMode(true) },
       ),
     ]),
-    el(
-      'div',
-      'qh-setting-hint',
-      '开启后，已接取任务的神秘盲盒将临时展开明文以便核对点击；合上手记或切换对话后会自动恢复关闭防误触。',
-    ),
+    el('div', 'qh-setting-hint', editHintText),
   ]);
 
   if (compact) {

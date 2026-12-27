@@ -488,9 +488,16 @@
   background: var(--qh-paper-card);
 }
 
-.qh[data-theme="dark"] .qh-cust-detail-entry:hover {
+.qh[data-theme="dark"] .qh-cust-detail-entry:hover,
+.qh[data-theme="dark"] .qh-cust-detail-entry.is-open {
   border-color: rgba(87, 184, 191, 0.55);
   background: rgba(87, 184, 191, 0.1);
+}
+
+.qh[data-theme="dark"] .qh-cust-micro-drawer {
+  border-color: rgba(87, 184, 191, 0.4);
+  border-top-color: rgba(201, 157, 86, 0.24);
+  background: rgba(26, 22, 18, 0.62);
 }
 
 .qh[data-theme="dark"] .qh-cust-detail-entry-title,

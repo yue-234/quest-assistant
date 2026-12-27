@@ -181,6 +181,7 @@
   color: var(--qh-ink-sub);
   line-height: 1.5;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .qh-setting-wb-compat-row {
@@ -862,6 +863,26 @@
 .qh-cust-detail-entry:hover {
   border-color: var(--qh-teal);
   background: rgba(29, 107, 115, 0.06);
+}
+
+.qh-cust-detail-entry.is-open {
+  border-color: rgba(29, 107, 115, 0.42);
+  border-bottom: 0;
+  background: rgba(29, 107, 115, 0.06);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.qh-cust-micro-drawer {
+  margin-top: -9px;
+  padding: 11px 12px 12px;
+  border: 1px solid rgba(29, 107, 115, 0.36);
+  border-top: 1px dashed rgba(139, 96, 36, 0.24);
+  border-radius: 0 0 8px 8px;
+  background: rgba(252, 247, 236, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .qh-cust-detail-entry-main {

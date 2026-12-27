@@ -295,7 +295,7 @@ export function render(options = {}) {
     try {
       selStart = activeEl.selectionStart;
       selEnd = activeEl.selectionEnd;
-      if (activeIsFocusInput && ui.boardSubPage === 'customize' && !ui.prefsDetailOpen) ui.focusDraftText = activeEl.value;
+      if (activeIsFocusInput && ui.boardSubPage === 'customize') ui.focusDraftText = activeEl.value;
       if (activeIsVerInput && ui.activeTab === 'settings') ui.verDraftText = activeEl.value;
       if (activeIsStoryGenderInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') ui.storyGenderDraft = activeEl.value;
       if (activeIsQuietZoneInput && ui.activeTab === 'board' && ui.boardSubPage === 'storySpace') ui.quietZoneDraft = activeEl.value;
@@ -310,7 +310,7 @@ export function render(options = {}) {
     }
   }
 
-  const viewKey = `${ui.activeTab}:${ui.activeTab === 'board' ? `${ui.boardSubPage}:${ui.prefsDetailOpen ? 'detail' : ''}` : ''}`;
+  const viewKey = `${ui.activeTab}:${ui.activeTab === 'board' ? ui.boardSubPage : ''}`;
   const body = ps.root.querySelector('.qh-body');
   const preserveScroll = !options.resetScroll && ps.lastRenderedTab === viewKey;
   const prevScroll = preserveScroll

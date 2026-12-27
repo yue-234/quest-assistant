@@ -798,21 +798,27 @@ test('exp/living-story：移除失效主轴骨架 UI 与按需隐藏老档预期
     const prefs = defaultQuestGenPrefs();
     const lv2Html = renderQuestCustomizeView({ savedPrefs: prefs, draftPrefs: prefs, prefsDetailOpen: false }).innerHTML || '';
     assert.match(lv2Html, /过程阻力明细（23 项）/);
-    assert.doesNotMatch(lv2Html, /主轴骨架|21 骨架|正交微词条/);
+    assert.match(lv2Html, /展开细调 ▾/);
+    assert.doesNotMatch(lv2Html, /主轴骨架|21 骨架|正交微词条|PROCESS OBSTACLES · 本地主线阻力池/);
 
-    const lv3Html = renderQuestCustomizeView({ savedPrefs: prefs, draftPrefs: prefs, prefsDetailOpen: true }).innerHTML || '';
-    assert.match(lv3Html, /过程阻力明细 · 本地主线阻力池/);
-    assert.match(lv3Html, /PROCESS OBSTACLES · 过程阻力词条/);
-    assert.doesNotMatch(lv3Html, /MAIN SKELETONS|主轴骨架/);
+    // 展开后仍在委托定制同一页原地展开（保留左页行动立场/关注方向，不再跳转独立三级页）
+    const expandedHtml = renderQuestCustomizeView({ savedPrefs: prefs, draftPrefs: prefs, prefsDetailOpen: true }).innerHTML || '';
+    assert.match(expandedHtml, /收起明细 ▴/);
+    assert.match(expandedHtml, /ACTION STANCE · 当前存档立场/);
+    assert.match(expandedHtml, /PROCESS OBSTACLES · 本地主线阻力池/);
+    assert.doesNotMatch(expandedHtml, /返回上一级|MAIN SKELETONS|主轴骨架/);
 
-    // 3) 设置页「预期收益显示」仅在存在老档 3 栏任务时显示，新档默认隐藏
+    // 3) 设置页：新档隐藏老档预期收益与盲盒文案，丰厚越级说明对齐实际效果
     const newSaveSettingsHtml = renderSettingsView({ compact: false, hasLegacyRewards: false }).innerHTML || '';
-    assert.doesNotMatch(newSaveSettingsHtml, /预期收益显示|神秘品质盲盒/);
+    assert.doesNotMatch(newSaveSettingsHtml, /预期收益显示|神秘品质盲盒|调整已接取收益/);
     assert.match(newSaveSettingsHtml, /任务奖励尺度/);
+    assert.match(newSaveSettingsHtml, /高危秘藏或强敌巢穴圆满收束时核心回报品质可 \+1 档/);
+    assert.match(newSaveSettingsHtml, /防误触保护，保持只读状态/);
 
     const legacySaveSettingsHtml = renderSettingsView({ compact: false, hasLegacyRewards: true }).innerHTML || '';
     assert.match(legacySaveSettingsHtml, /预期收益显示（老存档兼容）/);
     assert.match(legacySaveSettingsHtml, /神秘品质盲盒/);
+    assert.match(legacySaveSettingsHtml, /调整老档收益/);
   } finally {
     globalThis.document = prevDoc;
   }

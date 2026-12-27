@@ -485,103 +485,55 @@ export function renderQuestCustomizeView({
     ]);
   };
 
-  if (prefsDetailOpen) {
-    const detailTopBar = makeTopBar(
-      '← 返回上一级',
-      '过程阻力明细 · 本地主线阻力池',
-      () => (onBackDetail ? onBackDetail() : onToggleDetail?.()),
-      'qh-cust-detail-back-btn',
-    );
-
-    const detailToolbar = el('div', 'qh-cust-detail-toolbar', [
-      el('div', 'qh-cust-detail-toolbar-row', [
-        el('div', 'qh-cust-detail-presets-wrap', [
-          el('span', 'qh-cust-detail-presets-label', '一键预设：'),
-          makePresetRow(),
-        ]),
-        makeSaveBar(),
+  const microWarn = !validation.ok && String(validation.error || '').startsWith('过程阻力校验未通过');
+  const renderMicroGroupRow = (mg) => {
+    const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
+    const list = MICRO_CATALOG.filter((m) => m.group === mg.key);
+    return el('div', 'qh-cust-tag-row', [
+      el('div', 'qh-cust-tag-group-label', [
+        el('span', null, mg.label),
+        groupOff
+          ? el('span', 'qh-cust-indep-tip', mg.key === 'mystery' ? '悬疑已关 · 立项自动避开' : '大类已关 · 阻力仍可单选')
+          : null,
       ]),
-      makeCustomPresetsSection(),
-      !validation.ok ? renderNoteCallout(validation.error, 'warn') : null,
+      el('div', 'qh-cust-tag-grid', list.map((mc) => {
+        const enabled = !disabledMcSet.has(mc.tag);
+        const isPerf = mc.role === MICRO_ROLES.PERFORMANCE;
+        const roleLabel = MICRO_ROLE_LABELS[mc.role] || '演出';
+        return el(
+          'button',
+          'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
+          [
+            el('span', 'qh-cust-tag-name', mc.tag),
+            el('span', 'qh-cust-tag-role ' + (isPerf ? 'is-performance' : 'is-tactical'), roleLabel),
+          ],
+          {
+            type: 'button',
+            title: `[${roleLabel}] ${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
+            'aria-pressed': enabled ? 'true' : 'false',
+          },
+          { click: () => toggleMicro(mc) },
+        );
+      })),
     ]);
+  };
 
-    const microWarn = !validation.ok && String(validation.error || '').startsWith('过程阻力校验未通过');
-    const renderMicroGroupRow = (mg) => {
-      const groupOff = mg.key !== 'common' && prefs.groups[mg.key] === PREF_GROUP_MODES.OFF;
-      const list = MICRO_CATALOG.filter((m) => m.group === mg.key);
-      return el('div', 'qh-cust-tag-row', [
-        el('div', 'qh-cust-tag-group-label', [
-          el('span', null, mg.label),
-          groupOff
-            ? el('span', 'qh-cust-indep-tip', mg.key === 'mystery' ? '悬疑已关 · 立项自动避开' : '大类已关 · 阻力仍可单选')
-            : null,
-        ]),
-        el('div', 'qh-cust-tag-grid qh-cust-tag-grid--wide', list.map((mc) => {
-          const enabled = !disabledMcSet.has(mc.tag);
-          const isPerf = mc.role === MICRO_ROLES.PERFORMANCE;
-          const roleLabel = MICRO_ROLE_LABELS[mc.role] || '演出';
-          return el(
-            'button',
-            'qh-cust-tag-chip' + (enabled ? ' is-on' : ' is-off'),
-            [
-              el('span', 'qh-cust-tag-name', mc.tag),
-              el('span', 'qh-cust-tag-role ' + (isPerf ? 'is-performance' : 'is-tactical'), roleLabel),
-            ],
-            {
-              type: 'button',
-              title: `[${roleLabel}] ${mc.summary}（点击${enabled ? '停用' : '启用'}）`,
-              'aria-pressed': enabled ? 'true' : 'false',
-            },
-            { click: () => toggleMicro(mc) },
-          );
-        })),
-      ]);
-    };
-
-    const microHead = el('div', 'qh-cust-detail-pane-head', [
-      el('div', 'qh-cust-detail-pane-title-row', [
-        el('div', 'qh-sheet-kicker', 'PROCESS OBSTACLES · 过程阻力词条'),
-        el('div', 'qh-cust-count-group', [
-          el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
-          el('span', 'qh-cust-count-badge is-role-perf', `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`),
-          el('span', 'qh-cust-count-badge is-role-tact', `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`),
-        ]),
-      ]),
-      el('div', 'qh-cust-subhead', `用于本地主线原地立项时的过程阻力候选池，可按喜好自由勾选；至少保留 ${MIN_ENABLED_MICROS} 项。`),
-    ]);
-
-    if (compact) {
-      return el('div', 'qh-mobile-scroll qh-pocket-customize qh-pocket-cust-detail', [
-        detailTopBar,
-        detailToolbar,
-        el('div', 'qh-cust-detail-pocket-body', [
-          el('div', 'qh-cust-subblock qh-cust-detail-pane', [
-            microHead,
-            ...MICRO_DISPLAY_GROUPS.map(renderMicroGroupRow),
+  const microInlineDrawer = prefsDetailOpen
+    ? el('div', 'qh-cust-micro-drawer', [
+      el('div', 'qh-cust-detail-pane-head', [
+        el('div', 'qh-cust-detail-pane-title-row', [
+          el('div', 'qh-sheet-kicker', 'PROCESS OBSTACLES · 本地主线阻力池'),
+          el('div', 'qh-cust-count-group', [
+            el('span', 'qh-cust-count-badge' + (microWarn || enabledMcCount < MIN_ENABLED_MICROS ? ' is-warn' : ''), `已启用 ${enabledMcCount}/${MICRO_CATALOG.length}`),
+            el('span', 'qh-cust-count-badge is-role-perf', `演出 ${enabledPerfCount}/${microRoleCounts.maxPerformance}`),
+            el('span', 'qh-cust-count-badge is-role-tact', `博弈 ${enabledTactCount}/${microRoleCounts.maxTactical}`),
           ]),
         ]),
-      ]);
-    }
-
-    const leftKeys = new Set(['combat', 'craft']);
-    const leftGroups = MICRO_DISPLAY_GROUPS.filter((mg) => leftKeys.has(mg.key));
-    const rightGroups = MICRO_DISPLAY_GROUPS.filter((mg) => !leftKeys.has(mg.key));
-    const leftCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', [
-      microHead,
-      ...leftGroups.map(renderMicroGroupRow),
-    ]);
-    const rightCol = el('div', 'qh-cust-subblock qh-cust-detail-pane', rightGroups.map(renderMicroGroupRow));
-
-    return el('div', 'qh-customize-wrap qh-customize-detail-wrap', [
-      detailTopBar,
-      detailToolbar,
-      el('div', 'qh-spread qh-spread--customize qh-spread--cust-detail', [
-        el('section', 'qh-page-sheet qh-page-left qh-cust-detail-col', [leftCol]),
-        el('div', 'qh-spine-crease', null, { 'aria-hidden': 'true' }),
-        el('section', 'qh-page-sheet qh-page-right qh-cust-detail-col', [rightCol]),
+        el('div', 'qh-cust-subhead', `点击词条启用或停用，至少保留 ${MIN_ENABLED_MICROS} 项；改完直接点下方「保存风格偏好」生效。`),
       ]),
-    ]);
-  }
+      ...MICRO_DISPLAY_GROUPS.map(renderMicroGroupRow),
+    ])
+    : null;
 
   const topBar = makeTopBar('← 返回委托板', '委托定制 · 方向与风格偏好', onBack);
 
@@ -870,15 +822,15 @@ export function renderQuestCustomizeView({
 
   const detailEntryBtn = el(
     'button',
-    'qh-cust-detail-entry',
+    'qh-cust-detail-entry' + (prefsDetailOpen ? ' is-open' : ''),
     [
       el('div', 'qh-cust-detail-entry-main', [
         el('div', 'qh-cust-detail-entry-title', `过程阻力明细（${MICRO_CATALOG.length} 项）`),
         el('div', 'qh-cust-detail-entry-sub', `当前启用 ${enabledMcCount}/${MICRO_CATALOG.length} 项过程阻力（演出 ${enabledPerfCount} / 博弈 ${enabledTactCount}）`),
       ]),
-      el('span', 'qh-cust-detail-entry-arrow', '进入配置 →'),
+      el('span', 'qh-cust-detail-entry-arrow', prefsDetailOpen ? '收起明细 ▴' : '展开细调 ▾'),
     ],
-    { type: 'button' },
+    { type: 'button', 'aria-expanded': prefsDetailOpen ? 'true' : 'false' },
     { click: () => onToggleDetail?.() },
   );
 
@@ -888,12 +840,13 @@ export function renderQuestCustomizeView({
     el(
       'div',
       'qh-setting-hint',
-      '设为「⭐偏好」时，题材破框、本地主线与支线都会优先贴合该风格；关闭某大类时，新建与后续定调都会避开该方向；点击下方可按需细调本地主线的过程阻力池。',
+      '设为「⭐偏好」时，题材破框、本地主线与支线都会优先贴合该风格；关闭某大类时，新建与后续定调都会避开该方向；点击下方可原地展开细调过程阻力池。',
     ),
     makePresetRow(),
     makeCustomPresetsSection(),
     groupCards,
     detailEntryBtn,
+    microInlineDrawer,
     !validation.ok ? renderNoteCallout(validation.error, 'warn') : null,
     makeSaveBar(),
     el(
