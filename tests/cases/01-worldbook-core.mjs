@@ -77,10 +77,11 @@ test('EJS init 模式：首次初始化任务情报板 + 外部事件隔离与�
   assert.match(out, /不从 `世界` 词条或远方事件衍生远程任务/);
   assert.match(out, /未在上下文中激活的外部事件不得凭空捏造/);
   assert.doesNotMatch(out, /本区事件钩子|艾波丽斯|莉莉娅丝|素瓷密室|斯芬克斯|至多承接 1 条/);
-  assert.match(out, /生成规格（品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 第 2 层级实力选档，优先 C 级；下列条数为参考配额，剧情追加不受上限限制）:/);
-  assert.match(out, /本地主线（2 条，D~S 级，按上方规则定级，起始本区.*收益 3 栏）/);
+  assert.match(out, /生成规格（薄引子架构；品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 第 2 层级实力选档，优先 C 级；下列条数为参考配额，剧情追加不受上限限制）:/);
+  assert.match(out, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
+  assert.match(out, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*供 <user> 介入后在原条目内原地生长为中长篇故事（常规 `列表` 不新建 `剧情任务`）/);
   assert.match(out, /常规 `列表` 不新建 `剧情任务`/);
-  assert.match(out, /设在当前驻地或直接相邻的周边区域.*禁止用 `→` 或「A至B」串联多站跨镇路线.*远程任务/);
+  assert.match(out, /设在当前驻地或直接相邻的周边区域，禁止用 `→` 串联多站路线或生成远在其他大区的任务/);
 });
 
 test('EJS maintain 模式：常规停留 + 已接取透传打勾Patch与结案移出', () => {
@@ -162,7 +163,7 @@ test('EJS relocate 模式：跨城迁移保留剧情任务与已锁定项', () =
   });
   assert.match(
     outWithAftermath,
-    /对已有区域键用 `replace`、新区域键用 `insert` 更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（禁止整块覆写 `\/事件\/任务情报板\/余波`）/,
+    /对已有区域键用 `replace`、新区域键用 `insert` 更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（值为字符串数组，禁止整块覆写 `\/事件\/任务情报板\/余波`）/,
     '跨区迁入且已有旧区余波时应显式禁止整块覆写 /余波',
   );
 });
@@ -230,8 +231,8 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定�
   assert.doesNotMatch(rescanBoardSection, /群山远征/, '未接取且未锁定的旧剧情任务在主动重扫时应从保留列表隐藏刷新');
   assert.doesNotMatch(rescanBoardSection, /旧委托/, '未接取且未锁定的旧委托应从保留列表移除');
   assert.match(out, /本轮避重（刚替换的旧任务，不换名重出同类题材）:[^\n]*群山远征[^\n]*旧委托/);
-  assert.match(out, /按当前区域重新生成 2 条本地主线 \+ 2~3 条支线任务/);
-  // 当保留的本地主线已达 2 条时，重扫与跨城自动收敛为新建 1 条本地主线防面板爆仓
+  assert.match(out, /按当前区域重新生成 2~3 条本地主线薄引子 \+ 2~3 条支线任务/);
+  // 当保留的本地主线已达 2 条时，重扫与跨城自动收敛为新建 1~2 条本地主线防面板爆仓
   const twoLocalRescanStat = {
     世界: { 地点: '铁炉堡-东区', 时间: '复兴纪元488年-3月-11日-10:00' },
     任务列表: {
@@ -253,16 +254,16 @@ test('EJS rescan 模式：100 FP 地区情报重扫（仅保留已接取/锁定�
     },
   };
   const twoLocalOut = renderEjs(twoLocalRescanStat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
-  assert.match(twoLocalOut, /本地主线（1 条，D~S 级，按上方规则定级，起始本区/);
-  assert.match(twoLocalOut, /按当前区域重新生成 1 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(twoLocalOut, /本地主线（1~2 条，D~S 级，起始本区）:/);
+  assert.match(twoLocalOut, /按当前区域重新生成 1~2 条本地主线薄引子 \+ 2~3 条支线任务/);
   assert.match(out, /已锁定支线/);
   assert.match(out, /进行中主线/);
-  assert.match(out, /保持原 `id`\/等级\/内容\/更新日与 `展开` 标记不变（含 `｜后段：` 的 `真相` 原样保留、不截断），不重编、不新增 `进展`/);
+  assert.match(out, /下方列出的保留项原样保留原 `id`\/等级\/内容\/更新日与已有 `阶段`\/`定调`\/`阻力`\/`人物`\/`现状`\/`纪要`（老档带 `真相`\/`预期收益` 的同样原样保留，写回 `预期收益` 时去掉 `\[n□\]`\/`\[n✓\]`\/`\[n✕\]` 前缀），不重编、不丢字段/);
   assert.match(out, /未列出的旧未接取未锁定任务不保留，整个列表用 `replace` 写入 `列表`/);
-  assert.match(out, /未接取时不写 `进展` 字段/);
-  assert.match(out, /同步附 `更新日`（填 `复兴纪元488年-3月-11日`，不留空，支线不写）/);
+  assert.match(out, /未接取任务冻结（不写 `进展`\/`阶段`\/`现状`）/);
+  assert.match(out, /本地主线附 `更新日`（填 `复兴纪元488年-3月-11日`）/);
   const noDayInitOut = renderEjs({ 世界: { 地点: '铁炉堡-东区' }, 事件: {} });
-  assert.match(noDayInitOut, /同步附 `更新日`（填当前世界日期，不留空，支线不写）/);
+  assert.match(noDayInitOut, /本地主线附 `更新日`（填当前世界日期）/);
   assert.doesNotMatch(out, /进展（接取后演进填写）/);
   assert.match(out, /OTHER SPECIFIC REQUIREMENTS/);
 
@@ -339,7 +340,7 @@ test('EJS 未接取冻结：未接取任务不演进且常规仅长显零剧透�
     lastUserMessageId: 0,
   });
   assertCleanOutput(mentionedOut, 'mentioned');
-  assert.match(mentionedOut, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(mentionedOut, /板上任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
   assert.match(mentionedOut, /白石暗潮/);
   assert.match(mentionedOut, /教团跨城筹备仪式/);
   assert.match(mentionedOut, /史诗护符/);
@@ -392,7 +393,7 @@ test('空壳任务情报板（仅含 待重扫）时区分 insert/replace，不�
   };
   const out = renderEjs(shellStat, { chat: new Array(6).fill({}), lastUserMessageId: 5 });
   assertCleanOutput(out, 'shell-rescan');
-  assert.match(out, /仅含控制字段，分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
+  assert.match(out, /仅含控制字段（禁止对其执行 `insert` 或 `replace`，无需再建空对象），分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
   assert.doesNotMatch(out, /分别用 `replace` 更新 `\/事件\/任务情报板`/);
 
   const partialStat = {
@@ -418,9 +419,9 @@ test('剧情追加规则与参考配额非硬上限断言', () => {
   assertCleanOutput(out, 'story-on-wall');
   assert.match(out, /剧情追加/);
   assert.match(out, /不受参考配额限制/);
-  assert.match(out, /\/事件\/任务情报板\/列表\/-/);
-  assert.match(out, /按下方对应体量的等级、栏位与字段规格补全/);
-  assert.match(out, /本地主线附加 `真相`/);
+  assert.match(out, /对象型列表用 `insert \/事件\/任务情报板\/列表\/<新短键>`（数组型用 `\/-`）/);
+  assert.match(out, /只写薄引子字段 `id`\/`类别`（本地主线 D~S 级 \/ 支线任务 D~B 级）\/`等级`\/`标题`/);
+  assert.match(out, /省略 `真相` 与 `预期收益`），本地主线附 `更新日`/);
   assert.match(out, /下列条数为参考配额，剧情追加不受上限限制/);
 });
 
@@ -431,13 +432,13 @@ test('EJS 长线波折结构（init）：分级波折、三要素暗牌真相与
   };
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-init');
-  assert.match(out, /选用推荐骨架时开头写 `【4字骨架】` 并按推荐附 `\[4字词条\]`；自由原创时不强加标签/);
-  assert.doesNotMatch(out, /本轮剧情推荐：/);
-  assert.match(out, /本轮本地主线推荐：/);
+  assert.match(out, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
+  assert.doesNotMatch(out, /本轮剧情推荐：|本轮本地主线推荐：|骨架与词条:|稀缺伏笔槽/);
   assert.doesNotMatch(out, /悬疑反转、灾变探索、护送破局等骨架/);
-  assert.match(out, /起始本区｜仅限时骨架\/词条或急件设时限/);
-  assert.match(out, /从当前驻地展开的局部矛盾与中篇事件（护送、寻踪、追查等需要延伸至邻镇或相邻区域时可自然跨城推进，但不拔高为跨国连环大案），按需参考上方推荐骨架与微词条或自由原创/);
-  assert.match(out, /直接推进不设反转/);
+  assert.match(out, /条件字段（`时限`）: 仅当存在明确外部截止节点（挂接当前区域限时活动、急件或突发紧急事件）时填写绝对日期.*同批带 `时限` 的总数控制在 0~2 条/);
+  assert.match(out, /风土与差异: 每条 `本地主线` 扎根当前城邦或野外独有的地貌、物产、节令、行规、种族生态或本区 `余波` 词条.*后续走向留待 <user> 介入后随出场人物与选择自然展开/);
+  assert.match(out, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*供 <user> 介入后在原条目内原地生长为中长篇故事/);
+  assert.match(out, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限）:[\s\S]*达成单次目标后直接完结移出，不衍生后续/);
   assert.match(out, /维护与排查视角优先取 `\[黄\]\/\[红\]` 词条矛盾；地下、反派或掠夺视角可以把 `\[绿\]` 词条作为掠夺或渗透目标/);
   assert.doesNotMatch(out, /本区与世界现有/);
   assert.match(out, /完结写 `\[绿\]` 且 `真相` 留有受损势力或权力真空时可同步写 1 条 `\[黄\]` 隐患词条/);
@@ -467,16 +468,12 @@ test('EJS 长线波折结构（maintain）：波折节拍、失败前进、禁�
   const out = renderEjs(stat);
   assertCleanOutput(out, 'twist-maintain');
   assert.doesNotMatch(out, /生成规格/);
-  assert.match(out, /已接取的剧情任务跨城多线推进并错开骨架/);
-  assert.match(out, /单轮步幅:/);
-  assert.match(out, /自然发散:/);
-  assert.match(out, /常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑/);
-  assert.match(out, /波折节拍:/);
-  assert.match(out, /围绕任务目标、现场实情与各方立场自然推进，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局/);
-  assert.match(out, /跨地进入新阶段时在 `\/任务列表` 既有字段中动态刷新目标与时限说明/);
-  assert.match(out, /不临时引入缺少铺垫的反派或万能解法/);
-  assert.match(out, /交涉破裂、潜入暴露或击杀关键 NPC 时不阻断推进/);
-  assert.match(out, /限时项拖过关键节点关闭最优窗口转入补救/);
+  assert.match(out, /防早泄与步幅: 单轮至多推进 1 个场面节点，不代写 <user> 跨地转场、观察推理与决策/);
+  assert.match(out, /各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定/);
+  assert.match(out, /有感阻力不卡关: 即使高战力或强队友同行，本条「阻力」也要先正面面对 1 次/);
+  assert.match(out, /自由生长: 任务是旅途的一部分，推进中自然融入当地风土、人物私心与同伴互动/);
+  assert.match(out, /本地主线顺 <user> 行动与选择自然演进（不锁定回合数，不强行转向幕后阴谋：`起势`接洽启程与探查→`变局`由计划受阻、第三方介入或实质转折触发，单纯抵达不算→`终局`核心决断收尾）/);
+  assert.match(out, /演化与完结: 按 <user> 介入顺序围绕各方诉求与现场实情实时演化；交涉破裂、潜入暴露或击杀关键人物时不阻断推进、不靠巧合化解/);
   assert.doesNotMatch(out, /选择题|决策卡|quest_choice/);
 });
 
@@ -515,30 +512,27 @@ test('EJS 长线波折结构（advance）与全模式去古风/语体回归', ()
 });
 
 test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n✕]/[n□] 渲染', () => {
-  // 1) init 输出：收益高→低分层规格（剧情 1 / 2~3 / 4~6；本地主线 1 / 2 / 3；支线 2 栏最高 B 级；未限定等级区域常规最高 A 级）
+  // 1) init 输出：薄引子自然结算品质封顶红线（不再预写 3 栏/2 栏账单）与未限定等级区域常规最高 A 级
   const initStat = {
     世界: { 地点: '雾晶港-主城', 时间: '复兴纪元488年-6月-10日-12:00' },
     事件: {},
   };
   const initOut = renderEjs(initStat);
   assertCleanOutput(initOut, 'reward-tier-init');
-  assert.match(initOut, /生成规格（品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 实力选档；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；下列条数为参考配额/);
-  assert.match(initOut, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）/);
-  assert.match(initOut, /总值与来源红线：/);
-  assert.match(initOut, /低阶红线与分栏（原版写实）：/);
-  assert.match(initOut, /本地主线（3 栏：1 核心 \/ 2 中坚 \/ 3 基础）按核心原等级、中坚降 1 档、基础降 2 档/);
-  assert.match(initOut, /支线任务（2 栏，D~B 级原等级封顶，全等级禁用武器、防具与饰品）/);
+  assert.match(initOut, /生成规格（薄引子架构；品质与禁项沿用<任务与委托规则>；按当地世界书任务层级与危险度上限生成，未标上限时常规最高 A 级；在上限内贴合 <user> 实力选档；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；下列条数为参考配额/);
+  assert.match(initOut, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限）:/);
+  assert.match(initOut, /本批新建本地主线与支线一律省略 `预期收益` 字段，不预设 3 栏\/2 栏账单，也不写 `兑现Patch` 或 `失效Patch`/);
+  assert.match(initOut, /品质按任务等级封顶（D普通\/C优良\/B稀有\/A史诗\/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品）/);
+  assert.match(initOut, /单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品/);
   assert.match(initOut, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
   assert.match(initOut, /D普通\/C优良\/B稀有\/A史诗\/S传说/);
-  assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语（仅后台 `真相` 可用）/);
-  assert.match(initOut, /公开委托\/悬赏保持可公开张贴的直白措辞；包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一：有委托或收购方时（特别是调查、调停、交涉、护送、验收、货币报酬或通行折扣凭证类）写明委托方或悬赏收购方是谁、完成后向谁交付结算；无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求；涉及护物、限损、活捉、场所禁忌或善后等明面要求时从委托方嘱咐或场所行规自然写入，不算泄露真相，也不得以旁白口吻提前警告未出场各方互握筹码；不得在结尾用「但\/可\/却……私下……」点破异常疑点、暗中插手的势力或内部隐患，疑点留到接取后的实地接触中暴露；诉求只写已知现象的排查或表面处置，不把未查实的作案定性（如「私改\/掉包\/投毒」）或未出现的特定证据形态（如「人证账本\/密信」）写成既定前提或验收条件；报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
-  assert.match(initOut, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
+  assert.match(initOut, /语体: 标题、引导、摘要与词条使用自然现代白话与西幻语境，避免半文言公文腔（如须\/若\/则\/将至\/三百步\/五日内）、中式古代称谓（如老汉\/脚夫\/掌柜\/衙门）、职场黑话（如排期\/窗口期\/统筹交付）及「一层\/二层\/C级」等系统等级或生命层级术语/);
+  assert.match(initOut, /平实陈述起因、当地风土\/行规切口、委托方或主动机会的明面诉求与定额货币\/大致报酬方向；不预写幕后阴谋或未查实的作案定性，不在结尾用「但\/可\/却……私下……」点破疑点/);
   assert.match(initOut, /层级匹配: 任务等级与正面敌对生命层级对应（D一层\/C二层\/B三层\/A四层\/S五层及以上）/);
   assert.match(initOut, /仅 S 级任务可出现六层神话与七层成神对手/);
   assert.match(initOut, /任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
   const initPlotOut = renderEjs(initStat, { source: buildWorldbookJson(ejsSource, WORLDBOOK_VERSION).entries['0'].content });
   assert.match(initPlotOut, /层级匹配:[\s\S]*任务中更高层级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源，留作后续高阶任务引子，不限制高阶同伴的真实实力与独立事务/);
-  assert.match(initOut, /圆满达标全额兑现，未满足微词条门槛或出现客观失误按普通完成划除第 1 栏核心，其余有效栏位照常发放/);
   assert.doesNotMatch(initOut, /禁塞|精选小件|上探|可开 S|不靠主观|不使用主观|未限区域|止于|大区声望|当地声望人情/);
 
   // 2) maintain 输出：4 档折损与失效、已兑现不倒扣、追回边界、失效Patch 范围（剧情+主线有，支线无）与三态标记渲染
@@ -637,13 +631,13 @@ test('EJS 收益高→低分层、4 档失败折损、追回边界与 [n✓]/[n�
   assert.match(maintainOut, /层级与串联: 任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（D一层\/C二层\/B三层\/A四层\/S五层及以上；仅 S 级任务可出现六层神话与七层成神对手，且不提高奖励上限）/);
   assert.doesNotMatch(maintainOut, /未限区域|止于|不使用主观|不靠主观/);
   assert.match(maintainOut, /如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击/);
-  assert.match(maintainOut, /任务中高于对应等级的敌对角色与幕后势力只作为背景存在、幕后授意者或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；仅在 <user> 主动追查幕后牵连时，才借相关线索按「剧情追加」引出后续新任务，不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
+  assert.match(maintainOut, /任务中高于对应等级的敌对角色与幕后势力只作为远景存在或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；<user> 主动追查后续时，可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续，休整或无意深入时直接收束，不强行无限拔高/);
   assert.match(maintainOut, /中度折损划除剧情 2 栏或本地主线 1~2 栏（核心层尽量保留至少 1 栏）/);
   assert.match(maintainOut, /重度折损（濒临失败转入止损）划至剧情仅留 1~2 栏、本地主线仅留 1 栏，优先剥离核心与大部分中坚，仅留基础栏位或次要补给/);
   assert.match(maintainOut, /彻底失败将剩余 `\[□\]` 全部视为失效，零新收益结案、直接移出 `\/任务列表` 与任务情报板并写入 `\[黄\/红\]` 词条，无需更新进展或写 `失效Patch`/);
   assert.match(maintainOut, /标记 `\[✕\]` 的栏位本任务不再发放，剩余有效 `\[□\]` 照常兑现/);
   assert.match(maintainOut, /如果 <user> 后续在剧情外另行设法追回对应物件，按正常剧情判定成败，不得因曾标记 `\[✕\]` 而强行判定失败/);
-  assert.match(maintainOut, /无需再写 `兑现Patch` 或 `失效Patch`/);
+  assert.match(maintainOut, /无需写 `兑现Patch` 或 `失效Patch`/);
   assert.match(maintainOut, /发生折损失效时按 `失效Patch` 写入/);
 
   const lines = maintainOut.split('\n');
@@ -1133,26 +1127,18 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.equal(classifyRewardSlot('神秘中坚 ×1', { slot: 2, category: '本地主线', rank: 'B', totalSlots: 3 }).tier, 'uncommon', 'B 级主线中坚降 1 档为优良');
   assert.equal(classifyRewardSlot('神秘基础 ×1', { slot: 3, category: '本地主线', rank: 'A', totalSlots: 3 }).tier, 'uncommon', 'A 级主线基础降 2 档为优良');
 
-  // 3) 预计算轮盘（21 骨架全量专职服务本地主线）：15 组采样绝不抽空、统一为 2 组 1 骨架 + 1 微词条且无互斥组合
+  // 3) 薄引子架构 15 轮采样：不再输出旧骨架轮盘与稀缺伏笔槽，稳定产出题材破框、自然结算品质禁令且无古风回潮
   for (let d = 1; d <= 15; d += 1) {
     const out = renderEjs({
       世界: { 地点: '雾晶港', 时间: `复兴纪元488年-7月-${d}日` },
       事件: {},
     }, { source: updateSrc });
-    const line = out.split('\n').find((l) => l.includes('骨架与词条:')) || '';
-    const [, localPart = ''] = line.split('本轮本地主线推荐：');
-    assert.ok(localPart.length > 0 && !line.includes('本轮剧情推荐：'));
-    const localClean = localPart.split('（推荐骨架为中立结构')[0];
-    const localCombos = localClean.split(/；(?=【)/);
-    assert.equal(localCombos.length, 2, '本地主线应提供 2 组推荐');
-    const pureCount = localCombos.filter((c) => c.includes('纯骨架，不附加微词条')).length;
-    const microCount = localCombos.filter((c) => c.includes('＋[')).length;
-    assert.equal(pureCount, 0, '本地主线推荐常规场景应为 0 组纯骨架');
-    assert.equal(microCount, 2, '本地主线推荐应全部 2 组各带 1 个微词条');
+    assert.doesNotMatch(out, /骨架与词条:|本轮剧情推荐：|本轮本地主线推荐：|稀缺伏笔槽/);
+    assert.match(out, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
+    assert.match(out, /题材破框: 新建任务中至少 2 条脱离当前推进中的剧情/);
     assert.doesNotMatch(out, /大区声望|当地声望人情|须[留封择交写给]|虽可|平事|硬打|硬扛|硬撑|打完即走|全拿|踩罚则|罚则则|降冷(?![却])|B\+|禁成品|禁技能书|禁声望|均禁止|主患|另法|活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
     assert.match(out, /禁止生成「唯一」品质及声望、经验、积分等虚构数值/);
-    assert.match(out, /D 级全栏最高普通，禁用武器、防具（含鞋靴与护具）、饰品与图纸/);
-    assert.match(out, /D~B 级任务一律禁止发放技能书/);
+    assert.match(out, /D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书/);
   }
 
   // 4) 推进期内联微词条归属与 _stripPlotTruth 剥离微词条防剧透；plot 侧 0 加粗
@@ -1193,14 +1179,14 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   const plotActive = renderEjs(activeStat, { source: plotSrc });
   const updActive = renderEjs(activeStat, { source: updateSrc });
   assert.equal((plotActive.match(/\*\*[^*]+\*\*/g) || []).length, 0);
-  assert.match(plotActive, /【旧案重查】/);
-  assert.match(plotActive, /【协同守防】/);
-  const s1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_s1｜')) || '';
-  const l1PlotLine = plotActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
-  assert.doesNotMatch(s1PlotLine, /幕后真相：[^｜]*(?:\[活捉审问\]|\[核实真伪\])/, '幕后真相中应剥离微词条标签改由行末内联位注入');
-  assert.match(s1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[核实真伪\].*\[活捉审问\]/);
-  assert.match(l1PlotLine, /｜机制门槛（未满足按普通完成划除第 1 栏）：\[控制损失\]/);
-  assert.doesNotMatch(l1PlotLine, /假象余震|余震引信|空蚀/, '一阶段假象余震仍须对 plot 侧严格盲演');
+  assert.match(plotActive, /戏剧骨架: 【旧案重查】/);
+  assert.match(plotActive, /戏剧骨架: 【协同守防】/);
+  const s1PlotBlock = (plotActive.split('[q_s1｜')[1] || '').split('- [q_l1｜')[0] || '';
+  const l1PlotBlock = (plotActive.split('[q_l1｜')[1] || '').split('在板可接')[0] || '';
+  assert.doesNotMatch(s1PlotBlock, /后台实情:[^\n]*(?:\[活捉审问\]|\[核实真伪\])/, '后台实情中应剥离微词条标签改由必碰阻力独立行注入');
+  assert.match(s1PlotBlock, /必碰阻力（强推留瑕疵并划除第 1 栏）：\[核实真伪\].*\[活捉审问\]/);
+  assert.match(l1PlotBlock, /必碰阻力（强推留瑕疵并划除第 1 栏）：\[控制损失\]/);
+  assert.doesNotMatch(l1PlotBlock, /假象余震|余震引信|空蚀/, '老档一阶段假象余震仍须对 plot 侧剥离假象标签与引信');
   const l1UpdLine = updActive.split('\n').find((l) => l.includes('[q_l1｜')) || '';
   assert.match(l1UpdLine, /｜结案核对（触发时按普通完成划除第 1 栏）：\[控制损失\]/);
 
@@ -1232,7 +1218,7 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
   assert.ok(partialReceipt, '应留存待阅回执');
   assert.equal(partialReceipt['终局'], '折损结案', '仅第 1 栏失效仍有其余栏位时不得误判为已失败');
 
-  // 6) 已过期引信不阻塞新余震槽位（_isLeadActive 过滤过期项）
+  // 6) 假象余震下线后，老档残留过期/待引爆引信均静默跳过，不输出稀缺伏笔槽或因果引爆，正常完成跨区建板
   const expiredLeadInitOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-7月-8日' },
     事件: {
@@ -1251,7 +1237,8 @@ test('11 骨架 × 12 微词条预计算轮盘、白名单清洗、经济降档�
     lastUserMessageId: 9,
     source: updateSrc,
   });
-  assert.match(expiredLeadInitOut, /稀缺伏笔槽/, '已过期引信不应阻塞冷却归零后的稀缺伏笔槽');
+  assert.match(expiredLeadInitOut, /首次初始化任务情报板/);
+  assert.doesNotMatch(expiredLeadInitOut, /稀缺伏笔槽|因果引爆/, '假象余震下线后不得再输出稀缺伏笔槽或因果引爆');
 });
 
 test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情专属 1+2+3 圆满奖励金字塔 UI', () => {
@@ -1321,16 +1308,22 @@ test('剧情多方活棋、动态刷新时限/地点、前置防暗坑与剧情�
   const activePlot = renderEjs(activeStoryStat, { source: plotSrc });
   const activeUpd = renderEjs(activeStoryStat, { source: updateSrc });
   const activeAll = renderEjs(activeStoryStat);
-  assert.match(activePlot, /门槛前置告知:/);
-  assert.match(activePlot, /不得设为未提前告知的隐性条件/);
+  assert.match(activePlot, /有感阻力不卡关:/);
+  assert.match(activePlot, /防早泄与步幅:/);
+  assert.match(activePlot, /自由生长:/);
   assert.match(activePlot, /正在跨城赶路前往新目标地/);
-  assert.match(activePlot, /骨架仅作冲突参照，节点间允许闲笔与人情摩擦/);
-  assert.match(activePlot, /动态刷新/);
-  assert.match(activeAll, /门槛前置告知:/, '单条目 all 模式同样应按需注入门槛前置告知');
-  assert.match(activeUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
+  assert.match(activePlot, /必碰阻力（强推留瑕疵并划除第 1 栏）：[^\n]*\[核实真伪\]/);
+  assert.match(activeAll, /有感阻力不卡关:/, '单条目 all 模式同样应按需注入阻力铁律');
+  assert.match(activeUpd, /已接取后进展、状态、目标与时限只更新 `\/任务列表\/<任务名>` 既有字段/);
   assert.match(activeUpd, /正在跨城前往目标地/, 'update 侧剧情演进核对应同步跨城前往目标地豁免');
   assert.doesNotMatch(activePlot, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
   assert.doesNotMatch(activeUpd, /活棋|打卡|按头|暗坑|明说|摊明|摆到台面|堵死|亮明|利落|照面|活口|扣栏/);
+  // 事件链单独挂微词条（无主线/剧情活跃）时仍保留 门槛前置告知:
+  const hookMicroPlot = renderEjs(idleStat, {
+    source: plotSrc,
+    eventHooks: { ev_micro: { active: true, title: '灰港试炼', micros: ['遵守禁忌'] } },
+  });
+  assert.match(hookMicroPlot, /门槛前置告知:/, '事件链单独挂微词条时 plot 侧须按需注入门槛前置告知');
 
   // 3) 前端源码契约：6 栏剧情任务与 3 栏本地主线均渲染「★ 圆满奖励」通栏横幅，亮暗主题与响应式齐全
   const panelJsSrc = readPanelSources();
@@ -1479,7 +1472,7 @@ test('任务渠道分流（公开告示 vs 非公开线索）：前后端同源�
     事件: {},
   }, { source: updateSrc });
   assertCleanOutput(initOut, 'channel-init-update');
-  assert.match(initOut, /单选 1 项，不写斜杠组合：公开告示、车队急招等明面招募选委托或悬赏，即使暗藏隐情也不改写为周旋；非公开的私下托付、黑市悬赏、查证、探索或无雇主的主动机会与突发目击按形态选悬赏、周旋、调查、探索、危机或异象/);
+  assert.match(initOut, /单选 1 项：公开告示、车队急招等明面招募选委托或悬赏；非公开的私下托付、黑市悬赏、查证、探索或主动机会选悬赏、周旋、调查、探索、危机或异象/);
   assert.doesNotMatch(initOut, /｜(?:公开（委托\/悬赏）|公开或非公开（委托或周旋\/调查）|非公开·(?:私下接洽|传闻线索|实地异象)（[^）]+）)/);
   const archaicChannelRe = /挂板|招贴|体面措辞|暗账敏感线|中间人牵线|按其「引导」所示|皆可|官府|酒馆耳目|领赏交割|商都|盛会|惊走|错手|搅局方|恶化控损|侧面半截传闻|全知播报|全单|写板|口供|建单|委托单|微词条扣栏|不重复堆叠|不强凑栏位|均无/;
   assert.doesNotMatch(plotOut, archaicChannelRe, 'plot 输出不得出现审校已清理的中式古装、口语或半文言');
@@ -1565,12 +1558,12 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
     },
   };
 
-  // 1) 日常闲逛（未提及任务）严格 +0 Token：plot / all / update 均不注入单轮步幅或幕后真相锚点
+  // 1) 日常闲逛（未提及任务）严格 +0 Token：plot / all / update 均不注入防早泄与步幅或后台定调/阻力/实情锚点
   const idlePlot = renderEjs(baseStat, { source: plotTpl });
   const idleAll = renderEjs(baseStat, { source: ejsSource });
   const idleUpd = renderEjs(baseStat, { source: updTpl });
   for (const out of [idlePlot, idleAll, idleUpd]) {
-    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/);
+    assert.doesNotMatch(out, /防早泄与步幅:|后台 `定调`\/`阻力`\/`实情`/);
   }
 
   // 2) 纯支线活跃（含叠加【事件链】与 qa_event_hooks）且无主线/剧情时严格 +0 Token
@@ -1595,34 +1588,34 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   const sideAll = renderEjs(sideStat, { source: ejsSource, eventHooks: sideHooks });
   const sideUpd = renderEjs(sideStat, { source: updTpl, eventHooks: sideHooks });
   for (const out of [sidePlot, sideAll]) {
-    assert.doesNotMatch(out, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/);
-    assert.match(out, /单轮只推进 1 个场面节点，前往现场时停在抵达接触或状况显现，不代写 <user> 应对与直接结案/);
+    assert.doesNotMatch(out, /防早泄与步幅:|后台 `定调`\/`阻力`\/`实情`/);
+    assert.match(out, /单轮至多推进 1 个场面节点，遇到新阻碍或抉择就停下，不代写 <user> 应对与直接结案/);
   }
-  assert.doesNotMatch(sideUpd, /单轮只推进 1 个场面节点/, '纯支线变量更新条不得泄露剧情步幅规则');
+  assert.doesNotMatch(sideUpd, /单轮至多推进 1 个场面节点/, '纯支线变量更新条不得泄露剧情步幅规则');
 
-  // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入单轮步幅、轻锚点与防代演精明规则，update 不重复输出
+  // 3) 点名本地主线前往调查（问题5同款情形）：plot 与 all 均注入防早泄与步幅、轻锚点与防代演精明规则，update 不重复输出
   const mentionedChat = [{ is_user: true, mes: '艾登查看了酒馆地下室的漏水阀线索，动身前往风味酒馆后巷看看情况。' }];
   const mentionPlot = renderEjs(baseStat, { source: plotTpl, chat: mentionedChat, lastUserMessageId: 0 });
   const mentionAll = renderEjs(baseStat, { source: ejsSource, chat: mentionedChat, lastUserMessageId: 0 });
   const mentionUpd = renderEjs(baseStat, { source: updTpl, chat: mentionedChat, lastUserMessageId: 0 });
 
   for (const out of [mentionPlot, mentionAll]) {
-    assert.match(out, /单轮步幅:/);
-    assert.match(out, /自然发散:/);
-    assert.match(out, /单轮至多推进 1 个场面节点，遇到新阻碍、疑点或抉择就停下（不自造障碍同轮解开）/);
-    assert.match(out, /常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑/);
-    assert.match(out, /如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项，也不把正文留白的异常单独列为盘查选项或借队友视角聚焦/);
-    assert.match(out, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
+    assert.match(out, /防早泄与步幅:/);
+    assert.match(out, /有感阻力不卡关:/);
+    assert.match(out, /自由生长:/);
+    assert.match(out, /单轮至多推进 1 个场面节点，不代写 <user> 跨地转场、观察推理与决策/);
+    assert.match(out, /各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定/);
     assert.match(out, /\[核实真伪\][\s\S]*不替 <user> 当场点破真假，也不由 NPC 主动找出或出示证据，由 <user> 主动查验或委托同行成员核对确认/);
   }
+  assert.match(mentionPlot, /【骗局反制】初段先给出具体可追问的说辞出入、异常举止或切入空隙（不替 <user> 当轮查实、点破或查出核心物证）/);
   assert.match(mentionPlot, /也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
   assert.doesNotMatch(mentionUpd, /选项与选项思考/, '变量更新条不得注入行动选项规则');
-  assert.match(mentionUpd, /未查实的作案定性或未出现的特定证据形态/);
-  assert.match(mentionPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
-  assert.match(mentionAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
-  assert.doesNotMatch(mentionUpd, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎/, '变量更新条不得重复注入单轮步幅与锚点');
+  assert.match(mentionUpd, /`详情` 与 `目标` 禁止写后台 `定调`\/`阻力`\/`真相`、机制原话或未查实定性/);
+  assert.match(mentionPlot, /已跟踪任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(mentionAll, /板上任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.doesNotMatch(mentionUpd, /防早泄与步幅:|后台 `定调`\/`阻力`\/`实情`/, '变量更新条不得重复注入防早泄与步幅或锚点');
 
-  // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活单轮步幅、波折节拍与委托权责
+  // 3.5) relocate 换区轮：保留的未接取剧情任务在正文被提及时，plot 与 all 必须同步激活防早泄与步幅、自由生长与委托权责
   const relocateStoryMentionStat = {
     ...baseStat,
     世界: { 地点: '暮林城', 时间: '复兴纪元488年-3月-14日-10:00' },
@@ -1631,12 +1624,12 @@ test('单轮步幅、防代演精明与 8 处骨架/微词条防抢跑回归', (
   const relPlot = renderEjs(relocateStoryMentionStat, { source: plotTpl, chat: storyMentionChat, lastUserMessageId: 0 });
   const relAll = renderEjs(relocateStoryMentionStat, { source: ejsSource, chat: storyMentionChat, lastUserMessageId: 0 });
   for (const out of [relPlot, relAll]) {
-    assert.match(out, /单轮步幅:/, 'relocate 提及保留剧情任务时必须激活单轮步幅');
-    assert.match(out, /波折节拍:/, 'relocate 提及保留剧情任务时必须激活波折节拍');
+    assert.match(out, /防早泄与步幅:/, 'relocate 提及保留剧情任务时必须激活防早泄与步幅');
+    assert.match(out, /自由生长:/, 'relocate 提及保留剧情任务时必须激活自由生长');
     assert.match(out, /委托权责:/, 'relocate 提及保留剧情任务时必须激活委托权责');
   }
-  assert.match(relPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
-  assert.match(relAll, /板上任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(relPlot, /已跟踪任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(relAll, /板上任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]`\/`本步失效` 非货币 `预期收益` 仅兑现当轮揭晓，`摘要` 已写明除外，不提前写入正文、`<task_info>` 或选项）:/);
 
   // 4) 验证其余修改的骨架与微词条（阵营调停、违约追讨、护送突围、协同守防、平衡势力、契约漏洞）
   const multiComboStat = {
@@ -1690,7 +1683,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     事件: { 任务情报板: { 待重扫: { 楼层: '1', 消息数: '2' } } },
   }, { chat: new Array(3).fill({}), lastUserMessageId: 2, source: updSrc });
-  assert.match(emptyShellOut, /仅含控制字段，分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
+  assert.match(emptyShellOut, /仅含控制字段（禁止对其执行 `insert` 或 `replace`，无需再建空对象），分别用 `insert` 写入 `\/事件\/任务情报板` 下的 `区域键`/);
   assert.match(emptyShellOut, /未触发的控制键不预先创建空字段/);
   assert.match(emptyShellOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
   assert.doesNotMatch(emptyShellOut, /「意向」|「忽略」|「已兑现」|「已失效」|「上次重扫日」/);
@@ -1712,16 +1705,15 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.doesNotMatch(mixedCtrlOut, /已有控制键[^；]*「关注方向」/, '同轮消费移除的单次关注方向不得再出现在保留清单中');
   assert.match(mixedCtrlOut, /"op": "remove", "path": "\/事件\/任务情报板\/关注方向"/);
 
-  // 3) 全新 init 同样提醒不预先创建空控制字段，且包含基础栏品质上限、禁系统层级术语、禁跨镇与防词条矛盾约束
+  // 3) 全新 init 同样提醒不预先创建空控制字段，且包含薄引子自然结算品质上限、禁系统层级术语、禁跨镇串联与防词条矛盾约束
   const freshInitOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     事件: {},
   }, { source: updSrc });
   assert.match(freshInitOut, /未触发的控制键不预先创建空字段/);
-  assert.match(freshInitOut, /核心原等级、中坚降 1 档、基础降 2 档（最低普通，S 级最高传说）/);
-  assert.match(freshInitOut, /仅限时骨架\/词条或急件设时限（3~15 天）/);
-  assert.match(freshInitOut, /第 2 栏降 1 档，最低普通/);
-  // 支线任务 1/2 栏品质推断与世界书一致（第 1 栏原等级、第 2 栏降 1 档最低普通）
+  assert.match(freshInitOut, /品质按任务等级封顶（D普通\/C优良\/B稀有\/A史诗\/S传说；D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品）/);
+  assert.match(freshInitOut, /条件字段（`时限`）: 仅当存在明确外部截止节点.*同批带 `时限` 的总数控制在 0~2 条/);
+  // 老档支线任务 1/2 栏品质推断与前端兼容保持一致（第 1 栏原等级、第 2 栏降 1 档最低普通）
   assert.equal(classifyRewardSlot('未知素材×1', { rank: 'B', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'rare');
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'B', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'uncommon');
   assert.equal(classifyRewardSlot('未知素材×1', { rank: 'C', category: '支线任务', slot: 1, totalSlots: 2 }).tier, 'uncommon');
@@ -1729,36 +1721,14 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   assert.equal(classifyRewardSlot('药剂补给×2', { rank: 'D', category: '支线任务', slot: 2, totalSlots: 2 }).tier, 'common');
   assert.match(freshInitOut, /及「一层\/二层\/C级」等系统等级或生命层级术语/);
   assert.match(freshInitOut, /新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
-  assert.match(freshInitOut, /本地主线优先占用，满 2 条后其余任务省略该键/);
-  assert.match(freshInitOut, /活动范围限当前驻地及近郊，不跨往其他城镇/);
+  assert.match(freshInitOut, /设在当前驻地或直接相邻的周边区域，禁止用 `→` 串联多站路线或生成远在其他大区的任务/);
 
-  // 4) 骨架/微词条同步与按 combo 切分强断言：21 骨架全量归入本地主线（无 scope）、灾变探索与击倒头目互斥
+  // 4) 骨架/微词条目录同步（21 骨架无 scope、灾变探索与击倒头目互斥），且建板轮不再输出旧骨架轮盘
   const rearSk = SKELETON_CATALOG.find((s) => s.tag === '断后掩护');
   const disasterSk = SKELETON_CATALOG.find((s) => s.tag === '灾变探索');
   assert.equal(rearSk?.scope, undefined);
   assert.equal(disasterSk?.incompatMicros.includes('击倒头目'), true);
-  let sawDisaster = false;
-  let sawRearLocal = false;
-  for (let d = 1; d <= 30; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: `采样城${d}`, 时间: `复兴纪元488年-5月-${((d - 1) % 28) + 1}日` },
-      事件: {},
-    }, { source: updSrc });
-    const recLine = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
-    assert.ok(recLine, '建板输出必须包含骨架与词条推荐行');
-    const [, localRaw = ''] = recLine.split('本轮本地主线推荐：');
-    const localPart = localRaw.split('（推荐骨架为中立结构')[0] || '';
-    if (localPart.includes('【断后掩护】')) sawRearLocal = true;
-    const combos = localPart.split(/；(?=【)/).filter(Boolean);
-    for (const c of combos) {
-      if (c.includes('【灾变探索】')) {
-        sawDisaster = true;
-        assert.ok(!c.includes('[击倒头目]'), `灾变探索与击倒头目互斥，不得同组出现：${c}`);
-      }
-    }
-  }
-  assert.ok(sawDisaster, '30 轮采样应至少命中 1 次灾变探索以验证互斥生效');
-  assert.ok(sawRearLocal, '断后掩护应能进入本地主线推荐池');
+  assert.doesNotMatch(freshInitOut, /骨架与词条:|本轮本地主线推荐：/);
 
   // 确定性互斥过滤：通过 qa_event_hooks 传入 灾变探索 + [击倒头目, 遵守禁忌]，必须剔除 击倒头目、保留 遵守禁忌
   const hookMutexOut = renderEjs({
@@ -1788,8 +1758,8 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
   });
   assert.match(hookMutexOut, /「裂隙涌动」：微词条核对：\[遵守禁忌\]/);
   assert.doesNotMatch(hookMutexOut, /「裂隙涌动」[^\n]*\[击倒头目\]/, '事件链定制接入同样必须过滤灾变探索与击倒头目互斥项');
-  // 非建板 0 活跃轮 剧情追加 走轻收缩（保留短标题与数组收益红线）
-  assert.match(hookMutexOut, /按体量与当地上限定级（未标上限时最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（5~10 字日式西幻白话任务名，可用 1 个「的」，禁用古风四字格与「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  // 非建板轮 剧情追加 统一走薄引子规格（对象/数组路径、短标题、省略真相与预期收益）
+  assert.match(hookMutexOut, /剧情追加:[\s\S]*按目标地（限邻近区域）上限定级（未标上限时最高 A 级），只写薄引子字段 `id`\/`类别`（本地主线 D~S 级 \/ 支线任务 D~B 级）\/`等级`\/`标题`（5~10 字日式西幻白话短语，禁用古风四字格与「与\/和\/及\/、」并列）\/`方式`\/`引导`\/`地点`\/`摘要`（写清起因、当地切口与明面报酬方向，不预写幕后结局，省略 `真相` 与 `预期收益`），本地主线附 `更新日`/);
   const activeHookOut = renderEjs({
     世界: { 地点: '艾瑟嘉德', 时间: '复兴纪元488年-3月-15日' },
     任务列表: { 杂务一: { 状态: '进行中' } },
@@ -1806,7 +1776,7 @@ test('建板防错增强回归：动态保留控制键、断后掩护本地化�
       },
     },
   }, { source: updSrc });
-  assert.match(activeHookOut, /本地主线（D~S 级｜3 栏｜原等级封顶）、支线任务（D~B 级｜2 栏｜原等级封顶）/);
+  assert.match(activeHookOut, /剧情追加:[\s\S]*只写薄引子字段 `id`\/`类别`（本地主线 D~S 级 \/ 支线任务 D~B 级）/);
 
   // 5) 前端脏 生成偏好 自愈（historyStats 按真实运行顺序：新→旧倒序）：
   //    支持原始非对象 / null / [] / 数字 / 空对象 / 未知键对象 / 非法校验对象，支持跨多轮跳过脏层无损还原，且不复活已清空默认态
@@ -1982,9 +1952,11 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   const localUpd = renderEjs(localStat, { source: updSrc });
   assert.equal(countBold(localPlot), 0);
   assert.equal(countBold(localUpd), 1);
-  assert.match(localPlot, /节奏: 本地主线从本区起步（必要时可自然延伸至邻镇或相邻区域），/);
+  assert.match(localPlot, /防早泄与步幅:/);
+  assert.match(localPlot, /自由生长:/);
+  assert.match(localPlot, /演化与完结:/);
   assert.doesNotMatch(localPlot, /已接取的剧情任务跨城多线推进|放宽到 10 天|动态刷新该条 `时限` 与 `地点`|第 1 栏核心品质可\+1 档/);
-  assert.match(localUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
+  assert.match(localUpd, /已接取后进展、状态、目标与时限只更新 `\/任务列表\/<任务名>` 既有字段/);
   assert.match(localUpd, /折损与失效: 本地主线（1 核心 \/ 2 中坚 \/ 3 基础）/);
   assert.doesNotMatch(localUpd, /剧情 1 核心 \/ 2~3 中坚|剧情外另行设法追回/);
   assert.match(localUpd, /本轮新建笔记用 `insert \/事件\/任务情报板\/笔记\/<笔记键>` 写入 `\{ "c1": \{ \.\.\. \} \}`/);
@@ -2126,7 +2098,7 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   const advPartialUpd = renderEjs(advPartialStat, { source: updSrc });
   assert.match(advPartialUpd, /轻度折损划除/, '存在未到演进节点的另一条活跃主线时必须保留完整折损表');
 
-  // 7) 第 10 项：refill 且板上已有 >= 2 条本地主线时关闭稀缺伏笔槽；< 2 条本地主线时照常开启
+  // 7) 第 10 项：假象余震下线后 refill 永不输出稀缺伏笔槽，且按板上保留主线数量动态收敛配额（>=2 条收敛为 1~2 条，<2 条给 2~3 条）
   const refill2LocalStat = makeStat();
   refill2LocalStat.事件.任务情报板.列表 = [
     JSON.parse(JSON.stringify(baseItems[1])),
@@ -2134,7 +2106,8 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   ];
   const refill2LocalUpd = renderEjs(refill2LocalStat, { source: updSrc });
   assert.match(refill2LocalUpd, /补足空缺/);
-  assert.doesNotMatch(refill2LocalUpd, /稀缺伏笔槽/, 'refill 已有 2 条本地主线时应关闭稀缺伏笔槽');
+  assert.match(refill2LocalUpd, /本地主线（1~2 条，D~S 级，起始本区）:/);
+  assert.doesNotMatch(refill2LocalUpd, /稀缺伏笔槽/);
 
   const refill1LocalStat = makeStat();
   refill1LocalStat.事件.任务情报板.列表 = [
@@ -2143,7 +2116,8 @@ test('Token 精简与精准门控全覆盖回归（第1~10项）：词条两档�
   ];
   const refill1LocalUpd = renderEjs(refill1LocalStat, { source: updSrc });
   assert.match(refill1LocalUpd, /补足空缺/);
-  assert.match(refill1LocalUpd, /稀缺伏笔槽/, 'refill 仅 1 条本地主线时应照常开放稀缺伏笔槽');
+  assert.match(refill1LocalUpd, /本地主线（2~3 条，D~S 级，起始本区）:/);
+  assert.doesNotMatch(refill1LocalUpd, /稀缺伏笔槽/, '假象余震下线后 refill 均不再输出稀缺伏笔槽');
 });
 
 test('行动立场三档隔离、双向词条棋盘、渠道松绑与 rescan 刷新未接取旧剧情回归', () => {
@@ -2253,20 +2227,28 @@ test('行动立场三档隔离、双向词条棋盘、渠道松绑与 rescan 刷
   }, { source: updSrc });
   assert.match(underWithFocusUpd, /已接取与 `★已锁定` 项照常保留/);
 
-  // 3) 21 骨架原权保留验证：underworld 档下多轮抽签仍能正常抽到协同守防/护送突围/活体驯养，无隐式黑名单
-  const seenTags = new Set();
-  for (let d = 1; d <= 28; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: `测试城${d}`, 时间: `复兴纪元488年-4月-${d}日` },
-      事件: { 任务情报板: { 行动立场: 'underworld' } },
-    }, { source: updSrc });
-    for (const tag of ['协同守防', '护送突围', '活体驯养']) {
-      if (out.includes(`【${tag}】`)) seenTags.add(tag);
-    }
-  }
-  assert.ok(seenTags.has('协同守防'), 'underworld 档应保留【协同守防】原权重不被硬禁用');
-  assert.ok(seenTags.has('护送突围'), 'underworld 档应保留【护送突围】原权重不被硬禁用');
-  assert.ok(seenTags.has('活体驯养'), 'underworld 档应保留【活体驯养】原权重不被硬禁用');
+  // 3) underworld 档无隐式过程阻力黑名单：新版本地主线待立项态保留全量阻力候选池（含坚守阵地/控制损失/严防破损），且建板走非公开/主动机会向切面
+  const underworldDynamicPendingUpd = renderEjs({
+    世界: { 地点: '风语港', 时间: '复兴纪元488年-4月-14日' },
+    任务列表: { 黑市码头货箱: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '风语港',
+        区域: '风语港',
+        更新日: '复兴纪元488年-4月-14日',
+        行动立场: 'underworld',
+        列表: [
+          { id: 'u1', 类别: '本地主线', 等级: 'C', 标题: '黑市码头货箱', 方式: '周旋', 引导: '码头地下中间人', 摘要: '截获一批无主暗货。' },
+          { id: 'u2', 类别: '支线任务', 等级: 'D', 标题: '暗巷摸排', 方式: '探索', 摘要: '踩点旧仓。' },
+          { id: 'u3', 类别: '支线任务', 等级: 'D', 标题: '收账试探', 方式: '周旋', 摘要: '打听货主。' },
+          { id: 'u4', 类别: '支线任务', 等级: 'D', 标题: '黑市销赃', 方式: '悬赏', 摘要: '转手杂物。' },
+        ],
+      },
+    },
+  }, { source: updSrc });
+  assert.match(underworldDynamicPendingUpd, /原地立项[\s\S]*坚守阵地[\s\S]*严防破损[\s\S]*控制损失/, 'underworld 档下过程阻力候选池不得硬禁用守防/控损/护物类词条');
+  assert.match(initUnderUpd, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*按地下\/反派立场取材/);
+  assert.match(initUnderUpd, /题材破框:[\s\S]*非公开或主动机会向/);
 
   // 4) rescan vs relocate 区分验证：relocate 保留未接取旧剧情，rescan 刷新未接取未锁定旧剧情但保留已锁定/已接取剧情
   const storyItems = [
@@ -2367,70 +2349,71 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   const updSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
   const microRoleByTag = new Map(MICRO_CATALOG.map((m) => [m.tag, m.role]));
 
-  // 1) 本地主线全 21 骨架轮盘抽选与防饿死验证（原剧情双词条抽选已随新版剧情篇章彻底解耦）
-  let localComboCount = 0;
-  let localMicroCount = 0;
-  let combatControlLossHits = 0;
-  let mysteryTabooHits = 0;
-  const extractLocalCombos = (out) => {
-    const line = out.split(/\r?\n/).find((l) => l.includes('骨架与词条:')) || '';
-    const m = line.match(/本轮本地主线推荐：([\s\S]*?)（推荐骨架为中立结构/);
-    if (!m) return [];
-    return m[1].split(/；(?=【)/).filter(Boolean).map((seg) => {
-      const skMatch = seg.match(/【([^】]+)】/);
-      const mcMatches = Array.from(seg.matchAll(/\[([^\]]+)\]（/g)).map((x) => x[1]);
-      return { sk: skMatch ? skMatch[1] : '', micros: mcMatches };
-    });
+  // 1) 薄引子原地生长架构下「生成偏好（版本 2）」建板风格引导与原地立项过程阻力池过滤验证
+  const makeDynPendingStat = (genPrefs) => ({
+    世界: { 地点: '铁壁堡', 时间: '复兴纪元488年-9月-5日-10:00' },
+    任务列表: { 哨塔补给异动: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '铁壁堡',
+        区域: '铁壁堡',
+        更新日: '复兴纪元488年-9月-5日',
+        ...(genPrefs ? { 生成偏好: genPrefs } : {}),
+        列表: [
+          { id: 'd1', 类别: '本地主线', 等级: 'C', 标题: '哨塔补给异动', 方式: '委托', 摘要: '北门哨塔近两日补给延误。' },
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '巡查仓门', 方式: '委托', 摘要: '巡查粮仓。' },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '清理碎石', 方式: '委托', 摘要: '清理官道。' },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '检修灯油', 方式: '委托', 摘要: '补充灯油。' },
+        ],
+      },
+    },
+  });
+  const extractObstaclePool = (out) => {
+    const m = out.match(/`阻力`="<原样取自 ([^ ]+) 任一词条名/);
+    return m ? m[1].split('/').filter(Boolean) : [];
   };
 
-  for (let d = 1; d <= 24; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: d % 2 ? '霜语城' : '风语港', 时间: `复兴纪元488年-8月-${d}日-10:00` },
-      事件: {},
-    }, { source: updSrc });
-    for (const c of extractLocalCombos(out)) {
-      localComboCount += 1;
-      if (c.micros.length === 1) localMicroCount += 1;
-    }
-  }
-  assert.ok(localComboCount >= 40, `24 轮本地主线应产出足够推荐组合（当前 ${localComboCount}）`);
-  assert.equal(localMicroCount, localComboCount, `24 轮本地主线应全部组合均带 1 个微词条（当前 ${localMicroCount}/${localComboCount}）`);
+  // 默认态建板不再输出旧骨架轮盘，原地立项输出全量 23 项阻力池
+  const defaultInitOut = renderEjs({
+    世界: { 地点: '霜语城', 时间: '复兴纪元488年-8月-1日-10:00' },
+    事件: {},
+  }, { source: updSrc });
+  assert.doesNotMatch(defaultInitOut, /骨架与词条:|本轮本地主线推荐：/);
+  const defaultPool = extractObstaclePool(renderEjs(makeDynPendingStat(), { source: updSrc }));
+  assert.equal(defaultPool.length, MICRO_CATALOG.length, '默认偏好下原地立项应暴露全部 23 项过程阻力');
 
-  // 战斗偏好下验证 [控制损失] (span) 可被抽中
+  // 战斗偏好 + 关闭悬疑交涉与探索守防：建板输出风格偏好禁令，原地立项保留 [控制损失] 并自动过滤悬疑大类阻力
   const combatPref = serializeQuestGenPrefs({
     groups: { combat: 'prefer', craft: 'normal', explore: 'off', mystery: 'off' },
     disabledSkeletons: ['打造试制', '工程修筑', '重振产业'],
     disabledMicros: [],
   });
-  for (let d = 1; d <= 30; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: `铁壁堡${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
-      事件: { 任务情报板: { 生成偏好: combatPref } },
-    }, { source: updSrc });
-    for (const c of extractLocalCombos(out)) {
-      if (c.micros.includes('控制损失')) combatControlLossHits += 1;
-    }
-  }
-  assert.ok(combatControlLossHits >= 1, `战斗偏好下本地主线应可抽中 [控制损失]（当前命中 ${combatControlLossHits} 次）`);
+  const combatInitOut = renderEjs({
+    世界: { 地点: '铁壁堡', 时间: '复兴纪元488年-9月-1日-10:00' },
+    事件: { 任务情报板: { 生成偏好: combatPref } },
+  }, { source: updSrc });
+  assert.match(combatInitOut, /委托风格偏好: 偏好「战斗对抗」[\s\S]*当前已关闭悬疑交涉[\s\S]*当前已停用「探索守防」风格/);
+  const combatDynUpd = renderEjs(makeDynPendingStat(combatPref), { source: updSrc });
+  const combatPool = extractObstaclePool(combatDynUpd);
+  assert.ok(combatPool.includes('控制损失'), '战斗偏好下过程阻力池应保留 [控制损失]');
+  assert.ok(!combatPool.includes('核实真伪') && !combatPool.includes('契约漏洞'), '关闭悬疑交涉后过程阻力池应自动剔除悬疑类阻力');
+  assert.match(combatDynUpd, /已关闭悬疑交涉：禁止将委托或事态改写为雇主骗局、幕后黑手或连环查案/);
 
-  // 悬疑偏好下验证 [遵守禁忌] (span) 可被抽中
+  // 悬疑偏好 + 关闭战斗/生产：建板输出悬疑偏好，原地立项保留 [遵守禁忌]
   const mysteryPref = serializeQuestGenPrefs({
     groups: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'prefer' },
     disabledSkeletons: ['灾变探索', '护送突围', '异常处置'],
     disabledMicros: [],
   });
-  for (let d = 1; d <= 30; d += 1) {
-    const out = renderEjs({
-      世界: { 地点: `白塔城${d % 3}`, 时间: `复兴纪元488年-9月-${d}日-10:00` },
-      事件: { 任务情报板: { 生成偏好: mysteryPref } },
-    }, { source: updSrc });
-    for (const c of extractLocalCombos(out)) {
-      if (c.micros.includes('遵守禁忌')) mysteryTabooHits += 1;
-    }
-  }
-  assert.ok(mysteryTabooHits >= 1, `悬疑偏好下本地主线应可抽中 [遵守禁忌]（当前命中 ${mysteryTabooHits} 次）`);
+  const mysteryInitOut = renderEjs({
+    世界: { 地点: '白塔城', 时间: '复兴纪元488年-9月-1日-10:00' },
+    事件: { 任务情报板: { 生成偏好: mysteryPref } },
+  }, { source: updSrc });
+  assert.match(mysteryInitOut, /委托风格偏好: 偏好「悬疑交涉」[\s\S]*当前已停用「战斗对抗、生产建造」风格/);
+  const mysteryPool = extractObstaclePool(renderEjs(makeDynPendingStat(mysteryPref), { source: updSrc }));
+  assert.ok(mysteryPool.includes('遵守禁忌'), '悬疑偏好下过程阻力池应保留 [遵守禁忌]');
 
-  // 1.5) 合法单轨本地主线偏好（含孤立「隐秘行动」）通过校验并正常抽出推荐
+  // 1.5) 合法单轨本地主线偏好（含孤立「隐秘行动」）通过校验
   const stealthIsolated5v5 = {
     groups: { combat: 'normal', craft: 'off', explore: 'normal', mystery: 'normal' },
     disabledSkeletons: ['悬疑反转', '旧案重查', '阵营调停'],
@@ -2444,35 +2427,31 @@ test('微词条演出强化与 1+1 搭配升级：剧情 1 演 + 1 博抽选防�
   assert.equal(validateQuestGenPrefs(stealthIsolated5v5).ok, true, '合法的 10 微词条本地主线配置必须通过校验');
 
   // 1.6) 世界书强认 版本: 2：传入不带 版本: 2 的旧 v1 生成偏好时必须按全默认处理，绝不按旧偏好生效
+  const legacyV1RawPrefs = {
+    大类: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' },
+    禁用微词条: MICRO_CATALOG.map((m) => m.tag),
+  };
   const legacyV1EjsOut = renderEjs({
     世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-10月-18日-12:00' },
-    事件: {
-      任务情报板: {
-        生成偏好: {
-          大类: { combat: 'prefer', craft: 'off', explore: 'off', mystery: 'off' },
-          禁用微词条: MICRO_CATALOG.map((m) => m.tag),
-        },
-      },
-    },
+    事件: { 任务情报板: { 生成偏好: legacyV1RawPrefs } },
   }, { source: updSrc });
   assert.doesNotMatch(legacyV1EjsOut, /委托风格偏好:/, '世界书遇到不带版本 2 的旧生成偏好时不应输出自定义偏好规则');
-  assert.equal(extractLocalCombos(legacyV1EjsOut).filter((c) => c.micros.length === 1).length, 2, '世界书忽略旧版全禁偏好后应正常按默认抽出 2 组微词条推荐');
+  const legacyV1Pool = extractObstaclePool(renderEjs(makeDynPendingStat(legacyV1RawPrefs), { source: updSrc }));
+  assert.equal(legacyV1Pool.length, MICRO_CATALOG.length, '世界书忽略旧版全禁偏好后原地立项应恢复全量默认阻力池');
 
-  // 1.7) 版本 2 全禁微词条触发纯骨架兜底时，L156/L161 同步退让不与「纯骨架，不附加微词条」自相矛盾
-  const allBannedMicroOut = renderEjs({
-    世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-10月-19日-12:00' },
-    事件: {
-      任务情报板: {
-        生成偏好: {
-          版本: 2,
-          禁用微词条: MICRO_CATALOG.map((m) => m.tag),
-        },
-      },
-    },
-  }, { source: updSrc });
-  assert.match(allBannedMicroOut, /纯骨架，不附加微词条/);
-  assert.match(allBannedMicroOut, /并按下方推荐附 `\[4字词条\]`（推荐标明纯骨架时不附）/);
-  assert.match(allBannedMicroOut, /按上方推荐附微词条（标明纯骨架时不附）/);
+  // 1.7) 版本 2 极端全禁微词条时：原地立项阻力池安全回退兜底列表，不产生空池或报错
+  const allBannedV2Prefs = {
+    版本: 2,
+    禁用微词条: MICRO_CATALOG.map((m) => m.tag),
+  };
+  const allBannedDynOut = renderEjs(makeDynPendingStat(allBannedV2Prefs), { source: updSrc });
+  assertCleanOutput(allBannedDynOut, 'all-banned-v2-dyn');
+  const fallbackPool = extractObstaclePool(allBannedDynOut);
+  assert.deepEqual(
+    fallbackPool,
+    ['攻打弱点', '控制损失', '严守工序', '遵守禁忌', '隐秘行动', '活捉审问', '核实真伪', '主次取舍'],
+    '版本 2 全禁微词条时原地立项应安全回退 8 项兜底阻力池',
+  );
 
   // 2) 单轨本地主线校验：不再强卡演出/博弈各 ≥ 5 及跨城 1+1，保留总数 ≥ 10 + 兼容 ≥ 4
   for (const preset of PREF_PRESETS) {
@@ -2758,7 +2737,7 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   const updTpl = dual.entries['1'].content;
   const closedAntiArchaicRe = /有主托付|钱币酬金|保渠道|无处收尾|纯旁观|事后善后|直接挂钩|严禁|务必|切勿/;
 
-  // 1) 常规建板：悬疑反转 + 平衡势力推荐均包含明确托付/获益前提与可行出口，且不触犯反古风黑名单
+  // 1) 常规建板：悬疑偏好触发委托风格偏好与薄引子自然结算规则，且不触犯反古风黑名单
   const mysteryInitStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
     事件: {
@@ -2774,13 +2753,12 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   };
   const mysteryInitUpd = renderEjs(mysteryInitStat, { source: updTpl });
   assertCleanOutput(mysteryInitUpd, 'quest-closure-mystery-init');
-  assert.match(mysteryInitUpd, /【悬疑反转】[^）\n]*写明委托方、悬赏收购方，或与 <user> 切身利害直接相关的获益落点，不写成没有委托也没有回报的旁观查案/);
-  assert.match(mysteryInitUpd, /\[平衡势力\][^｜\n]*基于委托诉求或 <user> 自身利益才维持各方共存（不强求无关方替陌生势力保留渠道）/);
-  assert.match(mysteryInitUpd, /包括非公开传闻或调查起手项，每条只在「有委托或收购方」与「无雇主主动机会」间自洽二选一/);
-  assert.match(mysteryInitUpd, /以及至少一条不违背微词条前提的可行处置与交割获益路径（明确由谁兑现或如何变现第 1 栏核心奖励）/);
+  assert.match(mysteryInitUpd, /委托风格偏好: 偏好「悬疑交涉」[\s\S]*当前已停用「战斗对抗、生产建造、探索守防」风格/);
+  assert.match(mysteryInitUpd, /平实陈述起因、当地风土\/行规切口、委托方或主动机会的明面诉求与定额货币\/大致报酬方向；不预写幕后阴谋或未查实的作案定性/);
+  assert.match(mysteryInitUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段，不预设 3 栏\/2 栏账单/);
   assert.doesNotMatch(mysteryInitUpd, closedAntiArchaicRe);
 
-  // 2) 地下反派立场：黑市悬赏与无雇主主动机会照常保留，仅屏蔽替无关陌生方守禁忌/保渠道
+  // 2) 地下反派立场：黑市悬赏与无雇主主动机会照常保留，按地下/反派立场取材
   const underworldStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-8日-12:00' },
     事件: { 任务情报板: { 行动立场: 'underworld' } },
@@ -2788,10 +2766,10 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   const underworldUpd = renderEjs(underworldStat, { source: updTpl });
   assertCleanOutput(underworldUpd, 'quest-closure-underworld-init');
   assert.match(underworldUpd, /立场视角（地下与反派）:[\s\S]*主体任务取自黑市悬赏、地下密托、同行交易或无雇主的主动机会/);
-  assert.match(underworldUpd, /无雇主主动机会只用于从现场战利品、秘藏劫掠、黑市变现或应对自身危机中直接获益，如实交代目标动向、戒备与大致收获方向，不强设委托方，也不强加替无关方守禁忌或保留渠道的要求/);
+  assert.match(underworldUpd, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*按地下\/反派立场取材/);
   assert.doesNotMatch(underworldUpd, closedAntiArchaicRe);
 
-  // 3) 野外轻模式：不被常规城镇有委托分流误伤，保持无雇主生态与战利品自洽，同时带可行交割/变现路径
+  // 3) 野外轻模式：不被常规城镇有委托分流误伤，保持无雇主生态与自然结算
   const wildScanStat = {
     世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-4月-8日-12:00' },
     事件: {
@@ -2805,11 +2783,10 @@ test('任务闭环二选一自洽、防死锁词条前提与可行收尾出口�
   };
   const wildScanUpd = renderEjs(wildScanStat, { source: updTpl, chat: [{ is_user: true, mes: '探索森林' }] });
   assertCleanOutput(wildScanUpd, 'quest-closure-wild-rescan');
-  assert.match(wildScanUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
-  assert.match(wildScanUpd, /至少生成 1 条 `本地主线`/);
-  assert.match(wildScanUpd, /平实交代盘踞势力动向、逃犯或遇险痕迹、环境异象、危险征兆与大致介入方向，不设固定雇主赏金/);
-  assert.match(wildScanUpd, /本批机遇省略 `预期收益` 字段/);
-  assert.match(wildScanUpd, /与现场战利品或处置收束路径/);
+  assert.match(wildScanUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬）: 1~2 条 `本地主线`（D~S 级薄引子，供 <user> 介入后原地长成多节点中长篇探索）\+ 1~2 条 `支线任务`/);
+  assert.match(wildScanUpd, /平实交代当地独有异象、势力动向、危险征兆与介入切口，不设雇主赏金，不在结尾用「但\/可\/却……」点破幕后黑手/);
+  assert.match(wildScanUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段/);
+  assert.match(wildScanUpd, /野外与机遇探索不设固定雇主赏金/);
   assert.doesNotMatch(wildScanUpd, /有委托或收购方时/);
   assert.doesNotMatch(wildScanUpd, /明确由谁兑现或如何变现第 1 栏核心奖励/);
   assert.doesNotMatch(wildScanUpd, closedAntiArchaicRe);
@@ -2902,19 +2879,17 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
   assert.match(localPlot, /^<任务情报板>[\s\S]*<\/任务情报板>\n?$/);
   assertCleanOutput(localUpd, 'local-mystery-upd');
 
-  assert.match(localPlot, /常规推进只客观写出可见可听的异常与各方知情范围内的反应，不代写 <user> 的精细观察、心理推理或主动起疑/);
-  assert.match(localPlot, /骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局（存在隐情时不由单方 NPC 初次接触直接说破）/);
-  assert.match(localPlot, /【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍/);
-  assert.match(localPlot, /提前查证、站队或改变原有局势都会真实改写后续反应）/);
-  assert.match(localPlot, /已跟踪任务（`幕后真相` 仅按各角色知情范围演绎，不提前查出或透露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
-  assert.match(localPlot, /<user> 未明示前往时不代写跨地转场/);
-  assert.match(localPlot, /自然发散: 已接任务只是当前生活的一部分，不把世界写成只围着委托运转的布景/);
-  assert.match(localPlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托/);
+  assert.match(localPlot, /防早泄与步幅: 单轮至多推进 1 个场面节点，不代写 <user> 跨地转场、观察推理与决策/);
+  assert.match(localPlot, /各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定/);
+  assert.match(localPlot, /戏剧骨架: 【悬疑反转】初段通过物证、时间差或证词出入呈现客观微矛盾，知情 NPC 不首轮揭示 `真相`；随调查推进触发旧线索重解并推翻表面认知，终局复用前文线索完成揭示并按 `真相` 作出处置或取舍/);
+  assert.match(localPlot, /已跟踪任务（后台 `定调`\/`阻力`\/`实情` 仅作幕后参考，不提前泄露；未兑现 `\[□\]` 与已错失 `\[✕\]` 非货币项仅兑现当轮揭晓，不提前写入正文、`<task_info>` 或选项）:/);
+  assert.match(localPlot, /自由生长: 任务是旅途的一部分，推进中自然融入当地风土、人物私心与同伴互动/);
+  assert.match(localPlot, /演化与完结: 按 <user> 介入顺序围绕各方诉求与现场实情实时演化.*核心平息或既定目标完成后直接收束结算，结案当轮用自然白话写出至少 1 处当场可见变化、在场人物态度反馈或留下的实体痕迹，不强行续段/);
   assert.match(localPlot, /仅当本轮正文出现新的未查实客观异常、物证特征或关键言行矛盾时，用 `<u>\.\.\.<\/u>` 标记 1~2 处短语或半句（不标常规神态反应，不暗示真假）；无新异常或核心真相已查明进入收尾时不标，禁止为凑标注给清白人物或已招认对象编造心虚举动与假疑点/);
-  assert.match(localUpd, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/);
+  assert.match(localUpd, /已接取后进展、状态、目标与时限只更新 `\/任务列表\/<任务名>` 既有字段/);
   assert.doesNotMatch(localPlot, /多方动态博弈|跨地态势|直接介入暗线|不可逆代价取舍|各方隐秘动机与真实意图/);
 
-  // 2) 跨城【悬疑反转】剧情任务：仍保留跨城多方动态博弈与跨地态势
+  // 2) 跨城【悬疑反转】老档剧情任务：同样遵守防早泄、自由生长、演化与完结及层级与串联
   const crossStoryStat = {
     ...localMysteryStat,
     任务列表: { 失踪的商队密信: { 状态: '进行中', 进展: '已接手跨城追查。' } },
@@ -2936,8 +2911,9 @@ test('问题12回归与提示词确定性红线门禁：本地单城悬疑反转
     },
   };
   const crossPlot = renderEjs(crossStoryStat, { source: plotTpl });
-  assert.match(crossPlot, /骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局（存在隐情时不由单方 NPC 初次接触直接说破）/);
-  assert.match(crossPlot, /提前查证、站队或改变原有局势都会真实改写后续反应与跨地态势）/);
+  assert.match(crossPlot, /防早泄与步幅:/);
+  assert.match(crossPlot, /戏剧骨架: 【悬疑反转】/);
+  assert.match(crossPlot, /层级与串联:[\s\S]*可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续/);
 
   // 3) 渲染态提示词卫生与 Token 体积预算门禁（防禁词回潮、冗余空行与提示词静默膨胀）
   const freshInitUpd = renderEjs({
@@ -3009,11 +2985,11 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   const racePlot = renderEjs(raceMainStat, { source: plotTpl });
   const raceUpd = renderEjs(raceMainStat, { source: updTpl });
   assert.match(racePlot, secretRuleRe);
-  assert.match(racePlot, /如果文末输出行动选项，只基于公开局势与 <user> 已关注的事项编写，不引用后台设定或未兑现项/);
-  assert.match(racePlot, new RegExp(`已跟踪任务（\`幕后真相\` 仅按各角色知情范围演绎，不提前查出或透露；${plotAnchorRe.source}）:`));
+  assert.match(racePlot, /正文、`<task_info>` 与文末行动选项（如有）只用游戏内自然表述，禁止泄露后台 `定调`、`阻力`、`真相`、骨架名、微词条名或机制规则原话/);
+  assert.match(racePlot, new RegExp(`已跟踪任务（后台 \`定调\`\/\`阻力\`\/\`实情\` 仅作幕后参考，不提前泄露；${plotAnchorRe.source}）:`));
   assert.doesNotMatch(racePlot, /已跟踪任务（[^）]*（[^）]*）[^）]*）:/, '列表头不得出现双层全角括号嵌套');
   assert.match(raceUpd, new RegExp(`板上任务（${updAnchorRe.source}）:`));
-  assert.doesNotMatch(raceUpd, /单轮步幅:|`幕后真相` 仅按各角色知情范围演绎|文末行动选项|选项与选项思考/, '变量更新条不得泄漏剧情规则或选项思考');
+  assert.doesNotMatch(raceUpd, /防早泄与步幅:|后台 `定调`\/`阻力`\/`实情`|文末行动选项|选项与选项思考/, '变量更新条不得泄漏剧情规则或选项思考');
   assert.doesNotMatch(raceUpd, /板上任务（[^）]*（[^）]*）[^）]*）:/, 'order:99999 列表头不得出现双层全角括号嵌套');
 
   // 2) 纯支线活跃兜底（无单轮步幅、无幕后真相）
@@ -3044,10 +3020,10 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   };
   const sidePlot = renderEjs(sideOnlyStat, { source: plotTpl });
   const sideUpd = renderEjs(sideOnlyStat, { source: updTpl });
-  assert.doesNotMatch(sidePlot, /单轮步幅:/);
-  assert.match(sidePlot, secretRuleRe, '纯支线无单轮步幅时仍须由通用规则完整兜底正文与选项防剧透');
+  assert.doesNotMatch(sidePlot, /防早泄与步幅:/);
+  assert.match(sidePlot, secretRuleRe, '纯支线无防早泄与步幅铁律时仍须由通用规则完整兜底正文与选项防剧透');
   assert.match(sidePlot, new RegExp(`已跟踪任务（${plotAnchorRe.source}）:`));
-  assert.doesNotMatch(sidePlot, /已跟踪任务（[^）]*`幕后真相`/);
+  assert.doesNotMatch(sidePlot, /已跟踪任务（[^）]*后台 `定调`/);
   assert.match(sideUpd, new RegExp(`板上任务（${updAnchorRe.source}）:`));
 
   // 3) mentioned 统一 [n□] 格式、refill 全量旧任务联动与公会 DLC 委托板封口
@@ -3091,7 +3067,7 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   const dlcUpd = renderEjs(mentionedAndDlcStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
   assert.match(dlcUpd, /\[1□\]优良伐木手斧×1/, 'mentioned 项在 order:99999 中必须带 [1□] 标记而非裸明文');
   assert.match(dlcPlot, secretRuleRe, 'refill 轮与 mentioned 场景下剧情引导条须展开完整保密规则');
-  assert.match(dlcPlot, /不提前列出未兑现 `\[□\]` 非货币项/, '公会委托板看榜态须封堵未兑现非货币项');
+  assert.match(dlcPlot, /不泄露后台定调、阻力或真相；所填条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」）/, '公会委托板看榜态须封堵后台设定与未兑现非货币明细');
 
   // 4) 静默门控（全 [✓]、0 跟踪空闲、纯事件链）vs 仅剩 [✕] 保持激活
   const allClaimedStat = {
@@ -3190,19 +3166,20 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   assert.doesNotMatch(idleAllOut, updAnchorRe);
   const activeAllOut = renderEjs(raceMainStat, { source: ejsSource });
   assert.match(activeAllOut, secretRuleRe, '单条目活跃轮须展开与双条目一致的共享保密规则');
-  assert.match(activeAllOut, new RegExp(`板上任务（\`幕后真相\` 仅按各角色知情范围演绎，不提前查出或透露；${updAnchorRe.source}）:`));
+  assert.match(activeAllOut, new RegExp(`板上任务（后台 \`定调\`\/\`阻力\`\/\`实情\` 仅作幕后参考，不提前泄露；${updAnchorRe.source}）:`));
 
-  // 6) 上游摘要封口（城镇 init、野外 rescan、非生成轮剧情追加活跃/非活跃两分支）
+  // 6) 上游薄引子省略预期收益封口（城镇 init、野外 rescan、非生成轮剧情追加）
   const townInitUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日' }, 事件: {} }, { source: updTpl });
-  assert.match(townInitUpd, /报酬只写明面货币、约定便利或大致收获方向，不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
+  assert.match(townInitUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段/);
+  assert.match(townInitUpd, /不预写幕后阴谋或未查实的作案定性，不在结尾用「但\/可\/却……私下……」点破疑点/);
   const wildRescanUpd = renderEjs({
     世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-1月-1日' },
     事件: { 任务情报板: { 区域键: '永寂雷林', 区域: '永寂雷林', 待重扫: { 触发: true, 野外免费探索: true, 消息数: 5 }, 列表: [] } },
   }, { source: updTpl });
-  assert.match(wildRescanUpd, /本批机遇省略 `预期收益` 字段/, '野外探索合流为无固定报酬自由探索');
-  assert.match(raceUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/, '活跃轮剧情追加分支 1 须封口摘要');
-  assert.match(allClaimedUpd, /摘要不提前写出 `预期收益` 中的非货币具体物品名称或品类/);
-  assert.match(idleAllOut, /`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`/, '空闲轮剧情追加分支 2 须封口摘要');
+  assert.match(wildRescanUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段/, '野外探索合流为薄引子无固定报酬');
+  assert.match(raceUpd, /剧情追加:[\s\S]*写清起因、当地切口与明面报酬方向，不预写幕后结局，省略 `真相` 与 `预期收益`/);
+  assert.match(allClaimedUpd, /剧情追加:[\s\S]*省略 `真相` 与 `预期收益`/);
+  assert.match(idleAllOut, /剧情追加:[\s\S]*省略 `真相` 与 `预期收益`/);
 });
 
 test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额格式、结算松绑与原地条件注入', () => {
@@ -3212,14 +3189,14 @@ test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额�
   const teamShareLine = '；团队委托按<任务与委托规则>分账，货币按 <user> 份额结算，非货币栏位默认归 <user>';
   const settleClaimLine = '仅付定金或未结清约定份额的金钱栏不标记';
 
-  // 1) 建板轮分流：常规城镇放开（团队）后缀与份额写法；野外轻模式保持原样不动
+  // 1) 建板轮分流：常规城镇放开（团队）后缀且薄引子自然交代明面报酬；野外轻模式不带个人/团队后缀且无固定赏金
   const townInitUpd = renderEjs(
     { 世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-1日' }, 事件: {} },
     { source: updTpl },
   );
   assertCleanOutput(townInitUpd, 'team-town-init-upd');
   assert.match(townInitUpd, /不带 `（个人）` 后缀，团队任务可附 `（团队）`/);
-  assert.match(townInitUpd, /团队委托按团队基准写 `团队总赏金 X（个人份额 Y）` 或 `团队总赏金 X（按人数分账）`，单人不标个人/);
+  assert.match(townInitUpd, /城镇委托在 `摘要` 中自然交代明面定额货币或大致报酬方向/);
 
   const wildRescanUpd = renderEjs({
     世界: { 地点: '永寂雷林', 时间: '复兴纪元488年-1月-1日' },
@@ -3227,7 +3204,8 @@ test('组队赏金分账兼容：城镇放开（团队）后缀、建板份额�
   }, { source: updTpl });
   assertCleanOutput(wildRescanUpd, 'team-wild-rescan-upd');
   assert.match(wildRescanUpd, /不带 `（个人\/团队）` 后缀/, '野外探索标题规则保持原样');
-  assert.match(wildRescanUpd, /本批机遇不设固定雇主赏金，省略 `预期收益` 字段/, '野外探索不生成固定赏金与分栏规则');
+  assert.match(wildRescanUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段/, '野外探索不生成固定赏金与分栏规则');
+  assert.match(wildRescanUpd, /野外与机遇探索不设固定雇主赏金/);
 
   // 2) 0 接取空闲、单人活跃、DLC 队长独行单人支线均零注入 _teamShareBit，无双分号；单人活跃 update 命中松绑文案
   const baseSingleStat = {
@@ -3364,37 +3342,25 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
   const plotTpl = wbJson.entries['0'].content;
   const updTpl = wbJson.entries['1'].content;
 
-  // 1) 建板轮（init）：默认原版写实 vs 丰厚越级
+  // 1) 建板轮（init）：默认原版写实 vs 丰厚越级（薄引子自然结算双档单分支隔离）
   const initStd = renderEjs({
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
     事件: {},
   }, { source: updTpl });
   assertCleanOutput(initStd, 'reward-scale-init-std');
-  assert.match(initStd, /原版写实/);
-  assert.match(initStd, /总值与来源红线/);
-  assert.match(initStd, /货币至多占 1 栏且不放在本地主线第 1 栏/);
-  assert.match(initStd, /设货币栏时按同级委托基准、委托人财力与涉案利益足额计发/);
-  assert.match(initStd, /其余非货币栏位作为额外收获，折价合计不超过同级委托基准/);
-  assert.doesNotMatch(initStd, /写货币或尾款|折价合计不超过同级委托基准、委托人身份/);
-  assert.match(initStd, /公会仅代发委托人出资/);
-  assert.match(initStd, /单人 C 级禁用饰品（满足上述来源时，单人 C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具，不含空间装备；团队 C 级本地主线第 1 栏可放至多 1 件同阶实用工具或轻量饰品）/);
-  assert.match(initStd, /全等级禁用武器、防具与饰品/);
-  assert.match(initStd, /团队总赏金 X（个人份额 Y）/);
-  assert.doesNotMatch(initStd, /丰厚越级|可\+1 档|最高神话|整单|剧情任务（6 栏/);
+  assert.match(initStd, /本批新建本地主线与支线一律省略 `预期收益` 字段/);
+  assert.match(initStd, /D 级禁用武器、防具、饰品与图纸，C 级禁用武器、防具与装备图纸，D~B 级禁用技能书；单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品/);
+  assert.match(initStd, /单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品/);
+  assert.doesNotMatch(initStd, /丰厚越级|可\+1 档|最高神话|支线仅 B 级可给至多 1 件实用装备或道具|剧情任务（6 栏/);
 
   const initGen = renderEjs({
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
     事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 奖励尺度: 'generous', 待重扫: { 触发日: '复兴纪元488年-4月-12日' } } },
   }, { source: updTpl });
   assertCleanOutput(initGen, 'reward-scale-init-gen');
-  assert.match(initGen, /丰厚越级/);
-  assert.match(initGen, /C 级本地主线第 1 栏可放至多 1 件优良非攻防实用工具/);
-  assert.match(initGen, /团队 C 级本地主线第 1 栏可放至多 1 件饰品或同阶实用工具/);
-  assert.match(initGen, /货币至多占 1 栏且不放在本地主线第 1 栏/);
-  assert.match(initGen, /此时不叠加满额现金，货币改写少量尾款或不设货币栏/);
-  assert.doesNotMatch(initGen, /写货币或尾款/);
-  assert.match(initGen, /公会仅代发委托人出资/);
-  assert.doesNotMatch(initGen, /原版写实|剧情任务（6 栏/);
+  assert.match(initGen, /高危秘藏或强敌巢穴圆满收束时核心秘藏可\+1 档，最高神话/);
+  assert.match(initGen, /D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书；单条本地主线成品装备至多 1 件，支线仅 B 级可给至多 1 件实用装备或道具/);
+  assert.doesNotMatch(initGen, /C 级禁用武器、防具与装备图纸|支线禁用武器、防具与饰品|剧情任务（6 栏/);
 
   // 2) 全新未建板首轮 init 安全回退 localStorage；既有存档严格单源不读 localStorage
   const prevStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -3408,7 +3374,7 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
       事件: {},
     }, { source: updTpl });
-    assert.match(freshInitWithLs, /丰厚越级/, '全新未建板首轮 init 应安全回退读取全局 localStorage');
+    assert.match(freshInitWithLs, /核心秘藏可\+1 档，最高神话/, '全新未建板首轮 init 应安全回退读取全局 localStorage');
     assert.match(freshInitWithLs, /"奖励尺度": "generous"/, '丰厚越级首轮建板 insert 模板应同步写入 奖励尺度 键，避免次轮回落 standard');
     assert.doesNotMatch(initStd, /"奖励尺度"/, '默认原版写实首轮建板模板不得写入多余的 奖励尺度 键');
 
@@ -3435,8 +3401,8 @@ test('奖励尺度双档单分支隔离、新档首轮 localStorage 回退、rel
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-12:00' },
       事件: { 任务情报板: { 区域键: '风车镇', 区域: '风车镇', 待重扫: { 触发日: '复兴纪元488年-4月-12日' } } },
     }, { source: updTpl });
-    assert.match(existingBoardNoKey, /原版写实/, '已有情报板且未写奖励尺度键时须严格走原版写实，不得回退读 localStorage');
-    assert.doesNotMatch(existingBoardNoKey, /丰厚越级/);
+    assert.match(existingBoardNoKey, /C 级禁用武器、防具与装备图纸/, '已有情报板且未写奖励尺度键时须严格走原版写实，不得回退读 localStorage');
+    assert.doesNotMatch(existingBoardNoKey, /可\+1 档|最高神话/);
   } finally {
     if (prevStorageDesc) Object.defineProperty(globalThis, 'localStorage', prevStorageDesc);
     else delete globalThis.localStorage;
@@ -3649,11 +3615,12 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
   }, { source: updTpl });
   assertCleanOutput(t7TownOut, 'tier7-town-init');
   assert.match(t7TownOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶，普通低危村镇严守当地上限；未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出；/);
-  assert.match(t7TownOut, /本地主线（2 条，D~S 级，按上方规则定级，起始本区/);
+  assert.match(t7TownOut, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*优先非公开渠道，多条时留 1 条在公会板公开展示/);
+  assert.doesNotMatch(t7TownOut, /支线任务（2~3 条/, '第 4 层级及以上高阶生态建板应跳过低阶支线配额');
   assert.match(t7TownOut, /仅 S 级任务可出现六层神话与七层成神对手/);
   assert.doesNotMatch(t7TownOut, /常规城镇 D~C 级为主|常规城镇以 D~C 级为主|4 层登神及以上/);
 
-  // 野外轻模式：7 层与 0 层均不得注入低危村镇句、公会渠道句或档案参考
+  // 野外轻模式：7 层跳过支线全为本地主线，0 层保留 1~2 主线 + 1~2 支线；均不得注入低危村镇句、公会渠道句或档案参考
   for (const hero of [{ 生命层级: '第七层级/登神', 等级: 25 }, {}]) {
     const wildOut = renderEjs({
       ...(Object.keys(hero).length ? { 主角: hero } : {}),
@@ -3669,9 +3636,13 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
       },
     }, { source: updTpl });
     assert.match(wildOut, /野外探索配额/);
-    assert.match(wildOut, /至少生成 1 条 `本地主线`（D~S 级，按上方规则定级/);
-    if (hero['等级']) assert.match(wildOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶；/);
-    else assert.match(wildOut, /在上限内贴合 <user> 实力选档；/);
+    if (hero['等级']) {
+      assert.match(wildOut, /野外探索配额（共 2~3 条，全部非公开、无固定报酬）: 2~3 条 `本地主线`（D~S 级薄引子/);
+      assert.match(wildOut, /在上限内贴合 <user> 第 7 层级实力选档，优先 A~S 级或当地高阶；/);
+    } else {
+      assert.match(wildOut, /野外探索配额（共 2~3 条，全部非公开、无固定报酬）: 1~2 条 `本地主线`（D~S 级薄引子[\s\S]*\+ 1~2 条 `支线任务`/);
+      assert.match(wildOut, /在上限内贴合 <user> 实力选档；/);
+    }
     assert.doesNotMatch(wildOut, /普通低危村镇严守当地上限|未登记或公会、行会评级低于实力时|档案参考:/, '野外轻模式严禁污染城镇村镇句、公会渠道句或档案参考');
   }
 
@@ -3703,7 +3674,7 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
   assert.match(lowCardHighTierOut, /冒险者公会档案参考:[\s\S]*冒险者等级：C[\s\S]*新建公开委托/);
   assert.match(lowCardHighTierOut, /未登记或公会、行会评级低于实力时，高阶与 S 级事务通过势力直接委托、私下托付、异象或主动探索引出/);
 
-  // 5) 因果引爆二段（熟人升格前兆与高阶本地主线二段双分支）解除 B~A 封顶，按当地上限放开至 B~S
+  // 5) 假象余震下线后，老档残留 导演状态.待引爆（假象余震 / 因果后续）均静默跳过不引爆，正常落入常规停留态
   const dueLeadBase = {
     主角: { 生命层级: '第七层级/登神', 等级: 25 },
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -3726,7 +3697,9 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
   };
   const dueLeadChat = [{ is_user: true, mes: '继续逛逛港口。' }, { is_user: false, mes: '海风阵阵。' }, { is_user: true, mes: '再去码头看看。' }];
   const dueLeadOmenOut = renderEjs(dueLeadBase, { source: updTpl, chat: dueLeadChat });
-  assert.match(dueLeadOmenOut, /因果引爆（熟人升格剧情前兆）[\s\S]*"等级":"<B~S>"/);
+  assertCleanOutput(dueLeadOmenOut, 'legacy-due-lead-aftershock');
+  assert.match(dueLeadOmenOut, /同区域常规停留/);
+  assert.doesNotMatch(dueLeadOmenOut, /因果引爆/);
 
   const dueLeadLocalOut = renderEjs({
     ...dueLeadBase,
@@ -3740,7 +3713,9 @@ test('生命层级解析单一真源、5 档建板定级引导、野外隔离与
       },
     },
   }, { source: updTpl, chat: dueLeadChat });
-  assert.match(dueLeadLocalOut, /因果引爆（高阶本地主线二段）[\s\S]*按「剧情追加」在当地上限内向任务情报板 `列表` 追加 1 条 B~S 级高阶追查或补救任务/);
+  assertCleanOutput(dueLeadLocalOut, 'legacy-due-lead-causal');
+  assert.match(dueLeadLocalOut, /同区域常规停留/);
+  assert.doesNotMatch(dueLeadLocalOut, /因果引爆/);
 });
 
 test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避重、立场感知种子池、无骨架中性推进与低级惯性收口', () => {
@@ -3756,25 +3731,25 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   const detA = renderEjs(baseInitStat, { source: updTpl });
   const detB = renderEjs(baseInitStat, { source: updTpl });
   assert.equal(detA, detB, '默认 qaDeterministicGen=true 下同参渲染应保持确定性');
-  const seenCombos = new Set();
+  const seenSparks = new Set();
   for (let i = 0; i < 12; i += 1) {
     const out = renderEjs(baseInitStat, {
       source: updTpl,
       qaDeterministicGen: false,
       chat: [{ is_user: true, mes: '看一眼情报板' }, { is_user: false, mes: '好的', swipes: new Array(i + 1).fill('x') }],
     });
-    const rec = (out.match(/本轮本地主线推荐：[^\n]+/) || [''])[0];
     const spark = (out.match(/题材破框:[^\n]+/) || [''])[0];
-    seenCombos.add(`${rec}|${spark}`);
+    assert.ok(spark, '建板输出必须包含题材破框参考切面');
+    seenSparks.add(spark);
   }
-  assert.ok(seenCombos.size >= 2, 'qaDeterministicGen=false 连续渲染应产出不同推荐或种子组合');
+  assert.ok(seenSparks.size >= 2, 'qaDeterministicGen=false 连续渲染应产出不同题材破框种子组合');
   const plotInitOut = renderEjs(baseInitStat, { source: plotTpl, qaDeterministicGen: false });
   assert.match(plotInitOut, /当前环境: 雾晶港/);
   assert.doesNotMatch(plotInitOut, /本轮本地主线推荐：|题材破框:|风物取材:/);
   const townGenOut = renderEjs(baseInitStat, { source: updTpl });
   assert.match(townGenOut, /风物取材: 涉及采集、狩猎、驯养、制作原料或奖励素材时，如果上下文已有当地动植物、矿物、材料或生态拓展设定，在契合等级与情境的前提下优先取材；不强行纳入，也不违背原有的时令地貌、稀缺度与未披露限制/);
 
-  // 2) 分桶旧板避重：旧未接任务进入本轮避重（不与已忽略重复），且其骨架绝不混入「当前保留任务已占骨架」
+  // 2) 分桶旧板避重：旧未接任务进入本轮避重（不与已忽略重复，已接取保留项不进避重）
   const rescanBucketStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
     任务列表: { 港口护航: { 状态: '进行中', 进度: '刚接单' } },
@@ -3796,10 +3771,10 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   };
   const rescanChat = [{ is_user: true, mes: 'a' }, { is_user: false, mes: 'b' }, { is_user: true, mes: 'c' }];
   const rescanBucketOut = renderEjs(rescanBucketStat, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
-  assert.match(rescanBucketOut, /当前保留任务已占骨架：【护送突围】，新生成尽量错开/);
-  assert.doesNotMatch(rescanBucketOut, /当前保留任务已占骨架：[^\n]*【旧案重查】/, '被替换旧任务的骨架不得混入已占骨架');
   assert.match(rescanBucketOut, /本轮避重（刚替换的旧任务，不换名重出同类题材）: 旧案重提、失窃货箱/);
   assert.doesNotMatch(rescanBucketOut, /本轮避重[^\n]*已忽略旧案/, '本轮避重不得与已忽略重复');
+  assert.doesNotMatch(rescanBucketOut, /本轮避重[^\n]*港口护航/, '已接取保留项不得混入本轮避重');
+  assert.match(rescanBucketOut, /\[q_keep｜本地主线｜B级[^\n]*港口护航/, '已接取保留项须原样保留在板上任务中');
   const plotRescanSafe = renderEjs(rescanBucketStat, { source: plotTpl, chat: rescanChat, lastUserMessageId: 2, qaDeterministicGen: false });
   assert.match(plotRescanSafe, /已启动地区情报重扫/);
 
@@ -3898,7 +3873,7 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   assert.match(bannedBySkSpark, /不收金币只以物易物的过境行商/);
   assert.match(bannedBySkSpark, /性情孤僻的城郊非人邻居/);
 
-  // 4) 无骨架自由主线推进态中性演化（不误拉悬疑与骨架收束），显式悬疑骨架对照仍正常触发
+  // 4) 无骨架老档主线中性推进（不输出戏剧骨架），显式悬疑骨架对照仍正常注入戏剧骨架与必碰阻力
   const freeMainPlotOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
     任务列表: { 失控灯塔: { 状态: '进行中', 进展: '已登塔检查' } },
@@ -3916,8 +3891,9 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
       },
     },
   }, { source: plotTpl });
-  assert.match(freeMainPlotOut, /按任务目标与实情收束/);
-  assert.doesNotMatch(freeMainPlotOut, /推进中含 1 次偏差或取舍|按所选骨架收束|存在隐情时不由单方 NPC 初次接触就直接说破/);
+  assert.match(freeMainPlotOut, /自由生长:/);
+  assert.match(freeMainPlotOut, /演化与完结:/);
+  assert.doesNotMatch(freeMainPlotOut, /戏剧骨架:|必碰阻力/);
 
   const explicitMysteryPlotOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -3936,9 +3912,10 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
       },
     },
   }, { source: plotTpl });
-  assert.match(explicitMysteryPlotOut, /推进中含 1 次偏差或取舍/);
+  assert.match(explicitMysteryPlotOut, /戏剧骨架: 【旧案重查】/);
+  assert.match(explicitMysteryPlotOut, /必碰阻力（强推留瑕疵并划除第 1 栏）：\[核实真伪\]/);
 
-  // 5) 低级惯性三处精准收口：空板刚做完后 rescan/refill 及 relocate 空保留态反 few-shot、高阶低牌行会分流、>=3 层支线 C~B 锚点、野外空板不注低价句
+  // 5) 低级惯性三处精准收口：高阶反 few-shot 与低牌分流 + 第 4 层跳过低阶支线 + 第 3 层支线 C~B 锚点 + 野外空板不注低价句
   const emptyRescanHighOut = renderEjs({
     主角: { 生命层级: '第四层级', 等级: 15 },
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -3955,7 +3932,23 @@ test('#021 Option 1-Clean：真随机、plot 零抽签隔离、分桶旧板避�
   }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
   assert.match(emptyRescanHighOut, /新任务等级与报酬按上述规则独立选档，不受板上保留项或近期接取过的低级、低价旧任务影响/);
   assert.match(emptyRescanHighOut, /这类低阶公开委托至多保留 1 条，其余本地主线与高阶任务通过势力直接委托、私下托付、异象或主动探索按 <user> 真实实力与当地上限独立定档；不修改该档案变量/);
-  assert.match(emptyRescanHighOut, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限｜原等级封顶｜收益 2 栏）: 在当地上限内优先 C~B 级，避免连续生成 D 级低价委托，最高 3 层级精英水准/);
+  assert.doesNotMatch(emptyRescanHighOut, /支线任务（2~3 条/, '第 4 层级主角应跳过低阶支线配额');
+  assert.match(emptyRescanHighOut, /本地主线（2~3 条，D~S 级，起始本区）:[\s\S]*优先非公开渠道，多条时留 1 条在公会板公开展示/);
+
+  const emptyRescanTier3Out = renderEjs({
+    主角: { 生命层级: '第三层级', 等级: 10 },
+    世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
+    事件: {
+      任务情报板: {
+        区域键: '雾晶港',
+        区域: '雾晶港',
+        更新日: '复兴纪元488年-6月-24日',
+        待重扫: { 消息数: '2', 进度: '2', 花费FP: 100 },
+        列表: [],
+      },
+    },
+  }, { source: updTpl, chat: rescanChat, lastUserMessageId: 2 });
+  assert.match(emptyRescanTier3Out, /支线任务（2~3 条，D~B 级，限本区｜默认不设时限）: 在当地上限内优先 C~B 级，避免连续生成 D 级低价委托，最高 3 层级精英水准/);
   const relocateEmptyKeepOut = renderEjs({
     主角: { 生命层级: '第四层级', 等级: 15 },
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-24日-12:00' },
@@ -4290,12 +4283,12 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   assertCleanOutput(oppInitUpd, 'opp-init-upd');
   assert.match(oppInitPlot, /机遇探索立场/);
   assert.match(oppInitUpd, /立场视角（机遇探索）:/);
-  assert.match(oppInitUpd, /本批机遇省略 `预期收益` 字段/);
-  assert.match(oppInitUpd, /本地主线（1~2 条，D~S 级.*无固定报酬、省略 `预期收益`）/);
-  assert.match(oppInitUpd, /支线任务（2 条，D~B 级.*无固定报酬、省略 `预期收益`）/);
-  assert.match(oppInitUpd, /稀缺伏笔槽/);
+  assert.match(oppInitUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段/);
+  assert.match(oppInitUpd, /本地主线（2 条，D~S 级，全部非公开、无固定报酬）:/);
+  assert.match(oppInitUpd, /支线任务（1~2 条，D~B 级，限本区｜默认不设时限｜无固定报酬）:/);
+  assert.doesNotMatch(oppInitUpd, /稀缺伏笔槽/, '假象余震下线后城镇机遇建板不再输出稀缺伏笔槽');
   assert.match(oppInitUpd, /单处地点全程只结算 1 批核心收获/);
-  assert.match(oppInitUpd, /本地主线全任务成品装备至多 1 件，支线任务禁用武器、防具与饰品/);
+  assert.match(oppInitUpd, /单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品/);
   assert.match(oppInitUpd, /反复搜查未预设的暗格或密室时不凭空追加高价值物品/);
   assert.doesNotMatch(oppInitUpd, /隐秘暗格|额外大货|加刷/, '机遇探索提示词不得残留诱发刷物或口语网游腔字样');
   assert.match(oppInitUpd, /无固定报酬机遇写「现场探索自得」/);
@@ -4303,7 +4296,7 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   assert.doesNotMatch(oppInitUpd, /收益 3 栏|收益 2 栏|第 1 栏核心奖励/, '机遇探索建板不得出现常规分栏约束');
   assert.doesNotMatch(oppInitUpd, /若推荐骨架|异变秘境|高宝藏概率|白板战斗|旧战场遗冢/, '机遇探索新增提示词与种子不得出现半文言、修仙词或游戏黑话');
 
-  // 高阶主角 + 丰厚越级尺度下城镇机遇建板：不吐雇主渠道句、保留低阶装备与技能书禁令
+  // 高阶主角 + 丰厚越级尺度下城镇机遇建板：不吐雇主渠道句、跳过低阶支线、保留低阶装备与技能书禁令
   const highTierOppUpd = renderEjs({
     主角: { 生命层级: '第六层级/神话', 等级: 22 },
     世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-5月-2日-10:00' },
@@ -4318,55 +4311,55 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
     },
   }, { source: updTpl });
   assert.doesNotMatch(highTierOppUpd, /势力直接委托、私下托付|低价旧任务/, '高阶城镇机遇探索建板不得吐出雇主渠道句或低价措辞');
-  assert.match(highTierOppUpd, /D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书/, '丰厚越级尺度下自由探索须保留低阶装备与技能书禁令');
+  assert.match(highTierOppUpd, /D 级禁用武器、防具、饰品与图纸，C 级禁用武器与防具，D~B 级禁用技能书；单条本地主线成品装备至多 1 件/, '丰厚越级尺度下高阶自由探索须保留低阶装备与技能书禁令');
+  assert.doesNotMatch(highTierOppUpd, /支线任务（1~2 条/, '第 6 层级主角城镇机遇建板应跳过低阶支线配额');
 
-  // 验证 20 组不同日期随机抽签下：推荐骨架、伏笔宿主、微词条均非空且绝不越界，城镇秘藏种子池生效
-  const oppAllowedSkSet = new Set(SKELETON_CATALOG.map((s) => s.tag).filter((t) => !OPPORTUNITY_SKELETON_BAN.includes(t)));
-  const oppAllowedHostSet = new Set(SKELETON_CATALOG.filter((s) => s.aftershockHost && !OPPORTUNITY_SKELETON_BAN.includes(s.tag)).map((s) => s.tag));
+  // 验证 20 组不同日期采样下：城镇秘藏种子池生效、无旧骨架轮盘；同时验证 OPPORTUNITY_MICRO_BAN 硬池过滤在原地立项阻力池中严格生效
   const oppAllowedMcSet = new Set(MICRO_CATALOG.map((m) => m.tag).filter((t) => !OPPORTUNITY_MICRO_BAN.includes(t)));
   const oppSeedTexts = new Set(QUEST_TOWN_OPP_SEEDS.map((s) => s.text));
   let hitTownOppSeed = false;
   for (let d = 1; d <= 20; d += 1) {
     const statD = JSON.parse(JSON.stringify(oppInitBase));
     statD.世界.时间 = `复兴纪元488年-5月-${d}日-10:00`;
-    // 故意把玩家偏好关到极端（关掉 combat/craft/mystery 仅留 explore 并禁用探索骨架），检验硬池兜底绝不复活违和骨架
-    if (d > 10) {
-      statD.事件.任务情报板.生成偏好 = {
-        版本: 2,
-        大类: { combat: 'off', craft: 'off', explore: 'normal', mystery: 'off' },
-        禁用骨架: ['灾变探索', '异常处置', '多方竞速'],
-        禁用微词条: ['攻打弱点', '连续作战', '击倒头目', '速战速决', '坚守阵地', '利用地形', '拦截报信', '现场加工', '严守工序', '严防破损', '遵守禁忌', '收尾清理', '主次取舍', '核实真伪', '隐秘行动', '活捉审问'],
-      };
-    }
     const outD = renderEjs(statD, { source: updTpl });
-    const recLine = (outD.match(/^\s*骨架与词条:[^\n]+/m) || [''])[0];
-    const fuseLine = (outD.match(/^\s*稀缺伏笔槽（[^\n]+/m) || [''])[0];
+    assert.doesNotMatch(outD, /骨架与词条:|稀缺伏笔槽/);
     const sparkLine = (outD.match(/^\s*题材破框:[^\n]+/m) || [''])[0];
-    assert.ok(recLine, `第 ${d} 轮必须输出骨架与词条推荐行`);
-    assert.ok(fuseLine, `第 ${d} 轮城镇机遇必须输出稀缺伏笔槽行`);
-    const recSks = [...recLine.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
-    const recMcs = [...recLine.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]);
-    const fuseHosts = [...fuseLine.matchAll(/【([^】]+)】/g)].map((m) => m[1]).filter((t) => t !== '假象余震');
-    assert.ok(recSks.length >= 2, `第 ${d} 轮推荐骨架应不少于 2 个`);
-    assert.ok(fuseHosts.length >= 1, `第 ${d} 轮伏笔槽应含合法宿主骨架`);
-    for (const sk of recSks) assert.ok(oppAllowedSkSet.has(sk), `第 ${d} 轮推荐骨架【${sk}】必须在 11 机遇白名单内`);
-    for (const host of fuseHosts) assert.ok(oppAllowedHostSet.has(host), `第 ${d} 轮伏笔宿主【${host}】必须在 8 机遇宿主白名单内`);
-    for (const mc of recMcs) assert.ok(oppAllowedMcSet.has(mc), `第 ${d} 轮推荐微词条[${mc}]必须在 16 机遇白名单内`);
-    for (const banSk of OPPORTUNITY_SKELETON_BAN) {
-      assert.doesNotMatch(recLine, new RegExp(`【${banSk}】`), `第 ${d} 轮机遇推荐骨架不得包含被剔除骨架【${banSk}】`);
-      assert.doesNotMatch(fuseLine, new RegExp(`【${banSk}】`), `第 ${d} 轮伏笔槽不得包含被剔除宿主【${banSk}】`);
-    }
-    for (const banMc of OPPORTUNITY_MICRO_BAN) {
-      assert.doesNotMatch(recLine, new RegExp(`\\[${banMc}\\]`), `第 ${d} 轮机遇推荐微词条不得包含被剔除词条[${banMc}]`);
-    }
-    if (d <= 10 && sparkLine && [...oppSeedTexts].some((txt) => sparkLine.includes(txt))) {
+    assert.ok(sparkLine, `第 ${d} 轮城镇机遇建板必须输出题材破框切面`);
+    if ([...oppSeedTexts].some((txt) => sparkLine.includes(txt))) {
       hitTownOppSeed = true;
-    }
-    if (d > 10) {
-      assert.match(recLine, /纯骨架，不附加微词条/, '全部合法微词条被玩家禁用时应平滑回退纯骨架');
     }
   }
   assert.ok(hitTownOppSeed, '城镇机遇探索应在题材破框行命中城镇秘藏种子池 QUEST_TOWN_OPP_SEEDS');
+
+  const oppDynPendingUpd = renderEjs({
+    主角: { 等级: 10 },
+    世界: { 地点: '风车镇-广场', 时间: '复兴纪元488年-5月-3日-10:00' },
+    任务列表: { 失落古窖的淡蓝微光: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        行动立场: 'opportunity',
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-5月-3日',
+        列表: [
+          { id: 'opp1', 类别: '本地主线', 等级: 'B', 标题: '失落古窖的淡蓝微光', 方式: '探索', 摘要: '枯井底传来微弱共鸣。' },
+          { id: 'opp2', 类别: '支线任务', 等级: 'C', 标题: '石砌暗格', 方式: '探索', 摘要: '墙缝暗格。' },
+          { id: 'opp3', 类别: '支线任务', 等级: 'C', 标题: '残破祭坛', 方式: '异象', 摘要: '苔藓祭坛。' },
+          { id: 'opp4', 类别: '支线任务', 等级: 'C', 标题: '沉没石碑', 方式: '探索', 摘要: '溪底石碑。' },
+        ],
+      },
+    },
+  }, { source: updTpl });
+  const oppObstacleMatch = oppDynPendingUpd.match(/`阻力`="<原样取自 ([^ ]+) 任一词条名/);
+  assert.ok(oppObstacleMatch, '城镇机遇动态本地主线待立项应输出过程阻力候选池');
+  const oppObstacleTags = oppObstacleMatch[1].split('/').filter(Boolean);
+  assert.ok(oppObstacleTags.length >= 10, '城镇机遇过程阻力池不应为空');
+  for (const tag of oppObstacleTags) {
+    assert.ok(oppAllowedMcSet.has(tag), `机遇探索过程阻力池中的 [${tag}] 必须在 16 项白名单内`);
+  }
+  for (const banMc of OPPORTUNITY_MICRO_BAN) {
+    assert.ok(!oppObstacleTags.includes(banMc), `机遇探索过程阻力池不得包含被剔除雇主向词条 [${banMc}]`);
+  }
 
   // 3) 运行期自由探索（空 预期收益）：保留完整推进节奏，微词条不提划除第 1 栏，跳过兑现/失效Patch
   const freeActiveStat = {
@@ -4411,22 +4404,22 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   const freeActiveUpd = renderEjs(freeActiveStat, { source: updTpl });
   assert.doesNotMatch(freeActivePlot, /undefined|NaN|<%|%>/, 'free-active-plot 不得出现未定义或 EJS 残留');
   assertCleanOutput(freeActiveUpd, 'free-active-upd');
-  assert.match(freeActivePlot, /单轮步幅:/, '自由探索本地主线必须保留完整单轮步幅');
-  assert.match(freeActivePlot, /波折节拍:/, '自由探索本地主线必须保留完整骨架波折节拍');
-  assert.match(freeActivePlot, /门槛前置告知:/, '自由探索本地主线必须保留完整微词条门槛前置告知');
-  assert.match(freeActivePlot, /机制门槛（未满足按普通完成处理并折损深层秘藏成色）/, '自由探索微词条不得提划除第 1 栏');
-  assert.match(freeActivePlot, /自由探索机遇不设固定报酬/);
-  assert.match(freeActivePlot, /本地主线全任务成品装备至多 1 件，支线任务禁用武器、防具与饰品/);
-  assert.match(freeActivePlot, /取得核心收获后写明该处已搜空并推动结案/);
+  assert.match(freeActivePlot, /防早泄与步幅:/, '自由探索本地主线必须保留完整防早泄与步幅铁律');
+  assert.match(freeActivePlot, /有感阻力不卡关:/, '自由探索本地主线必须保留有感阻力铁律');
+  assert.match(freeActivePlot, /自由生长:/, '自由探索本地主线必须保留自由生长铁律');
+  assert.match(freeActivePlot, /必碰阻力（强推留瑕疵，不给圆满额外收获）：\[遵守禁忌\]/, '自由探索微词条不得提划除第 1 栏');
+  assert.match(freeActivePlot, /自由机遇不预设固定栏位账单，结案自然结算：/);
+  assert.match(freeActivePlot, /单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品/);
+  assert.match(freeActivePlot, /取得后写明已搜空并推动结案/);
   assert.doesNotMatch(freeActivePlot, /隐秘暗格|额外大货|敲墙/, '自由探索进行中剧情条不得残留诱饵或口语字样');
   assert.match(freeActivePlot, /<user> 休整或无意深入时不主动招揽/, '常规停留表头应含常驻防强推护栏');
   assert.doesNotMatch(freeActivePlot, /按普通完成划除第 1 栏|委托权责:/, '纯自由探索进行中不得输出雇主向委托权责或第 1 栏划除');
   assert.doesNotMatch(freeActiveUpd, /\[q1｜[^\n]*(?:兑现Patch|失效Patch)[：:]|折损与失效:|实际发放某栏收益时/, '纯自由探索进行中不输出兑现/失效 Patch 与折损栏位规则');
-  assert.match(freeActiveUpd, /结案核对（触发时按普通完成处理，无需写失效Patch）/);
-  assert.match(freeActiveUpd, /无固定 `预期收益` 的自由探索项失败、折损或放弃时在 `\/任务列表` 标明/);
-  assert.match(freeActiveUpd, /剧情追加:[^\n]*省略 `预期收益` 字段，收获按等级封顶品质，本地主线成品装备至多 1 件，支线任务禁用武器、防具与饰品，单处全程只结算 1 批核心收获且不凭空追加暗格或密室，D 级禁用装备与图纸，D~B 级禁用技能书/, '非生成轮机遇探索剧情追加须保持省略预期收益、成品红线与反刷约束');
+  assert.match(freeActiveUpd, /阻力核对（触发时不给圆满额外收获）：\[遵守禁忌\]/);
+  assert.match(freeActiveUpd, /未设 `预期收益` 的本地主线或自由探索项失败、折损或放弃时先在 `\/任务列表` 标明/);
+  assert.match(freeActiveUpd, /剧情追加:[\s\S]*省略 `真相` 与 `预期收益`/, '非生成轮机遇探索剧情追加须省略真相与预期收益');
 
-  // 携带已接取自由探索任务跨城迁入常规秩序城镇（relocate）：update 与 all 仍保留自由探索封顶与搜尽即止红线
+  // 携带已接取自由探索任务跨城迁入常规秩序城镇（relocate）：建板轮同样执行自然结算封顶与单批收获红线
   const carryFreeRelocateStat = {
     主角: { 等级: 12 },
     世界: { 地点: '雾晶港-北码头', 时间: '复兴纪元488年-5月-8日-10:00' },
@@ -4444,7 +4437,7 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
     },
   };
   const carryRelocUpd = renderEjs(carryFreeRelocateStat, { source: updTpl });
-  assert.match(carryRelocUpd, /未设 `预期收益` 的自由探索机遇不走栏位兑现或划除，按任务等级封顶品质（本地主线成品装备至多 1 件，支线任务禁用武器、防具与饰品），单处全程只结算 1 批核心收获，反复搜查不凭空生成暗格或密室，取得核心收获后写明已搜空/, '携带自由探索任务跨城迁入常规城镇时须保留自由探索成品红线与反刷搜空约束');
+  assert.match(carryRelocUpd, /本批新建本地主线与支线一律省略 `预期收益` 字段.*单条本地主线成品装备至多 1 件，支线禁用武器、防具与饰品.*单处地点全程只结算 1 批核心收获，反复搜查未预设的暗格或密室时不凭空追加高价值物品/, '携带自由探索任务跨城迁入常规城镇时须保留自然结算成品红线与反刷约束');
 
   // 4) 空预期收益「多方竞速」纯剧情态演进（城镇过时限失败 + 隔绝不改写进展 + 竞速窗口三态分流）
   const freeRaceStat = {
@@ -4530,7 +4523,7 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   });
   const mixedPlot = renderEjs(mixedStat, { source: plotTpl });
   const mixedUpd = renderEjs(mixedStat, { source: updTpl });
-  assert.match(mixedPlot, /未设 `预期收益` 的自由探索机遇不走栏位兑现或划除/);
+  assert.match(mixedPlot, /未设 `预期收益` 的本地任务与自由机遇不走栏位兑现或划除/);
   assert.match(mixedUpd, /\[q_old｜[^\n]*兑现Patch[：:]/, '旧任务照常输出兑现Patch');
   assert.doesNotMatch(mixedUpd, /\[q1｜[^\n]*兑现Patch[：:]/, '新自由探索任务不输出兑现Patch');
 
@@ -4602,6 +4595,7 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
         accepted: true,
         isEventChain: false,
         fromFormalOnly: false,
+        isFreeExplore: true,
         rewards: [],
         rewardItems: [],
         expectedSlots: 3,
@@ -4613,6 +4607,25 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
     assert.match(freeBoxText, /无固定报酬，收获随现场探索深度与抉择自行取得/);
     assert.doesNotMatch(freeBoxText, /待情报核实|修改模式/);
     assert.equal(findNodes(freeBox, (n) => n.classList?.contains('qh-quest-reward-empty') && n.classList?.contains('is-opportunity')).length, 1, '空收益机遇任务应带 is-opportunity 样式类');
+
+    const naturalBox = renderQuestRewardsBox(
+      {
+        id: 'q_nat',
+        category: '本地主线',
+        rank: 'C',
+        accepted: true,
+        isEventChain: false,
+        fromFormalOnly: false,
+        rewards: [],
+        rewardItems: [],
+        expectedSlots: 3,
+      },
+      { questEditRewards: true },
+    );
+    const naturalBoxText = collectText(naturalBox);
+    assert.match(naturalBoxText, /报酬与收获 · 随事态结算/);
+    assert.match(naturalBoxText, /明面报酬见摘要，其余随事态推进与表现自然结算/);
+    assert.equal(naturalBox.classList.contains('is-compact-note'), true, '常规薄引子无固定栏位应渲染紧凑自然结算提示条');
 
     const freeReceipts = renderReceiptsStrip([
       { id: 'r1', title: '封印密室的异响', category: '本地主线', rank: 'B', outcome: 'done', rewards: [] },
@@ -4668,18 +4681,125 @@ test('行动立场第 4 档「机遇探索」与野外合流无固定报酬、�
   }
 });
 
-test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精准过滤、99999关终点灯、4路自愈解锁与混合态回归', () => {
+test('薄引子原地生长（未立项→起势→变局→终局）、高阶收尾引子与老档｜后段：平铺兼容全链路回归', () => {
   const worldbookJson = buildWorldbookJson(ejsSource);
   const plotTpl = worldbookJson.entries['0'].content;
   const updTpl = worldbookJson.entries['1'].content;
 
-  // 1) 悬疑本地主线（带 ｜后段：）初探黑盒态：物理遮蔽后段、静音悬疑骨架与非公开微词条、隐藏收益明细与 99999 结案引力
   const padOpenItems = [
     { id: 'O1', 类别: '支线任务', 等级: 'D', 标题: '南门运盐', 方式: '委托', 摘要: '送盐到南门粮店。', 预期收益: ['60Z'] },
     { id: 'O2', 类别: '支线任务', 等级: 'D', 标题: '修补路灯', 方式: '委托', 摘要: '修好广场油灯。', 预期收益: ['50Z'] },
     { id: 'O3', 类别: '支线任务', 等级: 'D', 标题: '寻回药篓', 方式: '委托', 摘要: '找回丢失药篓。', 预期收益: ['40Z'] },
   ];
-  const probeMysteryStat = {
+
+  // 1) 新版薄引子本地主线全生命周期：待立项 → 起势 → 变局 → 终局（含高阶主角低危收尾顺带线索）
+  const dynPendingStat = {
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
+    任务列表: { 河岸旧仓的夜灯: { 状态: '进行中', 进展: '[6月-10日] 刚接下仓务管事的委托' } },
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-6月-10日',
+        列表: [
+          {
+            id: 'D1',
+            类别: '本地主线',
+            等级: 'C',
+            标题: '河岸旧仓的夜灯',
+            方式: '调查',
+            摘要: '废弃谷仓深夜屡现提灯人影，仓务管事出资 400Z 请人查明。',
+            更新日: '复兴纪元488年-6月-10日',
+          },
+          ...padOpenItems,
+        ],
+      },
+    },
+  };
+  const dynPendingPlot = renderEjs(dynPendingStat, { source: plotTpl });
+  const dynPendingUpd = renderEjs(dynPendingStat, { source: updTpl });
+  assert.match(dynPendingPlot, /防早泄与步幅: 单轮至多推进 1 个场面节点/);
+  assert.match(dynPendingPlot, /自由生长: 任务是旅途的一部分/);
+  assert.match(dynPendingPlot, /演进引导: 本条尚未进入起势阶段，顺着当前场所自然展开接洽、打听或出发准备/);
+  assert.match(dynPendingUpd, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/0` 下逐键 insert 子路径如 `\.\.\.\/阶段`/);
+  assert.match(dynPendingUpd, /`阶段`="起势"、`定调`="<12~25字后台基调>"、`阻力`="<原样取自 [^ ]+ 任一词条名/);
+  assert.match(dynPendingUpd, /不照搬 `摘要`，任务外纯日常回合没有新见闻时不写笔记/, '笔记规则必须禁止纯日常回合照搬后台摘要新建笔记');
+  assert.match(dynPendingUpd, /仅本轮涉及该任务时，可结合上轮接取经过与本轮正文/, '空笔记首建引导必须锚定仅本轮涉及该任务时生效');
+  assert.match(dynPendingUpd, /先执行子字段更新，最后按索引从大到小倒序 `remove`/, '99999 必须写明先子字段更新后倒序 remove 的防错位顺序');
+
+  const dynStartStat = {
+    ...dynPendingStat,
+    事件: {
+      任务情报板: {
+        ...dynPendingStat.事件.任务情报板,
+        列表: [
+          {
+            ...dynPendingStat.事件.任务情报板.列表[0],
+            阶段: '起势',
+            定调: '谷仓旧账牵出私运线索',
+            阻力: '核实真伪：需交叉核对仓单与夜巡交班表',
+            人物: '仓务管事老巴顿｜夜巡学徒米尔',
+            现状: '已与老巴顿核对钥匙去向，准备夜间蹲守旧仓北窗。',
+            纪要: [],
+          },
+          ...padOpenItems,
+        ],
+      },
+    },
+  };
+  const dynStartPlot = renderEjs(dynStartStat, { source: plotTpl });
+  const dynStartUpd = renderEjs(dynStartStat, { source: updTpl });
+  assert.match(dynStartPlot, /出场人物: 仓务管事老巴顿｜夜巡学徒米尔/);
+  assert.match(dynStartPlot, /当前现状: 已与老巴顿核对钥匙去向，准备夜间蹲守旧仓北窗。/);
+  assert.match(dynStartPlot, /后台定调: 谷仓旧账牵出私运线索/);
+  assert.match(dynStartPlot, /本拍步幅: 聚焦接洽、启程与第一层阻碍；遇到第一处阻滞、痕迹或第三方就停下，单纯抵达不算`变局`/);
+  assert.match(dynStartPlot, /必碰阻力（强推留瑕疵，不给圆满额外收获）：\[核实真伪\]/);
+  assert.match(dynStartUpd, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/0\/现状`[\s\S]*跨入`变局`时 `replace \/事件\/任务情报板\/列表\/0\/阶段`/);
+  assert.match(dynStartUpd, /完结移出：\{ "op": "remove", "path": "\/事件\/任务情报板\/列表\/0" \}/);
+
+  const dynTurnStat = {
+    ...dynStartStat,
+    事件: {
+      任务情报板: {
+        ...dynStartStat.事件.任务情报板,
+        列表: [
+          {
+            ...dynStartStat.事件.任务情报板.列表[0],
+            阶段: '变局',
+            纪要: ['夜守撞见河道商队密卸无标铁箱。'],
+          },
+          ...padOpenItems,
+        ],
+      },
+    },
+  };
+  const dynTurnPlot = renderEjs(dynTurnStat, { source: plotTpl });
+  const dynTurnUpd = renderEjs(dynTurnStat, { source: updTpl });
+  assert.match(dynTurnPlot, /前情纪要: 夜守撞见河道商队密卸无标铁箱。/);
+  assert.match(dynTurnPlot, /本拍步幅: 原定做法受外力干扰、异变或诉求冲突牵制，需要临场变通或取舍，不同轮轻易化解/);
+  assert.match(dynTurnUpd, /原地演进（当前`变局`[\s\S]*跨入`终局`时 `replace \/事件\/任务情报板\/列表\/0\/阶段`/);
+
+  const dynEndHighTierStat = {
+    主角: { 生命层级: '第五层级', 等级: 18 },
+    ...dynTurnStat,
+    事件: {
+      任务情报板: {
+        ...dynTurnStat.事件.任务情报板,
+        列表: [
+          {
+            ...dynTurnStat.事件.任务情报板.列表[0],
+            阶段: '终局',
+          },
+          ...padOpenItems,
+        ],
+      },
+    },
+  };
+  const dynEndPlot = renderEjs(dynEndHighTierStat, { source: plotTpl });
+  assert.match(dynEndPlot, /本拍步幅: 核心冲突摊开并进入最终处置与善后，处理妥当后顺势收束结案；契合现场时，收尾可以顺带透出一条指向邻近高危区或大城的高阶异常线索，留给 <user> 决定是否追查；不契合就直接收尾，不硬塞幕后阴谋/);
+
+  // 2) 老档带 ｜后段： 与 ｜余震引信： 的条目平滑兼容：plot 侧清洗分隔标签并剥离引信，update 侧正常走老档兑现且不再输出展开后段或留种
+  const legacySplitStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
     任务列表: { 旧矿道的失踪测量队: { 状态: '进行中', 进展: '[6月-10日] 刚抵达矿口' } },
     事件: {
@@ -4695,7 +4815,7 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
             标题: '旧矿道的失踪测量队',
             方式: '调查',
             摘要: '矿口测量队失联三日，矿场管事悬赏寻人。',
-            真相: '【骗局反制】[核实真伪] 矿口账簿与下井名册日期对不上，监工敷衍推脱｜后段：矿主暗中偷采违禁晶矿并扣押测量队长，救出人证或拿到井下样本后矿主派打手封口',
+            真相: '【假象余震】【骗局反制】[核实真伪] 矿口账簿与下井名册日期对不上，监工敷衍推脱｜后段：矿主暗中偷采违禁晶矿并扣押测量队长，救出人证或拿到井下样本后矿主派打手封口｜余震引信：井壁留有异界熔蚀切口',
             预期收益: ['稀有矿灯 ×1', '矿区凭证 ×1', '1200Z 帝冕币'],
           },
           ...padOpenItems,
@@ -4703,316 +4823,37 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
       },
     },
   };
-  const probePlot = renderEjs(probeMysteryStat, { source: plotTpl });
-  const probeUpd = renderEjs(probeMysteryStat, { source: updTpl });
-  const probeAll = renderEjs(probeMysteryStat);
+  const legacyPlot = renderEjs(legacySplitStat, { source: plotTpl });
+  const legacyUpd = renderEjs(legacySplitStat, { source: updTpl });
+  assert.match(legacyPlot, /矿口账簿与下井名册日期对不上，监工敷衍推脱；矿主暗中偷采违禁晶矿并扣押测量队长/);
+  assert.match(legacyPlot, /戏剧骨架: 【骗局反制】/);
+  assert.match(legacyPlot, /必碰阻力（强推留瑕疵并划除第 1 栏）：\[核实真伪\]/);
+  assert.doesNotMatch(legacyPlot, /｜后段：|假象余震|余震引信|熔蚀切口/, '老档清洗后 plot 侧不得残留 ｜后段：、假象余震或余震引信');
+  assert.match(legacyUpd, /兑现Patch：/);
+  assert.match(legacyUpd, /任务日记:/);
+  assert.doesNotMatch(legacyUpd, /展开后段（|本轮结案留种：/, 'v3.20.0 下线物理黑盒与假象余震后不再输出展开后段或留种 Patch');
 
-  assert.match(probePlot, /单轮至多推进 1 个场面节点/);
-  assert.match(probePlot, /自然发散: 已接任务只是当前生活的一部分，不把世界写成只围着委托运转的布景/);
-  assert.doesNotMatch(probePlot, /允许零推进|零推进时/, '不得出现易诱导模型躺平水日常的零推进免死金牌措辞');
-  assert.match(probePlot, /初探阶段展开后段前，不对幕后归因或关键人物命运提前定性/);
-  assert.match(probePlot, /矿口账簿与下井名册日期对不上，监工敷衍推脱/);
-  assert.doesNotMatch(probePlot, /矿主暗中偷采违禁晶矿|｜后段：|【骗局反制】|\[核实真伪\]|稀有矿灯|收益边界:|不再制造新变故/, '初探黑盒态 1150 不得泄露后段、悬疑骨架、隐性微词条、收益明细与催结案尾句');
-
-  assert.doesNotMatch(probeUpd, /矿主暗中偷采违禁晶矿|｜后段：|稀有矿灯|兑现Patch：|发放板上收益时按|任务日记:|收益兑现:|折损与失效:/, '纯初探黑盒态 99999 必须彻底关掉终点灯');
-  assert.doesNotMatch(probeUpd, /抵达核心现场/, '展开后段不得包含易引发 T1 早泄的弱触发词「抵达核心现场」');
-  assert.match(probeUpd, /展开后段（初探后取得实质突破、查实关键矛盾、完成核心筹备、正面交锋或强行破局时写入，开启后段剧情与结算；仅首次碰头、听取委托、初看表层现场或盘问未果时不展开）：\{"op":"insert","path":"\/事件\/任务情报板\/列表\/0\/展开","value":true\}/);
-  assert.match(probeUpd, /不照搬 `摘要`，任务外纯日常回合没有新见闻时不写笔记/, '笔记规则必须禁止纯日常回合照搬后台摘要新建笔记');
-  assert.match(probeUpd, /仅本轮涉及该任务时，可结合上轮接取经过与本轮正文/, '空笔记首建引导必须锚定仅本轮涉及该任务时生效');
-  assert.match(probeUpd, /完结移出：\{ "op": "remove", "path": "\/事件\/任务情报板\/列表\/0" \}/, '初探态必须保留异常退板与奇策完结出口');
-  assert.match(probeUpd, /先执行子字段更新，最后按索引从大到小倒序 `remove`/, '99999 必须写明先子字段更新后倒序 remove 的防错位顺序');
-  assert.doesNotMatch(probeAll, /矿主暗中偷采违禁晶矿|｜后段：|【骗局反制】|\[核实真伪\]|稀有矿灯|任务日记:/);
-
-  // 2) 正面骨架 + 明面微词条（publicSummary: true）：遮蔽后段但不误伤正面骨架与明面门槛前置告知
-  const probePositiveStat = {
-    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
-    任务列表: { 寒霜崖的雪莲采集: { 状态: '进行中' } },
-    事件: {
-      任务情报板: {
-        区域键: '风车镇',
-        区域: '风车镇',
-        列表: [
-          {
-            id: 'L2',
-            类别: '本地主线',
-            等级: 'B',
-            标题: '寒霜崖的雪莲采集',
-            方式: '委托',
-            摘要: '药剂师委托采摘寒霜雪莲，忌高温与剧烈震荡。',
-            真相: '【珍稀采集】[严防破损] 北坡连日浓雾封路，外围崖道有雪狼出没｜后段：完整雪莲生在冰缝深处，有雪岩熊护巢，需低温采具剥离带回',
-            预期收益: ['稀有耐寒披风 ×1', '药膏 ×2', '800Z 帝冕币'],
-          },
-          ...padOpenItems,
-        ],
-      },
-    },
-  };
-  const posPlot = renderEjs(probePositiveStat, { source: plotTpl });
-  const posUpd = renderEjs(probePositiveStat, { source: updTpl });
-  assert.match(posPlot, /北坡连日浓雾封路，外围崖道有雪狼出没/);
-  assert.doesNotMatch(posPlot, /雪岩熊护巢|｜后段：|稀有耐寒披风/);
-  assert.match(posPlot, /【珍稀采集】前往特定险地获取稀缺素材/, '正面骨架 beatDesc 在初探期应正常保留');
-  assert.match(posPlot, /门槛前置告知:/, 'publicSummary: true 明面微词条在初探期应正常保留前置告知');
-  assert.match(posPlot, /\[严防破损\]/);
-  assert.doesNotMatch(posUpd, /结案核对（|稀有耐寒披风|兑现Patch：/, '初探态 99999 对明面微词条亦不输出结案核对与收益明细');
-  assert.match(posUpd, /展开后段（/);
-
-  // 3) 4 路解锁机制（双角色对称验证）：显式展开 / 展开:false走replace / 笔记备忘不误解锁 / 笔记已核实·已推翻·已准备与已兑现自愈解锁
-  const memoOnlyStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        笔记: { L1: { c1: { 来源: '矿工', 标签: '矿口传闻', 状态: '备忘', 内容: '听闻深夜有运车进出旧矿道。' } } },
-      },
-    },
-  };
-  const memoPlot = renderEjs(memoOnlyStat, { source: plotTpl });
-  const memoUpd = renderEjs(memoOnlyStat, { source: updTpl });
-  assert.doesNotMatch(memoPlot, /矿主暗中偷采违禁晶矿/, '仅有未核实备忘笔记时不得误解锁后段');
-  assert.match(memoUpd, /展开后段（/, '仅有备忘笔记时 99999 仍保持初探展开入口');
-
-  const explicitFalseStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        列表: [{ ...probeMysteryStat.事件.任务情报板.列表[0], 展开: false }, ...padOpenItems],
-      },
-    },
-  };
-  const explicitFalseUpd = renderEjs(explicitFalseStat, { source: updTpl });
-  assert.match(explicitFalseUpd, /\{"op":"replace","path":"\/事件\/任务情报板\/列表\/0\/展开","value":true\}/, '存在显式 展开:false 键时应输出 replace Patch');
-
-  const verifiedAutoStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        笔记: { L1: { c1: { 来源: '账房', 标签: '假账实锤', 状态: '已核实', 内容: '查到双份下井名册日期造假。' } } },
-      },
-    },
-  };
-  const verifiedPlot = renderEjs(verifiedAutoStat, { source: plotTpl });
-  const verifiedUpd = renderEjs(verifiedAutoStat, { source: updTpl });
-  assert.match(verifiedPlot, /矿主暗中偷采违禁晶矿/, '笔记出现已核实时应自动自愈解锁后段');
-  assert.match(verifiedPlot, /【骗局反制】/);
-  assert.match(verifiedPlot, /\[核实真伪\]/);
-  assert.match(verifiedUpd, /兑现Patch：/);
-  assert.doesNotMatch(verifiedUpd, /展开后段（/);
-
-  const refutedAutoStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        笔记: { L1: { c1: { 来源: '监工', 标签: '名册证词', 状态: '已推翻', 内容: '当面查出其谎报下井人数。', 原说法: '仅三人下井', 推翻理由: '名册签字有五人' } } },
-      },
-    },
-  };
-  assert.match(renderEjs(refutedAutoStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿/, '笔记出现已推翻时应自动自愈解锁后段');
-  assert.match(renderEjs(refutedAutoStat, { source: updTpl }), /兑现Patch：/);
-
-  const claimedAutoStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        已兑现: { L1: [3] },
-      },
-    },
-  };
-  assert.match(renderEjs(claimedAutoStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿/, '已兑现任意栏位时应自动自愈解锁后段');
-  assert.match(renderEjs(claimedAutoStat, { source: updTpl }), /兑现Patch：/);
-  assert.doesNotMatch(renderEjs(claimedAutoStat, { source: updTpl }), /展开后段（/);
-
-  const preparedAutoStat = {
-    ...probePositiveStat,
-    事件: {
-      任务情报板: {
-        ...probePositiveStat.事件.任务情报板,
-        笔记: { L2: { c1: { 来源: '药铺', 标签: '低温采具', 状态: '已准备', 内容: '备妥耐寒护具与冰晶剪。' } } },
-      },
-    },
-  };
-  const preparedPlot = renderEjs(preparedAutoStat, { source: plotTpl });
-  const preparedUpd = renderEjs(preparedAutoStat, { source: updTpl });
-  assert.match(preparedPlot, /雪岩熊护巢/, '正面任务笔记出现已准备时应自动自愈解锁后段');
-  assert.match(preparedUpd, /兑现Patch：/);
-  assert.doesNotMatch(preparedUpd, /展开后段（/);
-
-  const expandedStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        列表: [{ ...probeMysteryStat.事件.任务情报板.列表[0], 展开: true }, ...padOpenItems],
-      },
-    },
-  };
-  const expandedPlot = renderEjs(expandedStat, { source: plotTpl });
-  const expandedUpd = renderEjs(expandedStat, { source: updTpl });
-  assert.match(expandedPlot, /矿主暗中偷采违禁晶矿/);
-  assert.match(expandedPlot, /稀有矿灯 ×1/);
-  assert.match(expandedPlot, /不再制造新变故/);
-  assert.match(expandedUpd, /任务日记:/);
-  assert.match(expandedUpd, /兑现Patch：/);
-  assert.doesNotMatch(expandedUpd, /展开后段/);
-
-  // 4) 混合态：初探主线 + 支线（双角色对称验证：plot 走支线收益边界，upd 降级 side_only 且不暴露初探主线后段）
-  const mixedProbeSideStat = {
-    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
-    任务列表: {
-      旧矿道的失踪测量队: { 状态: '进行中' },
-      东门修栅栏: { 状态: '进行中' },
-    },
-    事件: {
-      任务情报板: {
-        区域键: '风车镇',
-        区域: '风车镇',
-        列表: [
-          probeMysteryStat.事件.任务情报板.列表[0],
-          { id: 'S1', 类别: '支线任务', 等级: 'D', 标题: '东门修栅栏', 方式: '委托', 摘要: '修补东门损坏木栅栏。', 预期收益: ['120Z 帝冕币', '干粮 ×2'] },
-          ...padOpenItems,
-        ],
-      },
-    },
-  };
-  const mixedPlot = renderEjs(mixedProbeSideStat, { source: plotTpl });
-  const mixedUpd = renderEjs(mixedProbeSideStat, { source: updTpl });
-  assert.match(mixedPlot, /收益边界:.*支线按原等级封顶/, '初探主线 + 支线混合态 1150 必须走支线版收益边界');
-  assert.doesNotMatch(mixedPlot, /按普通完成划除第 1 栏核心奖励|本地主线核心原等级|矿主暗中偷采违禁晶矿|稀有矿灯/);
-  assert.match(mixedUpd, /普通采集交付、常规移动或一般战斗支线不写日记/, '初探主线 + 支线混合态 99999 应降级为 side_only 日记模式');
-  assert.match(mixedUpd, /\[L1｜本地主线｜B级｜已接取:旧矿道的失踪测量队\][^\n]*展开后段（/);
-  assert.match(mixedUpd, /\[S1｜支线任务｜D级｜已接取:东门修栅栏\][^\n]*120Z 帝冕币[^\n]*兑现Patch：/);
-  assert.doesNotMatch(mixedUpd, /\[S1｜[^\n]*展开后段|矿主暗中偷采违禁晶矿|稀有矿灯/);
-
-  // 5) 假象余震 + ｜后段： + ｜余震引信： 三段共存 & 异常格式（无分隔词/空后段/引信居首/多层后段）& relocate 保留全文
-  const aftershockSplitStat = {
-    世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
-    任务列表: { 河堤渗水修补: { 状态: '进行中' } },
-    事件: {
-      任务情报板: {
-        区域键: '风车镇',
-        区域: '风车镇',
-        列表: [
-          {
-            id: 'AS1',
-            类别: '本地主线',
-            等级: 'B',
-            标题: '河堤渗水修补',
-            方式: '委托',
-            摘要: '北河堤出现渗水裂缝，需紧急封堵。',
-            真相: '【假象余震】【工程修筑】[严守工序] 堤坝外侧多处渗水且建材短缺｜后段：河床暗流冲刷地基，需先引流再分层灌浆固化收尾｜余震引信：渗水石缝里留有整齐的熔蚀切口',
-            预期收益: ['稀有工匠锤 ×1', '水密漆 ×2', '900Z 帝冕币'],
-          },
-          ...padOpenItems,
-        ],
-      },
-    },
-  };
-  const asProbePlot = renderEjs(aftershockSplitStat, { source: plotTpl });
-  const asProbeUpd = renderEjs(aftershockSplitStat, { source: updTpl });
-  assert.match(asProbePlot, /堤坝外侧多处渗水且建材短缺/);
-  assert.doesNotMatch(asProbePlot, /河床暗流冲刷地基|熔蚀切口|假象余震|余震引信|｜后段：/);
-  assert.doesNotMatch(asProbeUpd, /本轮结案留种：/, '初探黑盒态不得提前输出余震留种 Patch');
-
-  const asExpandedUpd = renderEjs({
-    ...aftershockSplitStat,
-    事件: {
-      任务情报板: {
-        ...aftershockSplitStat.事件.任务情报板,
-        列表: [{ ...aftershockSplitStat.事件.任务情报板.列表[0], 展开: true }, ...padOpenItems],
-      },
-    },
-  }, { source: updTpl });
-  assert.match(asExpandedUpd, /本轮结案留种：[\s\S]*渗水石缝里留有整齐的熔蚀切口/, '展开后应准确提取末尾余震引信且不与｜后段：互切');
-
-  // 5b) 旧档无 ｜后段：、末尾空 ｜后段： 自动放行；引信误置开头不泄密；多层 ｜后段： 展开后无残余标签
-  const legacyNoSplitStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        列表: [{
-          ...probeMysteryStat.事件.任务情报板.列表[0],
-          真相: '【骗局反制】矿主暗中偷采违禁晶矿并伪造账簿。',
-        }, ...padOpenItems],
-      },
-    },
-  };
-  assert.match(renderEjs(legacyNoSplitStat, { source: plotTpl }), /矿主暗中偷采违禁晶矿并伪造账簿/);
-  assert.match(renderEjs(legacyNoSplitStat, { source: updTpl }), /兑现Patch：/);
-  assert.doesNotMatch(renderEjs(legacyNoSplitStat, { source: updTpl }), /展开后段（/);
-
-  const emptyBackStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        列表: [{
-          ...probeMysteryStat.事件.任务情报板.列表[0],
-          真相: '【正面强攻】矿口外围警戒森严｜后段：   ',
-        }, ...padOpenItems],
-      },
-    },
-  };
-  const emptyBackPlot = renderEjs(emptyBackStat, { source: plotTpl });
-  assert.match(emptyBackPlot, /矿口外围警戒森严/);
-  assert.doesNotMatch(emptyBackPlot, /｜后段：/);
-  assert.match(renderEjs(emptyBackStat, { source: updTpl }), /兑现Patch：/);
-
-  const fuseFirstStat = {
-    ...probeMysteryStat,
-    事件: {
-      任务情报板: {
-        ...probeMysteryStat.事件.任务情报板,
-        列表: [{
-          ...probeMysteryStat.事件.任务情报板.列表[0],
-          真相: '【假象余震】余震引信：北境暗桩异动｜后段：真正黑手另有其人｜后段：尾声转移密道',
-        }, ...padOpenItems],
-      },
-    },
-  };
-  const fuseFirstPlot = renderEjs(fuseFirstStat, { source: plotTpl });
-  const fuseFirstUpd = renderEjs(fuseFirstStat, { source: updTpl });
-  assert.doesNotMatch(fuseFirstPlot, /真正黑手另有其人|尾声转移密道|后段：/, '引信居首导致无前段时不得泄密后段');
-  assert.match(fuseFirstUpd, /展开后段（/);
-  const fuseFirstExpandedPlot = renderEjs({
-    ...fuseFirstStat,
-    事件: {
-      任务情报板: {
-        ...fuseFirstStat.事件.任务情报板,
-        列表: [{ ...fuseFirstStat.事件.任务情报板.列表[0], 展开: true }, ...padOpenItems],
-      },
-    },
-  }, { source: plotTpl });
-  assert.match(fuseFirstExpandedPlot, /真正黑手另有其人；尾声转移密道/);
-  assert.doesNotMatch(fuseFirstExpandedPlot, /｜后段：/);
-
-  // 5c) relocate 换区保留项：99999 _preserveFull 必须完整保留原始标签、｜后段：、｜余震引信： 与 已展开 标记
+  // 3) relocate 换区保留态：同时完整保留新版动态字段（保留动态）与老档完整原始真相
   const relocatePreserveStat = {
     世界: { 地点: '暮林城', 时间: '复兴纪元488年-6月-12日-10:00' },
-    任务列表: { 河堤渗水修补: { 状态: '进行中' }, 旧矿道的失踪测量队: { 状态: '进行中' } },
+    任务列表: { 河岸旧仓的夜灯: { 状态: '进行中' }, 旧矿道的失踪测量队: { 状态: '进行中' } },
     事件: {
       任务情报板: {
         区域键: '风车镇',
         区域: '风车镇',
         更新日: '复兴纪元488年-6月-10日',
         列表: [
-          aftershockSplitStat.事件.任务情报板.列表[0],
-          { ...probeMysteryStat.事件.任务情报板.列表[0], 展开: true },
+          dynTurnStat.事件.任务情报板.列表[0],
+          legacySplitStat.事件.任务情报板.列表[0],
         ],
       },
     },
   };
   const relocateUpd = renderEjs(relocatePreserveStat, { source: updTpl });
-  const relocatePlot = renderEjs(relocatePreserveStat, { source: plotTpl });
-  assert.match(relocateUpd, /【假象余震】【工程修筑】\[严守工序\][\s\S]*｜后段：河床暗流冲刷地基[\s\S]*｜余震引信：渗水石缝里留有整齐的熔蚀切口/, 'relocate _preserveFull 必须保留完整原始真相标签与引信');
-  assert.match(relocateUpd, /旧矿道的失踪测量队（[^）]*已展开）/);
-  assert.doesNotMatch(relocatePlot, /河床暗流冲刷地基|熔蚀切口/, 'relocate 轮 plot 侧仍不得泄露未展开项后段');
+  assert.match(relocateUpd, /保留动态：阶段:变局 \/ 定调:谷仓旧账牵出私运线索 \/ 阻力:核实真伪：需交叉核对仓单与夜巡交班表 \/ 人物:仓务管事老巴顿｜夜巡学徒米尔 \/ 现状:已与老巴顿核对钥匙去向，准备夜间蹲守旧仓北窗。 \/ 纪要:夜守撞见河道商队密卸无标铁箱。/);
+  assert.match(relocateUpd, /【假象余震】【骗局反制】\[核实真伪\][\s\S]*｜后段：矿主暗中偷采违禁晶矿[\s\S]*｜余震引信：井壁留有异界熔蚀切口/, 'relocate _preserveFull 必须保留老档完整原始真相');
 
-  // 6) Token 与空闲红线验证
+  // 4) 空闲红线与 Token 体积验证
   const idleAll = renderEjs({
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-10日-10:00' },
     任务列表: {},
@@ -5022,6 +4863,6 @@ test('极简方案 0-Ultra：真相｜后段物理黑盒、骨架/微词条精�
       { id: 'q3', 类别: '支线任务', 等级: 'D', 标题: '寻猫', 方式: '委托', 摘要: '找回橘猫。', 预期收益: ['40Z'] },
     ] } },
   });
-  assert.ok(idleAll.length < 2400, `0-Ultra 空闲 all 长度 ${idleAll.length} 必须保持 < 2400`);
-  assert.doesNotMatch(idleAll, /自然发散:|展开后段/);
+  assert.ok(idleAll.length < 2400, `薄引子架构空闲 all 长度 ${idleAll.length} 必须保持 < 2400`);
+  assert.doesNotMatch(idleAll, /防早泄与步幅:|原地立项|原地演进/);
 });

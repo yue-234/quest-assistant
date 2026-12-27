@@ -1240,7 +1240,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   const wildExploreUpd = renderEjs(wildExploreStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildExplorePlot, /已启动野外区域机遇探索/);
   assert.match(wildExploreUpd, /野外探索配额（共 2~3 条，全部非公开、无固定报酬/);
-  assert.match(wildExploreUpd, /至少生成 1 条 `本地主线`/);
+  assert.match(wildExploreUpd, /1~2 条 `本地主线`（D~S 级薄引子，供 <user> 介入后原地长成多节点中长篇探索）\+ 1~2 条 `支线任务`（D~B 级单点闭环探索机遇）/);
   assert.match(wildExploreUpd, /省略 `预期收益` 字段/);
   assert.match(wildExploreUpd, /写入 1~2 条环境、异象或势力盘踞现状词条/);
   assert.match(wildExploreUpd, /已启动当前野外区域机遇探索（免费）/);
@@ -1278,7 +1278,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
 
   const wildSelfPlot = renderEjs(wildSelfBoardStat, { source: plotTpl, chat: [{ is_user: true, mes: '查看委托板有什么任务，继续在雷林探路。' }], geoData: officialGeo });
   const wildSelfUpd = renderEjs(wildSelfBoardStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.match(wildSelfPlot, /在板可接（当前野外区域机遇，仅面向 <user> 的同阶常规探索，.*都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇/);
+  assert.match(wildSelfPlot, /在板可接（当前野外区域机遇，仅面向 <user> 的常规探索，.*都是非公开项，禁止写成公告板张贴，探索途中按剧情自然察觉痕迹或遭遇/);
   assert.match(wildSelfPlot, /实力明显高于板上等级的同伴或高阶队伍可按自身层级应对高阶威胁或独立事务，不强行安排他们接取板上低阶条目；突发遭遇或同伴私事也可另起任务/);
   assert.doesNotMatch(wildSelfPlot, /均为非公开/, '严禁半文言词「均」回潮');
   assert.match(wildSelfPlot, /古雷树残骸异动/, '野外自刷板在板目录应解除静音展示机遇');
@@ -1349,24 +1349,11 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     }
     const guideDescHits = stanceUpd.match(/写环境痕迹、实地目击、遗留线索或区域异动/g) || [];
     assert.equal(guideDescHits.length, 1, `野外轻模式（${stanceVal}）中「引导」字段说明不得跨行重复`);
-    assert.match(stanceUpd, /如果推荐骨架偏城镇语境，转为野外遗迹、探险队或盘踞势力场景/, `野外轻模式（${stanceVal}）应含野外场景转化说明`);
+    assert.match(stanceUpd, /按上方立场视角覆盖野外活人势力、魔物巢穴、失落遗迹与生态异象/, `野外轻模式（${stanceVal}）应含野外生态与活人势力覆盖说明`);
+    assert.doesNotMatch(stanceUpd, /本轮本地主线推荐|骨架与词条:/, `v3.20.0 野外轻模式（${stanceVal}）不再输出旧骨架推荐行`);
   }
 
-  const wildTownSkRe = /【(?:重振产业|打造试制|工程修筑|阵营调停|骗局反制|违约追讨|协同守防|旧案重查)】/;
-  const wildTownMicroRe = /\[(?:舆论掌控|契约漏洞|成品验收)\]/;
-  for (let d = 1; d <= 12; d += 1) {
-    const seedStat = {
-      ...wildExploreStat,
-      世界: { ...wildExploreStat.世界, 时间: `复兴纪元488年-7月-${d}日-12:00` },
-    };
-    const seedUpd = renderEjs(seedStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-    const recLine = (seedUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
-    assert.ok(recLine, '野外轻模式应输出本轮本地主线推荐');
-    assert.doesNotMatch(recLine, wildTownSkRe, `默认池下野外轻模式第 ${d} 组推荐应优先避开纯城镇社会骨架`);
-    assert.doesNotMatch(recLine, wildTownMicroRe, `默认池下野外轻模式第 ${d} 组推荐应优先避开强城镇微词条`);
-  }
-
-  // 玩家自定义偏好只留城内向骨架时：绝不越权复活禁用骨架，仍抽出 2 个玩家允许的骨架
+  // 野外轻模式偏好与停用声明：自定义偏好停用战斗/探索时，世界书严格声明停用方向而不越权覆盖
   const townOnlyPrefStat = {
     ...wildExploreStat,
     事件: {
@@ -1382,38 +1369,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     },
   };
   const townOnlyPrefUpd = renderEjs(townOnlyPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  const townOnlyRec = (townOnlyPrefUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
-  const townOnlyTags = [...townOnlyRec.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
-  assert.equal(townOnlyTags.length, 2, '仅剩城内向骨架时仍应抽满 2 个推荐骨架');
-  assert.ok(
-    townOnlyTags.every((t) => ['打造试制', '工程修筑', '重振产业', '阵营调停', '骗局反制', '违约追讨', '旧案重查'].includes(t)),
-    `绝不可越权复活玩家禁用的战斗/探索/采集骨架，实际抽出：${townOnlyTags.join('、')}`,
-  );
-
-  // 玩家自定义偏好只剩 1 个野外友好骨架（珍稀采集）时：必含该骨架 + 从玩家允许池补齐第 2 个，绝不复活禁用骨架
-  const oneWildPrefStat = {
-    ...wildExploreStat,
-    事件: {
-      ...wildExploreStat.事件,
-      任务情报板: {
-        ...wildExploreStat.事件.任务情报板,
-        生成偏好: {
-          版本: 2,
-          大类: { combat: 'off', explore: 'off', craft: 'normal', mystery: 'normal' },
-          禁用骨架: ['活体驯养', '拼图寻踪', '悬疑反转'],
-        },
-      },
-    },
-  };
-  const oneWildPrefUpd = renderEjs(oneWildPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  const oneWildRec = (oneWildPrefUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
-  const oneWildTags = [...oneWildRec.matchAll(/【([^】]+)】/g)].map((m) => m[1]);
-  assert.equal(oneWildTags.length, 2, '仅剩 1 个野外友好骨架时应由玩家允许池补齐至 2 个');
-  assert.ok(oneWildTags.includes('珍稀采集'), `池内仅剩的野外友好骨架「珍稀采集」应被优先选中，实际抽出：${oneWildTags.join('、')}`);
-  assert.ok(
-    oneWildTags.every((t) => ['珍稀采集', '打造试制', '工程修筑', '阵营调停', '骗局反制', '违约追讨'].includes(t)),
-    `补齐第 2 个骨架时不得越权复活禁用项，实际抽出：${oneWildTags.join('、')}`,
-  );
+  assert.match(townOnlyPrefUpd, /当前已停用「战斗对抗、探索守防」风格/, '野外轻模式应如实反映玩家停用的大类');
+  assert.doesNotMatch(townOnlyPrefUpd, /偏好「战斗对抗」|偏好「探索守防」/, '绝不可越权复活玩家停用的大类偏好');
 
   // 10b) 野外 4 立场活人生态分流：配对抽签、strictStance 反派隔离、机遇探索跳过活人种子与精准门控防爆装并账
   const wildLivingTexts = new Set(QUEST_WILD_SEEDS.filter((s) => s.living).map((s) => s.text));
@@ -1439,7 +1396,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     assert.equal(autoSeeds.filter((t) => wildEnvTexts.has(t)).length, 1, `auto 野外第 ${d} 组应配对 1 条生态/古迹种子`);
     assert.ok(autoSeeds.every((t) => !wildStrictUwTexts.has(t)), `auto 野外不得抽出 strictStance 直球作恶种子：${autoSeeds.join('、')}`);
     assert.match(autoUpd, /低阶普通武器防具按损毁残件处理；移交潜逃通缉犯给当地卫队可按当地规矩另领通缉赏金/, '非机遇野外建板应注入低阶兵甲残件与通缉犯另领赏金松绑规则');
-    assert.match(autoUpd, /与现场战利品或处置收束路径/, '非机遇野外真相模板应改为战利品或处置收束路径，不再硬催深层秘藏');
+    assert.match(autoUpd, /写明具体匪帮据点、逃犯踪迹、遇险路段、魔物巢穴、古迹或待查物件/, '非机遇野外薄引子标题应覆盖活人据点与生态古迹，不硬催深层秘藏');
     assert.doesNotMatch(autoUpd, /只结差额|不重复发满额赏金|合并计入该 1 批核心收获/, '不得出现以搜身为由克扣通缉赏金的生硬规则');
     assert.doesNotMatch(autoUpd, /平实交代高宝藏地点特征/, '非机遇野外摘要模板应解除高宝藏地点强锚定');
     assert.doesNotMatch(autoUpd, /流寇|兵甲|车驾|黑吃黑|驮队|火并/, '野外提示词与种子不得残留中式古风或江湖口语');
@@ -1469,7 +1426,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     if (uwSeeds.some((t) => wildStrictUwTexts.has(t))) uwHitStrictCount += 1;
     assert.match(uwUpd, /劫掠商队与贵族车队、伏击满载而归的冒险小队、捕猎黑市活体或禁术实验体/);
 
-    // opportunity 立场野外：0 活人种子、保留纯寻宝文案、不注入活人防爆装规则
+    // opportunity 立场野外：0 活人种子、保留纯寻宝探索文案、不注入活人防爆装规则
     const oppWildUpd = renderEjs({
       ...wildExploreStat,
       世界: { ...wildExploreStat.世界, 时间: dayTime },
@@ -1478,8 +1435,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     const oppWildSeeds = extractSparkSeeds(oppWildUpd);
     assert.equal(oppWildSeeds.length, 2, `opportunity 野外第 ${d} 组应抽出 2 条种子`);
     assert.ok(oppWildSeeds.every((t) => !wildLivingTexts.has(t)), `opportunity 野外不得抽出活人种子：${oppWildSeeds.join('、')}`);
-    assert.match(oppWildUpd, /平实交代高宝藏地点特征/);
-    assert.match(oppWildUpd, /与现场深层秘藏获益收束路径/, 'opportunity 野外仍保留深层秘藏收束路径');
+    assert.match(oppWildUpd, /写明具体古迹、巢穴、秘藏地点、奇幻异象或待查物件/);
+    assert.match(oppWildUpd, /突出「外围探察→深入险境→核心秘藏」的探索层次/, 'opportunity 野外应保留三层秘藏探索层次指引');
     assert.doesNotMatch(oppWildUpd, /低阶普通武器防具按损毁残件处理/, 'opportunity 野外不应注入活人防爆装规则');
   }
   assert.ok(uwHitStrictCount >= 1, 'underworld 野外 12 组抽签中应命中直球作恶种子');
@@ -1521,7 +1478,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     }
   }
 
-  // 非机遇野外软过滤：仅放行「断后掩护」且继续避开「护送突围」，玩家单禁「断后掩护」时不越权复活
+  // 野外仅保留单骨架（断后掩护）时 combat 大类仍有效；禁用全部 combat 骨架时同步声明停用战斗对抗
   const wildRearguardOnlyStat = {
     ...wildExploreStat,
     事件: {
@@ -1538,9 +1495,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     },
   };
   const wildRearguardUpd = renderEjs(wildRearguardOnlyStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  const wildRearguardRec = (wildRearguardUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
-  assert.match(wildRearguardRec, /【断后掩护】/, '非机遇野外软过滤应放行「断后掩护」');
-  const wildEscortBannedUpd = renderEjs({
+  assert.doesNotMatch(wildRearguardUpd, /已停用「[^」]*战斗对抗/, '仅剩「断后掩护」时 combat 大类仍属可用，不应被误判停用');
+  const wildAllCombatDisabledUpd = renderEjs({
     ...wildExploreStat,
     事件: {
       ...wildExploreStat.事件,
@@ -1550,29 +1506,12 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
         生成偏好: {
           版本: 2,
           大类: { explore: 'off', craft: 'off', mystery: 'off' },
-          禁用骨架: ['正面强攻', '悬赏狩猎', '围点打援'],
+          禁用骨架: ['正面强攻', '悬赏狩猎', '围点打援', '斩首行动', '断后掩护'],
         },
       },
     },
   }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  const wildEscortBannedRec = (wildEscortBannedUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0];
-  assert.doesNotMatch(wildEscortBannedRec, /【护送突围】/, '池内尚有斩首行动+断后掩护时，非机遇野外应继续避开「护送突围」');
-  const wildRearguardDisabledUpd = renderEjs({
-    ...wildExploreStat,
-    事件: {
-      ...wildExploreStat.事件,
-      任务情报板: {
-        ...wildExploreStat.事件.任务情报板,
-        行动立场: 'order',
-        生成偏好: {
-          版本: 2,
-          大类: { explore: 'off', craft: 'off', mystery: 'off' },
-          禁用骨架: ['断后掩护'],
-        },
-      },
-    },
-  }, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.doesNotMatch((wildRearguardDisabledUpd.match(/本轮本地主线推荐[^\n]+/) || [''])[0], /【断后掩护】/, '玩家禁用「断后掩护」时绝不得越权复活');
+  assert.match(wildAllCombatDisabledUpd, /已停用「战斗对抗/, '禁用全部战斗骨架后应同步声明停用战斗对抗风格');
 
   // 活跃自由探索的精准词面门控：纯魔物/无主营地 0 注入，流寇/通缉犯/冒险者小队精准注入，携带活人任务进城镇机遇 relocate 不丢并账规则
   const freeCaveActiveStat = {
@@ -1606,8 +1545,10 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const freeBanditPlot = renderEjs(freeBanditActiveStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const freeBanditUpd = renderEjs(freeBanditActiveStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  const freeBanditAll = renderEjs(freeBanditActiveStat, { source: ejsSource, chat: chatStroll, geoData: officialGeo });
   assert.match(freeBanditPlot, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标剧情条应精准注入低阶兵甲残件规则');
-  assert.match(freeBanditUpd, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标更新条应精准注入低阶兵甲残件规则');
+  assert.match(freeBanditAll, /低阶普通武器防具按损毁残件处理/, '冒险者小队活人目标合并单条应精准注入低阶兵甲残件规则');
+  assert.match(freeBanditUpd, /结案按剧情引导条的自然结算结果入库/, '双条目变量更新条应复用剧情引导条自然结算结果而不重复注水');
 
   // 携带野外通缉犯自由探索任务回到「机遇探索」城镇（触发 relocate 建板）：update 与合并单条均保留低阶武器防具残件规则且不克扣通缉赏金
   const carryWantedToOppTownStat = {
@@ -1629,7 +1570,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   assert.match(carryWantedOppAll, /低阶普通武器防具按损毁残件处理/, '携带通缉犯任务迁入机遇探索城镇时，合并单条建板仍须保留低阶兵甲残件规则');
   assert.doesNotMatch(carryWantedOppAll, /只结差额|不重复发满额赏金/, '移交卫队不应强制克扣通缉赏金');
 
-  // 新旧混排（带预期收益旧任务 + 野外活人无预期收益任务）：_freeRewardMixedTail 精准携带低阶兵甲残件规则
+  // 新旧混排（带预期收益旧任务 + 野外活人无预期收益任务）：plot/all 精准携带低阶兵甲残件规则，双条目 update 去重引用剧情引导条
   const mixedHumanStat = {
     世界: { 地点: '风车镇-南门', 时间: '复兴纪元488年-8月-17日-11:00' },
     任务列表: {
@@ -1650,8 +1591,10 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const mixedHumanPlot = renderEjs(mixedHumanStat, { source: plotTpl, chat: chatStroll, geoData: officialGeo });
   const mixedHumanUpd = renderEjs(mixedHumanStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
+  const mixedHumanAll = renderEjs(mixedHumanStat, { source: ejsSource, chat: chatStroll, geoData: officialGeo });
   assert.match(mixedHumanPlot, /低阶普通武器防具按损毁残件处理/, '新旧混排剧情条应携带低阶兵甲残件规则');
-  assert.match(mixedHumanUpd, /低阶普通武器防具按损毁残件处理/, '新旧混排更新条应携带低阶兵甲残件规则');
+  assert.match(mixedHumanAll, /低阶普通武器防具按损毁残件处理/, '新旧混排合并单条应携带低阶兵甲残件规则');
+  assert.match(mixedHumanUpd, /低阶普通武器防具按损毁残件处理/, '新旧混排补空更新条应携带低阶兵甲残件规则');
 
   // 11) 预约野外免费探索后未消费即离开野外进入城镇（_qbDropStaleWildExplore）
   // 11a) 迁入新城镇（文明哨站）：降级为常规 relocate（保留未接剧情任务）+ 清理过期探索标记
@@ -1717,7 +1660,7 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
     世界: { 地点: '无尽树海-文明哨站', 时间: '复兴纪元488年-6月-25日-11:30' },
   };
   const staleEmptyToTownUpd = renderEjs(staleEmptyToTownStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
-  assert.match(staleEmptyToTownUpd, /首次初始化任务情报板：/, '开局无板野外探索未消费直接进入城镇应降级为正常 init');
+  assert.match(staleEmptyToTownUpd, /补建任务情报板基础字段（按上方路径逐键 `insert`）：/, '开局无板野外探索未消费直接进入城镇应降级为正常空壳补建 init');
   assert.doesNotMatch(staleEmptyToTownUpd, /野外轻模式|已启动地区情报重扫/);
 
   // 12) 一审高危-1回归：sameRegion / isDirectProvinceChild / needsProvinceRegionRefine 严禁跨越「野外父区 ↔ 文明子聚落」边界
@@ -1872,8 +1815,8 @@ test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模�
   };
   const wildFocusPrefUpd = renderEjs(wildFocusPrefStat, { source: updTpl, chat: chatStroll, geoData: officialGeo });
   assert.match(wildFocusPrefUpd, /新生成的本地主线与支线机遇都可以围绕该方向展开，不必再凑无关野外遭遇/);
-  assert.match(wildFocusPrefUpd, /偏好「战斗对抗」（本轮本地主线已优先推荐，支线机遇也优先贴合该风格）/);
-  assert.match(wildFocusPrefUpd, /当前已关闭悬疑交涉，本轮新建的野外机遇按明面目标直截了当推进/);
+  assert.match(wildFocusPrefUpd, /偏好「战斗对抗」（本轮本地主线与支线机遇优先贴合该风格）/);
+  assert.match(wildFocusPrefUpd, /当前已关闭悬疑交涉，本轮新建的野外机遇与后续定调按明面生态、异象或冲突直接推进/);
   assert.doesNotMatch(wildFocusPrefUpd, /不必再凑无关常规本地委托|本轮新建的本地委托与支线/);
 
   // 同野外区二次洗板（常规付费 100 FP）端到端：requestQuestRescan 扣费 + EJS 渲染

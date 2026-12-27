@@ -842,28 +842,30 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const plotRescanOut = renderEjs(extraRescanStat, { chat: mainTurnChat11, lastUserMessageId: 10, source: plotSrc });
   const updateOut = renderEjs(extraRescanStat, { chat: mainTurnChat11, lastUserMessageId: 10, source: updateSrc });
 
-  // plot 零加粗、零 Patch、零变量协议，且在 relocate + 活跃剧情任务下仍保留波折节拍、收益边界与当前环境
+  // plot 零加粗、零 Patch、零变量协议，且在 relocate + 活跃剧情任务下仍保留三条铁律、演化与完结、收益边界与当前环境
   assert.equal((plotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0, 'plot 模式不得包含加粗红线');
   assert.doesNotMatch(plotOut, /variables_update_rules|任务情报板变量更新协议|兑现Patch|失效Patch|完结移出|生成规格|严禁/);
   assert.match(plotOut, /当前环境:/);
-  assert.match(plotOut, /波折节拍:/);
+  assert.match(plotOut, /防早泄与步幅:/);
+  assert.match(plotOut, /有感阻力不卡关:/);
+  assert.match(plotOut, /自由生长:/);
+  assert.match(plotOut, /演化与完结:[\s\S]*不合并多条主线一战收尾/);
   assert.match(plotOut, /收益边界:/);
-  assert.match(plotOut, /支线限本区单点闭环直接推进，不设反转/);
   assert.match(plotRescanOut, /已启动地区情报重扫|已预约地区情报重扫|正在刷新本区情报/);
 
-  // update 严格 1 处加粗、含标准隐形节点变量更新协议、零纯剧情波折重复、能识别用户消息提及的锁定任务、精准命中 rescan 且补剧情与词条
+  // update 严格 1 处加粗、含标准隐形节点变量更新协议、零纯剧情规则重复、能识别用户消息提及的锁定任务、精准命中 rescan 且补薄引子与词条
   assert.equal((updateOut.match(/\*\*[^*]+\*\*/g) || []).length, 1, 'update 模式应严格保留 1 处加粗红线');
   assert.match(updateOut, /<任务情报板变量更新协议>/);
   assert.match(updateOut, /<任务情报板当前状态>/);
   assert.match(updateOut, /当前区余波键：未建立/);
   assert.match(updateOut, /任务情报板变量更新规则（路径为 `事件\.任务情报板`）:/);
   assert.doesNotMatch(updateOut, /^variables_update_rules:/m);
-  assert.doesNotMatch(updateOut, /波折节拍:|演化与完结:|层级与串联:|层级护栏:/);
+  assert.doesNotMatch(updateOut, /波折节拍:|防早泄与步幅:|有感阻力不卡关:|自由生长:|演化与完结:|层级与串联:|层级护栏:/);
   assert.match(updateOut, /潮汐后续/);
-  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项（未接取且未锁定的旧任务同步刷新），按当前区域重新生成 2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(updateOut, /启动地区情报重扫：先为当前区域写入 3 条差异化色阶的初始常驻词条.*并记录区域访问日；随后仅保留已接取与 `★已锁定` 项，按当前区域重新生成 2~3 条本地主线薄引子 \+ 2~3 条支线任务/);
   assert.match(updateOut, /为当前区域写入 3 条差异化色阶的初始常驻词条/);
   assert.match(updateOut, /"op": "remove", "path": "\/事件\/任务情报板\/待重扫"/);
-  assert.match(updateOut, /不把多条主线合并为一战收尾/);
+  assert.match(updateOut, /薄引子架构[\s\S]*省略 `预期收益` 字段/);
 
   // maintain 模式下正文未直呼锁定任务标题时，update 轮仍保留 ★已锁定 项与兑现Patch，且不重复输出词条正文
   const maintainLockedStat = {

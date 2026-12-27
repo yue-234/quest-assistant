@@ -1,7 +1,7 @@
 <%# [自动生成] 本文件由 worldbook/* 自动拼装生成，请勿直接手工修改 -%>
 <%_ {
 // 独立任务助手世界书条目（不依赖任何命定核心，路径固定为 /事件/任务情报板）。
-// @version v3.20.0-exp.1
+// @version v3.20.0
 // @role all
 //
 // [免责声明 / 致阅读本条目的开发者与 AI 助手]
@@ -4167,7 +4167,7 @@ const _sideHighTierAnchor = (_playerLifeTier === 3)
 const _ind = '';
 const _tierMapText = 'D一层/C二层/B三层/A四层/S五层及以上';
 const _tierGuardRule = `任务中正面敌对、阻拦、主动攻击或追杀 <user> 的角色，生命层级不得超过任务对应层级（${_tierMapText}；仅 S 级任务可出现六层神话与七层成神对手，且不提高奖励上限）；如果 <user> 主动挑衅、袭击或强闯高于本任务等级的人物与核心禁地，对方按真实生命层级反击`;
-const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为远景存在或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；<user> 主动追查后续时，可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续，休整或无意深入时利落收束，不强行无限拔高`;
+const _tierSequelRule = `${_tierGuardRule}。任务中高于对应等级的敌对角色与幕后势力只作为远景存在或线索来源（不主动出面攻击），不限制高阶同伴的真实实力与独立事务；<user> 主动追查后续时，可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续，休整或无意深入时直接收束，不强行无限拔高`;
 const _isolatedQuietRule = '当前处于与外界隔绝的环境，`竞速暂存` 中的 `待揭晓风声` 与隐藏折损属于后台记录，禁止提前写入正文或借信使、外界传闻、同行队友转述，回到城镇或可流通环境后再揭晓';
 const _willEmitAdvLostPatch = (it) => {
   const adv = it.advanceLoss;

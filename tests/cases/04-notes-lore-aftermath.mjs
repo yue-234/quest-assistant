@@ -84,7 +84,7 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assert.doesNotMatch(outNone, /离开满 14 天/, 'maintain 常规停留不应冗余注入 14 天重返规则');
   assert.match(outNone, /禁止以 <user> 或冒险者为主语写战绩/);
   assert.match(outNone, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
-  assert.match(outNone, /发生重大剧情或事件链变故时按规则更新区域或世界词条/);
+  assert.match(outNone, /本地主线或剧情任务结案且留下可见变化、或发生重大剧情与事件链变故时按规则更新区域或世界词条/);
   assert.match(outNone, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outNone, /"op": "insert", "path": "\/事件\/任务情报板\/余波"/);
 
@@ -1062,7 +1062,7 @@ test('EJS 旅途见闻 4 条件硬静音、防重目录、跨城/同城跨时代
       ],
     },
   }), { source: plotSrc });
-  assert.match(activeStoryPlot, /存在隐情时不由单方 NPC 初次接触直接说破/);
+  assert.match(activeStoryPlot, /各角色仅按知情范围与公开局势反应，未查实前不借 NPC 自曝、旁白或行动选项点破后台设定/);
   const antiArchaicRe = /旧游|尘封旧志|店肆|勿重|新名假史|现景|全盘托出|无体验不写/;
   assert.doesNotMatch(openUpd, antiArchaicRe);
   assert.doesNotMatch(twoUpd, antiArchaicRe);
@@ -1958,7 +1958,7 @@ test('行动笔记第 4 步：世界书 EJS 白名单、+0 Token 门控、两档
   const plotActive = renderEjs(activeNotesStat, { source: plotTpl });
   const updActive = renderEjs(activeNotesStat, { source: updTpl });
   assert.match(plotActive, /未核实的备忘不阻止推进/, '剧情引导条必须包含自由度红线');
-  assert.match(plotActive, /未准备不设道具门槛/, '剧情引导条必须包含未准备不设道具门槛');
+  assert.match(plotActive, /未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵与圆满折损/, '剧情引导条必须包含未准备不设死板道具门槛与强推折损红线');
   assert.match(plotActive, /c3｜守井人｜已核实｜【绳索断口】井绳被利刃齐根割断/, '活跃条目应输出完整一档回喂');
   assert.match(plotActive, /c4｜已准备\(已用\)｜【井下照明】/, '已用完的已准备条目应折叠为短键｜状态｜【短标签】');
   assert.doesNotMatch(plotActive, /备好油灯与火折/, '已用完的已准备条目不应回喂冗长正文浪费 Token');
@@ -2359,7 +2359,7 @@ test('生长式行动笔记、委托筹备公费常识、资源调度重塑与�
   const plotActiveBoar = renderEjs(activeBoarStat, { source: plotTpl });
   const updActiveBoar = renderEjs(activeBoarStat, { source: updTpl });
   assert.match(plotActiveBoar, /重在侦察、护卫与交涉间的分配取舍（不要求 <user> 自费垫付）/, '资源调度微词条应强调有限资源调配而非自费包办');
-  assert.match(plotActiveBoar, /未准备不设道具门槛：备忘里记录的听闻或障碍不构成前置条件/, '剧情引导必须明确备忘不构成前置或圆满门槛');
+  assert.match(plotActiveBoar, /不是待办清单或推进门槛。未核实的备忘不阻止推进[\s\S]*未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵与圆满折损/, '剧情引导必须明确备忘不是推进门槛且未准备不设死板道具门槛');
   assert.match(plotActiveBoar, /c1｜霍尔特｜【北坡抢收难处】霍尔特称北坡缺放哨人手、骡车、尖木桩猎网与止血药。/, '素纸备忘回喂应直接省略状态词');
   assert.doesNotMatch(plotActiveBoar, /待核实|待准备/, '活跃轮剧情引导不得残留待核实或待准备');
   assert.match(plotActiveBoar, /c2｜已准备\(已用\)｜【借到拉粮骡车】/, '已用完准备项应折叠为短标签回喂');

@@ -1255,7 +1255,7 @@ test('隐藏导演状态：完结自动截获引信、假象余震冷却隔离�
   assert.equal(afterInterlude['事件']['任务情报板']['导演状态'], undefined);
 });
 
-test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演与延迟引爆', () => {
+test('EJS 关注方向、薄引子生成、老档假象余震/残留引信静默兼容与老档多骨架', () => {
   const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   const plotSrc = dual.entries['0'].content;
   const updateSrc = dual.entries['1'].content;
@@ -1289,7 +1289,7 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
     renderEjs(idleBaseStat, { chat: chat2, lastUserMessageId: 1, source: updateSrc }),
   );
 
-  // 2) 生成期：存在 关注方向 时输出定量软倾斜规则 + 避重轮盘推荐未使用骨架 + 控制键保留 关注方向/导演状态
+  // 2) 生成期：存在 关注方向 时输出整板主导规则 + 薄引子字段约束（下线旧 21 骨架避重轮盘）+ 控制键保留 关注方向 + 原样保留老档已接旧案
   const genStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-10日' },
     任务列表: { '已接旧案': { 状态: '进行中', 进展: '[6月-10日] 刚刚接取' } },
@@ -1316,13 +1316,17 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   const genOut = renderEjs(genStat, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assertCleanOutput(genOut, 'gen-focus-skeleton');
   assert.equal((genOut.match(/\*\*[^*]+\*\*/g) || []).length, 1);
+  assert.match(genOut, /生成规格（薄引子架构/);
+  assert.match(genOut, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
   assert.match(genOut, /关注方向（经营魔药铺）:/);
   assert.match(genOut, /作为本轮整板的主导题材与立场视角，优先于常规原创，并优先按该方向切入解读本区现有词条；新生成的本地主线与支线任务都可以围绕该方向展开，不必再凑无关常规本地委托（已接取与 `★已锁定` 项照常保留）/);
-  assert.match(genOut, /当前保留任务已占骨架：【悬疑反转】，新生成尽量错开/);
+  assert.doesNotMatch(genOut, /当前保留任务已占骨架|骨架与词条:|题材破框:/);
+  assert.match(genOut, /已接旧案/);
+  assert.match(genOut, /老档带 `真相`\/`预期收益` 的同样原样保留/);
   assert.match(genOut, /已有控制键「关注方向」未涉及本轮定向更新时保持原样（禁止覆写或误删），其余未触发控制键不预先创建空字段/);
   assert.doesNotMatch(genOut, /已有控制键[^；]*「(?:意向|已兑现|上次重扫日)」/);
 
-  // 3) 一阶段 plot 物理盲演：活跃任务带 【假象余震】+ 余震引信 时，plot 不露标签/引信且走正面推进节奏；update/all 附带若本轮结案留种
+  // 3) 老档带 【假象余震】+ 余震引信：新架构已下线假象余震留种，但 plot/update 仍严格剥离后台标签与引信正文不泄露，并按新推进铁律运行
   const aftershockStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
     任务列表: { '守门人风波': { 状态: '进行中', 进展: '[6月-11日] 正在查验文书' } },
@@ -1354,15 +1358,18 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   assert.equal((blindPlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
   assert.doesNotMatch(blindPlotOut, /假象余震|余震引信|守门人账本早于案发前三日|只露疑点/);
   assert.match(blindPlotOut, /守门人风波/);
-  assert.match(blindPlotOut, /正面推进/);
+  assert.match(blindPlotOut, /后台实情: 所有证词与档案表面自洽/);
+  assert.match(blindPlotOut, /防早泄与步幅:/);
+  assert.match(blindPlotOut, /有感阻力不卡关:/);
+  assert.match(blindPlotOut, /自由生长:/);
 
   const blindUpdateOut = renderEjs(aftershockStat, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
   assertCleanOutput(blindUpdateOut, 'aftershock-update');
   assert.equal((blindUpdateOut.match(/\*\*[^*]+\*\*/g) || []).length, 1);
-  assert.doesNotMatch(blindUpdateOut, /【假象余震】守门人风波|幕后真相：[^｜\n]*(?:假象余震|余震引信)/);
-  assert.match(blindUpdateOut, /本轮结案留种：.*"op":"insert","path":"\/事件\/任务情报板\/导演状态".*正文正面推进，不提前点破引信/);
+  assert.doesNotMatch(blindUpdateOut, /【假象余震】守门人风波|假象余震|余震引信|守门人账本早于案发前三日|本轮结案留种：/);
+  assert.match(blindUpdateOut, /已接取:守门人风波/);
 
-  // 4) 推进期多骨架精准匹配：场上只有 【多方竞速】 与 【护送破局】 时，只输出该两种骨架节拍且无 悬疑反转 阴谋要求
+  // 4) 老档推进期多骨架精准匹配：场上只有 【多方竞速】 与 【护送破局】（兼容映射为【护送突围】）时，只输出对应骨架节拍且无悬疑反转/灾变探索
   const multiSkelStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
     任务列表: {
@@ -1384,11 +1391,11 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
     },
   };
   const multiPlotOut = renderEjs(multiSkelStat, { chat: chat2, lastUserMessageId: 1, source: plotSrc });
-  assert.match(multiPlotOut, /【多方竞速】/);
-  assert.match(multiPlotOut, /【护送破局】/);
+  assert.match(multiPlotOut, /戏剧骨架: 【多方竞速】/);
+  assert.match(multiPlotOut, /戏剧骨架: 【护送突围】/);
   assert.doesNotMatch(multiPlotOut, /【悬疑反转】|【灾变探索】/);
 
-  // 5) 延迟引爆：到触发消息数后 plot 输出无加粗异常细节，update 输出 因果引爆 与清理 导演状态 Patch（swipe 时屏蔽）
+  // 5) 老档残留 待引爆：假象余震下线后，即使到达触发消息数，plot/update/swipe 均静默跳过不引爆、不泄露引信正文
   const dueStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-14日' },
     任务列表: {},
@@ -1422,10 +1429,9 @@ test('EJS 关注方向、多骨架避重轮盘、假象余震 plot 物理盲演�
   const dueUpdateOut = renderEjs(dueStat, { chat: chat5, lastUserMessageId: 4, source: updateSrc });
   const dueSwipeOut = renderEjs(dueStat, { chat: chat5, lastUserMessageId: 4, generateType: 'swipe', source: updateSrc });
   assert.equal((duePlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
-  assert.match(duePlotOut, /异常细节: 原已结案的「守门人风波」在无关日常细节、战利品或环境变化中露出物理裂痕/);
-  assert.match(dueUpdateOut, /因果引爆（熟人升格剧情前兆）: 原已结案的「守门人风波」露出物理裂痕.*将原案中 <user> 曾接触过的熟人.*升格为剧情篇章前兆.*\/事件\/任务情报板\/剧情.*remove.*"path": "\/事件\/任务情报板\/导演状态"/);
-  assert.doesNotMatch(dueUpdateOut, /类别按影响范围定为/);
-  assert.doesNotMatch(dueSwipeOut, /因果引爆/);
+  assert.doesNotMatch(duePlotOut, /异常细节:|守门人私印账簿造册早于案发前三日|假象余震/);
+  assert.doesNotMatch(dueUpdateOut, /因果引爆|守门人私印账簿造册早于案发前三日|假象余震/);
+  assert.doesNotMatch(dueSwipeOut, /因果引爆|守门人私印账簿造册早于案发前三日/);
 
   // 语体红线终检
   assert.doesNotMatch(
@@ -1605,14 +1611,14 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   };
   const allBlindOut = renderEjs(allBlindStat, { chat: chat2, lastUserMessageId: 1 });
   assert.doesNotMatch(allBlindOut, /direct|提前查证、站队|含 1 次偏差或取舍/);
-  assert.doesNotMatch(allBlindOut, /幕后真相：[^｜\n]*(?:假象余震|余震引信)/);
+  assert.doesNotMatch(allBlindOut, /假象余震|余震引信|守门人账本早于案发前三日|本轮结案留种：/);
   assert.match(allBlindOut, /已接取:守门人风波/);
-  assert.doesNotMatch(allBlindOut, /【假象余震】守门人风波/);
   assert.match(allBlindOut, /幕后真相：所有证词与档案表面自洽/);
-  assert.match(allBlindOut, /（仅一阶段圆满结案且没有失效栏位时写入，普通完成、彻底失败或放弃时不写；正文正面推进，不提前点破引信）/);
-  assert.match(allBlindOut, /"标题":"守门人风波".*"触发后消息数":5.*"过期消息数":15.*"区域":"雾晶港-西门"/);
+  assert.match(allBlindOut, /防早泄与步幅:/);
+  assert.match(allBlindOut, /有感阻力不卡关:/);
+  assert.match(allBlindOut, /自由生长:/);
 
-  // 单轮 all 模式在 重扫/迁入 同时保留活跃主线时，仍必须输出 波折节拍 与 折损与失效
+  // 单轮 all 模式在 重扫/迁入 同时保留活跃主线时，仍必须输出 推进与兑现、三条推进铁律 与 折损与失效
   const allRescanActive = renderEjs({
     世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-12日' },
     任务列表: { '王庭密档': { 状态: '进行中', 进展: '[6月-10日] 刚刚接入' } },
@@ -1633,12 +1639,15 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1 });
-  assert.match(allRescanActive, /生成规格/);
-  assert.match(allRescanActive, /波折节拍:/);
+  assert.match(allRescanActive, /生成规格（薄引子架构/);
+  assert.match(allRescanActive, /推进与兑现:/);
+  assert.match(allRescanActive, /防早泄与步幅:/);
+  assert.match(allRescanActive, /有感阻力不卡关:/);
+  assert.match(allRescanActive, /自由生长:/);
   assert.match(allRescanActive, /折损与失效:/);
   assert.doesNotMatch(allRescanActive, /提前查证、站队|含 1 次偏差或取舍/);
 
-  // 3) 多条带引信任务同轮 + 非余震降冷却 + 跨区 因果引爆 + relocate 推迟 + 同轮留种防 remove 冲突
+  // 3) 老档多条带引信任务 + 残留待引爆：假象余震与因果引爆已下线，update 侧静默跳过不泄漏任何引信正文，且保留常规老档推进与兑现
   const multiLeadUpdateOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-14日' },
     任务列表: {
@@ -1668,16 +1677,13 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4, source: updateSrc });
-  assert.match(multiLeadUpdateOut, /多条符合留种条件的带引信任务同轮结案时合并写入同一个 `待引爆` 数组/);
-  assert.match(multiLeadUpdateOut, /只要同轮包含一阶段 `假象余震` 圆满留种，`余震冷却` 统一设为 `4`/);
-  assert.match(multiLeadUpdateOut, /非余震主线正常结案计入降冷却（按上方导演状态合并规则结算）/);
-  assert.match(multiLeadUpdateOut, /本轮另有待引爆因果线，按下方「因果引爆」处理并清理引信/);
-  assert.doesNotMatch(multiLeadUpdateOut, /没有变动（含本轮刚跨城）时跳过写入任务情报板/);
-  assert.match(multiLeadUpdateOut, /因果引爆（熟人升格剧情前兆）: 原在「旧港城」结案的「旧港旧案」通过旧物、来信或跨区传闻露出物理裂痕（来信印泥发黑）/);
-  assert.doesNotMatch(multiLeadUpdateOut, /类别按影响范围定为/);
-  assert.match(multiLeadUpdateOut, /按上方「导演状态」合并规则同步清理该条引信/);
+  assert.doesNotMatch(multiLeadUpdateOut, /假象余震|余震引信|后续引信|来信印泥发黑|账本错页|密函流向王都|因果引爆|本轮结案留种：/);
+  assert.match(multiLeadUpdateOut, /已接取:余震案A/);
+  assert.match(multiLeadUpdateOut, /已接取:后续案B/);
+  assert.match(multiLeadUpdateOut, /已接取:普通主线C/);
+  assert.match(multiLeadUpdateOut, /收益兑现:/);
 
-  // 同轮 relocate 不得引爆旧引信
+  // 同轮 relocate 同样不得引爆旧引信
   const relocateLeadOut = renderEjs({
     世界: { 地点: '铁炉堡', 时间: '复兴纪元488年-6月-14日' },
     任务列表: {},
@@ -1693,9 +1699,9 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4, source: updateSrc });
-  assert.doesNotMatch(relocateLeadOut, /因果引爆:/);
+  assert.doesNotMatch(relocateLeadOut, /因果引爆|印泥异常/);
 
-  // 4) 【假象余震二段】与过期 once 关注方向在 EJS 中的表现
+  // 4) 老档 【假象余震二段】与过期 once 关注方向在 EJS 中的表现：剥离二段标签与过期关注方向，保留后台实情与推进铁律
   const stage2PlotOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-16日' },
     任务列表: { '案卷重核': { 状态: '进行中', 进展: '[6月-15日] 启动二段追查' } },
@@ -1719,8 +1725,9 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
     },
   }, { chat: Array.from({ length: 6 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 5, source: plotSrc });
   assert.doesNotMatch(stage2PlotOut, /假象余震二段|关注方向（过期单次关注）/);
-  assert.match(stage2PlotOut, /【悬疑反转】/);
-  assert.match(stage2PlotOut, /推进中含 1 次偏差或取舍/);
+  assert.match(stage2PlotOut, /案卷重核/);
+  assert.match(stage2PlotOut, /后台实情: 幕后总管借旧案掩盖军械失踪/);
+  assert.match(stage2PlotOut, /防早泄与步幅:/);
 
   // 过期 once 关注方向在 update 生成模板中也不再透出
   const expOnceUpdate = renderEjs({
@@ -1738,7 +1745,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   }, { chat: Array.from({ length: 6 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 5, source: updateSrc });
   assert.doesNotMatch(expOnceUpdate, /关注方向（过期单次关注）/);
 
-  // 5) 同日同区多次 rescan（不同 待重扫.消息数）不会锁死同一骨架推荐/伏笔判定
+  // 5) 同日同区多次 rescan（不同 待重扫.消息数）不会锁死同一批题材破框参考切面
   const makeRescanAt = (mc) => renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-16日' },
     任务列表: {},
@@ -1753,7 +1760,7 @@ test('审计回归：EJS 全审计修复（update零泄漏、all盲演与推进�
   }, { chat: Array.from({ length: mc }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: mc - 1, source: updateSrc });
   const recLines = new Set(
     [2, 4, 6, 8, 10, 12]
-      .map((mc) => (makeRescanAt(mc).match(/骨架与词条: [^\n]+/) || [])[0] || '')
+      .map((mc) => (makeRescanAt(mc).match(/题材破框: [^\n]+/) || [])[0] || '')
       .filter(Boolean),
   );
   assert.ok(recLines.size >= 2);
@@ -1946,7 +1953,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
   assert.match(panelCode, /el\('h3', 'qh-quest-title', item\.displayTitle \|\| item\.title\)/);
   assert.equal((panelCode.match(/isComposing/g) || []).length >= 2, true);
 
-  // 7) 语体去古风与同轮去重终检（初段 主线 0~1 栏、因果后续区分、待引爆>=2禁止追加、无明牌/抢跑/断链/正直自洽/软倾斜/抓走）
+  // 7) 语体去古风与同轮去重终检（老档残留待引爆静默不引爆、不泄露引信、新推进铁律与去重、无古风/黑话）
   const seqDueOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-14日' },
     任务列表: {},
@@ -1970,8 +1977,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4, source: plotSrc });
-  assert.match(seqDueOut, /显露后续异动（商队暗纹箱去向王都）/);
-  assert.doesNotMatch(seqDueOut, /露出物理裂痕|假象余震/);
+  assert.doesNotMatch(seqDueOut, /商队暗纹箱去向王都|异常细节:|露出物理裂痕|假象余震/);
 
   const seqDueUpdate = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-14日' },
@@ -1993,7 +1999,7 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1, source: updateSrc });
-  assert.doesNotMatch(seqDueUpdate, /本轮结案留种：/);
+  assert.doesNotMatch(seqDueUpdate, /本轮结案留种：|满2条时不应再留种|假象余震/);
 
   const allAllOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-12日' },
@@ -2008,7 +2014,10 @@ test('二轮终审回归：多前缀映射、余震二段降冷、僵尸导演�
       },
     },
   }, { chat: chat2, lastUserMessageId: 1 });
-  assert.match(allAllOut, /骨架仅作冲突参照，节点间允许闲笔与人情摩擦，允许 <user> 凭策略、情报、协作或实力提前破局；当前活跃骨架：【护送突围】/);
+  assert.match(allAllOut, /防早泄与步幅:/);
+  assert.match(allAllOut, /有感阻力不卡关:/);
+  assert.match(allAllOut, /自由生长:/);
+  assert.match(allAllOut, /护送线/);
   assert.equal((allAllOut.match(/实际发放某栏收益时/g) || []).length, 1);
   assert.doesNotMatch(allAllOut, /明牌|抢跑|断链变数|正派立场|完全正直自洽|软倾斜|抓走|多方竞价|危机倒计时/);
 });
@@ -2198,9 +2207,10 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
       },
     },
   }, { chat: Array.from({ length: 5 }, (_, i) => ({ is_user: i % 2 === 0, is_system: false, mes: 'x' })), lastUserMessageId: 4 });
-  assert.match(causalDueAll, /因果引爆（高阶本地主线二段）:.*显露后续异动（水手持有南境通行牌）/);
-  assert.doesNotMatch(causalDueAll, /露出物理裂痕/);
-  assert.match(causalDueAll, /同轮多处涉及「导演状态」变更时合并写入单组不冲突 Patch/);
+  assert.doesNotMatch(causalDueAll, /因果引爆|水手持有南境通行牌|露出物理裂痕|同轮多处涉及「导演状态」变更/);
+  assert.match(causalDueAll, /防早泄与步幅:/);
+  assert.match(causalDueAll, /演化与完结:/);
+  assert.match(causalDueAll, /已接取:普通线[\s\S]*兑现Patch：/);
   assert.doesNotMatch(causalDueAll, /拿满核心奖励|属 `OTHER SPECIFIC REQUIREMENTS`|改写替换|另含多地脉络|全额发齐/);
 
   // 7) 防抢跑短窗口信号与 generating()
@@ -2235,11 +2245,11 @@ test('三轮收口回归：toastr.ok映射、入队队列级swipe锁、额外键
   }
 });
 
-test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束', () => {
+test('先词条后任务生成顺序、对象型薄引子建板与假象余震下线零注入约束', () => {
   const plotSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'plot';").replace('// @role all', '// @role plot');
   const updateSrc = ejsSource.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
 
-  // 1) init 模式：先于任务列表写词条 + JSON 模板中 "余波" 位于 "列表" 之前 + 本轮指令先写词条再生成任务 + 避免复述摘要
+  // 1) init 模式：先于任务列表写词条 + JSON 模板中 "余波" 位于对象型 "列表" 之前 + 本轮指令先写词条再生成薄引子任务 + 避免复述摘要
   const initHitStat = {
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-1日-12:00' },
     事件: {},
@@ -2248,29 +2258,29 @@ test('先词条后任务生成顺序与假象余震/悬疑反转互斥强约束'
   assertCleanOutput(initUpdateOut, 'aftermath-first-init');
   assert.match(initUpdateOut, /在生成任务列表前，先按当前世界书设定与近期剧情为当前区域默认写入 3 条常驻词条/);
   assert.match(initUpdateOut, /不复述待生成任务摘要/);
-  assert.match(initUpdateOut, /"余波": \{ "雾晶港": \[ "\[绿\/黄\/红\]【短标签】\.\.\." \] \}, "列表": \[ \.\.\. \]/);
+  assert.match(initUpdateOut, /"余波": \{ "雾晶港": \[ "\[绿\/黄\/红\]【短标签】\.\.\." \] \}, "列表": \{ "q1": \{ \.\.\. \}, "q2": \{ \.\.\. \} \}/);
+  assert.match(initUpdateOut, /`列表` 优先用短 ID 对象字典便于增量增删/);
   assert.match(initUpdateOut, /本轮先写出本区 `余波` 词条，再按需展开）；新建任务不得复述词条内容，也不得与已有词条现状相矛盾/);
-  assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 2 条本地主线 \+ 2~3 条支线任务/);
+  assert.match(initUpdateOut, /首次初始化任务情报板：先为当前区域写入 3 条差异化色阶的初始常驻词条.*，并记录区域访问日；再生成 2~3 条本地主线薄引子 \+ 2~3 条支线任务/);
 
-  // 2) _allowAftershockSlot === true（冷却归零、无活跃引信、无在板余震）时：双向封堵非兼容骨架与鉴伪/善后/保护词条，且支持 5 个正面宿主
-  assert.match(initUpdateOut, /启用下方「稀缺伏笔槽」时改以 `【假象余震】` 开头并搭配兼容骨架与微词条/);
-  assert.match(initUpdateOut, /稀缺伏笔槽（本轮至多 1 条本地主线可选）: 如果为 1 条新建 `本地主线` 启用一阶段伏笔，`真相` 以 `【假象余震】` 开头，仅允许搭配 【正面强攻】\/【悬赏狩猎】\/【围点打援】\/【斩首行动】\/【珍稀采集】\/【打造试制】\/【工程修筑】\/【活体驯养】\/【多方竞速】\/【灾变探索】\/【护送突围】\/【异常处置】\/【协同守防】 正面宿主骨架/);
-  assert.match(initUpdateOut, /第一阶段表里自洽、动机正常，`真相` 主体只写成常规事故、自然变故或明面竞争，不预先写入蓄意破坏或暗中操纵等幕后线索，仅在 `真相` 末尾附 `｜余震引信：<不超过25字、依托一阶段普通物件或痕迹在结案后显露的物理矛盾>` 记录异常/);
-  assert.match(initUpdateOut, /仅在圆满结案且没有失效栏位时留种（普通完成、失败或放弃时作废引信）/);
-  assert.match(initUpdateOut, /未以 `【假象余震】` 开头的任务（含全部 `剧情任务` 与 `支线任务`），都禁止附带 `｜余震引信：`/);
+  // 2) 新架构下假象余震与稀缺伏笔槽全面下线，且极简薄引子禁止预写 真相/预期收益/阶段/现状/进展
+  assert.match(initUpdateOut, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
+  assert.match(initUpdateOut, /本批新建本地主线与支线一律省略 `预期收益` 字段/);
+  assert.doesNotMatch(initUpdateOut, /稀缺伏笔槽|假象余震|余震引信/);
 
   // plot 子条目严格静默，不注入变量写板模板、先词条指令与稀缺伏笔槽
   const initPlotOut = renderEjs(initHitStat, { source: plotSrc });
   assert.equal((initPlotOut.match(/\*\*[^*]+\*\*/g) || []).length, 0);
   assert.doesNotMatch(initPlotOut, /稀缺伏笔槽|余震引信|首次初始化任务情报板/);
 
-  // 3) _allowAftershockSlot === false（处于余震冷却中）时：附加骨架提示与稀缺伏笔槽均 0 注入
+  // 3) 老档带 导演状态.余震冷却 的跨区建板同样 0 注入伏笔槽/余震引信，并正常执行先词条后薄引子建板
   const initMissOut = renderEjs({
     世界: { 地点: '雾晶港', 时间: '复兴纪元488年-6月-2日-12:00' },
     事件: { 任务情报板: { 区域键: '铁炉堡', 区域: '铁炉堡', 导演状态: { 余震冷却: 2 }, 列表: [] } },
   }, { source: updateSrc });
   assertCleanOutput(initMissOut, 'aftershock-slot-off');
-  assert.doesNotMatch(initMissOut, /稀缺伏笔槽|如果对某条兼容的 `本地主线` 启用下方「稀缺伏笔槽」|余震引信/);
+  assert.doesNotMatch(initMissOut, /稀缺伏笔槽|余震引信|假象余震/);
+  assert.match(initMissOut, /字段（极简薄引子，禁止预写 `真相`、`预期收益`、`阶段`、`现状`、`进展`）:/);
 
   // 4) relocate 与 rescan 在本区无词条时同样先写词条再生成任务；已有词条的 refill 不注入先写词条提示
   const relocateNewOut = renderEjs({
@@ -3124,15 +3134,16 @@ test('演进防误杀：取消跨区恶化、时限联动窗口、行动记录�
   assert.match(plotAdv, /正在等待委托方审核回信或领取报酬交割，跳过本条演进与失败提示/);
   assert.match(updAdv, /核对: 如果某条待演进任务近期仍在推进、正在跨城前往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过该条演进与失败处理/);
   assert.match(plotRaceAdv, /竞速风声: 如果近期仍在推进、正在赶往目标地，或主目标已达成、正在等待委托方审核回信或领取报酬交割，跳过本条提示/);
-  const initRaceSamples = Array.from({ length: 36 }, (_, d) => renderEjs({
-    世界: { 地点: `铁炉堡_${d + 1}`, 时间: `复兴纪元488年-6月-${(d % 28) + 1}日` },
+  const initGen = renderEjs({
+    世界: { 地点: '铁炉堡_1', 时间: '复兴纪元488年-6月-1日' },
     事件: {},
-  }));
-  const raceHitOut = initRaceSamples.find((s) => /本轮本地主线推荐[^\n]*【多方竞速】/.test(s));
-  assert.ok(raceHitOut, '轮盘采样内应可抽中【多方竞速】');
-  assert.match(raceHitOut, /通常 3~10 天/);
-  const initGen = initRaceSamples[0];
-  for (const sample of [plotAdv, updAdv, plotRaceAdv, initGen]) {
+  });
+  assert.match(initGen, /条件字段（`时限`）: 仅当存在明确外部截止节点.*常规任务省略 `时限` 键；同批带 `时限` 的总数控制在 0~2 条/);
+  assert.doesNotMatch(initGen, /本轮本地主线推荐/);
+  const plotRaceWindow = renderEjs(makeRaceStat({ day: '6月-21日', deadline: '复兴纪元488年6月28日', progressDay: '6月-20日' }), { source: wbJson.entries['0'].content });
+  assert.match(plotRaceWindow, /竞速窗口:.*秘库争先.*不写出具体天数上限/);
+  assert.match(plotRaceWindow, /戏剧骨架: 【多方竞速】/);
+  for (const sample of [plotAdv, updAdv, plotRaceAdv, plotRaceWindow, initGen]) {
     assert.doesNotMatch(sample, /若正文|剩超|假宽裕|放宽至|尚未过时限|长期无人过问|确认确实|借故/);
   }
 });
@@ -3767,7 +3778,9 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
     任务列表: { 南坡修堤: { 状态: '进行中', 进展: '[4月-12日] 前往南坡勘查' } },
   }, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
   assert.match(localAcceptedInInterlude, /间章静默: 刚结束大型剧情，当前处于短暂间章期：已接取任务的既定联络照常推进，但外部不主动传话、送信或上门提出无关新委托/);
-  assert.match(localAcceptedInInterlude, /波折节拍:/, '间章内新接本地主线必须正常激活推进规则');
+  assert.match(localAcceptedInInterlude, /防早泄与步幅:/, '间章内新接本地主线必须正常激活推进规则');
+  assert.match(localAcceptedInInterlude, /有感阻力不卡关:/);
+  assert.match(localAcceptedInInterlude, /自由生长:/);
   assert.doesNotMatch(localAcceptedInInterlude, antiArchaicRe);
 
   const storyAcceptedInInterlude = renderEjs({
@@ -3785,7 +3798,7 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   }, { chat: chatInInterlude, lastUserMessageId: 12, source: plotTpl });
   assert.doesNotMatch(storyAcceptedInInterlude, /间章静默:/, '已主动接取新剧情任务时不得再输出间章静默提示');
 
-  // 间章过期（chat length = 17 >= 16）：恢复 refill 与顺延的因果引爆，且因同轮存在引爆而静音 refill 新委托传闻（与无引爆 refill 对照）
+  // 间章过期（chat length = 17 >= 16）：恢复 refill 与新委托传闻提示；老档残留待引爆静默跳过不再引爆
   const chatAfterInterlude = Array.from({ length: 17 }, (_, idx) => ({ is_user: idx % 2 === 0, is_system: false, mes: '继续走走' }));
   const afterAll = renderEjs(interludeBoardStat, { chat: chatAfterInterlude, lastUserMessageId: 16, source: ejsSource });
   const afterRefillNoLead = renderEjs({
@@ -3797,11 +3810,11 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
       },
     },
   }, { chat: chatAfterInterlude, lastUserMessageId: 16, source: ejsSource });
-  assert.match(afterRefillNoLead, /需要铺垫新委托传闻时/, '无因果引爆的出间章 refill 应正常带出传闻提示');
+  assert.match(afterRefillNoLead, /需要铺垫新委托传闻时/, '出间章 refill 应正常带出传闻提示');
   assert.doesNotMatch(afterAll, /间章静默:/);
   assert.match(afterAll, /补足空缺/, '出间章后应恢复补足空缺');
-  assert.doesNotMatch(afterAll, /需要铺垫新委托传闻时/, '同轮已有因果引爆时应静音 refill 的新委托传闻');
-  assert.match(afterAll, /因果引爆（高阶本地主线二段）:[\s\S]*不强迫当场接取[\s\S]*一阶段已兑现奖励保留不倒扣/);
+  assert.match(afterAll, /需要铺垫新委托传闻时/, '老档残留待引爆已下线不再静音 refill 新委托传闻');
+  assert.doesNotMatch(afterAll, /因果引爆|矿道渗液/);
 
   // 4) 活跃剧情轮验证小队协作、防拖延收束、及时兑现与休整保护文案
   const activeStoryStat = {
@@ -3818,14 +3831,14 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
     },
   };
   const activePlot = renderEjs(activeStoryStat, { source: plotTpl });
-  assert.match(activePlot, /同行伙伴按职级与专长自主分担常规事务，不代演 <user> 言行；<user> 处于非指挥岗位时，领队按编制运作，不越级征询，也不把多线事务压给 <user> 一人/);
-  assert.match(activePlot, /核心矛盾已查实或现场已平息后，不再制造新变故、无根据疑点或拦路拖延；既定目标完成后直接结案结算剩余有效收益，不强行续段或追加同类委托/);
-  assert.match(activePlot, /不以幕后仍有更大阴谋为由把局部委托一路拔高成跨国大案；<user> 停止追查或转入休整时立即收束，不无限向上串联/);
+  assert.match(activePlot, /同伴仅按专长协助，不代替 <user> 跳过核心阻力；<user> 处于非指挥岗位时领队按编制运作，不越级征询/);
+  assert.match(activePlot, /核心平息或既定目标完成后直接收束结算，结案当轮用自然白话写出至少 1 处当场可见变化、在场人物态度反馈或留下的实体痕迹，不强行续段/);
+  assert.match(activePlot, /<user> 主动追查后续时，可自然延伸至邻镇或相邻区域并按「剧情追加」引出后续，休整或无意深入时直接收束，不强行无限拔高/);
   assert.doesNotMatch(activePlot, antiArchaicRe);
   assert.doesNotMatch(activePlot, /集邮|集邮闯关|接茬|套出|返工|第二趟|差事|假借|借口/);
   assert.doesNotMatch(activePlot, /预期收益.*主要部分仍为/);
 
-  // 4b) 仅支线活跃轮 & 变量更新条（防单点交付后顺延加派 + 护住因果引爆）
+  // 4b) 仅支线活跃轮 & 变量更新条（防单点交付后顺延加派 + 剧情追加薄引子省略真相/预期收益 + 老档残留待引爆静默跳过）
   const sideOnlyStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日-10:00' },
     任务列表: { 河畔仓库送货: { 状态: '进行中', 进展: '[4月-12日] 搬货出发' } },
@@ -3862,13 +3875,14 @@ test('间章静默冷却前后端联动、防无限串联、休整保护与小�
   };
   const chatForDue = Array.from({ length: 4 }, (_, i) => ({ is_user: i % 2 === 0, mes: '继续' }));
   const sideDueUpd = renderEjs(sideMaintainDueStat, { chat: chatForDue, source: updateTpl });
-  assert.match(sideDueUpd, /除「因果引爆」按到期引信写入外[\s\S]*按对应栏数写字符串数组，不用接取 `奖励` 概括句/);
+  assert.doesNotMatch(sideDueUpd, /因果引爆|闸门渗黑水/);
+  assert.match(sideDueUpd, /只写薄引子字段 `id`\/`类别`（本地主线 D~S 级 \/ 支线任务 D~B 级）\/`等级`\/`标题`[\s\S]*省略 `真相` 与 `预期收益`/);
 
   // 5) 挂载 [择时取舍] 微词条时验证团队分工与具体细节降维提示，且 0 接取态不额外增加字符
   const microChoiceStat = JSON.parse(JSON.stringify(activeStoryStat));
   microChoiceStat.事件.任务情报板.列表[0].真相 = '【护送破局】[择时取舍] 两路时间窗存在冲突。';
   const microChoicePlot = renderEjs(microChoiceStat, { source: plotTpl });
-  assert.match(microChoicePlot, /常规与明面门槛可由同行伙伴、领队或对应成员按职责分工处理（隐藏破绽在 <user> 主动追问或委托后再核查），不要求全由 <user> 亲自承担/);
+  assert.match(microChoicePlot, /同伴仅按专长协助，不代替 <user> 跳过核心阻力；<user> 处于非指挥岗位时领队按编制运作，不越级征询/);
   assert.match(microChoicePlot, /只按 <user> 实际身份与岗位安排具体细节或局部配合，不跨权派任也不把两路事务同时交给 <user> 一人/);
   assert.doesNotMatch(microChoicePlot, antiArchaicRe);
 });
@@ -4725,7 +4739,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.doesNotMatch(plotFormalOnly, /\*\*/, 'plot 角色输出不得包含加粗标记');
   assertCleanOutput(updFormalOnly, 'external-only-update');
   assert.match(plotFormalOnly, /外部任务推进:/);
-  assert.doesNotMatch(plotFormalOnly, /波折节拍:|收益边界:|演化与完结:/);
+  assert.doesNotMatch(plotFormalOnly, /防早泄与步幅:|波折节拍:|收益边界:|演化与完结:/);
   assert.match(updFormalOnly, /任务日记:/, '纯外部态应保留常规任务日记触发资格');
   assert.match(updFormalOnly, /无论停留当地还是返回旧区域/, '纯外部态应保留完整区域与世界词条规则');
   assert.doesNotMatch(updFormalOnly, /收益兑现:|折损与失效:/, '纯外部态变量更新条不得注入收益兑现与折损规则');
@@ -4740,7 +4754,9 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   const plotMixed = renderEjs(mixedStat, { source: plotTpl });
   assert.doesNotMatch(plotMixed, /\*\*/);
   assert.match(plotMixed, /外部任务豁免:/);
-  assert.match(plotMixed, /波折节拍:/, '混合态应继续保留板上主线的波折节拍规则');
+  assert.match(plotMixed, /防早泄与步幅:/, '混合态应继续保留板上主线的推进铁律规则');
+  assert.match(plotMixed, /有感阻力不卡关:/);
+  assert.match(plotMixed, /自由生长:/);
   assert.doesNotMatch(plotMixed, /外部任务推进:/, '混合态不应与纯外部推进重复');
 
   // 3) 冒险者拓展惰性嗅探：未装 DLC 与「已装 DLC 但常规逛街」均严格 0 字节增量
@@ -4790,7 +4806,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.match(guildAskPlot, /\[GuildBoard\]/);
   assert.match(guildAskPlot, /禁止填入「非公开」条目/);
   assert.match(guildAskPlot, /另含对应品质额外收获/);
-  assert.match(guildAskPlot, /不为了凑满 3 项而添加超标物品/);
+  assert.match(guildAskPlot, /如实展示现有公开项、不必为凑满 3 项硬编超标或换皮委托/);
   assert.match(guildAskPlot, /上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在冒险者公会另接高阶委托时不受低阶条目限制/);
 
   const privateOnlyBoard = mkBoardStat({
@@ -4965,7 +4981,7 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   const sidePlusFormalPlot = renderEjs(sidePlusFormalStat, { source: plotTpl });
   assert.match(sidePlusFormalPlot, /外部任务豁免:/);
   assert.match(sidePlusFormalPlot, /支线任务限本区单点闭环直接推进/);
-  assert.doesNotMatch(sidePlusFormalPlot, /波折节拍:/);
+  assert.doesNotMatch(sidePlusFormalPlot, /防早泄与步幅:|波折节拍:/);
 
   const chainPlusFormalStat = mkBoardStat({
     boardList: [
@@ -5033,11 +5049,13 @@ test('记忆插件隐藏旧楼层（is_system: true）双轨免疫回归与末�
       },
     },
   };
-  // 进度 26 < 27：前后端均保持间章静默，不提前引爆引信
+  // 进度 26 < 27：前后端均保持间章静默，抑制 refill 且不提前引爆引信
   assert.equal(hasExpiredDirectorLeads(interludeStat, { chat: hidden10Chat, chatCount: 6 }), false);
   const stillInterludePlot = renderEjs(interludeStat, { chat: hidden10Chat, lastUserMessageId: hidden10Chat.length - 1, source: plotTpl });
+  const stillInterludeUpd = renderEjs(interludeStat, { chat: hidden10Chat, lastUserMessageId: hidden10Chat.length - 1, source: updTpl });
   assert.match(stillInterludePlot, /间章静默:/);
-  assert.doesNotMatch(stillInterludePlot, /异常细节:/);
+  assert.doesNotMatch(stillInterludePlot, /异常细节:|需要铺垫新委托传闻时/);
+  assert.doesNotMatch(stillInterludeUpd, /补足空缺/);
 
   // 继续对话推进 1 轮并滚动隐藏最老 1 轮（隐藏 11 轮 + 保留 3 轮 + 再加 2 张摘要卡片）：可见消息数仍卡在 6，但进度升至 28 >= 27！
   const hidden11Chat = buildHiddenWindowChat({ hiddenTurns: 11, visibleTurns: 3, summaryCards: 5 });
@@ -5045,8 +5063,11 @@ test('记忆插件隐藏旧楼层（is_system: true）双轨免疫回归与末�
   assert.equal(progressChatCount(hidden11Chat), 28);
   assert.equal(hasExpiredDirectorLeads(interludeStat, { chat: hidden11Chat, chatCount: 6 }), true, '即使前端透传旧 shortCount=6，有 chat 时长周期仍必须解封');
   const unlockedPlot = renderEjs(interludeStat, { chat: hidden11Chat, lastUserMessageId: hidden11Chat.length - 1, source: plotTpl });
+  const unlockedUpd = renderEjs(interludeStat, { chat: hidden11Chat, lastUserMessageId: hidden11Chat.length - 1, source: updTpl });
   assert.doesNotMatch(unlockedPlot, /间章静默:/, '滚动隐藏下跨过 27 后必须正常解除间章静默');
-  assert.match(unlockedPlot, /异常细节:.*木栓渗出机油/, '解除间章后到期引信必须正常在世界书端触发');
+  assert.match(unlockedPlot, /需要铺垫新委托传闻时/, '解除间章后世界书剧情引导条必须恢复补板传闻提示');
+  assert.match(unlockedUpd, /补足空缺/, '解除间章后世界书变量更新条必须恢复补足空缺');
+  assert.doesNotMatch(unlockedPlot, /异常细节:|木栓渗出机油/, '假象余震下线后老档残留引信应静默跳过不泄露');
 
   // 继续滚动隐藏至进度 38 > 37（可见数依然停在 6）：待引爆应正常过期清理
   const hidden16Chat = buildHiddenWindowChat({ hiddenTurns: 16, visibleTurns: 3, summaryCards: 8 });

@@ -874,14 +874,14 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   };
   const plotIdle = renderEjs(idleStat, { source: plotTpl });
   const updIdle = renderEjs(idleStat, { source: updTpl });
-  assert.match(plotIdle, /正文、`<task_info>` 与文末行动选项（如有）只用游戏内自然表述，禁止泄露后台 `真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
+  assert.match(plotIdle, /正文、`<task_info>` 与文末行动选项（如有）只用游戏内自然表述，禁止泄露后台 `定调`、`阻力`、`真相`、骨架名、微词条名或机制规则原话，也不把未查实的作案定性或未出现的特定证据形态提前写进委托目标、角色对话或行动选项/);
   assert.doesNotMatch(plotIdle, /选项与选项思考只按公开目标、明面局势/, '日常闲置轮不得注入单轮步幅中的选项思考细则');
   assert.doesNotMatch(updIdle, /文末行动选项|选项与选项思考/, '变量更新条不得注入行动选项规则');
-  assert.match(updIdle, /明确应承、谈妥条件或已在正文对板上目标投入实际行动/);
-  assert.match(updIdle, /未追问应承时不写入/);
-  assert.match(updIdle, /写入时 `详情` 与 `目标` 禁止出现后台 `真相`、骨架名、微词条名、机制原话、未查实的作案定性或未出现的特定证据形态/);
+  assert.match(updIdle, /明确应承、谈妥条件或投入实际行动时按原 `标题` 写入 `\/任务列表`/);
+  assert.match(updIdle, /仅查看或闲聊不写入/);
+  assert.match(updIdle, /`详情` 与 `目标` 禁止写后台 `定调`\/`阻力`\/`真相`、机制原话或未查实定性/);
   assert.match(updIdle, /默认保持未接取；正文已写入 `\/任务列表` 的新任务保持同 `标题`/);
-  assert.match(updIdle, /按体量与当地上限定级（未标上限时最高 A 级，D 级禁用成品装备与图纸，D~B 级禁用技能书，禁用声望等虚构数值），补全 `id`\/`类别`（本地主线 3 栏 \/ 支线任务 2 栏）\/`等级`（D~S）\/`标题`（5~10 字日式西幻白话任务名，可用 1 个「的」，禁用古风四字格与「与\/和\/及\/、」并列，与摘要都不泄露真相）\/`方式`（委托\/悬赏\/调查\/周旋\/探索\/危机\/异象）\/`引导`\/`地点`\/`摘要`（不提前写出 `预期收益` 中的非货币具体物品名称或品类）与 `预期收益`（按栏数写具体品类字符串数组，不用接取 `奖励` 概括句）/);
+  assert.match(updIdle, /按目标地（限邻近区域）上限定级（未标上限时最高 A 级），只写薄引子字段 `id`\/`类别`（本地主线 D~S 级 \/ 支线任务 D~B 级）\/`等级`\/`标题`（5~10 字日式西幻白话短语，禁用古风四字格与「与\/和\/及\/、」并列）\/`方式`\/`引导`\/`地点`\/`摘要`（写清起因、当地切口与明面报酬方向，不预写幕后结局，省略 `真相` 与 `预期收益`），本地主线附 `更新日`/);
   assert.doesNotMatch(updIdle, /（不无限拔高）/, 'update 侧剧情追加不得出现孤立的（不无限拔高）括号');
   assert.match(updIdle, /正文达「接取」条件时按原标题写入 `\/任务列表`/);
   assert.match(updIdle, /在板待接（仅作原标题对照，未达「接取」条件不写入 `\/任务列表`）: \[剧情\|C\]老磨坊铜轴短缺、\[主线\|C\]东郊浅林酒糟抢运、\[支线\|D\]缓丘草药采集、\[支线\|D\]南边麦田夜巡/);
@@ -890,7 +890,7 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
   assert.doesNotMatch(updIdle, /语体: /, '日常停留轮不得注入建板语体锚定，保持 +0 Token');
 
   const initUpd = renderEjs({ 世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' }, 事件: {} }, { source: updTpl });
-  assert.match(initUpd, /5~10 字日式西幻白话短语，优选 6~9 字，不带 `（个人）` 后缀，团队任务可附 `（团队）`；写明具体委托事由、目标魔物或待查物件，可用 1 个「的」，同板各条变换句式，避免单一「地名\+物件」结构；禁用古风四字格、文言缩写、双地名拼接、同字叠用、末尾附方式词、多层「的」及「与\/和\/及\/、」并列，不泄露后台 `真相`、幕后主使、骨架名或结论性定性词，如内应、骗局、阴谋/);
+  assert.match(initUpd, /5~10 字日式西幻白话短语，优选 6~9 字，不带 `（个人）` 后缀，团队任务可附 `（团队）`；写明具体委托事由、目标魔物或待查物件，可用 1 个「的」，同板各条变换句式，禁用古风四字格、文言缩写、双地名拼接、同字叠用、末尾附方式词与「与\/和\/及\/、」并列，不泄露幕后主使或结论性定性词如内应、骗局、阴谋/);
   assert.doesNotMatch(initUpd, antiArchaicRe);
 
   // 1b) 单条目 all 模式不重复输出「在板待接」；未接取任务存在残留笔记桶时提示「追加」而非「新建」；换区轮仍放行被提及的跨区剧情任务
@@ -1385,9 +1385,9 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     assert.match(wbSrc, /\{[^{}]*tag:\s*['"]断后掩护['"][^{}]*deadlinePolicy:\s*['"]required['"]/, '断后掩护骨架须标为 required 强绑定时限');
     assert.match(wbSrc, /\{[^{}]*tag:\s*['"]旧案重查['"][^{}]*deadlinePolicy:\s*['"]none['"]/, '旧案重查骨架须标为 none 默认无时限');
     assert.match(wbSrc, /const _recDeadlineHint = \(c\) => \{[\s\S]*?'｜限时'/, 'EJS 推荐组合应为必限时骨架/择时取舍内联附带「｜限时」标记');
-    assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?直接省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
-    assert.match(wbSrc, /已接取后进展、状态、目标与时限变动只更新 `\/任务列表\/<任务名>` 既有字段，不双写任务情报板/, '已接取后应统一只更新 /任务列表 既有字段，不双写任务情报板');
-    assert.match(wbSrc, /｜已接取:<%- it\.formalTaskName %><% if \(it\.deadline\) \{ %>｜时限:<%- it\.deadline %><% \} %>/, 'update 侧已接取紧凑行应按需回喂时限（无时限 +0 字符）');
+    assert.match(wbSrc, /条件字段（`时限`）:[\s\S]*?常规任务省略 `时限` 键[\s\S]*?0~2 条/, '世界书须将时限移出基础字段并限定同批 0~2 条');
+    assert.match(wbSrc, /已接取后进展、状态、目标与时限只更新 `\/任务列表\/<任务名>` 既有字段/, '已接取后老档应统一只更新 /任务列表 既有字段');
+    assert.match(wbSrc, /｜已接取:<%- it\.formalTaskName %>(?:<% if \(it\.storyStage\) \{ %>｜阶段:<%- it\.storyStage %><% \} %>)?<% if \(it\.deadline\) \{ %>｜时限:<%- it\.deadline %><% \} %>/, 'update 侧已接取紧凑行应按需回喂阶段与时限（无时限 +0 字符）');
     // 运行态校验：update 侧紧凑行按需回喂时限、占位词不回喂、/任务列表 新时限优先覆盖情报板旧时限
     const updRoleSrc = wbSrc.replace("const _wbRole = 'all';", "const _wbRole = 'update';").replace('// @role all', '// @role update');
     const updDeadlineOut = renderEjs({
@@ -1413,37 +1413,16 @@ test('v3.1.0 体验打磨回归：防剧透红线、接取双向收口、在板�
     }, { source: updRoleSrc });
     assert.match(updDeadlineOut, /\[q1｜本地主线｜C级｜已接取:商路护送｜时限:复兴纪元488年-4月-22日\]/, '/任务列表 刷新时限应覆盖情报板旧时限并回喂至 update 紧凑行');
     assert.match(updDeadlineOut, /\[q2｜支线任务｜D级｜已接取:城郊巡查\]/, '占位词时限不得回喂至 update 紧凑行');
-    assert.match(wbSrc, /支线任务（[^）]*默认不设时限｜/, '支线任务须默认不设时限');
+    assert.match(wbSrc, /支线任务（[^）]*默认不设时限/, '支线任务须默认不设时限');
     assert.doesNotMatch(wbSrc, /支线任务（[^）]*数小时~7 天/, '支线任务不得再强制要求数小时~7 天时限');
 
-    // EJS 运行时强断言：验证推荐组合内联「｜限时」按骨架策略与择时取舍精确触发，且占位词时限不回喂
-    let seenRequired = 0;
-    let seenNonRequired = 0;
-    for (let i = 1; i <= 20; i += 1) {
-      const genOut = renderEjs({
-        世界: { 地点: `测试城${i}`, 时间: `复兴纪元488年-4月-${(i % 28) + 1}日` },
-        事件: {},
-      });
-      const recLineMatch = genOut.match(/骨架与词条:([^\n]+)/);
-      assert.ok(recLineMatch, 'init 生成轮应输出骨架与词条推荐行');
-      const recLine = recLineMatch[1].replace(/（推荐骨架为中立结构[\s\S]*$/, '');
-      const sections = recLine.split(/｜本轮本地主线推荐[^：]*：/);
-      const combos = sections.flatMap((sec) => sec.replace(/^[\s\S]*?本轮剧情推荐：/, '').split(/；(?=【)/).map((s) => s.trim()).filter(Boolean));
-      for (const combo of combos) {
-        const skMatch = combo.match(/^【([^】]+)】/);
-        if (!skMatch) continue;
-        const skTag = skMatch[1];
-        const mustDl = ['多方竞速', '护送突围', '协同守防', '断后掩护'].includes(skTag) || combo.includes('[主次取舍]');
-        if (mustDl) {
-          seenRequired += 1;
-          assert.ok(combo.includes('｜限时'), `必限时组合应内联附带「｜限时」：${combo}`);
-        } else {
-          seenNonRequired += 1;
-          assert.ok(!combo.includes('｜限时'), `非必限时组合不应附带「｜限时」：${combo}`);
-        }
-      }
-    }
-    assert.ok(seenRequired > 0 && seenNonRequired > 0, '20 轮采样应同时覆盖必限时与非必限时推荐组合');
+    // EJS 运行时强断言：init 生成期精准输出条件字段（时限）规则与 0~2 条上限，且不输出已下线的骨架推荐行
+    const initDlOut = renderEjs({
+      世界: { 地点: '测试城1', 时间: '复兴纪元488年-4月-2日' },
+      事件: {},
+    }, { source: updRoleSrc });
+    assert.match(initDlOut, /条件字段（`时限`）:.*常规任务省略 `时限` 键；同批带 `时限` 的总数控制在 0~2 条/, 'init 生成期应输出条件字段时限规范与 0~2 条上限');
+    assert.doesNotMatch(initDlOut, /骨架与词条:/, 'v3.20.0 薄引子架构建板不再输出旧骨架推荐行');
 
     const placeholderMaintainOut = renderEjs({
       世界: { 地点: '风车镇', 时间: '复兴纪元488年-4月-12日' },
@@ -2731,6 +2710,7 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
   assert.match(bondInterludeOut, /间章羁绊引子/, '前置确认：应激活间章羁绊轻引子');
   assert.doesNotMatch(bondInterludeOut, /线索标注:/, '仅间章轻引子未正式启幕时 0 注入');
 
+  // v3.20.0 已下线假象余震，老档残留待引爆静默跳过（不激活异常细节也不触发线索标注），而进行中的剧情篇章应正常触发线索标注
   const leadOut = renderEjs({
     世界: baseLoc,
     事件: {
@@ -2746,8 +2726,33 @@ test('正文线索高亮：世界书按需注入、外部主线静默、关闭 0
       },
     },
   }, { source: plotEntry.content, chat: [{ is_user: false, mes: 'a' }, { is_user: true, mes: 'b' }] });
-  assert.match(leadOut, /异常细节:/, '前置确认：导演待引爆应正常激活异常细节');
-  assert.match(leadOut, /线索标注:/, '触发异常细节/假象余震时应触发注入');
+  assert.doesNotMatch(leadOut, /异常细节:/, 'v3.20.0 已下线假象余震，老档残留待引爆应静默跳过');
+  assert.doesNotMatch(leadOut, /线索标注:/, '仅剩已下线的老档待引爆时不应误触发线索标注');
+
+  const activeStoryArcOut = renderEjs({
+    世界: baseLoc,
+    事件: {
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-1月-1日',
+        列表: baseList,
+        剧情: {
+          进行中: {
+            id: 'arc_clue',
+            标题: '雨夜断弦',
+            等级: 'B',
+            阶段: '起势',
+            地点: '风车镇',
+            更新日: '复兴纪元488年-1月-1日',
+            主角: { 姓名: '洛伦', 来源: '原创', 身份: '流浪乐师' },
+            现状: '琴行旧账被人动过手脚',
+          },
+        },
+      },
+    },
+  }, { source: plotEntry.content, chat: [{ is_user: false, mes: 'a' }, { is_user: true, mes: 'b' }] });
+  assert.match(activeStoryArcOut, /线索标注:/, '进行中的剧情篇章应正常触发正文线索标注');
 });
 
 test('正文线索高亮端到端运行态回归：冷挂载防误删、连点秒关防倒挂、API 反向同步与 stop 清理', async () => {

@@ -273,7 +273,7 @@ test('新版剧情篇章：城镇日常闲暇 35% 擦肩偶遇（非 init/reloca
   const remoteUpd = renderEjs(remoteOmenIdle, { source: updateSrc });
   assert.doesNotMatch(remoteUpd, /剧情篇章更新:/, '非同区且未锁定、未被提及的远方前兆不应在 update 空转注入立项 Patch');
 
-  // 3) 【假象余震】双分支：已有进行中史诗（变局非高潮）时，余震降级为 3 栏高阶本地主线二段
+  // 3) v3.20.0 已下线假象余震：老档残留导演待引爆静默跳过，不干扰正在进行的剧情篇章正常维护
   const activeStoryWithLead = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-5月-10日' },
     事件: {
@@ -309,8 +309,9 @@ test('新版剧情篇章：城镇日常闲暇 35% 擦肩偶遇（非 init/reloca
     source: updateSrc,
     chat: new Array(6).fill({ is_user: false, mes: '闲逛' }),
   });
-  assert.match(downgradedLeadOut, /因果引爆（高阶本地主线二段）/);
-  assert.match(downgradedLeadOut, /类别固定为 `本地主线`、3 栏、假象余震/);
+  assert.doesNotMatch(downgradedLeadOut, /因果引爆|异常细节/, 'v3.20.0 已下线假象余震，老档残留待引爆须静默跳过');
+  assert.match(downgradedLeadOut, /进行中剧情：在演史诗（变局·同行）/, '老档残留待引爆不得干扰进行中剧情篇章状态回显');
+  assert.match(downgradedLeadOut, /剧情篇章更新:/, '老档残留待引爆下进行中剧情篇章更新指引应正常输出');
 
   // 4) qa_event_hooks.story.yield 暂停分道演进
   const hookYieldStat = JSON.parse(JSON.stringify(activeStoryWithLead));
@@ -782,7 +783,7 @@ test('DS 核实修复回归：前兆互斥、余震非假象与锁定前兆保�
   assert.match(rescanUpd, /清理未锁定旧前兆/);
   assert.doesNotMatch(rescanUpd, /明确介入并触发启幕当轮正式立项/, 'rescan 清理前兆当轮不得同轮输出立项 Patch');
 
-  // 2) 因果引爆：非假象余震不升格前兆；已锁定前兆不被假象余震覆盖
+  // 2) v3.20.0 已下线因果引爆：老档残留非假象/假象余震均静默跳过，且锁定前兆完整保留不受覆盖
   const nonAftershockLeadStat = {
     世界: { 地点: '风车镇', 时间: '复兴纪元488年-6月-5日' },
     事件: {
@@ -806,7 +807,7 @@ test('DS 核实修复回归：前兆互斥、余震非假象与锁定前兆保�
     source: updateSrc,
     chat: new Array(6).fill({ is_user: false, mes: '闲逛' }),
   });
-  assert.match(nonAsOut, /因果引爆（高阶本地主线二段）/, '非假象余震引信不应走熟人升格剧情前兆');
+  assert.doesNotMatch(nonAsOut, /因果引爆|异常细节/, 'v3.20.0 下老档残留非假象引信应静默跳过');
 
   const lockedOmenWithAsStat = JSON.parse(JSON.stringify(nonAftershockLeadStat));
   lockedOmenWithAsStat.事件.任务情报板.导演状态.待引爆[0].类型 = '假象余震';
@@ -817,7 +818,9 @@ test('DS 核实修复回归：前兆互斥、余震非假象与锁定前兆保�
     source: updateSrc,
     chat: new Array(6).fill({ is_user: false, mes: '闲逛' }),
   });
-  assert.match(lockedAsOut, /因果引爆（高阶本地主线二段）/, '存在锁定前兆时假象余震应降级本地主线二段，不覆盖锁定前兆');
+  assert.doesNotMatch(lockedAsOut, /因果引爆|异常细节/, 'v3.20.0 下老档残留假象余震应静默跳过');
+  assert.match(lockedAsOut, /剧情前兆：雪原钟声（锁定）/, '老档残留假象余震不得覆盖或清除已锁定前兆');
+  assert.match(lockedAsOut, /前兆「雪原钟声」在 <user> 明确介入并触发启幕当轮正式立项/, '已锁定前兆应保持正常立项指引');
 
   // 3) 世界书侧 qa_event_hooks.story.blockCharacters 拦截已预约 待开启
   const blockedPendStat = {
@@ -1463,22 +1466,23 @@ test('旅途擦肩全链路回归：双源日常检、存档盐独立、双边�
     '满跨区 CD 懒替换既有擦肩前兆时 update 应精确输出 replace /事件/任务情报板/剧情/前兆',
   );
 
-  // 一审补测 1：到期「假象余震」不得覆盖刚擦肩热窗口（JustMet）或面板已唤醒（PanelWoken）的擦肩前兆，须降级为高阶本地主线二段
+  // 一审补测 1：v3.20.0 已下线假象余震，老档残留待引爆静默跳过，绝不覆盖刚擦肩热窗口（JustMet）或面板已唤醒（PanelWoken）的擦肩前兆
   const aftershockLead = { 标题: '旧磨坊案', 区域: hitTown, 类型: '假象余震', 引信: '印泥异样', 触发后消息数: 2, 过期消息数: 30 };
   const justMetWithLead = JSON.parse(JSON.stringify(brushStat));
   justMetWithLead.事件.任务情报板.导演状态 = { 待引爆: [aftershockLead] };
   const justMetLeadPlot = renderEjs(justMetWithLead, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
   const justMetLeadUpd = renderEjs(justMetWithLead, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
-  assert.match(justMetLeadPlot, /刚擦肩过客（灰兜帽与半张车票/, '假象余震到期不得压掉 Turn N+1 刚擦肩热分岔');
-  assert.match(justMetLeadUpd, /因果引爆（高阶本地主线二段）/, '热窗口期间到期假象余震应降级为高阶本地主线二段');
-  assert.doesNotMatch(justMetLeadUpd, /因果引爆（熟人升格剧情前兆）/, '热窗口期间不得用余震前兆覆盖当前擦肩前兆');
+  assert.match(justMetLeadPlot, /刚擦肩过客（灰兜帽与半张车票/, '老档残留假象余震不得压掉 Turn N+1 刚擦肩热分岔');
+  assert.match(justMetLeadUpd, /擦肩过客「灰兜帽与半张车票」仅在 <user> 主动深挖隐情/, '热窗口期间擦肩前兆更新指引应完整保留');
+  assert.doesNotMatch(justMetLeadUpd, /因果引爆|异常细节/, 'v3.20.0 已下线假象余震，热窗口期间老档待引爆须静默跳过');
 
   const panelWokenWithLead = JSON.parse(JSON.stringify(wakeRes.stat));
   panelWokenWithLead.事件.任务情报板.导演状态 = { 待引爆: [aftershockLead] };
   const wokenLeadPlot = renderEjs(panelWokenWithLead, { source: plotSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
   const wokenLeadUpd = renderEjs(panelWokenWithLead, { source: updateSrc, chat: nPlus1Chat, chatId: 'save_alpha' });
-  assert.match(wokenLeadPlot, /重逢启幕（灰兜帽与半张车票/, '假象余震到期不得销毁玩家已点的待重逢预约');
-  assert.match(wokenLeadUpd, /因果引爆（高阶本地主线二段）/, '待重逢期间到期假象余震应降级为高阶本地主线二段');
+  assert.match(wokenLeadPlot, /重逢启幕（灰兜帽与半张车票/, '老档残留假象余震不得销毁玩家已点的待重逢预约');
+  assert.match(wokenLeadUpd, /擦肩前兆「灰兜帽与半张车票」已被唤醒并顺接启幕/, '待重逢期间擦肩唤醒立项指引应完整保留');
+  assert.doesNotMatch(wokenLeadUpd, /因果引爆|异常细节/, 'v3.20.0 已下线假象余震，待重逢期间老档待引爆须静默跳过');
 
   // 一审补测 2：_storyRegionAlreadyMet 历史扫描跳过 is_system: true 快照（含尾楼系统消息）
   const sysHistoryChat = [

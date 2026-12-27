@@ -1752,7 +1752,7 @@ test('羁绊奖励双独立开关：存储归一化、存档自动同步对齐�
       事件: { 任务情报板: { 羁绊: { 禁发物品: true } } },
     };
     const shellUpd = renderEjs(shellInitStat, { chat, lastUserMessageId: 0, source: updTpl });
-    assert.match(shellUpd, /`\/事件\/任务情报板` 仅含控制字段，分别用 `insert` 写入/, '仅含 羁绊.禁发物品 空壳建板时必须走 insert');
+    assert.match(shellUpd, /`\/事件\/任务情报板` 已存在且仅含控制字段（禁止对其执行 `insert` 或 `replace`，无需再建空对象），分别用 `insert` 写入/, '仅含 羁绊.禁发物品 空壳建板时必须走 insert');
     assert.match(shellUpd, /已有控制键「羁绊」未涉及本轮定向更新时保持原样/, '空壳建板时必须明示保留 羁绊 控制键');
 
     // 间章引子联动：开启物品保留「随手递来一件物品」并附入包防代穿，关闭物品移除并禁借引子向背包新增物品
@@ -2224,7 +2224,13 @@ test('已退场角色归档极简闭环：读写/50锁跳过/世界书跳过/羁
   assert.equal(dirtyBondView.active, null, 'readBondState 必须过滤已退场角色的残余进行中横幅');
   assert.deepEqual(dirtyBondView.disabled, [], '已退场与已关闭共存时，已退场优先且不双显在已关闭列表');
   const dirtyPlotOut = renderEjs(dirtyCoexistStat, { source: buildWorldbookJson(assembleWorldbookSource()).entries['0'].content, chat: new Array(6).fill({}), lastUserMessageId: 5 });
-  assert.match(dirtyPlotOut, /异常细节:.*酒窖余波/, '已退场角色的残余进行中不得压制因果引爆(_dueLead)');
+  assert.doesNotMatch(dirtyPlotOut, /角色羁绊线（艾拉|残余旧线/, '已退场角色的残余进行中不得激活角色羁绊线');
+  assert.doesNotMatch(dirtyPlotOut, /异常细节:/, 'v3.20.0 已下线假象余震，老档残留待引爆须静默跳过');
+  const dirty100CoexistStat = JSON.parse(JSON.stringify(dirtyCoexistStat));
+  dirty100CoexistStat.事件.任务情报板.羁绊.进行中.档位 = 100;
+  const dirty100PlotOut = renderEjs(dirty100CoexistStat, { source: buildWorldbookJson(assembleWorldbookSource()).entries['0'].content, chat: new Array(6).fill({}), lastUserMessageId: 5 });
+  assert.doesNotMatch(dirty100PlotOut, /终章静默:|角色羁绊线（艾拉/, '已退场角色的 100 档残余进行中不得触发终章静默压制常规板面');
+  assert.match(dirty100PlotOut, /在板可接（仅面向 <user> 的常规本地委托/, '已退场角色的残余进行中不得将常规在板可接目录压成静音单行');
 
   const blockedStart = startBondQuestRequest(depRes.stat, '艾拉', 100);
   assert.match(blockedStart.error || '', /已标记退场/, '已退场角色在恢复前不得直接开启羁绊线');
