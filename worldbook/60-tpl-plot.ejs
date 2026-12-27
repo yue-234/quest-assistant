@@ -172,7 +172,10 @@ _%>
 <% if (it.storyTone) { _%>
       后台定调: <%- it.storyTone %>
 <% } else if (it.isDynamicLocal && !it.storyStage) { _%>
-      演进引导: 本条尚未进入起势阶段，结合当地风土、出场人物私心与 <user> 意图自然展开初遇与眼前障碍<% if (_livingPrefToneGuard) { %>（<%- _livingPrefToneGuard %>）<% } %>，不急于给出幕后定性或一步结案
+      演进引导: 本条尚未进入起势阶段，顺着当前场所自然展开接洽、打听或出发准备，结合当地风土与 <user> 意图推进<% if (_livingPrefToneGuard) { %>（<%- _livingPrefToneGuard %>）<% } %>，不提前定性或跨地直达
+<% } _%>
+<% if (it.isDynamicLocal && it.storyStage && _livingStagePaceMap[it.storyStage]) { _%>
+      本拍步幅: <%- _livingStagePaceMap[it.storyStage] %>
 <% } _%>
 <% if (_skLine) { _%>
       戏剧骨架: <%- _skLine %>

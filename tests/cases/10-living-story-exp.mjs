@@ -105,9 +105,12 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p1, /防早泄与步幅:/);
   assert.match(p1, /有感阻力不卡关:/);
   assert.match(p1, /自由生长:/);
-  assert.match(p1, /演进引导: 本条尚未进入起势阶段/);
+  assert.match(p1, /演进引导: 本条尚未进入起势阶段[\s\S]*不提前定性或跨地直达/);
+  assert.match(p1, /途中遇到第一处环境或路线阻滞、可疑痕迹或第三方介入就停在现场交由 <user> 应对/);
   assert.match(u1, /原地立项（首次实质介入时在 `\/事件\/任务情报板\/列表\/q1` 下逐键 insert/);
-  assert.match(u1, /`人物` 与 `现状` 仅写公开已知信息/);
+  assert.match(u1, /`人物` 与 `现状` 仅写公开已知信息，尚未到场时仅记已接触或提及的人物与出发前情况，不同轮跨地凑齐字段/);
+  assert.doesNotMatch(p1, /接单|一键化解|跳去见/);
+  assert.doesNotMatch(u1, /接单|一键化解|若仅在/);
   // 微词条池不被截断：后排词条（现场调试、通用与悬疑词条）全部进入原地立项候选池
   for (const tag of ['现场调试', '遵守禁忌', '控制损失', '隐秘行动', '核实真伪', '活捉审问']) {
     assert.ok(u1.includes(tag), `原地立项微词条池不应截断遗漏「${tag}」`);
@@ -130,15 +133,26 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   assert.match(p2, /公开动态: 出场人物：独臂老盐工巴顿｜盐堤管事｜现状：夜探旧盐堤撞见巴顿私撬暗闸/);
   assert.match(p2, /前情纪要: 接下盐堤夜哨悬赏/);
   assert.match(p2, /后台定调: 生态渗水与劳资摩擦，不硬拐幕后阴谋/);
+  assert.match(p2, /本拍步幅: 聚焦接洽、启程与第一层阻碍；遇到第一处阻滞、痕迹或第三方就停下，单纯抵达不算`变局`/);
   assert.match(p2, /必碰阻力（强推留瑕疵并折损圆满收获）：\[控制损失\]/);
   assert.match(u2, /原地演进（当前`起势`；常规推进用 `replace \/事件\/任务情报板\/列表\/q1\/现状`/);
   assert.match(u2, /有新出场公开人物用 `replace \/事件\/任务情报板\/列表\/q1\/人物`（单行字符串，禁止 `\/-`）/);
   assert.match(u2, /更新 `\/事件\/任务情报板\/余波\/<区域名或世界>`（值为字符串数组/);
-  assert.match(u2, /跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
+  assert.match(u2, /单纯抵达不算）跨入`变局`时 `replace \/事件\/任务情报板\/列表\/q1\/阶段`/);
   assert.match(u2, /本地主线或剧情任务结案且留下可见变化/);
   assert.match(u2, /仅在本轮有真实风土体验且不重复本轮日记正文内容时/);
   assert.match(u2, /在板待接[\s\S]*\[主线\|C\|键:q3\]灰锚酒馆的缺页账簿/);
-  assert.match(u2, /按标注的「键\/索引」（非标题）在 `\/事件\/任务情报板\/列表\/<键或索引>` 逐键 `insert`：`阶段`="起势"/);
+  assert.match(u2, /按标注的「键\/索引」（非标题）在 `\/事件\/任务情报板\/列表\/<键或索引>` 逐键 `insert`：`阶段`="起势"[\s\S]*未到场时仅按已知填写，不同轮跨地凑齐/);
+
+  // 终局阶段：本拍步幅切换为终局，且 update 不再提示 replace .../阶段（防把阶段误写为脏值）
+  const climaxStat = structuredClone(activeStat);
+  climaxStat.事件.任务情报板.列表.q1['阶段'] = '终局';
+  const pClimax = renderEjs(climaxStat, { source: plotSrc });
+  const uClimax = renderEjs(climaxStat, { source: updateSrc });
+  assertCleanOutput(uClimax, 'living-climax-update');
+  assert.match(pClimax, /本拍步幅: 核心冲突摊开并进入最终处置与善后/);
+  assert.match(uClimax, /原地演进（当前`终局`[\s\S]*完结同轮按「完结移出」删除/);
+  assert.doesNotMatch(uClimax, /replace \/事件\/任务情报板\/列表\/q1\/阶段/);
 
   // 人物若被模型偶发写成数组，世界书与前端解析均应自动拼接为单行字符串兜底
   const arrPeopleStat = structuredClone(activeStat);
