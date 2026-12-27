@@ -412,13 +412,13 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     detailScroll.append(el('div', 'qh-quest-progress is-living-story', dynChildren));
   }
 
-  // 最新进展条（已有更详细的原地现状且内容不重复时才额外补充）
+  // 最新进展条（已有更详细的原地现状且内容不重复时才额外补充；叠放在当前局势下方时降为青灰次级卡片）
   if (item.progress && (!item.storyStatus || !item.storyStatus.includes(item.progress))) {
     const progMeta = item.isEventChain
       ? '同步自事件链'
       : (item.accepted ? '同步自任务面板' : item.updatedDay);
     detailScroll.append(
-      el('div', 'qh-quest-progress', [
+      el('div', 'qh-quest-progress' + (hasStoryDynamic ? ' is-panel-sync' : ''), [
         el('div', 'qh-quest-progress-head', [
           el('span', 'qh-quest-progress-label', '最新进展'),
           progMeta ? el('span', 'qh-quest-progress-day', progMeta) : null,
@@ -428,11 +428,15 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     );
   }
 
-  // 切入指引纸条
+  // 切入指引纸条（已接取的常规委托/悬赏切换为更贴合执行期的「委托指引」）
   if (item.guide) {
+    const rawGuideLabel = item.guideLabel || '切入指引';
+    const guideLabelText = item.accepted && (rawGuideLabel === '接取指引' || rawGuideLabel === '悬赏指引')
+      ? '委托指引'
+      : rawGuideLabel;
     detailScroll.append(
       el('div', 'qh-quest-guide', [
-        el('span', 'qh-quest-guide-label', item.guideLabel || '切入指引'),
+        el('span', 'qh-quest-guide-label', guideLabelText),
         el('span', 'qh-quest-guide-text', item.guide),
       ]),
     );
@@ -524,9 +528,13 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
   } else if (item.fromFormalOnly || item.accepted) {
     const abandonConfirmToken = `abandon:${qKey}`;
     const abandonConfirming = ui.confirmIgnoreQuest === abandonConfirmToken;
+    const hasTrackedRewards = (Array.isArray(item.rewardItems) && item.rewardItems.length > 0)
+      || (Array.isArray(item.rewards) && item.rewards.length > 0);
     const baseAcceptedText = item.fromFormalOnly
       ? '✓ 来自原版任务列表，进度自动同步'
-      : '✓ 已接取并追踪中 · 进展同步自任务面板，收益按实际进度与结案兑现';
+      : (hasTrackedRewards
+        ? '✓ 已接取并追踪中 · 进展同步自任务面板，收益按实际进度与结案兑现'
+        : '✓ 已接取并追踪中 · 进展自动同步');
     detailFooter.append(
       el('div', 'qh-quest-accepted-bar has-action' + (abandonConfirming ? ' is-confirming' : ''), [
         el(

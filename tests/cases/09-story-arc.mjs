@@ -3444,3 +3444,126 @@ test('#029 日记终局状态纠偏、中文数字季数标示、跨季 arc_cur 
   assert.match(regularMissingKeyUpd, /结案时同步 insert \/事件\/任务情报板\/任务日记\/0\/结局/);
   assert.doesNotMatch(regularMissingKeyUpd, /结案时同步 replace \/事件\/任务情报板\/任务日记\/0\/结局/);
 });
+
+test('剧情篇章礼让透明提示：readStoryArcState 透出 3 类礼让源 + 启幕台/待启幕/待重逢/进行中 4 处显式提示', async () => {
+  const { renderStoryBanner } = await import('../../src/ui/storyBanner.js');
+  const { ui } = await import('../../src/ui/panelStore.js');
+
+  // 1) 三种礼让来源的纯只读状态透出（原版主线事件 / 100 档羁绊终章 / qa_event_hooks）
+  const mainEvStat = {
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+    事件: { 开启: true, 结束: false, 标题: '无尽城大冒险！', 任务情报板: {} },
+  };
+  const saMain = readStoryArcState(mainEvStat, { chatCount: 10 });
+  assert.equal(saMain.yielding, true);
+  assert.equal(saMain.yieldInfo.kind, 'mainEvent');
+  assert.equal(saMain.yieldInfo.label, '主线事件「无尽城大冒险！」');
+  assert.match(saMain.yieldInfo.checkHint, /检查原版事件状态/);
+  assert.equal(mainEvStat['事件']['开启'], true, '纯只读不得修改 stat_data.事件');
+
+  const finishedEvStat = {
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+    事件: { 开启: true, 结束: true, 标题: '无尽城大冒险！', 任务情报板: {} },
+  };
+  assert.equal(readStoryArcState(finishedEvStat, { chatCount: 10 }).yielding, false);
+
+  const bond100Stat = {
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+    事件: {
+      任务情报板: {
+        羁绊: { 进行中: { 角色: '芙蕾雅', 档位: 100, 标题: '星海誓约', 阶段: '终局', 开启日: '复兴纪元488年-6月-1日' } },
+      },
+    },
+  };
+  const saBond = readStoryArcState(bond100Stat, { chatCount: 10 });
+  assert.equal(saBond.yielding, true);
+  assert.equal(saBond.yieldInfo.kind, 'bond100');
+  assert.match(saBond.yieldInfo.label, /芙蕾雅.*100 档羁绊终章/);
+
+  const hookYieldStat = {
+    世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+    事件: { 任务情报板: {} },
+  };
+  const saHook = readStoryArcState(hookYieldStat, {
+    chatCount: 10,
+    eventHooks: { ext_chain_1: { active: true, title: '赤焰秘境', story: { yield: true } } },
+  });
+  assert.equal(saHook.yielding, true);
+  assert.equal(saHook.yieldInfo.kind, 'eventHook');
+  assert.equal(saHook.yieldInfo.label, '事件链「赤焰秘境」');
+
+  // 2) 四类视图 DOM 渲染验证：启幕台预约前 / 待启幕卡片 / 待重逢卡片 / 进行中卡片
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  const prevLauncher = ui.storyLauncherOpen;
+  const prevExpanded = ui.storyExpanded;
+  globalThis.document = doc;
+  try {
+    // 2a) 启幕台预约前（idle + launcher 展开）
+    ui.storyLauncherOpen = true;
+    const launcherHtml = renderStoryBanner(saMain).innerHTML || '';
+    assert.match(launcherHtml, /qh-story-status-pill is-yield/);
+    assert.match(launcherHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让主线事件「无尽城大冒险！」，现在预约将待该事件结束后自动启幕；若已离开该事件请检查原版事件状态/);
+
+    // 2b) 待启幕卡片
+    ui.storyLauncherOpen = false;
+    const pendStat = {
+      世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        开启: true,
+        结束: false,
+        标题: '无尽城大冒险！',
+        任务情报板: { 剧情: { 待开启: { 角色名: '艾琳', 来源: '原创', 题材: '古堡迷案', 消息数: 8 } } },
+      },
+    };
+    const pendHtml = renderStoryBanner(readStoryArcState(pendStat, { chatCount: 10 })).innerHTML || '';
+    assert.match(pendHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让主线事件「无尽城大冒险！」，待该事件结束后自动启幕；若已离开该事件请检查原版事件状态/);
+
+    // 2c) 待重逢卡片（擦肩过客已点开启篇章）
+    const wakeStat = {
+      世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        开启: true,
+        结束: false,
+        标题: '无尽城大冒险！',
+        任务情报板: {
+          剧情: {
+            前兆: {
+              id: 'om_y1', 形态: '擦肩', 标题: '雨巷折伞人', 等级: 'B', 地点: '瓦伦蒂亚',
+              称呼: '撑黑伞的过客', 引子: '擦肩时留下一枚旧徽章。', 续接消息数: 9,
+            },
+          },
+        },
+      },
+    };
+    const wakeHtml = renderStoryBanner(readStoryArcState(wakeStat, { chatCount: 10 })).innerHTML || '';
+    assert.match(wakeHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让主线事件「无尽城大冒险！」，待该事件结束后自动重逢启幕；若已离开该事件请检查原版事件状态/);
+
+    // 2d) 进行中卡片
+    ui.storyExpanded = true;
+    const actStat = {
+      世界: { 地点: '瓦伦蒂亚', 时间: '复兴纪元488年-6月-5日' },
+      事件: {
+        开启: true,
+        结束: false,
+        标题: '无尽城大冒险！',
+        任务情报板: {
+          剧情: {
+            进行中: {
+              id: 'arc_y1', 标题: '锈铁港的断徽骑士', 等级: 'A', 阶段: '变局', 地点: '瓦伦蒂亚', 更新日: '复兴纪元488年-6月-5日',
+              主角: { 姓名: '罗兰', 来源: '原创', 身份: '测绘师', 执念: '守密', 印象: '稳重' }, 现状: '暗流涌动', 纪要: [],
+            },
+          },
+        },
+      },
+    };
+    const actHtml = renderStoryBanner(readStoryArcState(actStat, { chatCount: 10 })).innerHTML || '';
+    assert.match(actHtml, /qh-story-status-pill is-yield[^>]*>(?:<div>)?礼让中/);
+    assert.match(actHtml, /qh-story-yield-note[^>]*>(?:<div>)?当前正礼让主线事件「无尽城大冒险！」，本篇章暂缓推进，待该事件结束后恢复；若已离开该事件请检查原版事件状态/);
+  } finally {
+    ui.storyLauncherOpen = prevLauncher;
+    ui.storyExpanded = prevExpanded;
+    globalThis.document = prevDoc;
+  }
+});

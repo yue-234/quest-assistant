@@ -1117,6 +1117,18 @@
   border-color: rgba(212, 92, 74, 0.34);
 }
 
+.qh[data-theme="dark"] .qh-story-yield-note {
+  color: #f5cd85;
+  background: rgba(218, 158, 64, 0.15);
+  border-color: rgba(226, 164, 76, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-story-status-pill.is-yield {
+  color: #f5cd85;
+  background: rgba(218, 158, 64, 0.2);
+  border-color: rgba(226, 164, 76, 0.4);
+}
+
 .qh[data-theme="dark"] .qh-story-dossier {
   border-top-color: rgba(176, 134, 224, 0.26);
 }

@@ -967,6 +967,23 @@
   border-color: rgba(186, 72, 52, 0.26);
 }
 
+.qh-story-yield-note {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #7d4a0d;
+  background: rgba(194, 120, 22, 0.1);
+  border: 1px solid rgba(194, 120, 22, 0.28);
+}
+
+.qh-story-status-pill.is-yield {
+  color: #7d4a0d;
+  background: rgba(194, 120, 22, 0.14);
+  border-color: rgba(194, 120, 22, 0.34);
+}
+
 .qh-story-omen-hook {
   margin-top: 7px;
   font-size: 13px;

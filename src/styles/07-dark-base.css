@@ -633,6 +633,16 @@ html[data-qh-theme="dark"] {
   border-color: rgba(226, 164, 76, 0.32);
 }
 
+.qh[data-theme="dark"] .qh-quest-progress.is-panel-sync {
+  background: rgba(110, 152, 168, 0.1);
+  border-color: rgba(110, 152, 168, 0.28);
+  border-left-color: #79a7b8;
+}
+
+.qh[data-theme="dark"] .qh-quest-progress.is-panel-sync .qh-quest-progress-label {
+  color: #9ec8d8;
+}
+
 .qh[data-theme="dark"] .qh-quest-progress-label {
   color: #f0be6e;
 }
@@ -655,6 +665,11 @@ html[data-qh-theme="dark"] {
 .qh[data-theme="dark"] .qh-quest-rewards {
   background: rgba(34, 30, 26, 0.92);
   border-color: rgba(201, 157, 86, 0.24);
+}
+
+.qh[data-theme="dark"] .qh-quest-rewards.is-compact-note {
+  background: rgba(201, 157, 86, 0.06);
+  border-color: rgba(201, 157, 86, 0.28);
 }
 
 .qh[data-theme="dark"] .qh-quest-rewards.is-editing {

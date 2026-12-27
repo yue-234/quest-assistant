@@ -210,6 +210,27 @@ function buildStoryPrefBtn() {
   );
 }
 
+function buildStoryYieldNote(sa, scene = 'pending') {
+  const info = sa && sa.yieldInfo && sa.yieldInfo.yielding ? sa.yieldInfo : null;
+  if (!info) return null;
+  const label = info.label || '当前优先事件';
+  const endWord = info.kind === 'bond100' ? '终章结束' : '事件结束';
+  const tail = info.checkHint ? `；${info.checkHint}` : '';
+  let msg = '';
+  if (scene === 'launcher') {
+    msg = `当前正礼让${label}，现在预约将待该${endWord}后自动启幕${tail}`;
+  } else if (scene === 'pending') {
+    msg = `当前正礼让${label}，待该${endWord}后自动启幕${tail}`;
+  } else if (scene === 'omenWake') {
+    msg = `当前正礼让${label}，待该${endWord}后自动重逢启幕${tail}`;
+  } else if (scene === 'omen') {
+    msg = `当前正礼让${label}，待该${endWord}后恢复触发${tail}`;
+  } else {
+    msg = `当前正礼让${label}，本篇章暂缓推进，待该${endWord}后恢复${tail}`;
+  }
+  return el('div', 'qh-story-yield-note', msg);
+}
+
 function buildLauncherDrawer(sa, bond) {
   const blockedSet = new Set(sa.blockedCharacters || []);
   const activeBondChar = bond && bond.active ? bond.active.character : '';
@@ -424,6 +445,7 @@ function buildLauncherDrawer(sa, bond) {
   return el('div', 'qh-story-launcher', [
     el('div', 'qh-story-launcher-title', '启幕台 · 预约新剧情篇章'),
     el('div', 'qh-story-launcher-tip', '剧情篇章围绕另一位核心人物的成长线展开（起势 → 变局 → 终局）；留空将在当前区域生成原创主角，也可指定世界书已有角色或续开往季主角。'),
+    buildStoryYieldNote(sa, 'launcher'),
     oldHeroRow,
     relRow,
     el('div', 'qh-story-form-grid', [roleInput, themeInput]),
@@ -513,10 +535,14 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     const expanded = ui.storyExpanded !== false;
     const statusLabel = act.pendingWrap
       ? '待中断'
-      : (act.away ? '分道中' : (act.climax ? '终局高潮' : ''));
+      : (sa.yielding
+        ? '礼让中'
+        : (act.away ? '分道中' : (act.climax ? '终局高潮' : '')));
     const statusCls = act.pendingWrap
       ? 'is-wrap'
-      : (act.climax ? 'is-climax' : (act.away ? 'is-away' : ''));
+      : (sa.yielding
+        ? 'is-yield'
+        : (act.climax ? 'is-climax' : (act.away ? 'is-away' : '')));
 
     const stageDots = el(
       'span',
@@ -721,6 +747,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
         el('div', 'qh-story-dossier', [
           heroRow,
           metaNode,
+          buildStoryYieldNote(sa, 'active'),
           actScanWarn,
           recapsNode,
           el('div', 'qh-story-actions', actions),
@@ -820,6 +847,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           el('span', 'qh-story-kicker', '剧情篇章 · 待启幕'),
           el('span', 'qh-story-pending-desc', desc),
         ]),
+        buildStoryYieldNote(sa, 'pending'),
         scanNoteNode,
         el('div', 'qh-story-actions', actions),
       ]),
@@ -962,6 +990,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
           metaParts ? el('span', 'qh-story-omen-meta', metaParts) : null,
         ]),
         om.hook ? el('div', 'qh-story-omen-hook', om.hook) : null,
+        buildStoryYieldNote(sa, isBrush && om.wakeActive ? 'omenWake' : 'omen'),
         el('div', 'qh-story-actions', actions),
       ]),
     );
@@ -1007,6 +1036,7 @@ export function renderStoryBanner(storyArc, { bond = null, compact = false } = {
     el('div', 'qh-story-idle', [
       el('div', 'qh-story-head-main', [
         el('span', 'qh-story-kicker', '剧情篇章'),
+        sa.yielding ? el('span', 'qh-story-status-pill is-yield', '礼让中', { title: sa.yieldInfo?.label ? `当前正礼让${sa.yieldInfo.label}` : '当前正礼让优先事件' }) : null,
         el('span', 'qh-story-idle-tip', '围绕其他关键人物展开的长线篇章 · 旅途偶遇、旧案熟人再会或主动预约开启'),
       ]),
       el('div', 'qh-story-actions', idleActions),

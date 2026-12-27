@@ -382,9 +382,13 @@ test('exp/living-story：前端纯黑箱状态解析、卷宗动态进展与主�
     assert.equal('storyTone' in it, false, '前端状态对象禁止暴露后台定调');
     assert.equal('storyObstacle' in it, false, '前端状态对象禁止暴露后台阻力');
 
-    // 无预期收益的常规城镇本地主线显示「报酬与收获 · 随事态结算」，不误标为机遇探索
+    // 无预期收益的常规城镇本地主线显示精简版「报酬与收获 · 随事态结算」，去掉嵌套虚线框与重复文案
     const rwEl = renderQuestRewardsBox(it);
+    assert.equal(rwEl.className.includes('is-compact-note'), true);
     assert.match(rwEl.textContent, /报酬与收获 · 随事态结算/);
+    assert.match(rwEl.textContent, /明面报酬见摘要，其余随事态推进与表现自然结算/);
+    assert.doesNotMatch(rwEl.textContent, /按委托约定与实际表现自然结算/);
+    assert.equal(rwEl.findAll((n) => String(n.className || '').includes('qh-quest-reward-empty')).length, 0);
     assert.doesNotMatch(rwEl.textContent, /机遇探索 · 自由收获/);
 
     // 回执封蜡质感：仅本地主线/剧情任务命中，严格排除支线、事件链与原版任务
@@ -692,4 +696,60 @@ test('exp/living-story：高阶打低危终局可选留钩子门控（不跳变�
   }), { source: plotSrc });
   const matches = pDup.match(new RegExp(hookRe.source, 'g')) || [];
   assert.equal(matches.length, 1, '同轮多个合格终局仅允许输出 1 次留钩子提示');
+});
+
+test('exp/living-story：新版委托右栏 UI 分层（当前局势与最新进展区分、已接取委托指引切换、无预填收益底栏去重）', async () => {
+  const { renderQuestDossier } = await import('../../src/ui/boardDossier.js');
+  const doc = createMiniDom();
+  doc.createTextNode = (t) => ({ nodeType: 3, textContent: String(t ?? ''), get innerHTML() { return this.textContent; } });
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const stat = {
+      世界: { 地点: '红叶镇-镇中广场', 时间: '复兴纪元488年-1月-5日' },
+      任务列表: {
+        偷喝麦酒的绒尾狐: { 状态: '进行中', 地点: '红叶镇-东酿酒仓库', 进展: '已接取委托并了解仓库破洞现场' },
+      },
+      事件: {
+        任务情报板: {
+          区域键: '红叶镇',
+          区域: '红叶镇',
+          更新日: '复兴纪元488年-1月-5日',
+          列表: {
+            q1: {
+              id: 'q1', 类别: '本地主线', 等级: 'D', 标题: '偷喝麦酒的绒尾狐', 方式: '委托',
+              引导: '十字大道东侧麦香仓库管事', 地点: '红叶镇-东郊枫林',
+              摘要: '一窝绒尾狐偷喝麦酒并叼走假发，仓库主出六百帝冕币。',
+              阶段: '起势', 人物: '巴顿（麦香仓库管事）', 现状: '仓库东墙排风木格被刨开，梅花爪印伸向灌木坡地。', 纪要: ['接下委托'],
+            },
+            q2: {
+              id: 'q2', 类别: '本地主线', 等级: 'C', 标题: '啃食路标的腐骨犬', 方式: '悬赏',
+              引导: '红叶镇冒险者公会告示栏', 地点: '古战场外围花海',
+              摘要: '腐骨猎犬接连咬毁商队指路木桩，公会贴出三千五百帝冕币悬赏。',
+            },
+          },
+        },
+      },
+    };
+    const qb = questBoardState(stat);
+    const activeItem = qb.items.find((x) => x.id === 'q1');
+    const openItem = qb.items.find((x) => x.id === 'q2');
+
+    // 已接取活线：当前局势主卡 + 最新进展次级 is-panel-sync + 委托指引 + 精简底栏 + 精简收益条
+    const activeHtml = renderQuestDossier(activeItem).innerHTML || '';
+    assert.match(activeHtml, /qh-quest-progress is-living-story/);
+    assert.match(activeHtml, /qh-quest-progress is-panel-sync/);
+    assert.match(activeHtml, /qh-quest-guide-label[^>]*>(?:<div>)?委托指引</);
+    assert.doesNotMatch(activeHtml, /qh-quest-guide-label[^>]*>(?:<div>)?接取指引</);
+    assert.match(activeHtml, /✓ 已接取并追踪中 · 进展自动同步/);
+    assert.doesNotMatch(activeHtml, /收益按实际进度与结案兑现/);
+    assert.match(activeHtml, /qh-quest-rewards[^"]*is-compact-note/);
+
+    // 未接取悬赏：保留原「悬赏指引」，并渲染紧凑版随事态结算条
+    const openHtml = renderQuestDossier(openItem).innerHTML || '';
+    assert.match(openHtml, /qh-quest-guide-label[^>]*>(?:<div>)?悬赏指引</);
+    assert.match(openHtml, /qh-quest-rewards[^"]*is-compact-note/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

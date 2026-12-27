@@ -395,23 +395,56 @@ function resolveStoryEventHooks(stat, eventHooks) {
   return null;
 }
 
+/** 读取剧情篇章当前礼让状态与具体原因（纯只读，绝不修改 stat_data.事件）。 */
+export function readStoryArcYieldInfo(stat, { eventHooks = null } = {}) {
+  const ev = obj(obj(stat)['事件']);
+  if (ev['开启'] === true && ev['结束'] !== true) {
+    const title = safeStr(ev['标题'] || ev['名称'] || ev['事件名称']).trim();
+    return {
+      yielding: true,
+      kind: 'mainEvent',
+      title,
+      label: title ? `主线事件「${title}」` : '原版主线事件',
+      checkHint: '若已离开该事件请检查原版事件状态',
+    };
+  }
+  const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
+  if (activeBond && activeBond.tier === 100) {
+    const ch = safeStr(activeBond.character).trim();
+    return {
+      yielding: true,
+      kind: 'bond100',
+      title: ch,
+      label: ch ? `「${ch}」100 档羁绊终章` : '100 档羁绊终章',
+      checkHint: '',
+    };
+  }
+  const hooks = resolveStoryEventHooks(stat, eventHooks);
+  if (hooks) {
+    for (const [rawId, cfg] of Object.entries(hooks)) {
+      const hid = text(rawId).trim();
+      if (!hid || STORY_ARC_UNSAFE_KEYS.has(hid)) continue;
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const st = cfg.story;
+      const storyYield = Boolean(st && typeof st === 'object' && !Array.isArray(st) && st.yield === true);
+      if (cfg.yieldMainBoard === true || storyYield) {
+        const title = safeStr(cfg.title || cfg['标题'] || hid).trim();
+        return {
+          yielding: true,
+          kind: 'eventHook',
+          title,
+          label: title ? `事件链「${title}」` : '活跃事件链',
+          checkHint: '',
+        };
+      }
+    }
+  }
+  return { yielding: false, kind: '', title: '', label: '', checkHint: '' };
+}
+
 /** 判断剧情篇章当前是否应向原版主线事件、活跃事件链礼让声明或 100 档羁绊终章礼让。 */
 export function isStoryArcYielding(stat, { eventHooks = null } = {}) {
-  const ev = obj(obj(stat)['事件']);
-  if (ev['开启'] === true && ev['结束'] !== true) return true;
-  const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
-  if (activeBond && activeBond.tier === 100) return true;
-  const hooks = resolveStoryEventHooks(stat, eventHooks);
-  if (!hooks) return false;
-  for (const [rawId, cfg] of Object.entries(hooks)) {
-    const hid = text(rawId).trim();
-    if (!hid || STORY_ARC_UNSAFE_KEYS.has(hid)) continue;
-    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
-    if (cfg.yieldMainBoard === true) return true;
-    const st = cfg.story;
-    if (st && typeof st === 'object' && !Array.isArray(st) && st.yield === true) return true;
-  }
-  return false;
+  return readStoryArcYieldInfo(stat, { eventHooks }).yielding;
 }
 
 function collectStoryBlockedChars(stat, eventHooks) {
@@ -448,7 +481,8 @@ export function readStoryArcState(
 ) {
   const node = readStoryArcNode(stat);
   const rawActive = parseActiveStoryArc(node['进行中']);
-  const yielding = isStoryArcYielding(stat, { eventHooks });
+  const yieldInfo = readStoryArcYieldInfo(stat, { eventHooks });
+  const yielding = yieldInfo.yielding;
   const effLastIsAssistant = typeof lastIsAssistant === 'boolean'
     ? lastIsAssistant
     : (Array.isArray(chat) ? lastNonSystemIsAssistant(chat) : null);
@@ -747,6 +781,8 @@ export function readStoryArcState(
     diaryMetaByIndex,
     relationNames,
     blockedCharacters: Array.from(blockedChars),
+    yielding,
+    yieldInfo,
     progressToken: sigParts.join(';;'),
   };
 }

@@ -203,7 +203,22 @@ export function renderQuestRewardsBox(
       : el('span', 'qh-quest-rewards-note', rewardNote),
   ]);
 
-  const rewardBox = el('div', 'qh-quest-rewards' + (canEditThisQuest ? ' is-editing' : '') + (useMystery ? ' is-mystery-box' : ''));
+  const rewardBox = el(
+    'div',
+    'qh-quest-rewards'
+      + (canEditThisQuest ? ' is-editing' : '')
+      + (useMystery ? ' is-mystery-box' : '')
+      + (isNaturalSettleRewards ? ' is-compact-note' : ''),
+  );
+  if (isNaturalSettleRewards) {
+    rewardBox.append(
+      el('div', 'qh-quest-rewards-head is-compact', [
+        el('span', 'qh-quest-rewards-title', rewardTitle),
+        el('span', 'qh-quest-rewards-note', '明面报酬见摘要，其余随事态推进与表现自然结算'),
+      ]),
+    );
+    return rewardBox;
+  }
   rewardBox.append(
     el('div', 'qh-quest-rewards-head', [
       el('span', 'qh-quest-rewards-title', rewardTitle),
@@ -427,10 +442,6 @@ export function renderQuestRewardsBox(
   } else if (isFreeExploreRewards) {
     rewardBox.append(
       el('div', 'qh-quest-reward-empty is-opportunity', '无固定报酬，收获随现场探索深度与抉择自行取得。'),
-    );
-  } else if (isNaturalSettleRewards) {
-    rewardBox.append(
-      el('div', 'qh-quest-reward-empty is-natural', '明面报酬见上方摘要，最终收获随事态推进、当事方财力与现场表现自然结算。'),
     );
   } else {
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));
