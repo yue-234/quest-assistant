@@ -141,19 +141,32 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
     el('span', 'qh-region-kicker', '当前位置'),
   ]);
 
-  const acceptedBit = qb.counts.accepted > 0 ? ` · 进行中 ${qb.counts.accepted}` : '';
   const summaryParts = [];
   if (qb.counts.eventChain > 0) summaryParts.push(`事件链 ${qb.counts.eventChain}`);
   if (qb.counts.formal > 0) summaryParts.push(`原版 ${qb.counts.formal}`);
   if (qb.counts.story > 0) summaryParts.push(`剧情 ${qb.counts.story}`);
   summaryParts.push(`主线 ${qb.counts.local}`);
   summaryParts.push(`支线 ${qb.counts.side}`);
-  const footText = qb.counts.total > 0
-    ? `共 ${qb.counts.total} 份（${summaryParts.join(' · ')}）· 锁定 ${qb.counts.intent}${acceptedBit}`
-    : '随剧情与跨区移动静默同步；同城走动不会误刷任务';
+  const footNodes = [];
+  if (qb.counts.total > 0) {
+    summaryParts.forEach((part, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === summaryParts.length - 1;
+      if (!isFirst) footNodes.push(' · ');
+      const prefix = isFirst ? `共 ${qb.counts.total} 份（` : '';
+      const suffix = isLast ? '）' : '';
+      footNodes.push(el('span', 'qh-region-foot-seg', `${prefix}${part}${suffix}`));
+    });
+    footNodes.push('· ', el('span', 'qh-region-foot-seg', `锁定 ${qb.counts.intent}`));
+    if (qb.counts.accepted > 0) {
+      footNodes.push(' · ', el('span', 'qh-region-foot-seg', `进行中 ${qb.counts.accepted}`));
+    }
+  } else {
+    footNodes.push('随剧情与跨区移动静默同步；同城走动不会误刷任务');
+  }
   const regionFoot = el('div', (qb.rescanPending || qb.rescanInFlight) ? 'qh-region-foot is-gold' : 'qh-region-foot', [
     mobileDay ? el('span', 'qh-region-day-mobile', `${mobileDay} · `) : null,
-    el('span', null, footText),
+    el('span', null, footNodes),
   ]);
 
   const toolsCell = el('div', 'qh-region-tools-cell', [

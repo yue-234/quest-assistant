@@ -2311,7 +2311,13 @@ test('事件链隐藏与普通委托放弃真实 DOM 交互：PC双页选态落�
   // 1) 首条默认选中事件链「裂月的选择」：验证纯展示分桶胶囊/汇总/排序/徽章，及 PC 左栏点击切换右页、取消残留 .enter 动画与笔记角标直达
   const filterPills = Array.from(pDoc.querySelectorAll('.qh-quest-pill')).map((n) => n.textContent.trim());
   assert.deepEqual(filterPills, ['全部 3', '事件链 1', '主线 1', '支线 0'], '筛选栏应独立展示事件链胶囊且不开第 5 个原版胶囊');
-  assert.match(pDoc.querySelector('.qh-region-foot')?.textContent || '', /事件链 1 · 原版 1 · 主线 1 · 支线 0/, '头部汇总应准确列出事件链与原版任务计数防算术穿帮');
+  const regionFootEl = pDoc.querySelector('.qh-region-foot');
+  assert.match(regionFootEl?.textContent || '', /共 3 份（事件链 1 · 原版 1 · 主线 1 · 支线 0）· 锁定 0 · 进行中 3$/, '头部汇总完整文案应与括号/中点/计数完全对齐');
+  const footSegTexts = Array.from(regionFootEl?.querySelectorAll('.qh-region-foot-seg') || []).map((n) => n.textContent.trim());
+  assert.equal(footSegTexts[0], '共 3 份（事件链 1', '左括号应与首项粘连在同一不断行分片内，避免行尾孤立左括号');
+  assert.ok(footSegTexts.some((t) => /^锁定 \d+$/.test(t)), '锁定计数应作为独立不断行分片渲染');
+  assert.ok(footSegTexts.some((t) => /^进行中 \d+$/.test(t)), '进行中计数应作为独立不断行分片渲染，避免折行断词');
+  assert.match(readPanelCss(), /\.qh-region-foot-seg\s*\{[^}]*white-space:\s*nowrap/s, '统计分片样式应禁止词内折行');
   assert.equal(pDoc.querySelector('.qh-quest-title')?.textContent, '裂月的选择');
   const pcRows = pDoc.querySelectorAll('.qh-index-item');
   assert.equal(pcRows.length, 3, 'PC 左栏应渲染全部 3 条任务卡片');

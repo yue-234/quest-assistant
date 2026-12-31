@@ -405,6 +405,172 @@ test('红丘省↔风车镇直属省镇同区延续细化 + 纯任务列表（�
   assert.equal(refined.stat.事件.任务情报板.列表.length, 1);
   assert.equal(hasPendingMaintenance(refined.stat, { geoData: redhillGeo }), false);
 
+  // 1b) 行省经道路/方位过渡段进入下级城镇外围（如「红丘省-东北大道-暮林城外围-橡木伐木场路段」）应下钻识别到具体城镇，且不误伤沿途设施/伐木场/已有城镇子路
+  const edgeGeo = {
+    places: [
+      ...redhillGeo.places,
+      { id: 'veridis_province', name: '维里迪斯省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'gold_valley_city', name: '金谷城', labels: ['城邦'], is_geographic: true, parent: 'veridis_province' },
+      { id: 'aesgard', name: '艾瑟嘉德', labels: ['城市'], is_geographic: true, parent: 'aesnia_province', keywords: ['辉光之城'] },
+      { id: 'endless_tree_sea', name: '无尽树海', labels: ['超巨型雨林', '冒险区域'], is_geographic: true, parent: '' },
+      { id: 'black_marsh_town', name: '黑沼镇', labels: ['城镇'], is_geographic: true, parent: 'endless_tree_sea' },
+      { id: 'civ_outpost', name: '文明哨站', labels: ['哨站'], is_geographic: true, parent: 'endless_tree_sea' },
+      { id: 'ever_thunder', name: '永寂雷林', labels: ['冒险区域'], is_geographic: true, parent: 'endless_tree_sea' },
+      { id: 'sahra_fed', name: '萨赫拉联邦', labels: ['联邦'], is_geographic: true, parent: '' },
+      { id: 'red_gold_desert', name: '赤金沙海', labels: ['冒险区域', '沙漠'], is_geographic: true, parent: 'sahra_fed' },
+      { id: 'azhar', name: '阿兹哈尔', labels: ['城邦'], is_geographic: true, parent: 'red_gold_desert' },
+    ],
+  };
+  const locDuskOutskirts = '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北大道-暮林城外围-橡木伐木场路段';
+  const rDuskWithGeo = resolveRegionText(locDuskOutskirts, edgeGeo);
+  assert.equal(rDuskWithGeo.key, 'evening_forest_city');
+  assert.equal(rDuskWithGeo.name, '暮林城');
+  assert.equal(resolveRegionText(locDuskOutskirts).name, '暮林城');
+  for (const [variantLoc, expectKey, expectName] of [
+    ['阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-暮林城外围-橡木伐木场路段', 'evening_forest_city', '暮林城'],
+    ['阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北部-暮林城郊外', 'evening_forest_city', '暮林城'],
+    ['阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北大道-暮林城-西门', 'evening_forest_city', '暮林城'],
+    ['阿斯塔利亚大陆中东部-暮林城外围-橡木伐木场路段', 'evening_forest_city', '暮林城'],
+    ['暮林城外围-橡木伐木场路段', 'evening_forest_city', '暮林城'],
+    ['奥古斯提姆帝国-红丘省-东北大道-松林镇外围-伐木场', '松林镇', '松林镇'],
+    ['奥古斯提姆帝国-红丘省-松林镇郊外-伐木场', '松林镇', '松林镇'],
+    ['奥古斯提姆帝国-维里迪斯省-东北大道-金谷城门外-麦田', 'gold_valley_city', '金谷城'],
+    ['奥古斯提姆帝国-维里迪斯省-金谷城外-橡木伐木场', 'gold_valley_city', '金谷城'],
+    ['金谷城门外-麦田', 'gold_valley_city', '金谷城'],
+    ['奥古斯提姆帝国-红丘省-风车镇门外-橡木伐木场', 'windmill_town', '风车镇'],
+    ['奥古斯提姆帝国-红丘省-东北大道-风车镇外-橡木伐木场', 'windmill_town', '风车镇'],
+    ['奥古斯提姆帝国-红丘省-风车镇口-集市', 'windmill_town', '风车镇'],
+    ['风车镇东门外-橡木伐木场', 'windmill_town', '风车镇'],
+    ['奥古斯提姆帝国-红丘省-黑松村口-树林', '黑松村', '黑松村'],
+    ['奥古斯提姆帝国-艾瑟尼亚省-艾瑟嘉德城外-营地', 'aesgard', '艾瑟嘉德'],
+    ['无尽树海-黑沼镇外围', 'black_marsh_town', '黑沼镇'],
+    ['无尽树海-东侧-文明哨站外围', 'civ_outpost', '文明哨站'],
+    ['萨赫拉联邦-赤金沙海-商道-阿兹哈尔城外', 'azhar', '阿兹哈尔'],
+    ['萨赫拉联邦-赤金沙海-商道-阿兹哈尔外围', 'azhar', '阿兹哈尔'],
+    ['无尽树海-古道-永寂雷林', 'ever_thunder', '永寂雷林'],
+  ]) {
+    const withGeo = resolveRegionText(variantLoc, edgeGeo);
+    assert.equal(withGeo.key, expectKey, `有图谱应下钻至 ${expectName}: ${variantLoc}`);
+    assert.equal(withGeo.name, expectName, `有图谱名称应为 ${expectName}: ${variantLoc}`);
+    assert.equal(resolveRegionText(variantLoc).name, expectName, `无图谱也应下钻至 ${expectName}: ${variantLoc}`);
+  }
+  // 图谱别名 + 边缘后缀：命中标准节点 id 且与城镇板同区不洗板
+  const aliasEdge = resolveRegionText('奥古斯提姆帝国-艾瑟尼亚省-辉光之城外围', edgeGeo);
+  assert.equal(aliasEdge.key, 'aesgard');
+  assert.equal(aliasEdge.name, '艾瑟嘉德');
+  assert.equal(sameRegion(aliasEdge, 'aesgard', '艾瑟嘉德', edgeGeo), true);
+  // 野外大区方位名与跨过渡段后接行省/大区（无图谱不得退化截断）
+  assert.equal(resolveRegionText('大陆-永冻平原北部').name, '永冻平原北部');
+  assert.equal(isWildRegion(resolveRegionText('大陆-永冻平原北部')), true);
+  assert.equal(resolveRegionText('大陆-永冻平原南部').name, '永冻平原南部');
+  assert.equal(resolveRegionText('大陆-阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省').name, '红丘省');
+  assert.equal(resolveRegionText('阿斯塔利亚大陆-东境-奥古斯提姆帝国-红丘省').name, '红丘省');
+  assert.equal(resolveRegionText('奥古斯提姆帝国-东北部-红丘省').name, '红丘省');
+  assert.equal(resolveRegionText('奥古斯提姆帝国-东北大道-红丘省').name, '红丘省');
+  assert.equal(resolveRegionText('放逐之地-东侧-隐风关外围').name, '隐风关');
+  // 沿途设施、方位词、野外废墟/副本均不得误升格为独立聚落
+  for (const stayProvinceLoc of [
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北大道-橡木伐木场路段',
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北大道-橡木伐木场',
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-东北部',
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-红丘省-黑松矿洞-深层',
+    '奥古斯提姆帝国-红丘省-古堡入口',
+    '奥古斯提姆帝国-红丘省-荒废城堡外围',
+    '奥古斯提姆帝国-红丘省-废弃要塞外围',
+  ]) {
+    assert.equal(resolveRegionText(stayProvinceLoc, edgeGeo).name, '红丘省', `有图谱沿途设施/废墟不得误判为下级城镇: ${stayProvinceLoc}`);
+    assert.equal(resolveRegionText(stayProvinceLoc).name, '红丘省', `无图谱沿途设施/废墟不得误判为下级城镇: ${stayProvinceLoc}`);
+  }
+  // 已落定具体城镇后硬对抗测试：城内道路/方位/河道/非子地点边缘后缀绝不穿透或覆写
+  for (const stayTownLoc of [
+    '红丘省-风车镇-东大道-暮林城商行',
+    '红丘省-风车镇-东大道-暮林城',
+    '红丘省-风车镇-北侧-暮林城外围',
+    '红丘省-风车镇-河道-暮林城',
+    '红丘省-风车镇-东北部-暮林城',
+    '红丘省-风车镇-运河-暮林城',
+    '红丘省-风车镇-东北部',
+    '红丘省-风车镇-郊外',
+    '红丘省-风车镇-风车镇外',
+  ]) {
+    assert.equal(resolveRegionText(stayTownLoc, edgeGeo).name, '风车镇', `有图谱已落定城镇不得穿透: ${stayTownLoc}`);
+    assert.equal(resolveRegionText(stayTownLoc).name, '风车镇', `无图谱已落定城镇不得穿透: ${stayTownLoc}`);
+  }
+  assert.equal(resolveRegionText('银帆城-暮林城外', edgeGeo).name, '银帆城');
+  assert.equal(resolveRegionText('银帆城-暮林城外').name, '银帆城');
+  // H2 叠字、方位夹心城门、东郊与单方位伪城名防误造
+  for (const [edgeLoc, expectName] of [
+    ['红丘省-暮林城城外', '暮林城'],
+    ['红丘省-暮林城城门外', '暮林城'],
+    ['红丘省-暮林城南城门外', '暮林城'],
+    ['红丘省-暮林城东郊', '暮林城'],
+    ['红丘省-松林镇镇门外', '松林镇'],
+    ['红丘省-黑松村村口', '黑松村'],
+  ]) {
+    assert.equal(resolveRegionText(edgeLoc, edgeGeo).name, expectName, `有图谱不得生造叠字/夹心假名: ${edgeLoc}`);
+    assert.equal(resolveRegionText(edgeLoc).name, expectName, `无图谱不得生造叠字/夹心假名: ${edgeLoc}`);
+  }
+  assert.equal(resolveRegionText('红丘省-南城门外', edgeGeo).name, '红丘省');
+  assert.equal(resolveRegionText('红丘省-南城门外').name, '红丘省');
+  assert.equal(resolveRegionText('南城门外-麦田').name, '南城门外');
+  // H1 无 labels 精简图谱（还原原版 runtime_geo_compact_data 结构）下野外大区/势力/平原正常下钻
+  const compactNoLabelGeo = {
+    places: [
+      { id: 'endless_tree_sea', name: '无尽树海', parent: 'continent' },
+      { id: 'blackmarsh_town', name: '黑沼镇', parent: 'endless_tree_sea' },
+      { id: 'civilization_outpost', name: '文明哨站', parent: 'endless_tree_sea' },
+      { id: 'ever_thunder', name: '永寂雷林', parent: 'endless_tree_sea' },
+      { id: 'exile_land', name: '放逐之地', parent: 'continent' },
+      { id: 'yinfeng_pass', name: '隐风关', parent: 'exile_land' },
+      { id: 'solentis_alluvial_plain', name: '冲积大平原', parent: 'solentis' },
+      { id: 'glazed_town', name: '琉璃镇', parent: 'solentis_alluvial_plain' },
+      { id: 'winged_holy_nation', name: '翼民圣国', parent: 'continent' },
+      { id: 'vannia', name: '圣都梵尼亚', parent: 'winged_holy_nation' },
+      { id: 'salamander_dynasty', name: '蝾螈王朝', parent: 'continent' },
+      { id: 'longyuan_capital', name: '龙渊京', parent: 'salamander_dynasty' },
+    ],
+  };
+  for (const [loc, expectKey, expectName] of [
+    ['无尽树海-黑沼镇外围', 'blackmarsh_town', '黑沼镇'],
+    ['无尽树海-东侧-文明哨站外围', 'civilization_outpost', '文明哨站'],
+    ['无尽树海-古道-永寂雷林', 'ever_thunder', '永寂雷林'],
+    ['放逐之地-东侧-隐风关外围', 'yinfeng_pass', '隐风关'],
+    ['冲积大平原-大道-琉璃镇外围', 'glazed_town', '琉璃镇'],
+    ['翼民圣国-东侧-圣都梵尼亚外围', 'vannia', '圣都梵尼亚'],
+    ['蝾螈王朝-大道-龙渊京外围', 'longyuan_capital', '龙渊京'],
+  ]) {
+    const r = resolveRegionText(loc, compactNoLabelGeo);
+    assert.equal(r.key, expectKey, `无 labels 精简图谱应保留标准 key: ${loc}`);
+    assert.equal(r.name, expectName, `无 labels 精简图谱应下钻至 ${expectName}: ${loc}`);
+  }
+  // M1 图谱缺失上游省/大区但收录目标聚落时，经过渡段仍应精确锚定标准节点 key（含别名）
+  const partialLeafGeo = {
+    places: [
+      { id: 'evening_forest_city', name: '暮林城', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
+      { id: 'aesgard', name: '艾瑟嘉德', labels: ['城市'], is_geographic: true, parent: 'aesnia_province', keywords: ['辉光之城'] },
+      { id: 'civ_outpost', name: '文明哨站', labels: ['哨站'], is_geographic: true, parent: 'endless_tree_sea' },
+    ],
+  };
+  assert.equal(resolveRegionText('红丘省-东北大道-暮林城外围', partialLeafGeo).key, 'evening_forest_city');
+  assert.equal(resolveRegionText('红丘省-东北部-暮林城外围', partialLeafGeo).key, 'evening_forest_city');
+  assert.equal(resolveRegionText('艾瑟尼亚省-东北大道-辉光之城外围', partialLeafGeo).key, 'aesgard');
+  assert.equal(resolveRegionText('无尽树海-东侧-文明哨站外围', partialLeafGeo).key, 'civ_outpost');
+  // L1 & L2 落定未收录聚落后不再被父省后代子串劫持；首段边缘段后接独立地标双端一致
+  assert.equal(resolveRegionText('红丘省-松林镇-暮林城驻点', edgeGeo).name, '松林镇');
+  assert.equal(resolveRegionText('白石镇外围-白石修道院', edgeGeo).name, '白石修道院');
+  assert.equal(resolveRegionText('白石镇外围-白石修道院').name, '白石修道院');
+  assert.equal(isDirectProvinceChild(rDuskWithGeo, 'redhill_province', '红丘省', edgeGeo), true);
+  assert.equal(isDirectProvinceChild(resolveRegionText(locDuskOutskirts), '红丘省', '红丘省'), true);
+  assert.equal(isDirectProvinceChild(resolveRegionText('奥古斯提姆帝国-红丘省-东北大道-风车镇外-橡木伐木场'), '红丘省', '红丘省'), true);
+  assert.equal(sameRegion(rDuskWithGeo, 'redhill_province', '红丘省', edgeGeo), true);
+  assert.equal(sameRegion(rDuskWithGeo, 'windmill_town', '风车镇', edgeGeo), false);
+  const duskEjsInit = renderEjs(
+    { 世界: { 地点: locDuskOutskirts, 时间: '复兴纪元488年-01月-02日-星期一-13:32' }, 事件: {} },
+    { chat: chat2, lastUserMessageId: 1, geoData: edgeGeo, source: dual.entries['1'].content },
+  );
+  assert.match(duskEjsInit, /本轮指令（暮林城｜/);
+  assert.match(duskEjsInit, /"区域键":\s*"evening_forest_city"/);
+
   // 2) 纯原版 /任务列表（「剧情同步」未上墙）支线被 AI 直接 remove 结算后，自动补全待阅结案回执
   const prevFormalStat = {
     世界: { 地点: locWindmill, 时间: '复兴纪元488年-09月-02日-星期二-11:15' },

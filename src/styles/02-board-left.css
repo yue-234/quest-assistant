@@ -173,6 +173,10 @@
   min-width: 0;
 }
 
+.qh-region-foot-seg {
+  white-space: nowrap;
+}
+
 .qh-region-foot.is-gold {
   color: #8f5309;
   font-weight: 600;
