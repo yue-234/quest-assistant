@@ -478,11 +478,32 @@
   overflow-wrap: anywhere;
 }
 
+.qh-story-gender-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qh-setting-story-gender-input {
+  width: 100%;
+  height: auto;
+  min-height: 68px;
+  padding: 7px 10px;
+  line-height: 1.5;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.qh-story-gender-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .qh-story-gender-count {
   font-size: 11px;
   color: var(--qh-ink-muted);
-  text-align: right;
-  margin-top: -3px;
   line-height: 1.2;
 }
 

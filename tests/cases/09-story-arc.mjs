@@ -3136,10 +3136,12 @@ test('剧情与空间设置二级页迁移与版本号输入框选择器隔离�
     const subNode = renderStorySpaceSubPage({ qb: sampleState.questBoard, compact: false });
     const genderInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-story-gender-input'));
     const quietInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-quiet-zone-input'));
-    assert.equal(genderInputs.length, 1, '二级页应渲染原创剧情主角性别输入框');
-    assert.equal(genderInputs[0].getAttribute('maxlength'), '100', '性别输入框 maxlength 应与 STORY_GENDER_MAX_LEN=100 同步');
+    assert.equal(genderInputs.length, 1, '二级页应渲染原创剧情主角性别文本框');
+    assert.equal(genderInputs[0].tagName, 'TEXTAREA', '原创剧情主角性别应使用多行文本框 textarea');
+    assert.equal(genderInputs[0].getAttribute('maxlength'), '100', '性别文本框 maxlength 应与 STORY_GENDER_MAX_LEN=100 同步');
+    assert.match(String(genderInputs[0].getAttribute('placeholder') || ''), /字数上限\s*100\s*字/, '文本框占位提示应明确标注字数上限 100 字');
     assert.equal(quietInputs.length, 1, '二级页应渲染自定义静默空间输入框');
-    assert.equal(String(genderInputs[0].className).includes('qh-setting-ver-input'), false, '性别输入框严禁携带 qh-setting-ver-input 类名');
+    assert.equal(String(genderInputs[0].className).includes('qh-setting-ver-input'), false, '性别文本框严禁携带 qh-setting-ver-input 类名');
     assert.equal(String(quietInputs[0].className).includes('qh-setting-ver-input'), false, '静默空间输入框严禁携带 qh-setting-ver-input 类名');
 
     // 2b) 保存按钮脏态反馈与字数计数：无改动时显示「✓ 已保存」并禁用，输入新词后实时切换为可点「保存」并更新字数

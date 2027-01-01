@@ -110,14 +110,14 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     storyGenderApplyBtn.classList?.toggle('qh-btn--paper', !dirty);
   };
   const storyGenderInput = el(
-    'input',
+    'textarea',
     'qh-setting-text-input qh-setting-story-gender-input',
     null,
     {
-      type: 'text',
+      rows: '3',
       maxlength: String(STORY_GENDER_MAX_LEN),
       value: storyGenderVal,
-      placeholder: `留空随机，可填任意性别、年龄或气质（如少女、无性别，≤${STORY_GENDER_MAX_LEN}字）`,
+      placeholder: `留空则随机；可填性别、年龄、气质或外貌等偏好（如少女、无性别），字数上限 ${STORY_GENDER_MAX_LEN} 字`,
       'aria-label': '原创剧情主角性别偏好',
     },
     {
@@ -145,7 +145,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
           if (e.key === 'Escape') e.stopPropagation();
           return;
         }
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           if (isGenderDirty(storyGenderInput.value)) {
             switchStoryGenderPref(storyGenderInput.value);
@@ -346,11 +346,13 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       }),
       { role: 'radiogroup', 'aria-label': '原创剧情主角性别快捷预设' },
     ),
-    el('div', 'qh-setting-ver-row', [
+    el('div', 'qh-story-gender-editor', [
       storyGenderInput,
-      storyGenderApplyBtn,
+      el('div', 'qh-story-gender-editor-foot', [
+        storyGenderCountEl,
+        storyGenderApplyBtn,
+      ]),
     ]),
-    storyGenderCountEl,
     el(
       'div',
       'qh-setting-hint',
