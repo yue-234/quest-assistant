@@ -121,7 +121,7 @@ export function countAllUnreadNotes(seenMap, items = []) {
   for (let i = 0; i < items.length; i += 1) {
     const it = items[i];
     if (!it || !Array.isArray(it.notes) || !it.notes.length) continue;
-    const qKey = safeStr(it.notesKey || it.id).trim();
+    const qKey = safeStr(it.notesKey || it.stableNoteId || it.id).trim();
     total += countUnreadNotes(seenMap, qKey, it.notes);
   }
   return total;

@@ -613,6 +613,43 @@ for (const hk of _activeEventHooks) {
     nextKey: hk.notes.nextKey,
     nextKeys: hk.notes.nextKeys,
     pendingAccept: false,
+    optIn: Boolean(hk.notes.optIn),
+  });
+}
+for (const it of _qbItems) {
+  if (!it.isEventChain) continue;
+  const dispTitle = _stripBackendTags(it.title) || it.title;
+  const normT = _stripTaskTitle(dispTitle);
+  const stableId = it.notesKey || _stableQuestNoteId(it.id, it.title);
+  if (!stableId || !_isExtNotesEnabled([stableId, it.id, it.title, dispTitle])) continue;
+  if (_seenNoteKeys.has(stableId) || (normT && _seenNoteTitles.has(normT))) continue;
+  _seenNoteKeys.add(stableId);
+  if (normT) _seenNoteTitles.add(normT);
+  _qbNoteTargets.push({
+    title: dispTitle,
+    notesKey: stableId,
+    hasBucket: it.hasNotesBucket,
+    rows: it.notesRows,
+    nextKey: it.nextNoteKey,
+    nextKeys: it.nextNoteKeys,
+    pendingAccept: false,
+    optIn: true,
+  });
+}
+for (const ot of _qbOptInNoteTargets) {
+  const normT = _stripTaskTitle(ot.title);
+  if (!ot.notesKey || _seenNoteKeys.has(ot.notesKey) || (normT && _seenNoteTitles.has(normT))) continue;
+  _seenNoteKeys.add(ot.notesKey);
+  if (normT) _seenNoteTitles.add(normT);
+  _qbNoteTargets.push({
+    title: ot.title,
+    notesKey: ot.notesKey,
+    hasBucket: ot.hasBucket,
+    rows: ot.rows,
+    nextKey: ot.nextKey,
+    nextKeys: ot.nextKeys,
+    pendingAccept: false,
+    optIn: true,
   });
 }
 if (_bondActive && _bondActive.tier === 100 && !_seenNoteKeys.has(_bondActive.notesKey)) {
@@ -634,29 +671,52 @@ const _qbHasPendingNoteTarget = _qbNoteTargets.some((t) => t.pendingAccept);
 const _qbHasPendingEmptyNoteTarget = _qbNoteTargets.some((t) => t.pendingAccept && !t.hasBucket);
 const _qbHasAcceptedEmptyNoteTarget = _qbNoteTargets.some((t) => !t.pendingAccept && !t.hasBucket);
 const _qbHasBondNoteTarget = Boolean(_bondActive && _bondActive.tier === 100);
+const _qbHasOptInNoteTarget = _qbNoteTargets.some((t) => t.optIn === true);
 const _qbOnlyBondNoteTarget = _qbHasBondNoteTarget && _qbNoteTargets.length === 1;
+const _qbOnlyOptInNoteTarget = _qbHasOptInNoteTarget && _qbNoteTargets.every((t) => t.optIn === true);
 const _notesTargetScope = _qbOnlyBondNoteTarget
   ? '仅面向下方列出的角色羁绊终章线'
-  : (_qbHasPendingNoteTarget
-    ? (_qbHasBondNoteTarget
-      ? '仅面向下方列出的已接取主线/剧情、本轮同步接取项、启用笔记的事件链或角色羁绊终章线'
-      : '仅面向下方列出的已接取主线/剧情、本轮同步接取项或启用笔记的事件链')
-    : (_qbHasBondNoteTarget
-      ? '仅面向下方列出的已接取主线/剧情、启用笔记的事件链或角色羁绊终章线'
-      : '仅面向下方列出的已接取主线/剧情或启用笔记的事件链'));
+  : (_qbOnlyOptInNoteTarget
+    ? '仅面向下方列出的启用笔记的原版任务或事件链'
+    : (_qbHasPendingNoteTarget
+      ? (_qbHasBondNoteTarget
+        ? (_qbHasOptInNoteTarget
+          ? '仅面向下方列出的已接取主线/剧情、本轮同步接取项、启用笔记的原版任务/事件链或角色羁绊终章线'
+          : '仅面向下方列出的已接取主线/剧情、本轮同步接取项、启用笔记的事件链或角色羁绊终章线')
+        : (_qbHasOptInNoteTarget
+          ? '仅面向下方列出的已接取主线/剧情、本轮同步接取项或启用笔记的原版任务/事件链'
+          : '仅面向下方列出的已接取主线/剧情、本轮同步接取项或启用笔记的事件链'))
+      : (_qbHasBondNoteTarget
+        ? (_qbHasOptInNoteTarget
+          ? '仅面向下方列出的已接取主线/剧情、启用笔记的原版任务/事件链或角色羁绊终章线'
+          : '仅面向下方列出的已接取主线/剧情、启用笔记的事件链或角色羁绊终章线')
+        : (_qbHasOptInNoteTarget
+          ? '仅面向下方列出的已接取主线/剧情或启用笔记的原版任务/事件链'
+          : '仅面向下方列出的已接取主线/剧情或启用笔记的事件链'))));
 const _notesBootstrapClause = (() => {
   if (_qbHasAcceptedEmptyNoteTarget && _qbHasPendingEmptyNoteTarget) {
-    return '；未建立笔记的已接取任务（仅本轮涉及该任务时，可结合上轮接取经过与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）';
+    return _qbHasOptInNoteTarget
+      ? '；未建立笔记的进行中对象（仅本轮涉及时，可结合上轮经过与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）'
+      : '；未建立笔记的已接取任务（仅本轮涉及该任务时，可结合上轮接取经过与本轮正文）与本轮同步写入 `/任务列表` 的接取项，各按最多 2 条从 `c1` 起顺延并入同一 `insert` 对象（未接取项不写）';
   }
   if (_qbHasAcceptedEmptyNoteTarget) {
-    return '；未建立笔记的已接取任务仅本轮涉及该任务时，可结合上轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象';
+    return _qbHasOptInNoteTarget
+      ? '；未建立笔记的进行中对象仅本轮涉及时，可结合上轮经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象'
+      : '；未建立笔记的已接取任务仅本轮涉及该任务时，可结合上轮接取经过与本轮正文，从 `c1` 起顺延并入同一 `insert` 对象';
   }
   if (_qbHasPendingEmptyNoteTarget) {
     return '；待接取项仅当本轮同步接取并写入 `/任务列表` 时新建笔记，从 `c1` 起顺延并入同一 `insert` 对象';
   }
   return '';
 })();
-const _notesPlotRule = '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格与依据强弱自然回应）；未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵与圆满折损；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假。';
+const _notesCloseClause = _qbOnlyOptInNoteTarget
+  ? '结案当轮或单回合完结的任务不新建笔记，已有笔记结案当轮用 `remove /事件/任务情报板/笔记/<笔记键>` 移除（不改写 `外部笔记`）。'
+  : (_qbHasOptInNoteTarget
+    ? '结案当轮或单回合完结的任务不新建笔记，板上任务已有笔记随 `完结移出` 同步移除，原版任务或事件链已有笔记结案当轮用 `remove /事件/任务情报板/笔记/<笔记键>` 移除（不改写 `外部笔记`）。'
+    : '结案当轮或单回合完结的任务不新建笔记，已有笔记随 `完结移出` 同步移除。');
+const _notesPlotRule = _qbOnlyOptInNoteTarget
+  ? '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格与依据强弱自然回应）；未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵或代价；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假。'
+  : '「行动笔记」仅记录 <user> 当前已知的随身备忘与已落实成果，不是待办清单或推进门槛。未核实的备忘不阻止推进：<user> 凭推理说中关键或直接解决时正常推进，只体现剧情反应差异（`已核实` 物证让对方难以辩解；未核实质问按角色性格与依据强弱自然回应）；未准备不设死板道具门槛，但硬推跳过已显现阻力时仍要体现具体瑕疵与圆满折损；已有的 `已准备` 项在合适场景给出发挥机会。不替 <user> 推进，旁白与 NPC 不暗示条目真假。';
 const _qbHasAnyExistingNoteRows = _qbNoteTargets.some((t) => t.rows && t.rows.length > 0);
 const _showCommissionRule = _emitPlot && !_qbOnlyFreeRewardActive && (!_qbNeedGen || _qbHasNonChainActive) && _qbItems.some((it) => !it.isEventChain && (it.accepted || it.intent || it.mentioned));
 const _commissionResourceRule = _qbOnlySideActive
@@ -682,7 +742,7 @@ const _notesWritePathRule = (() => {
 const _notesStateRule = _qbHasAnyExistingNoteRows
   ? '状态四选一：(1) `备忘`：默认状态，记录未查证见闻、疑点与障碍（委托人说法、各方证词、传闻、准备提醒、环境障碍、敌人弱点或路线禁忌），无论真假都先标 `备忘`；利益相关 NPC 即使口径一致，在取得客观物证或实地查看前也保持 `备忘`，不提前标 `已核实`；<user> 临时主观猜测不记入。(2) `已核实`：仅当正文写出取得可指认物证，或经无关第三方、实地查看确认属实才可标记；后续出现反证仍可改判 `已推翻`。(3) `已准备`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时，对应单条改判 `已准备`；如果该项原本包含在某条并列缺口备忘中，改为新建一条独立的 `已准备` 记录并写明实际来源与办法（保留原合并备忘；标记 `已准备` 不代表来源一定可靠）；实际用完后标注 `用完: true`。(4) `已推翻`：当面对质承认撒谎、取得反证、证词前后矛盾或证人改口；填写 `原说法` 与 `推翻理由` 字段。'
   : '状态四选一：(1) `备忘`：默认状态，记录未查证见闻、疑点与障碍（委托人说法、各方证词、传闻、准备提醒、环境障碍、敌人弱点或路线禁忌），无论真假都先标 `备忘`；利益相关 NPC 即使口径一致，在取得客观物证或实地查看前也保持 `备忘`，不提前标 `已核实`；<user> 临时主观猜测不记入。(2) `已核实`：仅当正文写出取得可指认物证，或经无关第三方、实地查看确认属实才可标记。(3) `已准备`：用任意可行办法（道具、法术、装备、天赋、调拨资源等）实际落实某项准备时记录为 `已准备` 并写明实际来源与办法（不代表来源一定可靠）。(4) `已推翻`：仅当本轮当面对质承认撒谎或取得明确反证时使用，附 `原说法` 与 `推翻理由`。';
-const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文新见闻定性，不看后台 \`真相\` 也不照搬 \`摘要\`，任务外纯日常回合没有新见闻时不写笔记。每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论；必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议按用途合并为 1 条实情备忘，不限定单件道具、不预拆成采购清单；\`标签\` 与 \`内容\` 用亲历实情与听闻口吻记录，不出现骨架名、微词条名、机制原话或指令式口吻）${_notesBootstrapClause}；结案当轮或单回合完结的任务不新建笔记，已有笔记随 \`完结移出\` 同步移除。${_notesStateRule}路径：${_notesWritePathRule}。`;
+const _notesUpdateRule = `${_notesTargetScope}；只按本轮正文新见闻定性，不看后台 \`真相\` 也不照搬 \`摘要\`，任务外纯日常回合没有新见闻时不写笔记。每轮每任务最多新增 2 条（按实际见闻记录，不强凑条数；只记 <user> 实际听见、看见或经手的事，不代记未注意到的隐晦推论；必填 \`来源\`/\`标签\`(2~6字)/\`状态\`/\`内容\`(20~60字)；\`来源\` 写单个具体人名、身份或地点，不并列多项；同一来源的不同独立线索可分条记录，单次罗列的多项并列缺口或建议按用途合并为 1 条实情备忘，不限定单件道具、不预拆成采购清单；\`标签\` 与 \`内容\` 用亲历实情与听闻口吻记录，不出现骨架名、微词条名、机制原话或指令式口吻）${_notesBootstrapClause}；${_notesCloseClause}${_notesStateRule}路径：${_notesWritePathRule}。`;
 const _privateUnderworldCueRe = _qa.PRIVATE_UNDERWORLD_CUE_RE;
 const _classifyQuestChannel = (it) => _qa.classifyQuestChannel(it.way, it.guide, it.summary);
 const _renderBoardCatalog = (indent) => {

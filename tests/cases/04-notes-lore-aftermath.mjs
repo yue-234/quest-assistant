@@ -55,7 +55,12 @@ import {
   buildRemoteLoaderCode,
   renderLoreView,
 } from '../helpers/env.mjs';
-import { toggleQuestIntent, abandonQuest } from '../../src/actions.js';
+import { toggleQuestIntent, abandonQuest, toggleExternalQuestNotes } from '../../src/actions.js';
+import { parseQuestRewardField } from '../../src/state.js';
+import { classifyRewardSlot } from '../../src/rewardDisplay.js';
+import { renderQuestRewardsBox } from '../../src/ui/rewardsAndReceipts.js';
+import { renderQuestDossier, canOpenNotesSubView } from '../../src/ui/boardDossier.js';
+import { ui, ps } from '../../src/ui/panelStore.js';
 
 test('区域与世界词条持久化：按当前区域精准注入、异区 0 注入、新区域默认词条提示与格式规则', () => {
   const baseBoard = {
@@ -2478,4 +2483,404 @@ test('性能与隔离回归：Ultra 图谱/见闻 O(1) 解析与 actions COW 局
   assert.equal(abandoned.stat['任务列表']['城防巡查'], undefined, '新 stat 应精准删除被放弃的正式任务');
   assert.ok(abandoned.stat['任务列表']['兄弟任务'], '新 stat 应保留其余正式任务');
   assert.ok(ultraStat['任务列表']['城防巡查'], '原 stat[' + '任务列表' + '] 不可被 delete 污染');
+});
+
+test('原版任务奖励括号感知拆分、领取方式剥离与括号首位品质识别（含 DOM 展示）', () => {
+  // 1) 真实原版试炼奖励：括号内含 ｜ 与 ，，尾部带 领取方式:，必须严格保持 1 栏并剥离领取方式
+  const rawTrial = '特殊: 凝练/升级圣痕（唯一｜数值对标史诗上限，推荐名 [圣痕·米洛·共鸣]）；领取方式: 完成试炼后由虚空万藏自动凝练';
+  const parsedTrial = parseQuestRewardField(rawTrial);
+  assert.deepEqual(parsedTrial.rewards, [
+    '特殊: 凝练/升级圣痕（唯一｜数值对标史诗上限，推荐名 [圣痕·米洛·共鸣]）',
+  ]);
+  assert.equal(parsedTrial.claimMethod, '完成试炼后由虚空万藏自动凝练');
+  const slotInfo = classifyRewardSlot(parsedTrial.rewards[0], {
+    slot: 1,
+    category: '支线任务',
+    rank: 'B',
+    totalSlots: 1,
+    fromFormalOnly: true,
+  });
+  assert.equal(slotInfo.tier, 'unique', '括号首位「唯一｜」应识别为唯一品质，不得退化为 B 级默认稀有或误读史诗');
+  assert.equal(slotInfo.label, '唯一');
+
+  // 2) 多件带括号修饰 + 团队份额 + 领取方式 + 未闭合残缺括号防御 + 无效领取方式过滤
+  const multiParsed = parseQuestRewardField(
+    '2000 银币（总奖励 4000 银币 | 个人份额 2000 银币）、微光法杖（稀有｜冷却 10 秒，附魔微光）；领取方式：返回公会前台领取',
+  );
+  assert.equal(multiParsed.rewards.length, 2);
+  assert.equal(multiParsed.rewards[0], '2000 银币（总奖励 4000 银币 | 个人份额 2000 银币）');
+  assert.equal(multiParsed.rewards[1], '微光法杖（稀有｜冷却 10 秒，附魔微光）');
+  assert.equal(multiParsed.claimMethod, '返回公会前台领取');
+  assert.equal(classifyRewardSlot(multiParsed.rewards[1], { rank: 'D', fromFormalOnly: true }).tier, 'rare');
+  // 括号内非首位提及品质词（如「曾由传说铁匠锻造」）不得误判为传说
+  assert.equal(classifyRewardSlot('旧铁剑（曾由传说铁匠锻造）', { rank: 'D', fromFormalOnly: true }).tier, 'common');
+
+  const unclosedParsed = parseQuestRewardField('精钢长剑（缺右括号、500 金币；领取方式: 无');
+  assert.equal(unclosedParsed.rewards.length, 2, '未闭合残缺括号不应吞掉后续真实奖励');
+  assert.equal(unclosedParsed.claimMethod, '', '「领取方式: 无」应忽略不显示');
+
+  // 2b) 一审回归：数字千分位逗号、含逗号的领取方式子句、半全角混配括号、括号内「史诗级」比喻不劫持首位「唯一｜」与多分隔符
+  const commaClaim = parseQuestRewardField('1,500 金币、圣痕（唯一｜数值对标史诗级上限)，法杖（稀有：附魔微光）；领取方式：返回公会前台，找接待员核验领取');
+  assert.deepEqual(commaClaim.rewards, [
+    '1,500 金币',
+    '圣痕（唯一｜数值对标史诗级上限)',
+    '法杖（稀有：附魔微光）',
+  ], '千分位逗号与半全角混配括号不得拆碎，且领取方式中的逗号后半句不得误拆成奖励栏');
+  assert.equal(commaClaim.claimMethod, '返回公会前台，找接待员核验领取');
+  assert.equal(classifyRewardSlot(commaClaim.rewards[1], { rank: 'B', fromFormalOnly: true }).tier, 'unique', '括号后半句「史诗级」比喻不得劫持首位「唯一｜」');
+  assert.equal(classifyRewardSlot(commaClaim.rewards[2], { rank: 'D', fromFormalOnly: true }).tier, 'rare', '括号首位「稀有：」应正确识别为稀有');
+  assert.equal(classifyRewardSlot('矿石（罕见史诗级材料）', { rank: 'D', fromFormalOnly: true }).tier, 'epic', '首位未命中时非首位显式「XX级」仍应兜底识别');
+
+  // 老档世界书字符串形态预期收益同样复用单一真源，不拆碎括号并剔除领取方式
+  const legacyWbOut = renderEjs({
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-1月-3日' },
+    任务列表: { 旧仓暗流: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '暮林城',
+        区域: '暮林城',
+        更新日: '复兴纪元488年-1月-3日',
+        列表: [{
+          id: 'q_old',
+          类别: '本地主线',
+          等级: 'B',
+          标题: '旧仓暗流',
+          方式: '调查',
+          预期收益: '1,200 银币、凝练圣痕（唯一｜数值对标史诗上限）；领取方式：前台领取',
+        }],
+      },
+    },
+  });
+  assert.match(legacyWbOut, /\[1□\]1,200 银币、\[2□\]凝练圣痕（唯一｜数值对标史诗上限）/, '世界书侧应共享同一奖励拆分规则');
+  assert.doesNotMatch(legacyWbOut, /\[3□\]/, '世界书侧不应把领取方式或括号内文本拆成第 3 栏');
+
+  // 3) questBoardState 端到端聚合 + 收益卡 DOM 渲染（仅 1 栏且底部展示领取方式附注）
+  const stat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-1月-3日' },
+    任务列表: {
+      '共鸣试炼：旧仓暗流 (个人)': {
+        状态: '进行中',
+        详情: '委托方: 命定之诗（第二幕试炼）｜等级: B级',
+        目标: '探查暮林城西郊旧林务仓库；截止复兴纪元488年1月5日',
+        奖励: rawTrial,
+        进展: '已确认正门封条完整',
+      },
+    },
+    事件: { 任务情报板: { 区域键: '暮林城', 区域: '暮林城', 列表: [] } },
+  };
+  const qb = questBoardState(stat);
+  const formalItem = qb.items.find((x) => x.fromFormalOnly);
+  assert.ok(formalItem);
+  assert.equal(formalItem.rewardItems.length, 1);
+  assert.equal(formalItem.rewardClaimMethod, '完成试炼后由虚空万藏自动凝练');
+
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const cls = new Set();
+    const attrs = new Map();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      textContent: '',
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      addEventListener() {},
+      appendChild(it) { node.append(it); return it; },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') node.textContent += String(it);
+          else node.children.push(it);
+        }
+      },
+    };
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createElementNS: (_ns, t) => makeNode(t),
+    createTextNode: (s) => String(s),
+  };
+  try {
+    const box = renderQuestRewardsBox(formalItem, { rewardDisplayMode: 'mystery' });
+    const envelopes = [];
+    const claimNodes = [];
+    walk(box, (n) => {
+      if (n.classList.contains('qh-mystery-slot')) envelopes.push(n);
+      if (n.classList.contains('qh-reward-claim-method')) claimNodes.push(n);
+    });
+    assert.equal(envelopes.length, 1, '盲盒模式只应渲染 1 枚唯一品质信封');
+    assert.ok(envelopes[0].classList.contains('is-tier-unique'));
+    assert.equal(claimNodes.length, 1, '收益卡底部应渲染 1 行领取方式附注');
+    const claimText = claimNodes[0].children.map((c) => c.textContent).join(' ');
+    assert.match(claimText, /完成试炼后由虚空万藏自动凝练/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('原版任务与事件链按需行动笔记开关：默认 +0 Token、世界书双条目注入、孤儿/放弃自动回收与双端 DOM 交互', () => {
+  const dual = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
+  const plotTpl = dual.entries['0'].content;
+  const updTpl = dual.entries['1'].content;
+  const formalTitle = '共鸣试炼：旧仓暗流 (个人)';
+  const formalStableId = stableQuestNoteId('', formalTitle);
+  const chainTitle = '血姬之夜';
+  const chainStableId = stableQuestNoteId('', chainTitle);
+
+  const baseStat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-1月-3日-20:00' },
+    任务列表: {
+      [formalTitle]: { 状态: '进行中', 等级: 'B级', 目标: '探查旧林务仓库', 进展: '已到外围' },
+    },
+    事件: {
+      开启: true,
+      结束: false,
+      标题: chainTitle,
+      阶段: '序幕暗涌',
+      任务情报板: {
+        区域键: '暮林城',
+        区域: '暮林城',
+        更新日: '复兴纪元488年-1月-3日',
+        列表: [
+          { id: 's1', 类别: '支线任务', 等级: 'D', 标题: '护送暮光神殿药材车', 方式: '委托', 引导: '公告板接单', 摘要: '护送药材' },
+          { id: 's2', 类别: '支线任务', 等级: 'D', 标题: '清理北门旧排水沟', 方式: '委托', 引导: '公告板接单', 摘要: '清理淤泥' },
+          { id: 's3', 类别: '支线任务', 等级: 'D', 标题: '核对粮库夜班名册', 方式: '委托', 引导: '公告板接单', 摘要: '核对名册' },
+        ],
+        羁绊: { 进行中: { 角色: '艾莉娜', 档位: 50, 类型: '破冰', 标题: '旧伞微雨', 阶段: '破冰' } },
+      },
+    },
+  };
+
+  // 1) 默认关闭：原版任务、原版事件链与未设 notes 的 hook 事件链均严格 +0 Token
+  const hooksOptIn = {
+    hk_silent: { active: true, title: '星陨遗迹调查', stage: '初探' },
+  };
+  const qbOff = questBoardState(baseStat, { eventHooks: hooksOptIn });
+  const sideItem = qbOff.items.find((x) => x.id === 's1');
+  const formalItemOff = qbOff.items.find((x) => x.fromFormalOnly && !x.isEventChain);
+  const chainItemOff = qbOff.items.find((x) => x.id === `event-chain:${chainTitle}`);
+  const hookItemOff = qbOff.items.find((x) => x.eventHookId === 'hk_silent');
+  assert.equal(sideItem.notesMode, 'none');
+  assert.equal(sideItem.notesEnabled, false);
+  assert.equal(formalItemOff.notesMode, 'opt-in');
+  assert.equal(formalItemOff.notesEnabled, false);
+  assert.equal(formalItemOff.notesToggleKey, formalStableId);
+  assert.equal(chainItemOff.notesMode, 'opt-in');
+  assert.equal(chainItemOff.notesEnabled, false);
+  assert.equal(chainItemOff.notesToggleKey, chainStableId);
+  assert.equal(hookItemOff.notesMode, 'opt-in');
+  assert.equal(hookItemOff.notesEnabled, false);
+  assert.equal(hookItemOff.notesToggleKey, 'hk_silent');
+
+  const plotOff = renderEjs(baseStat, { source: plotTpl, eventHooks: hooksOptIn });
+  const updOff = renderEjs(baseStat, { source: updTpl, eventHooks: hooksOptIn });
+  assert.doesNotMatch(plotOff, /行动笔记（仅记录|行动笔记:/, '未开启外部笔记时剧情引导条不得注入笔记块');
+  assert.doesNotMatch(updOff, /行动笔记:|行动笔记对象/, '未开启外部笔记时变量更新条必须严格 +0 Token');
+
+  // 2) 开启原版任务、原版事件链与未设 notes 的 hook 事件链：写入 /事件/任务情报板/外部笔记，双条目立即生效
+  const r1 = toggleExternalQuestNotes(baseStat, formalStableId, { enabled: true });
+  assert.ok(r1.stat);
+  const r2 = toggleExternalQuestNotes(r1.stat, chainStableId, { enabled: true });
+  const r3 = toggleExternalQuestNotes(r2.stat, 'hk_silent', { enabled: true });
+  const onStat = r3.stat;
+  assert.deepEqual(onStat.事件.任务情报板.外部笔记, [formalStableId, chainStableId, 'hk_silent']);
+
+  // 模拟已有笔记回喂 + 活跃角色羁绊笔记共存
+  onStat.事件.任务情报板.笔记 = {
+    [formalStableId]: {
+      c1: { 来源: '仓库外围', 标签: '旧蜡封条', 状态: '已核实', 内容: '正门封条完整但偏北窄木侧门有新鲜窄距车辙。' },
+    },
+    bond_艾莉娜: {
+      c1: { 来源: '雨夜回廊', 标签: '旧伞刻痕', 状态: '备忘', 内容: '伞骨内侧刻着旧镇钟楼徽记。' },
+    },
+  };
+
+  const plotOn = renderEjs(onStat, { source: plotTpl, eventHooks: hooksOptIn });
+  const updOn = renderEjs(onStat, { source: updTpl, eventHooks: hooksOptIn });
+  assert.match(plotOn, /行动笔记（仅记录 <user> 已知内容）/);
+  assert.match(plotOn, /体现具体瑕疵或代价/, '纯外部任务笔记时剧情红线应使用中性「代价」而非任务板折损词');
+  assert.match(plotOn, /共鸣试炼：旧仓暗流 \(个人\)：c1｜仓库外围｜已核实｜【旧蜡封条】/);
+  assert.match(updOn, /仅面向下方列出的启用笔记的原版任务或事件链/);
+  assert.match(updOn, /有新见闻或准备变动时按上方「行动笔记」写入/, '常规停留本轮指令必须带出行动笔记写入抓手');
+  assert.match(updOn, /已有笔记结案当轮用 `remove \/事件\/任务情报板\/笔记\/<笔记键>` 移除（不改写 `外部笔记`）/);
+  assert.match(updOn, new RegExp(`笔记键:\`${formalStableId}\``));
+  assert.match(updOn, new RegExp(`笔记键:\`${chainStableId}\``));
+  assert.match(updOn, /笔记键:`hk_silent`/);
+
+  // 换区重扫时保留清单必须动态保护「外部笔记」
+  const relocOn = renderEjs({ ...onStat, 世界: { 地点: '风车镇', 时间: '复兴纪元488年-1月-4日' } }, { source: updTpl, eventHooks: hooksOptIn });
+  assert.match(relocOn, /「外部笔记」/);
+
+  // 3) 关闭开关：移出外部笔记标记（恢复 +0 Token），但保留历史笔记可读且不被孤儿清理误删
+  const offFormal = toggleExternalQuestNotes(onStat, formalStableId, { enabled: false }).stat;
+  const qbPaused = questBoardState(offFormal, { eventHooks: hooksOptIn });
+  const pausedFormal = qbPaused.items.find((x) => x.fromFormalOnly && !x.isEventChain);
+  assert.equal(pausedFormal.notesEnabled, false);
+  assert.equal(pausedFormal.noteCount, 1, '关闭记录后历史笔记应保留可读');
+  assert.equal(hasClosedQuestLeftovers(offFormal, { eventHooks: hooksOptIn }), false, '暂停态保留的历史笔记不得被孤儿清理误删');
+  assert.deepEqual(maintainQuestBoard(offFormal, { eventHooks: hooksOptIn }), { skip: true });
+  const updPaused = renderEjs(offFormal, { source: updTpl, eventHooks: hooksOptIn });
+  assert.doesNotMatch(updPaused, new RegExp(`笔记键:\`${formalStableId}\``), '关闭后世界书不再向该原版任务注入笔记指令');
+
+  // 3b) 无板空壳开启 -> 关闭后应彻底删除空的 /事件/任务情报板 节点，避免破坏无板判定
+  const noBoardStat = {
+    世界: { 地点: '暮林城-郊外森林', 时间: '复兴纪元488年-1月-3日' },
+    任务列表: { [formalTitle]: { 状态: '进行中' } },
+    事件: {},
+  };
+  const noBoardOn = toggleExternalQuestNotes(noBoardStat, formalStableId, { enabled: true }).stat;
+  assert.deepEqual(noBoardOn.事件.任务情报板.外部笔记, [formalStableId]);
+  const noBoardOff = toggleExternalQuestNotes(noBoardOn, formalStableId, { enabled: false }).stat;
+  assert.equal(noBoardOff.事件.任务情报板, undefined, '无板空壳关闭外部笔记后应删除空对象，保持无板态');
+
+  // 3c) 在板事件链条目的外部笔记开启键在 sweepClosedQuests 清理其他任务时不得被误删
+  const inBoardChainStat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-1月-3日' },
+    任务列表: { 银月密约: { 状态: '进行中' }, 已了结旧活: { 状态: '已完成' } },
+    事件: {
+      任务情报板: {
+        区域键: '暮林城',
+        区域: '暮林城',
+        列表: [
+          { id: 'ch_1', 类别: '剧情任务', 等级: 'B', 标题: '银月密约', 来源: '事件链', 方式: '事件推进' },
+          { id: 'done_1', 类别: '支线任务', 等级: 'D', 标题: '已了结旧活', 方式: '委托' },
+        ],
+        外部笔记: ['ch_1'],
+      },
+    },
+  };
+  const sweptInBoardChain = sweepClosedQuests(inBoardChainStat, {}).stat;
+  assert.deepEqual(sweptInBoardChain.事件.任务情报板.外部笔记, ['ch_1'], '清扫其他已完结任务时不得误删在板事件链的外部笔记键');
+
+  // 3d) 在板普通主线与未设 notes 的同名 qa_event_hooks 合并时，不得继承旧 auto 的 notesEnabled=true 造成无法关闭的幽灵开启态
+  const mergeHookStat = {
+    世界: { 地点: '暮林城', 时间: '复兴纪元488年-1月-3日' },
+    任务列表: { 星陨遗迹调查: { 状态: '进行中' } },
+    事件: {
+      任务情报板: {
+        区域键: '暮林城',
+        区域: '暮林城',
+        列表: [{ id: 'm_star', 类别: '本地主线', 等级: 'B', 标题: '星陨遗迹调查', 方式: '调查' }],
+      },
+    },
+  };
+  const mergedQb = questBoardState(mergeHookStat, { eventHooks: hooksOptIn });
+  const mergedStar = mergedQb.items.find((x) => x.eventHookId === 'hk_silent');
+  assert.equal(mergedStar.notesMode, 'opt-in');
+  assert.equal(mergedStar.notesEnabled, false, '同名 hook 未开启 notes 时合并不得产生幽灵开启态');
+
+  // 4) 孤儿清理与放弃保护：活跃原版/事件链/羁绊笔记不被误删；结案或放弃后自动清理 笔记 与 外部笔记
+  assert.equal(hasClosedQuestLeftovers(onStat, { eventHooks: hooksOptIn }), false, '活跃原版/事件链/羁绊笔记与外部笔记不得被误判为孤儿');
+
+  // 放弃原版任务 -> 同步删除其笔记桶与外部笔记标记，不影响事件链与羁绊
+  const afterAbandon = abandonQuest(onStat, `formal:${formalTitle}`, formalTitle, {
+    formalTaskName: formalTitle,
+    eventHooks: hooksOptIn,
+  }).stat;
+  assert.equal(afterAbandon.事件.任务情报板.笔记[formalStableId], undefined, '放弃原版任务应清理其行动笔记桶');
+  assert.ok(afterAbandon.事件.任务情报板.笔记.bond_艾莉娜, '活跃角色羁绊笔记不得被误删');
+  assert.equal(afterAbandon.事件.任务情报板.外部笔记.includes(formalStableId), false, '放弃原版任务应清理其外部笔记开启键');
+  assert.equal(afterAbandon.事件.任务情报板.外部笔记.includes(chainStableId), true);
+
+  // 原版事件链结束 & hook 停用 -> 自动检测孤儿并清干净
+  const closedChainStat = JSON.parse(JSON.stringify(afterAbandon));
+  closedChainStat.事件.结束 = true;
+  assert.equal(hasClosedQuestLeftovers(closedChainStat, { eventHooks: {} }), true);
+  const swept = sweepClosedQuests(closedChainStat, { eventHooks: {} }).stat;
+  assert.equal(swept.事件.任务情报板.外部笔记, undefined, '全部外部任务结束后 外部笔记 键应清空删除');
+
+  // 5) 真实 DOM 验证：PC 端隐藏普通支线空便签 + 原版任务右上角 .is-optin-off 开关；手机端底栏 [+ 笔记] / [笔记 · 已开]
+  const prevDoc = globalThis.document;
+  const prevApp = ps.app;
+  const prevRoot = ps.root;
+  const prevSubTab = { ...ui.questSubTab };
+  const makeNode = (tag) => {
+    const cls = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const node = {
+      tagName: String(tag || 'div').toUpperCase(),
+      children: [],
+      parentNode: null,
+      textContent: '',
+      hidden: false,
+      classList: {
+        add: (...xs) => xs.forEach((x) => cls.add(x)),
+        remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+        contains: (x) => cls.has(x),
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      appendChild(it) { node.append(it); return it; },
+      append(...items) {
+        for (const it of items) {
+          if (it === null || it === undefined || it === false) continue;
+          if (typeof it === 'string' || typeof it === 'number') node.textContent += String(it);
+          else { it.parentNode = node; node.children.push(it); }
+        }
+      },
+    };
+    return node;
+  };
+  const walk = (n, fn) => { fn(n); for (const c of n.children || []) walk(c, fn); };
+  const findAll = (n, pred) => { const out = []; walk(n, (x) => { if (pred(x)) out.push(x); }); return out; };
+  globalThis.document = {
+    createElement: (t) => makeNode(t),
+    createElementNS: (_ns, t) => makeNode(t),
+    createTextNode: (s) => String(s),
+  };
+  try {
+    // PC 普通支线无笔记：不再渲染空壳便签
+    const sideDom = renderQuestDossier(sideItem, { compact: false });
+    assert.equal(findAll(sideDom, (n) => n.classList.contains('qh-notes-stack-btn')).length, 0, '普通支线无笔记时不应渲染空壳行动笔记便签');
+
+    // PC 原版任务未开启：右上角渲染 .is-optin-off 一键开启便签
+    const formalOffDom = renderQuestDossier(formalItemOff, { compact: false });
+    const optInStack = findAll(formalOffDom, (n) => n.classList.contains('qh-notes-stack-btn'));
+    assert.equal(optInStack.length, 1);
+    assert.ok(optInStack[0].classList.contains('is-optin-off'));
+    assert.equal(optInStack[0].getAttribute('data-dossier-tab'), 'optin-notes');
+
+    // 手机端原版任务未开启：底栏渲染 [+ 笔记]
+    const formalMobileOffDom = renderQuestDossier(formalItemOff, { compact: true });
+    const mobileEnableBtns = findAll(formalMobileOffDom, (n) => n.getAttribute('data-optin-notes') === 'enable');
+    assert.equal(mobileEnableBtns.length, 1);
+    assert.equal(mobileEnableBtns[0].textContent, '+ 笔记');
+
+    // 开启态原版任务（无旧笔记）：PC 右上角为 .is-optin-on 且笔记页顶栏含「关闭记录」；手机底栏为「笔记 · 已开」
+    const formalItemOnEmpty = questBoardState(r1.stat).items.find((x) => x.fromFormalOnly && !x.isEventChain);
+    const formalOnDom = renderQuestDossier(formalItemOnEmpty, { compact: false });
+    assert.equal(findAll(formalOnDom, (n) => n.classList.contains('is-optin-on')).length, 1);
+    const headDisableBtns = findAll(formalOnDom, (n) => n.getAttribute('data-optin-notes') === 'disable');
+    assert.equal(headDisableBtns.length, 1);
+    assert.equal(headDisableBtns[0].textContent, '关闭记录');
+
+    const formalMobileOnDom = renderQuestDossier(formalItemOnEmpty, { compact: true });
+    const mobileOpenBtns = findAll(formalMobileOnDom, (n) => n.classList.contains('qh-btn--optin-notes') && n.classList.contains('is-on'));
+    assert.equal(mobileOpenBtns.length, 1);
+    assert.equal(mobileOpenBtns[0].textContent, '笔记 · 已开');
+    assert.equal(canOpenNotesSubView(formalItemOnEmpty, true), true, '手机端已开启但 0 线索任务应允许保持笔记页模式，避免重绘叠双顶栏');
+    assert.equal(canOpenNotesSubView(formalItemOff, true), false, '手机端未开启且 0 线索任务不得残留笔记页模式');
+    assert.equal(canOpenNotesSubView(sideItem, false), false, 'PC 端普通支线无笔记不得残留笔记页模式');
+  } finally {
+    globalThis.document = prevDoc;
+    ps.app = prevApp;
+    ps.root = prevRoot;
+    ui.questSubTab = prevSubTab;
+  }
 });

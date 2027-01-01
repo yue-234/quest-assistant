@@ -28,6 +28,8 @@ import {
 } from './draft.js';
 import {
   activeBoardRewardKeySet,
+  activeExternalNotesKeySet,
+  pruneExternalNotesList,
   activeBoardNoteKeySet,
   pruneBoardMapKeys,
 } from './director.js';
@@ -140,7 +142,8 @@ export function ignoreQuest(stat, questId, questTitle = '', { eventHooks = null 
   }
   const hasBoardList = !!(board['列表'] && typeof board['列表'] === 'object');
   pruneBoardMapKeys(board, '竞速暂存', removedKeys, hasBoardList ? activeBoardRewardKeySet(board) : null);
-  pruneBoardMapKeys(board, '笔记', removedKeys, hasBoardList ? activeBoardNoteKeySet(board, eventHooks) : null);
+  pruneBoardMapKeys(board, '笔记', removedKeys, hasBoardList ? activeBoardNoteKeySet(board, eventHooks, next) : null);
+  pruneExternalNotesList(board, removedKeys, hasBoardList ? activeExternalNotesKeySet(board, eventHooks, next) : null);
   if (Array.isArray(board['曾接取'])) {
     const removedNorm = stripTaskTitle(removedTitle);
     const nextEver = board['曾接取'].filter((x) => {
@@ -364,6 +367,7 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
       removedFormalKeys.push(realKey);
       addKeyAlias(realKey);
       addKeyAlias(stripQuestBackendTags(realKey));
+      addKeyAlias(stableQuestNoteId('', realKey));
       return true;
     };
 
@@ -433,7 +437,8 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
   const board = ensureBoard(next);
   const hasBoardList = !!(board['列表'] && typeof board['列表'] === 'object');
   const activeRewardKeys = hasBoardList ? activeBoardRewardKeySet(board) : null;
-  const activeNoteKeys = hasBoardList ? activeBoardNoteKeySet(board, eventHooks) : null;
+  const activeNoteKeys = hasBoardList ? activeBoardNoteKeySet(board, eventHooks, next) : null;
+  const activeExtKeys = activeExternalNotesKeySet(board, eventHooks, next);
 
   if (Array.isArray(board['意向'])) {
     const nextIntent = board['意向'].filter((x) => {
@@ -448,6 +453,7 @@ export function abandonQuest(stat, questId, questTitle = '', { formalTaskName = 
   pruneBoardMapKeys(board, '已失效', removedKeys, activeRewardKeys);
   pruneBoardMapKeys(board, '竞速暂存', removedKeys, activeRewardKeys);
   pruneBoardMapKeys(board, '笔记', removedKeys, activeNoteKeys);
+  pruneExternalNotesList(board, removedKeys, activeExtKeys);
 
   if (Array.isArray(board['曾接取'])) {
     const removedNormSet = new Set(

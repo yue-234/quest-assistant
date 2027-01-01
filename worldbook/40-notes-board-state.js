@@ -1,6 +1,21 @@
 const _notesUnsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const _hasNotesMap = _hasQb && !!_qb['笔记'] && typeof _qb['笔记'] === 'object' && !Array.isArray(_qb['笔记']);
 const _notesMap = _hasNotesMap ? _qb['笔记'] : {};
+const _qbExtNotesSet = new Set(
+  Array.isArray(_qb['外部笔记'])
+    ? _qb['外部笔记'].map((x) => _txt(x).trim()).filter((x) => x && !_notesUnsafeKeys.has(x))
+    : (_txt(_qb['外部笔记']).trim() && !_notesUnsafeKeys.has(_txt(_qb['外部笔记']).trim())
+      ? [_txt(_qb['外部笔记']).trim()]
+      : []),
+);
+const _isExtNotesEnabled = (candidates = []) => {
+  if (_qbExtNotesSet.size === 0) return false;
+  for (const c of candidates) {
+    const s = _txt(c).trim();
+    if (s && _qbExtNotesSet.has(s)) return true;
+  }
+  return false;
+};
 const _noteStatusOrder = { 备忘: 0, 已核实: 1, 已准备: 2, 已推翻: 3 };
 const _normalizeNoteStatus = (raw) => {
   const s = _txt(raw).trim().replace(/^[\[【(（]+|[\]】)）]+$/g, '').trim();
@@ -163,9 +178,7 @@ const _qbItems = _qbRawList
     const cat = _txt(r['类别']).includes('剧情')
       ? '剧情任务'
       : (_txt(r['类别']).includes('主线') ? '本地主线' : '支线任务');
-    const rawRewards = Array.isArray(r['预期收益'])
-      ? r['预期收益'].map((x) => _txt(x).trim()).filter(Boolean)
-      : _txt(r['预期收益']).split(/[、，,;\n；|｜]+/).map((x) => x.trim()).filter(Boolean);
+    const rawRewards = _qa.parseQuestRewardField(r['预期收益']).rewards;
     const cleanTitle = _stripBackendTags(title);
     const mapAliases = [rawIdField, rawNumField, cleanTitle];
     const claimedInfo = _parseSlotMap(_claimedMap, id, title, rawKey, mapAliases);
@@ -649,14 +662,18 @@ const _activeEventHooks = (() => {
     const afRaw = _txt(rawCfg.aftermath).trim().toLowerCase();
     const aftermath = (afRaw === 'region' || afRaw === 'world' || afRaw === 'off') ? afRaw : 'auto';
     let notes = null;
-    if (rawCfg.notes === true || (rawCfg.notes && typeof rawCfg.notes === 'object' && !Array.isArray(rawCfg.notes) && rawCfg.notes.enabled === true)) {
-      const presetArr = (rawCfg.notes && typeof rawCfg.notes === 'object' && Array.isArray(rawCfg.notes.preset))
+    const hookExplicitNotes = rawCfg.notes === true
+      || (rawCfg.notes && typeof rawCfg.notes === 'object' && !Array.isArray(rawCfg.notes) && rawCfg.notes.enabled === true);
+    const hookOptInNotes = !hookExplicitNotes && _isExtNotesEnabled([id, title, _stableQuestNoteId('', title)]);
+    if (hookExplicitNotes || hookOptInNotes) {
+      const presetArr = (hookExplicitNotes && rawCfg.notes && typeof rawCfg.notes === 'object' && Array.isArray(rawCfg.notes.preset))
         ? rawCfg.notes.preset.filter(_isRawNoteRec).slice(0, 8)
         : [];
-      const hHit = _findNotesBucket([id, title]);
+      const hHit = _findNotesBucket([id, title, _stableQuestNoteId('', title)]);
       const hParsed = _parseNotesBucketEjs(hHit ? hHit.bucket : null, presetArr);
       notes = {
         enabled: true,
+        optIn: hookOptInNotes,
         notesKey: hHit ? hHit.key : id,
         hasBucket: !!hHit,
         rows: hParsed.rows,
@@ -698,7 +715,7 @@ const _qbDropStaleWildExplore = _qbRescanDue && _qbRescanIsWildExplore && !_effe
 const _qbDeferQuietRescan = _qbRescanDue && (_effectiveQuietSpace || _noLocation) && !_qbDropStaleWildExplore;
 const _qbDropStaleRescan = _qbDropStaleWildExplore;
 const _qbEffectiveRescanDue = _qbRescanDue && !_qbDropStaleRescan && !_qbDeferQuietRescan;
-const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '羁绊', '剧情', '事件链配置', '正文线索高亮', '奖励尺度'];
+const _preservedKeyList = ['意向', '忽略', '已兑现', '已失效', '曾接取', '上次重扫日', '余波', '区域访问日', '关注方向', '行动立场', '生成偏好', '导演状态', '竞速暂存', '待阅回执', '任务日记', '见闻', '笔记', '外部笔记', '羁绊', '剧情', '事件链配置', '正文线索高亮', '奖励尺度'];
 const _preservedSkipSet = new Set([
   ..._qbBaseKeys,
   ...((_qbEffectiveRescanDue || _qbDropStaleRescan) ? ['待重扫'] : []),
@@ -872,6 +889,50 @@ const _isMainEventFormalTask = (t) => {
 const _qbHasFormalOnlyActive = _formalTasks.some(
   (t) => (!t.status || !_isClosedTaskStatus(t.status)) && !_qbMatchedFormalKeys.has(t.key) && !_isMainEventFormalTask(t) && !_isStoryArcTitle(t.key)
 );
+const _qbOptInNoteTargets = (() => {
+  if (_qbExtNotesSet.size === 0) return [];
+  const out = [];
+  const seen = new Set();
+  for (const t of _formalTasks) {
+    if (!t || !t.key || (t.status && _isClosedTaskStatus(t.status))) continue;
+    if (_qbMatchedFormalKeys.has(t.key) || _isMainEventFormalTask(t) || _isStoryArcTitle(t.key)) continue;
+    const cleanT = _stripBackendTags(t.key) || t.key;
+    const stableId = _stableQuestNoteId('', t.key);
+    if (!stableId || !_isExtNotesEnabled([stableId, t.key, cleanT])) continue;
+    if (seen.has(stableId)) continue;
+    seen.add(stableId);
+    const fHit = _findNotesBucket([stableId, t.key, cleanT]);
+    const fParsed = _parseNotesBucketEjs(fHit ? fHit.bucket : null);
+    out.push({
+      title: cleanT,
+      notesKey: fHit ? fHit.key : stableId,
+      hasBucket: !!fHit,
+      rows: fParsed.rows,
+      nextKey: fParsed.nextKey,
+      nextKeys: fParsed.nextKeys,
+      kind: 'formal',
+    });
+  }
+  if (_mainEventActive && _mainEventTitle) {
+    const cleanEv = _stripBackendTags(_mainEventTitle) || _mainEventTitle;
+    const evStableId = _stableQuestNoteId('', _mainEventTitle);
+    if (evStableId && _isExtNotesEnabled([evStableId, _mainEventTitle, cleanEv]) && !seen.has(evStableId)) {
+      seen.add(evStableId);
+      const eHit = _findNotesBucket([evStableId, _mainEventTitle, cleanEv]);
+      const eParsed = _parseNotesBucketEjs(eHit ? eHit.bucket : null);
+      out.push({
+        title: cleanEv,
+        notesKey: eHit ? eHit.key : evStableId,
+        hasBucket: !!eHit,
+        rows: eParsed.rows,
+        nextKey: eParsed.nextKey,
+        nextKeys: eParsed.nextKeys,
+        kind: 'event',
+      });
+    }
+  }
+  return out;
+})();
 const _qbHasEventChainActive = _qbItems.some(
   (it) => it.isEventChain && (it.accepted || it.intent || ((!_qbNeedResetList || (_keepStoryOnReset && it.category === '剧情任务')) && it.mentioned))
 );

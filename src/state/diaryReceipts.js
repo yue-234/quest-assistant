@@ -1,6 +1,10 @@
 // 收益标记、任务日记与结案回执解析。
 
 import {
+  splitRewardTextTopLevel,
+  parseQuestRewardField,
+} from '../../shared/statusRules.js';
+import {
   DIARY_ONGOING_RE,
   matchDiaryEntry,
 } from '../../shared/diaryMatch.js';
@@ -29,7 +33,7 @@ function toRewardRawArray(raw) {
     return out;
   }
   if (typeof raw === 'string' && raw.trim()) {
-    return raw.split(/[、，,;\n；|｜]+/).map((x) => x.trim()).filter(Boolean);
+    return splitRewardTextTopLevel(raw);
   }
   return [];
 }
@@ -99,21 +103,10 @@ export function parseLostSet(raw) {
   return parseRewardSlotSet(raw);
 }
 
+export { splitRewardTextTopLevel, parseQuestRewardField };
+
 export function normalizeQuestRewards(raw) {
-  if (Array.isArray(raw)) {
-    const out = [];
-    for (let i = 0; i < raw.length; i += 1) {
-      const s = safeStr(raw[i]).trim();
-      if (s) out.push(s);
-    }
-    return out;
-  }
-  const s = safeStr(raw).trim();
-  if (!s) return [];
-  return s
-    .split(/[、，,;\n；|｜]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+  return parseQuestRewardField(raw).rewards;
 }
 
 function isDiaryItemRecord(item) {

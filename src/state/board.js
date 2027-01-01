@@ -70,6 +70,7 @@ import {
   mergeRewardMapEntries,
   parseClaimedSet,
   parseLostSet,
+  parseQuestRewardField,
   normalizeQuestRewards,
   parseDiaryEntries,
   enrichDiaryEntries,
@@ -108,6 +109,12 @@ export function questBoardState(stat, current = {}) {
   const claimedMap = obj(board['已兑现']);
   const lostMap = obj(board['已失效']);
   const notesRoot = obj(board['笔记']);
+  const externalNotesList = collectSafeStrings(board['外部笔记']);
+  const externalNotesSet = new Set(externalNotesList);
+  const isExternalNotesOn = (candidates = []) => candidates.some((c) => {
+    const s = safeStr(c).trim();
+    return Boolean(s && externalNotesSet.has(s));
+  });
 
   const formalList = formalEntriesOf(stat);
 
@@ -274,7 +281,8 @@ export function questBoardState(stat, current = {}) {
         : boardProgressRaw;
       // 未接取任务处于冻结态，即使模型误填了占位进展也不展示「局势变动 / 最新进展」
       const progress = accepted ? (formal.progress || boardProgress) : '';
-      const rawRewards = normalizeQuestRewards(r['预期收益']);
+      const boardRewardField = parseQuestRewardField(r['预期收益']);
+      const rawRewards = boardRewardField.rewards;
       const cleanTitle = stripQuestBackendTags(title);
       const isEventChain = EVENT_CHAIN_TAG_RE.test(safeStr(r['真相']))
         || EVENT_CHAIN_TAG_RE.test(title)
@@ -350,11 +358,20 @@ export function questBoardState(stat, current = {}) {
         && !isEventChain
         && (boardStance === 'opportunity' || (wildRegion && !wildFrozen)),
       );
+      const boardNotesMode = isEventChain
+        ? 'opt-in'
+        : ((category === '剧情任务' || category === '本地主线') ? 'auto' : 'none');
+      const boardNotesEnabled = boardNotesMode === 'auto'
+        ? true
+        : (boardNotesMode === 'opt-in' && isExternalNotesOn([stableNoteId, id, title, cleanTitle]));
       return {
         id,
         hasExplicitId,
         stableNoteId,
         notesKey,
+        notesMode: boardNotesMode,
+        notesEnabled: boardNotesEnabled,
+        notesToggleKey: boardNotesMode === 'opt-in' ? (stableNoteId || id) : '',
         notes: parsedNotes.notes,
         noteGroups: parsedNotes.groups,
         noteCounts: parsedNotes.counts,
@@ -388,6 +405,7 @@ export function questBoardState(stat, current = {}) {
         formalStatus: formal ? (formal.status || '进行中') : '',
         rewards,
         rewardItems,
+        rewardClaimMethod: boardRewardField.claimMethod,
         claimedCount,
         lostCount,
         expectedSlots: isEventChain ? rewardItems.length : (rewardItems.length || cfg.rewardSlots),
@@ -404,7 +422,8 @@ export function questBoardState(stat, current = {}) {
     .map((f) => {
       const category = '支线任务';
       const rank = extractFormalQuestRank(f, '原版');
-      const rawRewards = normalizeQuestRewards(f.reward);
+      const rewardField = parseQuestRewardField(f.reward);
+      const rawRewards = rewardField.rewards;
       const rewardItems = rawRewards.map((rawRw, rwIdx) => {
         const cleanText = cleanRewardText(rawRw) || rawRw;
         const claimed = CLAIMED_MARK_RE.test(rawRw);
@@ -414,22 +433,32 @@ export function questBoardState(stat, current = {}) {
       const rewards = rewardItems.map((x) => x.text);
       const claimedCount = rewardItems.filter((x) => x.claimed).length;
       const lostCount = rewardItems.filter((x) => x.lost).length;
-      const cfg = DATA.questBoard.categories[category] || DATA.questBoard.categories['支线任务'];
       const diaryIndex = findDiaryIndex(rawDiaryEntries, '', f.key);
       const formalDl = normalizeQuestDeadline(f.deadline, currentDay);
+      const cleanFormalTitle = stripQuestBackendTags(f.key) || f.key;
+      const formalStableId = stableQuestNoteId('', f.key);
+      const formalNoteHit = findQuestNotesEntry(notesRoot, [formalStableId, f.key, cleanFormalTitle]);
+      const formalNotesKey = formalNoteHit ? formalNoteHit.notesKey : formalStableId;
+      const formalParsedNotes = formalNoteHit
+        ? parseTaskNotesBucket(formalNoteHit.rawBucket, formalNotesKey)
+        : { notes: [], groups: [], counts: emptyNoteCounts() };
+      const formalNotesEnabled = isExternalNotesOn([formalStableId, f.key, cleanFormalTitle]);
       return {
         id: `formal:${f.key}`,
         hasExplicitId: false,
-        stableNoteId: stableQuestNoteId('', f.key),
-        notesKey: '',
-        notes: [],
-        noteGroups: [],
-        noteCounts: emptyNoteCounts(),
-        noteCount: 0,
+        stableNoteId: formalStableId,
+        notesKey: formalNotesKey,
+        notesMode: 'opt-in',
+        notesEnabled: formalNotesEnabled,
+        notesToggleKey: formalStableId,
+        notes: formalParsedNotes.notes,
+        noteGroups: formalParsedNotes.groups,
+        noteCounts: formalParsedNotes.counts,
+        noteCount: formalParsedNotes.counts.total,
         category,
         rank,
         title: f.key,
-        displayTitle: stripQuestBackendTags(f.key) || f.key,
+        displayTitle: cleanFormalTitle,
         way: '剧情触发',
         wayKind: 'clue',
         guideLabel: '任务目标',
@@ -448,6 +477,7 @@ export function questBoardState(stat, current = {}) {
         formalStatus: f.status || '进行中',
         rewards,
         rewardItems,
+        rewardClaimMethod: rewardField.claimMethod,
         claimedCount,
         lostCount,
         expectedSlots: rewardItems.length,
@@ -477,25 +507,56 @@ export function questBoardState(stat, current = {}) {
       existing.fromFormalOnly = true;
       existing.staleRegion = false;
       existing.intent = false;
+      if (existing.notesMode !== 'auto') {
+        const cleanEvTitle = stripQuestBackendTags(mainEventTitle) || mainEventTitle;
+        const evStableId = existing.stableNoteId || stableQuestNoteId('', mainEventTitle);
+        existing.notesMode = 'opt-in';
+        existing.notesToggleKey = existing.notesToggleKey || evStableId;
+        if (!existing.notesEnabled) {
+          existing.notesEnabled = isExternalNotesOn([evStableId, mainEventTitle, cleanEvTitle, existing.title]);
+        }
+        if (existing.noteCount === 0) {
+          const evNoteHit = findQuestNotesEntry(notesRoot, [evStableId, mainEventTitle, cleanEvTitle]);
+          if (evNoteHit) {
+            const parsedEvNotes = parseTaskNotesBucket(evNoteHit.rawBucket, evNoteHit.notesKey);
+            existing.notesKey = evNoteHit.notesKey;
+            existing.notes = parsedEvNotes.notes;
+            existing.noteGroups = parsedEvNotes.groups;
+            existing.noteCounts = parsedEvNotes.counts;
+            existing.noteCount = parsedEvNotes.counts.total;
+          }
+        }
+      }
       if (mainEventStage) {
         existing.eventStage = mainEventStage;
         if (!existing.progress) existing.progress = `当前阶段：${mainEventStage}`;
       }
     } else {
       const evDiaryIdx = findDiaryIndex(rawDiaryEntries, '', mainEventTitle);
+      const cleanEvTitle = stripQuestBackendTags(mainEventTitle) || mainEventTitle;
+      const evStableId = stableQuestNoteId('', mainEventTitle);
+      const evNoteHit = findQuestNotesEntry(notesRoot, [evStableId, mainEventTitle, cleanEvTitle]);
+      const evNotesKey = evNoteHit ? evNoteHit.notesKey : evStableId;
+      const evParsedNotes = evNoteHit
+        ? parseTaskNotesBucket(evNoteHit.rawBucket, evNotesKey)
+        : { notes: [], groups: [], counts: emptyNoteCounts() };
+      const evNotesEnabled = isExternalNotesOn([evStableId, mainEventTitle, cleanEvTitle]);
       eventChainOnlyItems.push({
         id: `event-chain:${mainEventTitle}`,
         hasExplicitId: false,
-        stableNoteId: stableQuestNoteId('', mainEventTitle),
-        notesKey: '',
-        notes: [],
-        noteGroups: [],
-        noteCounts: emptyNoteCounts(),
-        noteCount: 0,
+        stableNoteId: evStableId,
+        notesKey: evNotesKey,
+        notesMode: 'opt-in',
+        notesEnabled: evNotesEnabled,
+        notesToggleKey: evStableId,
+        notes: evParsedNotes.notes,
+        noteGroups: evParsedNotes.groups,
+        noteCounts: evParsedNotes.counts,
+        noteCount: evParsedNotes.counts.total,
         category: '剧情任务',
         rank: '事件链',
         title: mainEventTitle,
-        displayTitle: stripQuestBackendTags(mainEventTitle) || mainEventTitle,
+        displayTitle: cleanEvTitle,
         way: '事件推进',
         wayKind: 'clue',
         channelType: 'private',
@@ -516,6 +577,7 @@ export function questBoardState(stat, current = {}) {
         formalStatus: '进行中',
         rewards: [],
         rewardItems: [],
+        rewardClaimMethod: '',
         claimedCount: 0,
         lostCount: 0,
         expectedSlots: 0,
@@ -565,7 +627,8 @@ export function questBoardState(stat, current = {}) {
         )).sort((a, b) => a - b).slice(0, 6)
         : [];
       const hookDeadline = hookDays.length ? `节点 ${hookDays.join('/')} 天` : '';
-      const hookRawRewards = normalizeQuestRewards(cfg.rewards);
+      const hookRewardField = parseQuestRewardField(cfg.rewards);
+      const hookRawRewards = hookRewardField.rewards;
       const hookRewardItems = hookRawRewards.map((rawRw, rwIdx) => ({
         slot: rwIdx + 1,
         text: cleanRewardText(rawRw) || rawRw,
@@ -573,9 +636,11 @@ export function questBoardState(stat, current = {}) {
         lost: !CLAIMED_MARK_RE.test(rawRw) && LOST_MARK_RE.test(rawRw),
       }));
       const hookNotesCfg = parseEventHookNotesConfig(cfg.notes);
+      const hookOptInEnabled = !hookNotesCfg.enabled
+        && isExternalNotesOn([hookId, hookTitle, stableQuestNoteId('', hookTitle)]);
       const resolveHookNotes = () => {
-        if (!hookNotesCfg.enabled) return null;
-        const hit = findQuestNotesEntry(notesRoot, [hookId, hookTitle]);
+        const hit = findQuestNotesEntry(notesRoot, [hookId, hookTitle, stableQuestNoteId('', hookTitle)]);
+        if (!hookNotesCfg.enabled && !hookOptInEnabled && !hit) return null;
         const nKey = hit ? hit.notesKey : hookId;
         const merged = {};
         if (hit && hit.rawBucket && typeof hit.rawBucket === 'object') {
@@ -616,6 +681,8 @@ export function questBoardState(stat, current = {}) {
         return { notesKey: nKey, parsed: combined };
       };
       const hookNotesData = resolveHookNotes();
+      const hookNotesMode = hookNotesCfg.enabled ? 'auto' : 'opt-in';
+      const hookNotesEnabled = hookNotesCfg.enabled || hookOptInEnabled;
       const normHookTitle = stripTaskTitle(hookTitle);
       const existing = [...eventChainOnlyItems, ...boardItems, ...formalOnlyItems].find((it) => {
         const nt = stripTaskTitle(it.displayTitle || it.title);
@@ -645,11 +712,18 @@ export function questBoardState(stat, current = {}) {
         if (hookRewardItems.length && existing.rewardItems.length === 0) {
           existing.rewardItems = hookRewardItems;
           existing.rewards = hookRewardItems.map((x) => x.text);
+          existing.rewardClaimMethod = hookRewardField.claimMethod || existing.rewardClaimMethod || '';
           existing.claimedCount = hookRewardItems.filter((x) => x.claimed).length;
           existing.lostCount = hookRewardItems.filter((x) => x.lost).length;
           existing.expectedSlots = hookRewardItems.length;
         }
-        if (hookNotesData && existing.noteCount === 0) {
+        const prevWasOptIn = existing.notesMode === 'opt-in';
+        existing.notesMode = hookNotesMode;
+        existing.notesEnabled = hookNotesMode === 'auto'
+          ? true
+          : (hookNotesEnabled || (prevWasOptIn && existing.notesEnabled));
+        existing.notesToggleKey = hookNotesMode === 'opt-in' ? hookId : '';
+        if (hookNotesData && (existing.noteCount === 0 || hookNotesCfg.preset.length > 0)) {
           existing.notesKey = hookNotesData.notesKey;
           existing.notes = hookNotesData.parsed.notes;
           existing.noteGroups = hookNotesData.parsed.groups;
@@ -666,7 +740,10 @@ export function questBoardState(stat, current = {}) {
           eventHookId: hookId,
           hasExplicitId: true,
           stableNoteId: hookId,
-          notesKey: hookNotesData ? hookNotesData.notesKey : '',
+          notesKey: hookNotesData ? hookNotesData.notesKey : hookId,
+          notesMode: hookNotesMode,
+          notesEnabled: hookNotesEnabled,
+          notesToggleKey: hookNotesMode === 'opt-in' ? hookId : '',
           notes: hookNotesData ? hookNotesData.parsed.notes : [],
           noteGroups: hookNotesData ? hookNotesData.parsed.groups : [],
           noteCounts: hookNotesData ? hookNotesData.parsed.counts : emptyNoteCounts(),
@@ -695,6 +772,7 @@ export function questBoardState(stat, current = {}) {
           formalStatus: '进行中',
           rewards: hookRewardItems.map((x) => x.text),
           rewardItems: hookRewardItems,
+          rewardClaimMethod: hookRewardField.claimMethod,
           claimedCount: hookRewardItems.filter((x) => x.claimed).length,
           lostCount: hookRewardItems.filter((x) => x.lost).length,
           expectedSlots: hookRewardItems.length,

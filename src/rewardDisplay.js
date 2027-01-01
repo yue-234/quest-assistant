@@ -174,7 +174,41 @@ export function classifyRewardSlot(
 ) {
   const text = cleanRewardDisplayText(rawText);
 
-  // 1) 显式品级标签（带「级」或开头定级），避免受后文括号或物品名称影响
+  // 1) 剥离括号后的主文本显式品级标签（带「级」），避免括号后半句比喻（如「对标史诗级上限」）抢先劫持
+  const bare = text.replace(/[（(][^）)]*[）)]/g, '').trim() || text;
+  if (/唯一级/.test(bare)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+  if (/(?:神话级|神级)/.test(bare)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
+  if (/(?:传说级|传奇级)/.test(bare)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
+  if (/史诗级/.test(bare)) return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
+  if (/稀有级/.test(bare)) return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
+  if (/精良级/.test(bare)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
+  if (/(?:优良级|优秀级)/.test(bare)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
+  if (/普通级/.test(bare)) return { tier: 'common', label: '普通', fullLabel: '普通品质' };
+
+  // 2) 未带「级」字后缀时的品质关键词识别（基于去括号主文本）
+  if (/唯一/.test(bare)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+  if (/神话|神器|不朽/.test(bare)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
+  if (/传说|传奇/.test(bare)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
+  if (/史诗/.test(bare)) return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
+  if (/稀有/.test(bare)) return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
+  if (/精良/.test(bare)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
+  if (/优良|优秀/.test(bare)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
+
+  // 2.5) 括号开头显式品质标签兜底（如「凝练圣痕（唯一｜数值对标史诗级上限）」只认括号首位品质词，不误读后半句比喻）
+  const parenHead = text.match(/[（(]\s*(唯一|神话|传说|传奇|史诗|稀有|精良|优良|优秀|普通)(?:级|品质|[\s|｜，,、:：·•/\-—)）])/);
+  if (parenHead) {
+    const kw = parenHead[1];
+    if (kw === '唯一') return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
+    if (kw === '神话') return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
+    if (kw === '传说' || kw === '传奇') return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
+    if (kw === '史诗') return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
+    if (kw === '稀有') return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
+    if (kw === '精良') return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
+    if (kw === '优良' || kw === '优秀') return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
+    if (kw === '普通') return { tier: 'common', label: '普通', fullLabel: '普通品质' };
+  }
+
+  // 2.6) 若括号内仅在非首位出现显式「XX级」（如「矿石（罕见史诗级材料）」），在首位未命中时再兜底
   if (/唯一级/.test(text)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
   if (/(?:神话级|神级)/.test(text)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
   if (/(?:传说级|传奇级)/.test(text)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
@@ -183,16 +217,6 @@ export function classifyRewardSlot(
   if (/精良级/.test(text)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
   if (/(?:优良级|优秀级)/.test(text)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
   if (/普通级/.test(text)) return { tier: 'common', label: '普通', fullLabel: '普通品质' };
-
-  // 2) 未带「级」字后缀时的品质关键词识别（剥离尾随括号备注后再匹配）
-  const bare = text.replace(/[（(][^）)]*[）)]/g, '').trim() || text;
-  if (/唯一/.test(bare)) return { tier: 'unique', label: '唯一', fullLabel: '唯一品质' };
-  if (/神话|神器|不朽/.test(bare)) return { tier: 'mythic', label: '神话', fullLabel: '神话品质' };
-  if (/传说|传奇/.test(bare)) return { tier: 'legendary', label: '传说', fullLabel: '传说品质' };
-  if (/史诗/.test(bare)) return { tier: 'epic', label: '史诗', fullLabel: '史诗品质' };
-  if (/稀有/.test(bare)) return { tier: 'rare', label: '稀有', fullLabel: '稀有品质' };
-  if (/精良/.test(bare)) return { tier: 'uncommon', label: '精良', fullLabel: '精良品质' };
-  if (/优良|优秀/.test(bare)) return { tier: 'uncommon', label: '优良', fullLabel: '优良品质' };
 
   // 3) 非装备类别（货币 / 凭证 / 声望）与常规普通词汇（金额匹配基于去括号后文本 bare，防止括号备注误触发货币识别）
   if (/金币|银币|铜币|帝冕币|票据|赏金|货币|资金/.test(text) || /\d+\s*[Zz](?:\b|[^a-zA-Z])/.test(bare)) {

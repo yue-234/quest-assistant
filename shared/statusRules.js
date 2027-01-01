@@ -99,6 +99,124 @@ export function classifyQuestChannel(rawWay, guide = '', summary = '') {
 export const CLAIMED_MARK_RE = /(?:[✓✔☑]|[\[【（(]\s*(?:已兑现|已发放|已领取|已获得|[✓✔☑])\s*[\]】）)]|\[\s*\d+\s*[✓✔☑]\s*\])/;
 export const LOST_MARK_RE = /(?:[✕✗✘]|[\[【（(]\s*(?:已失效|已错失|已作废|[✕✗✘×])\s*[\]】）)]|\[\s*\d+\s*[✕✗✘×]\s*\]|^\s*×(?!\s*\d)|(?:\s+×|(?<!\d)×)\s*$)/;
 
+const REWARD_BRACKET_FAMILY_OPEN = Object.freeze({
+  '(': 'paren',
+  '（': 'paren',
+  '[': 'bracket',
+  '【': 'bracket',
+  '《': 'angle',
+  '「': 'corner',
+  '『': 'dcorner',
+});
+const REWARD_BRACKET_FAMILY_CLOSE = Object.freeze({
+  ')': 'paren',
+  '）': 'paren',
+  ']': 'bracket',
+  '】': 'bracket',
+  '》': 'angle',
+  '」': 'corner',
+  '』': 'dcorner',
+});
+const REWARD_STRONG_DELIM_RE = /[;\n；|｜]/;
+const REWARD_WEAK_DELIM_RE = /[、，,]/;
+const REWARD_ALL_DELIM_RE = /[、，,;\n；|｜]/;
+const REWARD_CLAIM_METHOD_RE = /^(?:[（(\[【]\s*)?(?:领取方式|领奖方式|发放方式|交割方式|领取地点|领取说明|获取方式|结算方式)\s*[:：]\s*([\s\S]*?)(?:\s*[）)\]】])?$/;
+const REWARD_NONE_TEXT_RE = /^(?:无|暂无|没有|none|n\/a|null|undefined|-+|—+)$/i;
+
+function computePairedBracketMask(s) {
+  const paired = new Uint8Array(s.length);
+  const stack = [];
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (Object.prototype.hasOwnProperty.call(REWARD_BRACKET_FAMILY_OPEN, ch)) {
+      stack.push({ idx: i, family: REWARD_BRACKET_FAMILY_OPEN[ch] });
+    } else if (Object.prototype.hasOwnProperty.call(REWARD_BRACKET_FAMILY_CLOSE, ch)) {
+      const fam = REWARD_BRACKET_FAMILY_CLOSE[ch];
+      for (let j = stack.length - 1; j >= 0; j -= 1) {
+        if (stack[j].family === fam) {
+          const openIdx = stack[j].idx;
+          stack.length = j;
+          for (let k = openIdx; k <= i; k += 1) paired[k] = 1;
+          break;
+        }
+      }
+    }
+  }
+  return paired;
+}
+
+function isThousandsComma(s, i) {
+  return s[i] === ',' && i > 0 && /\d/.test(s[i - 1]) && /^\d{3}(?!\d)/.test(s.slice(i + 1));
+}
+
+function splitTopLevelBy(s, delimRe) {
+  const trimmed = safeStr(s).trim();
+  if (!trimmed) return [];
+  const paired = computePairedBracketMask(trimmed);
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    if (!paired[i] && delimRe.test(trimmed[i]) && !isThousandsComma(trimmed, i)) {
+      const part = trimmed.slice(start, i).trim();
+      if (part) out.push(part);
+      start = i + 1;
+    }
+  }
+  const tail = trimmed.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+/** 仅在已闭合括号对外部按常见分隔符切分奖励字符串（保护数字千分位逗号与半全角混配括号）。 */
+export function splitRewardTextTopLevel(raw) {
+  return splitTopLevelBy(raw, REWARD_ALL_DELIM_RE);
+}
+
+/** 解析任务奖励字段：先按括号外强分隔符剥离完整「领取方式」子句（兼容句内逗号），再切分实际奖励条目。 */
+export function parseQuestRewardField(raw) {
+  const strongParts = Array.isArray(raw)
+    ? raw.map((x) => safeStr(x).trim()).filter(Boolean)
+    : splitTopLevelBy(raw, REWARD_STRONG_DELIM_RE);
+  const rewards = [];
+  const claimMethods = [];
+  const consumeClaimIfMatched = (part) => {
+    const cm = part.match(REWARD_CLAIM_METHOD_RE);
+    if (!cm) return false;
+    const method = safeStr(cm[1]).trim();
+    if (method && !REWARD_NONE_TEXT_RE.test(method) && !claimMethods.includes(method)) {
+      claimMethods.push(method);
+    }
+    return true;
+  };
+  for (let i = 0; i < strongParts.length; i += 1) {
+    const seg = strongParts[i];
+    if (!seg) continue;
+    if (consumeClaimIfMatched(seg)) continue;
+    if (Array.isArray(raw)) {
+      rewards.push(seg);
+      continue;
+    }
+    const subParts = splitTopLevelBy(seg, REWARD_WEAK_DELIM_RE);
+    for (let j = 0; j < subParts.length; j += 1) {
+      const sub = subParts[j];
+      if (!sub) continue;
+      if (consumeClaimIfMatched(sub)) {
+        // 若同句在非分号前以逗号带出领取方式，后续逗号子句仍归入该领取方式而非拆成新奖励
+        if (j + 1 < subParts.length && claimMethods.length > 0) {
+          const rest = subParts.slice(j + 1).filter(Boolean).join('，');
+          if (rest) claimMethods[claimMethods.length - 1] = `${claimMethods[claimMethods.length - 1]}，${rest}`;
+        }
+        break;
+      }
+      rewards.push(sub);
+    }
+  }
+  return {
+    rewards,
+    claimMethod: claimMethods.join('；'),
+  };
+}
+
 export function cleanRewardText(raw) {
   return safeStr(raw)
     .replace(/^\s*\[\s*\d+\s*[✓✔☑✕✗✘×□☐]?\s*\]\s*/g, '')

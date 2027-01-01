@@ -464,6 +464,19 @@
   border-bottom-color: rgba(214, 178, 122, 0.22);
 }
 
+.qh[data-theme="dark"] .qh-notes-stack-btn.is-optin-off .qh-notes-stack-card {
+  background: linear-gradient(165deg, rgba(46, 40, 32, 0.72) 0%, rgba(36, 31, 24, 0.68) 100%);
+  border-color: rgba(214, 178, 122, 0.34);
+}
+
+.qh[data-theme="dark"] .qh-notes-stack-btn.is-optin-off:hover .qh-notes-stack-card {
+  border-color: rgba(94, 211, 198, 0.56);
+}
+
+.qh[data-theme="dark"] .qh-reward-claim-method {
+  border-top-color: rgba(214, 178, 122, 0.22);
+}
+
 /* 暗色主题适配：委托定制二级页 */
 .qh[data-theme="dark"] .qh-customize-wrap {
   background: var(--qh-paper);

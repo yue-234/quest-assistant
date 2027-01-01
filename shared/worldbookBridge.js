@@ -44,6 +44,8 @@ export {
 export {
   CLAIMED_MARK_RE,
   LOST_MARK_RE,
+  splitRewardTextTopLevel,
+  parseQuestRewardField,
   cleanRewardText,
   cleanStoryStatus,
   isClosedTaskStatus,

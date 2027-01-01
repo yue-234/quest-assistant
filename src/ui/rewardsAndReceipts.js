@@ -447,5 +447,14 @@ export function renderQuestRewardsBox(
     rewardBox.append(el('div', 'qh-quest-reward-empty', '待情报核实'));
   }
 
+  if (item.rewardClaimMethod) {
+    rewardBox.append(
+      el('div', 'qh-reward-claim-method', [
+        el('span', 'qh-reward-claim-label', '领取方式'),
+        el('span', 'qh-reward-claim-text', item.rewardClaimMethod),
+      ]),
+    );
+  }
+
   return rewardBox;
 }

@@ -28,6 +28,8 @@ import {
   everSetsOf,
   isQuestEntryClosed,
   activeBoardRewardKeySet,
+  activeExternalNotesKeySet,
+  pruneExternalNotesList,
   activeBoardNoteKeySet,
   pruneBoardMapKeys,
   FAILED_OR_CANCELED_RE,
@@ -868,7 +870,8 @@ export function sweepClosedQuests(stat, current = {}) {
   }
   const removedAliasSet = new Set([...removedIds, ...removedTitles]);
   pruneBoardMapKeys(board, '竞速暂存', removedAliasSet, activeRewardKeys);
-  pruneBoardMapKeys(board, '笔记', removedAliasSet, activeBoardNoteKeySet(board, current.eventHooks));
+  pruneBoardMapKeys(board, '笔记', removedAliasSet, activeBoardNoteKeySet(board, current.eventHooks, next));
+  pruneExternalNotesList(board, removedAliasSet, activeExternalNotesKeySet(board, current.eventHooks, next));
   if (Array.isArray(board['曾接取'])) {
     const remaining = boardEntriesOf(board);
     const remainIds = new Set(remaining.map((e) => e.id).filter(Boolean));

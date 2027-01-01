@@ -50,6 +50,7 @@ export {
   hasNotesMaintenance,
   normalizeNotesContainer,
   deleteQuestNote,
+  toggleExternalQuestNotes,
   needsProvinceRegionRefine,
   refineProvinceRegion,
 } from './actions/loreNotes.js';

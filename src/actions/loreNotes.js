@@ -310,7 +310,8 @@ function computeNotesMaintenance(stat, { eventHooks = null } = {}) {
         if (!hid || NOTE_UNSAFE_KEYS.has(hid)) continue;
         if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
         const hTitle = stripQuestBackendTags(safeStr(cfg.title).trim());
-        if (hid === trimmed || (hTitle && hTitle === trimmed)) {
+        const hStable = hTitle ? stableQuestNoteId('', hTitle) : '';
+        if (hid === trimmed || (hTitle && hTitle === trimmed) || (hStable && hStable === trimmed)) {
           const cat = safeStr(cfg.category).trim() ? normalizeQuestCategory(cfg.category) : '剧情任务';
           return { entry: null, stableId: hid, category: cat };
         }
@@ -319,6 +320,27 @@ function computeNotesMaintenance(stat, { eventHooks = null } = {}) {
     const activeBond = parseActiveBondTask(readBondNode(stat)['进行中']);
     if (activeBond && trimmed === `bond_${activeBond.character}`) {
       return { entry: null, stableId: trimmed, category: '剧情任务' };
+    }
+    for (const f of formalEntriesOf(stat)) {
+      if (!f || !f.key || isClosedTaskStatus(f.status)) continue;
+      const cleanT = stripQuestBackendTags(f.key) || f.key;
+      const fStable = stableQuestNoteId('', f.key);
+      if (trimmed === fStable || trimmed === f.key || trimmed === cleanT) {
+        const fRank = extractFormalQuestRank(f, '');
+        const fCat = /^(?:A|S|EX|[456]阶)$/.test(fRank) ? '剧情任务' : '本地主线';
+        return { entry: null, stableId: fStable, category: fCat };
+      }
+    }
+    const evRoot = obj(stat['事件']);
+    if (evRoot['开启'] === true && evRoot['结束'] !== true) {
+      const evTitle = safeStr(evRoot['标题']).trim();
+      if (evTitle) {
+        const cleanEv = stripQuestBackendTags(evTitle) || evTitle;
+        const evStable = stableQuestNoteId('', evTitle);
+        if (trimmed === evStable || trimmed === evTitle || trimmed === cleanEv) {
+          return { entry: null, stableId: evStable, category: '剧情任务' };
+        }
+      }
     }
     return null;
   };
@@ -504,7 +526,48 @@ export function deleteQuestNote(stat, questKey, noteKey = '') {
   if (Object.keys(nextRoot).length === 0) {
     delete board['笔记'];
   }
+  if (Object.keys(board).length === 0) {
+    delete next['事件'][BOARD_KEY];
+  }
   return { stat: next, done: '已删除该条行动笔记' };
+}
+
+/** 为原版任务或未预设笔记的事件链按需切换「行动笔记」开关（写入/移出 /事件/任务情报板/外部笔记，不删历史笔记）。 */
+export function toggleExternalQuestNotes(stat, targetKey, { enabled = null, aliases = [] } = {}) {
+  const key = safeStr(targetKey).trim();
+  if (!key || NOTE_UNSAFE_KEYS.has(key)) {
+    return { error: '未指定有效的任务笔记标识' };
+  }
+  const aliasSet = new Set([key]);
+  if (Array.isArray(aliases)) {
+    for (let i = 0; i < aliases.length; i += 1) {
+      const a = safeStr(aliases[i]).trim();
+      if (a && !NOTE_UNSAFE_KEYS.has(a)) aliasSet.add(a);
+    }
+  }
+  const boardNow = boardNode(stat);
+  const curList = Array.isArray(boardNow['外部笔记'])
+    ? boardNow['外部笔记'].map((x) => safeStr(x).trim()).filter(Boolean)
+    : [];
+  const wasOn = curList.some((x) => aliasSet.has(x));
+  const wantOn = typeof enabled === 'boolean' ? enabled : !wasOn;
+  if (wantOn === wasOn) {
+    return { skip: true };
+  }
+  const next = draft(stat);
+  const board = next['事件'][BOARD_KEY];
+  const filtered = curList.filter((x) => !aliasSet.has(x));
+  if (wantOn) {
+    filtered.push(key);
+    board['外部笔记'] = filtered;
+    return { stat: next, done: '已开启行动笔记，下回合起自动记录线索' };
+  }
+  if (filtered.length > 0) board['外部笔记'] = filtered;
+  else delete board['外部笔记'];
+  if (Object.keys(board).length === 0) {
+    delete next['事件'][BOARD_KEY];
+  }
+  return { stat: next, done: '已关闭该任务的行动笔记自动记录' };
 }
 
 /** 检测当前是否从「省级父区」细化进入其直属下级城镇（如 红丘省 → 风车镇），需静默更新任务板区域标注以免后续同省异城漏切。 */

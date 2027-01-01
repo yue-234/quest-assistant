@@ -55,6 +55,7 @@ export function renderQuestNotesPane(
     seenSnapshot = null,
     selectedUids = null,
     confirmDeleteNote = '',
+    emptyText = '',
     isNoteUnreadFn = null,
     onToggleSelect,
     onToggleConfirmDelete,
@@ -86,7 +87,7 @@ export function renderQuestNotesPane(
   }
 
   if (notes.length === 0) {
-    pane.append(el('div', 'qh-notes-empty', '当前任务暂无行动笔记。'));
+    pane.append(el('div', 'qh-notes-empty', emptyText || '当前任务暂无行动笔记。'));
     return pane;
   }
 

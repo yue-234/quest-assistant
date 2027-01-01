@@ -30,7 +30,7 @@ import {
   renderCardQuickActions,
   buildCardPriorityBadges,
 } from './boardActions.js';
-import { buildFocusAndRescanControls, renderQuestDossier } from './boardDossier.js';
+import { buildFocusAndRescanControls, canOpenNotesSubView, renderQuestDossier } from './boardDossier.js';
 import { renderStoryBanner } from './storyBanner.js';
 import { formatQuestDeadline, defaultNoteActionKind, renderNotesStickyBar } from '../panelViews.js';
 import { effectiveChatCount, progressChatCount } from '../state.js';
@@ -300,7 +300,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
     if (mobileDetailItem) {
       const mobileStickyBar = buildStickyBarForItem(mobileDetailItem);
       const mobileQKey = questKeyOf(mobileDetailItem);
-      const mobileInNotes = mobileDetailItem.noteCount > 0 && ui.questSubTab[mobileQKey] === 'notes';
+      const mobileInNotes = canOpenNotesSubView(mobileDetailItem, true) && ui.questSubTab[mobileQKey] === 'notes';
       const rightAction = mobileDetailItem.accepted || mobileDetailItem.fromFormalOnly
         ? el('span', 'qh-accepted-pill', '进行中')
         : el(
@@ -454,7 +454,7 @@ export function renderBoardView(state, qb, { regionDisplay, compact }) {
   const rightPage = el('section', 'qh-page-sheet qh-page-right');
   const mountRightPage = (targetItem, { resetScroll = false } = {}) => {
     const targetQKey = targetItem ? questKeyOf(targetItem) : '';
-    const inNotes = Boolean(targetItem && ui.questSubTab[targetQKey] === 'notes');
+    const inNotes = Boolean(targetItem && canOpenNotesSubView(targetItem, false) && ui.questSubTab[targetQKey] === 'notes');
     rightPage.className = 'qh-page-sheet qh-page-right'
       + (targetItem ? ' has-dossier' : '')
       + (inNotes ? ' is-notes-mode' : '');

@@ -2,7 +2,7 @@
 
 import { el, renderNoteCallout, renderQuestRewardsBox, formatQuestDeadline, renderQuestNotesPane, renderNotesStickyBar } from '../panelViews.js';
 import { QUEST_STANCE_META, formatQuestRankLabel, effectiveChatCount, progressChatCount } from '../state.js';
-import { deleteQuestNote, setQuestStance, setQuestFocus, requestQuestRescan, cancelQuestRescan } from '../actions.js';
+import { deleteQuestNote, toggleExternalQuestNotes, setQuestStance, setQuestFocus, requestQuestRescan, cancelQuestRescan } from '../actions.js';
 import { defaultQuestGenPrefs } from '../questPrefs.js';
 import { isNoteUnread, countUnreadNotes } from '../notesSeen.js';
 import * as host from '../host.js';
@@ -289,6 +289,17 @@ export function buildFocusAndRescanControls(state, qb, regionDisplay) {
   return regionCard;
 }
 
+/** 判断当前任务卷宗是否允许进入行动笔记二级页（PC/手机端统一口径，防止重绘时双顶栏或残留模式类）。 */
+export function canOpenNotesSubView(item, compact = false) {
+  if (!item) return false;
+  const hasNotes = Array.isArray(item.notes) ? item.notes.length > 0 : (Number(item.noteCount) || 0) > 0;
+  const notesMode = item.notesMode
+    || ((item.fromFormalOnly || item.isEventChain) ? 'opt-in' : (item.category === '支线任务' ? 'none' : 'auto'));
+  const isOptInNotes = notesMode === 'opt-in';
+  const isOptInEnabled = Boolean(item.notesEnabled);
+  return hasNotes || (isOptInNotes && isOptInEnabled) || (notesMode === 'auto' && !compact);
+}
+
 export function renderQuestDossier(item, { inPocket = false, compact = false, stickyBar = null, siblingItems = null, onSubTabChange = null, onBackToList = null } = {}) {
   const catCls = questCatClass(item);
   const diaryIdx = typeof item.diaryIndex === 'number' ? item.diaryIndex : -1;
@@ -296,10 +307,40 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
   const notesList = Array.isArray(item.notes) ? item.notes : [];
   const hasNotes = notesList.length > 0;
   const notesKey = item.notesKey || item.stableNoteId || item.id || '';
+  const notesMode = item.notesMode
+    || ((item.fromFormalOnly || item.isEventChain) ? 'opt-in' : (item.category === '支线任务' ? 'none' : 'auto'));
+  const isOptInNotes = notesMode === 'opt-in';
+  const isOptInEnabled = Boolean(item.notesEnabled);
+  const isOptInOffNoNotes = isOptInNotes && !isOptInEnabled && !hasNotes;
   const seenSnapshot = ensureNotesSeenSnapshot();
   const unreadNotesCount = hasNotes ? countUnreadNotes(seenSnapshot, notesKey, notesList) : 0;
-  const allowNotesSubView = hasNotes || !compact;
+  const showNotesStackBtn = hasNotes || (!compact && (notesMode === 'auto' || isOptInNotes));
+  const allowNotesSubView = canOpenNotesSubView(item, compact);
   const activeSubTab = allowNotesSubView && ui.questSubTab[qKey] === 'notes' ? 'notes' : 'detail';
+
+  const triggerOptInNotesToggle = (wantOn) => {
+    const toggleKey = item.notesToggleKey || item.stableNoteId || notesKey || item.id || '';
+    const aliases = [
+      item.notesToggleKey,
+      item.stableNoteId,
+      item.notesKey,
+      item.eventHookId,
+      item.title,
+      item.displayTitle,
+    ].filter(Boolean);
+    void run(
+      wantOn ? '已开启行动笔记，下回合起自动记录线索' : '已关闭该任务的行动笔记自动记录',
+      (s) => toggleExternalQuestNotes(s, toggleKey, { enabled: wantOn, aliases }),
+      {
+        redraw: true,
+        after: () => {
+          if (!wantOn && !hasNotes && ui.questSubTab[qKey] === 'notes') {
+            ui.questSubTab[qKey] = 'detail';
+          }
+        },
+      },
+    );
+  };
 
   const dossier = el(
     'article',
@@ -344,9 +385,9 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     head.append(slips);
   }
 
-  // 右上角固定尺寸回形针「行动笔记」入口按钮（PC 空态显示「暂无线索」；手机无笔记时自动隐藏）
+  // 右上角固定尺寸回形针「行动笔记」入口按钮（普通支线无笔记不渲染；原版/事件链未开启时直接作为一键开启入口）
   let notesEntryBtn = null;
-  if (allowNotesSubView) {
+  if (showNotesStackBtn) {
     const previewItems = hasNotes
       ? notesList.slice(0, 2).map((n) => {
           const isDone = n.status === '已核实' || n.status === '已准备';
@@ -355,11 +396,32 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
             el('span', 'qh-stack-line-txt', n.tag || n.content || '行动线索'),
           ]);
         })
-      : [el('li', 'qh-stack-empty-txt', '暂无线索')];
+      : [
+          el(
+            'li',
+            'qh-stack-empty-txt',
+            isOptInOffNoNotes ? '未开启' : (isOptInNotes && isOptInEnabled ? '已开启 · 待记录' : '暂无线索'),
+          ),
+        ];
+
+    const stackCls = 'qh-notes-stack-btn'
+      + (hasNotes ? '' : ' is-empty')
+      + (isOptInOffNoNotes ? ' is-optin-off' : '')
+      + (isOptInNotes && isOptInEnabled && !hasNotes ? ' is-optin-on' : '');
+    const stackCtaText = isOptInOffNoNotes
+      ? '开启记录 +'
+      : (hasNotes
+        ? (isOptInNotes && !isOptInEnabled ? '已暂停 · 查看 ▸' : '点击展开平铺 ▸')
+        : '展开查看 ▸');
+    const stackTitle = isOptInOffNoNotes
+      ? '默认不消耗上下文；点击为此任务开启行动笔记，下回合起自动记录线索'
+      : (hasNotes
+        ? `查看本任务的 ${item.noteCount} 条行动笔记`
+        : '当前暂无线索，点击可查看行动笔记页');
 
     notesEntryBtn = el(
       'button',
-      'qh-notes-stack-btn' + (hasNotes ? '' : ' is-empty'),
+      stackCls,
       [
         el('span', 'qh-stack-layer-back', null, { 'aria-hidden': 'true' }),
         el('span', 'qh-stack-layer-mid', null, { 'aria-hidden': 'true' }),
@@ -370,15 +432,18 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
             unreadNotesCount > 0 ? el('span', 'qh-stack-dot', null, { 'aria-label': `${unreadNotesCount} 条未读` }) : null,
           ]),
           el('ul', 'qh-stack-lines', previewItems),
-          el('div', 'qh-stack-cta', hasNotes ? '点击展开平铺 ▸' : '展开查看 ▸'),
+          el('div', 'qh-stack-cta', stackCtaText),
         ]),
       ],
       {
         type: 'button',
-        'data-dossier-tab': 'notes',
-        title: hasNotes ? `查看本任务的 ${item.noteCount} 条行动笔记` : '当前暂无线索，点击可查看行动笔记页',
+        'data-dossier-tab': isOptInOffNoNotes ? 'optin-notes' : 'notes',
+        title: stackTitle,
       },
     );
+    if (isOptInOffNoNotes) {
+      notesEntryBtn.addEventListener('click', () => triggerOptInNotesToggle(true));
+    }
   }
 
   // 头部左右双栏（左：徽章+纸条+标题；右：固定尺寸回形针便签按钮）
@@ -483,6 +548,27 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     );
   }
 
+  let mobileOptInOpenNotesBtn = null;
+  const buildMobileOptInNotesBtn = () => {
+    if (!compact || !isOptInNotes || hasNotes) return null;
+    if (isOptInEnabled) {
+      mobileOptInOpenNotesBtn = el(
+        'button',
+        'qh-btn qh-btn--xs qh-btn--paper qh-btn--optin-notes is-on',
+        '笔记 · 已开',
+        { type: 'button', 'data-dossier-tab': 'notes', title: '行动笔记已开启，点击查看或关闭记录' },
+      );
+      return mobileOptInOpenNotesBtn;
+    }
+    return el(
+      'button',
+      'qh-btn qh-btn--xs qh-btn--paper qh-btn--optin-notes',
+      '+ 笔记',
+      { type: 'button', 'data-optin-notes': 'enable', title: '默认不消耗上下文；点击为此任务开启行动笔记' },
+      { click: () => triggerOptInNotesToggle(true) },
+    );
+  };
+
   // 底部固定操作栏（事件链仅提供前端隐藏，普通进行中提供放弃委托，未接取保留火漆印接取与忽略）
   if (item.isEventChain) {
     const hideConfirmToken = `hide-chain:${qKey}`;
@@ -522,6 +608,7 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
                 ),
               ]
             : [
+                buildMobileOptInNotesBtn(),
                 el(
                   'button',
                   'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--chain-hide',
@@ -581,6 +668,7 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
                 ),
               ]
             : [
+                buildMobileOptInNotesBtn(),
                 el(
                   'button',
                   'qh-btn qh-btn--xs qh-btn--ghost-ink qh-btn--quest-abandon',
@@ -702,6 +790,9 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     seenSnapshot,
     selectedUids: selectedUidSet,
     confirmDeleteNote: ui.confirmDeleteNote,
+    emptyText: isOptInNotes && isOptInEnabled
+      ? '已开启行动笔记，下回合推进任务时将自动记录已知线索与筹备。'
+      : '',
     isNoteUnreadFn: isNoteUnread,
     onToggleSelect: (targetItem, note, rowEl) => {
       const targetQKey = targetItem.notesKey || targetItem.stableNoteId || targetItem.id || '';
@@ -762,6 +853,22 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     { type: 'button', 'data-dossier-tab': 'detail' },
   );
 
+  const optInHeadToggleBtn = isOptInNotes
+    ? el(
+        'button',
+        'qh-btn qh-btn--xs ' + (isOptInEnabled ? 'qh-btn--ghost-ink' : 'qh-btn--paper') + ' qh-notes-optin-toggle',
+        isOptInEnabled ? '关闭记录' : '开启记录',
+        {
+          type: 'button',
+          'data-optin-notes': isOptInEnabled ? 'disable' : 'enable',
+          title: isOptInEnabled
+            ? '停止后续自动记录新笔记并释放上下文（已有笔记保留可读）'
+            : '重新开启自动记录，下回合起恢复行动笔记',
+        },
+        { click: () => triggerOptInNotesToggle(!isOptInEnabled) },
+      )
+    : null;
+
   const notesHeadChildren = compact && typeof onBackToList === 'function'
     ? [
         el(
@@ -772,11 +879,14 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
           { click: () => onBackToList() },
         ),
         el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
-        backDetailBtn,
+        el('div', 'qh-notes-head-right', [optInHeadToggleBtn, backDetailBtn]),
       ]
     : [
         backDetailBtn,
-        el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+        el('div', 'qh-notes-head-right', [
+          el('span', 'qh-notes-board-count', `行动笔记（${item.noteCount || 0}）`),
+          optInHeadToggleBtn,
+        ]),
       ];
 
   const notesPane = el('div', 'qh-dossier-pane qh-dossier-pane--notes', [
@@ -804,7 +914,13 @@ export function renderQuestDossier(item, { inPocket = false, compact = false, st
     }
   };
 
-  notesEntryBtn?.addEventListener('click', () => {
+  if (notesEntryBtn && !isOptInOffNoNotes) {
+    notesEntryBtn.addEventListener('click', () => {
+      rememberViewedClueQuest(item);
+      switchSubTab('notes');
+    });
+  }
+  mobileOptInOpenNotesBtn?.addEventListener('click', () => {
     rememberViewedClueQuest(item);
     switchSubTab('notes');
   });

@@ -6,7 +6,7 @@ import { isStoryArcClimax } from '../storyArc.js';
 import {
   BOARD_KEY, CORE_NAME, SPEAKER, fpOf, boardNode, progressChatCount,
   normalizeDay, worldDay, addWorldDays, resolveRegion, resolveRegionText, sameRegion, isWildRegion, normalizeQuestCategory,
-  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, stripQuestBackendTags, isClosedTaskStatus,
+  normalizeQuestFocus, normalizeQuestStance, QUEST_STANCE_META, isOnceFocusExpired, EVENT_CHAIN_TAG_RE, stripQuestBackendTags, isClosedTaskStatus,
   normalizeQuestRank, extractFormalQuestRank,
   cleanRewardText, parseClaimedSet, parseLostSet,
   mergeRewardMapEntries, normalizeQuestRewards,
@@ -163,8 +163,93 @@ function activeBoardRewardKeySet(board) {
   return keys;
 }
 
-/** 构造行动笔记专属的精确在板键集合：禁用数组位置号 q${idx+1}，兼容活跃事件链 notes 接口。 */
-function activeBoardNoteKeySet(board, eventHooks = null) {
+/** 构造外部按需笔记允许保活的精确键集合（在板事件链、活跃原版任务、活跃原版主线事件链、活跃事件链 hook）。 */
+function activeExternalNotesKeySet(board, eventHooks = null, stat = null) {
+  const keys = new Set();
+  const addKey = (val) => {
+    const raw = safeStr(val);
+    const trimmed = raw.trim();
+    if (raw) keys.add(raw);
+    if (trimmed) keys.add(trimmed);
+  };
+  for (const e of boardEntriesOf(board)) {
+    const isChainEntry = EVENT_CHAIN_TAG_RE.test(safeStr(e.raw['真相']))
+      || EVENT_CHAIN_TAG_RE.test(e.title)
+      || safeStr(e.raw['来源']).trim() === '事件链';
+    if (!isChainEntry) continue;
+    if (e.hasExplicitId) {
+      addKey(e.id);
+      addKey(e.rawKey);
+      addKey(e.raw['id']);
+      addKey(e.raw['编号']);
+    }
+    addKey(stableQuestNoteId(e.rawId, e.title));
+    addKey(e.title);
+    addKey(stripQuestBackendTags(e.title));
+  }
+  const hooks = parseHookMap(eventHooks) || parseHookMap(board['事件链配置']);
+  if (hooks) {
+    const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    let count = 0;
+    for (const [rawId, cfg] of Object.entries(hooks)) {
+      if (count >= 8) break;
+      const hookId = text(rawId).trim();
+      if (!hookId || unsafeKeys.has(hookId)) continue;
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
+      const hookTitle = stripQuestBackendTags(text(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim());
+      if (!hookTitle) continue;
+      count += 1;
+      addKey(hookId);
+      addKey(hookTitle);
+      addKey(stableQuestNoteId('', hookTitle));
+    }
+  }
+  if (stat && typeof stat === 'object') {
+    for (const f of formalEntriesOf(stat)) {
+      if (!f || !f.key || isClosedTaskStatus(f.status)) continue;
+      const cleanT = stripQuestBackendTags(f.key) || f.key;
+      addKey(stableQuestNoteId('', f.key));
+      addKey(f.key);
+      addKey(cleanT);
+    }
+    const evRoot = obj(stat['事件']);
+    if (evRoot['开启'] === true && evRoot['结束'] !== true) {
+      const evTitle = safeStr(evRoot['标题']).trim();
+      if (evTitle) {
+        const cleanEv = stripQuestBackendTags(evTitle) || evTitle;
+        addKey(stableQuestNoteId('', evTitle));
+        addKey(evTitle);
+        addKey(cleanEv);
+      }
+    }
+  }
+  return keys;
+}
+
+/** 清理 `/事件/任务情报板/外部笔记` 中已完结或被移除任务的残留开启键。 */
+function pruneExternalNotesList(board, removedKeys = null, activeExtKeys = null) {
+  if (!Array.isArray(board['外部笔记'])) return false;
+  const prev = board['外部笔记'];
+  const seen = new Set();
+  const next = [];
+  for (let i = 0; i < prev.length; i += 1) {
+    const raw = safeStr(prev[i]);
+    const trimmed = raw.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    if (removedKeys && (removedKeys.has(raw) || removedKeys.has(trimmed))) continue;
+    if (activeExtKeys && !activeExtKeys.has(raw) && !activeExtKeys.has(trimmed)) continue;
+    seen.add(trimmed);
+    next.push(trimmed);
+  }
+  const changed = next.length !== prev.length || next.some((v, idx) => v !== prev[idx]);
+  if (!changed) return false;
+  if (next.length > 0) board['外部笔记'] = next;
+  else delete board['外部笔记'];
+  return true;
+}
+
+/** 构造行动笔记专属的精确在板键集合：禁用数组位置号 q${idx+1}，兼容活跃事件链、活跃羁绊与活跃外部任务。 */
+function activeBoardNoteKeySet(board, eventHooks = null, stat = null) {
   const keys = new Set();
   const addKey = (val) => {
     const raw = safeStr(val);
@@ -189,25 +274,12 @@ function activeBoardNoteKeySet(board, eventHooks = null) {
       addKey(k);
     }
   }
-  const hooks = parseHookMap(eventHooks) || parseHookMap(board['事件链配置']);
-  if (hooks) {
-    const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
-    let count = 0;
-    for (const [rawId, cfg] of Object.entries(hooks)) {
-      if (count >= 8) break;
-      const hookId = text(rawId).trim();
-      if (!hookId || unsafeKeys.has(hookId)) continue;
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || cfg.active !== true) continue;
-      const hookTitle = stripQuestBackendTags(text(cfg.title).replace(/[\r\n]+/g, ' ').trim().slice(0, 60).trim());
-      if (!hookTitle) continue;
-      count += 1;
-      const notesOn = cfg.notes === true || (cfg.notes && typeof cfg.notes === 'object' && !Array.isArray(cfg.notes) && cfg.notes.enabled === true);
-      if (notesOn) {
-        addKey(hookId);
-        addKey(hookTitle);
-      }
-    }
+  const activeBond = parseActiveBondTask(obj(board['羁绊'])['进行中']);
+  if (activeBond && activeBond.character) {
+    addKey(`bond_${activeBond.character}`);
   }
+  const extKeys = activeExternalNotesKeySet(board, eventHooks, stat);
+  for (const k of extKeys) keys.add(k);
   return keys;
 }
 
@@ -232,10 +304,11 @@ function pruneBoardMapKeys(board, field, removedKeys = null, activeKeys = null) 
   return changed;
 }
 
-function hasOrphanRewardMapKeys(board, { eventHooks = null } = {}) {
+function hasOrphanRewardMapKeys(board, { eventHooks = null, stat = null } = {}) {
   const entries = boardEntriesOf(board);
   const activeKeys = activeBoardRewardKeySet(board);
-  const activeNoteKeys = activeBoardNoteKeySet(board, eventHooks);
+  const activeNoteKeys = activeBoardNoteKeySet(board, eventHooks, stat);
+  const activeExtKeys = activeExternalNotesKeySet(board, eventHooks, stat);
   const activeNorms = new Set(entries.map((e) => stripTaskTitle(e.title)).filter(Boolean));
   for (const mapField of ['已兑现', '已失效', '竞速暂存']) {
     const map = board[mapField];
@@ -250,6 +323,12 @@ function hasOrphanRewardMapKeys(board, { eventHooks = null } = {}) {
     for (const k of Object.keys(notesMap)) {
       const trimmed = text(k).trim();
       if (!activeNoteKeys.has(k) && (!trimmed || !activeNoteKeys.has(trimmed))) return true;
+    }
+  }
+  if (Array.isArray(board['外部笔记'])) {
+    for (let i = 0; i < board['外部笔记'].length; i += 1) {
+      const s = safeStr(board['外部笔记'][i]).trim();
+      if (!s || !activeExtKeys.has(s)) return true;
     }
   }
   if (Array.isArray(board['意向'])) {
@@ -293,7 +372,7 @@ export function hasClosedQuestLeftovers(stat, current = {}) {
       if (isQuestEntryClosed(stat, v, curIdx, claimedMap, everSet, everNormSet, historyStats, k)) return true;
     }
   }
-  return hasOrphanRewardMapKeys(board, { eventHooks: current.eventHooks });
+  return hasOrphanRewardMapKeys(board, { eventHooks: current.eventHooks, stat });
 }
 
 const FUSE_TRIM_EDGE_RE = /^[\s"'“”‘’【】\[\]()（）:：\-—·,，;；]+|[\s"'“”‘’【】\[\]()（）:：\-—·,，;；。！？!?]+$/g;
@@ -639,6 +718,8 @@ export {
   isQuestEntryClosed,
   everSetsOf,
   activeBoardRewardKeySet,
+  activeExternalNotesKeySet,
+  pruneExternalNotesList,
   activeBoardNoteKeySet,
   pruneBoardMapKeys,
   FAILED_OR_CANCELED_RE,
