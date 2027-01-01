@@ -34,10 +34,11 @@ export function switchStoryGenderPref(raw) {
   ps.storyGenderComposing = false;
   render({ skipInputRestore: true });
   if (changed) {
+    const shortVal = next.value.length > 18 ? `${next.value.slice(0, 18)}…` : next.value;
     toast(
       next.mode === 'random'
         ? '原创剧情主角性别已恢复为「随机」（旅途擦肩与启幕台均按 1:1 真随机）'
-        : `原创剧情主角性别已设为「${next.value}」（同时作用于旅途擦肩与启幕台）`,
+        : `原创剧情主角性别已设为「${shortVal}」（同时作用于旅途擦肩与启幕台）`,
       'ok',
     );
   }
@@ -93,7 +94,14 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     return n.value !== storyGenderNorm.value || n.mode !== storyGenderNorm.mode;
   };
   let storyGenderApplyBtn = null;
+  let storyGenderCountEl = null;
+  const formatGenderCount = (raw) => `${String(raw ?? '').length} / ${STORY_GENDER_MAX_LEN} 字`;
   const syncGenderApplyBtn = (raw) => {
+    if (storyGenderCountEl) {
+      const len = String(raw ?? '').length;
+      storyGenderCountEl.textContent = formatGenderCount(raw);
+      storyGenderCountEl.classList?.toggle('is-near-limit', len >= STORY_GENDER_MAX_LEN);
+    }
     if (!storyGenderApplyBtn) return;
     const dirty = isGenderDirty(raw);
     storyGenderApplyBtn.disabled = !dirty;
@@ -109,7 +117,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       type: 'text',
       maxlength: String(STORY_GENDER_MAX_LEN),
       value: storyGenderVal,
-      placeholder: '留空随机，可填任意性别、年龄或气质（如少女、无性别）',
+      placeholder: `留空随机，可填任意性别、年龄或气质（如少女、无性别，≤${STORY_GENDER_MAX_LEN}字）`,
       'aria-label': '原创剧情主角性别偏好',
     },
     {
@@ -147,6 +155,11 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     },
   );
   const initialGenderDirty = isGenderDirty(storyGenderVal);
+  storyGenderCountEl = el(
+    'div',
+    'qh-story-gender-count' + (String(storyGenderVal || '').length >= STORY_GENDER_MAX_LEN ? ' is-near-limit' : ''),
+    formatGenderCount(storyGenderVal),
+  );
   storyGenderApplyBtn = el(
     'button',
     'qh-btn qh-btn--sm qh-setting-story-gender-apply ' + (initialGenderDirty ? 'qh-btn--teal' : 'qh-btn--paper'),
@@ -253,6 +266,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
   }
 
   const genderLabel = storyGenderNorm.mode === 'random' ? '随机' : storyGenderNorm.value;
+  const shortGenderLabel = genderLabel.length > 10 ? `${genderLabel.slice(0, 10)}…` : genderLabel;
   const hasAnyPref = storyGenderNorm.mode !== 'random' || quietZoneList.length > 0;
   const topBar = el('div', 'qh-cust-topbar', [
     el(
@@ -275,7 +289,8 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
     el(
       'span',
       'qh-cust-topbar-pill' + (hasAnyPref ? ' is-active' : ''),
-      `性别：${genderLabel} · 静默 ${quietZoneList.length} 处`,
+      `性别：${shortGenderLabel} · 静默 ${quietZoneList.length} 处`,
+      { title: `性别：${genderLabel} · 静默 ${quietZoneList.length} 处` },
     ),
   ]);
 
@@ -335,6 +350,7 @@ export function renderStorySpaceSubPage({ qb = null, compact = false } = {}) {
       storyGenderInput,
       storyGenderApplyBtn,
     ]),
+    storyGenderCountEl,
     el(
       'div',
       'qh-setting-hint',

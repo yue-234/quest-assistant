@@ -1,7 +1,7 @@
 // 原创剧情主角与旅途擦肩性别偏好（前后端与世界书单一真源，纯 localStorage 零存档污染）。
 
 export const STORY_GENDER_KEY = 'quest_helper_story_gender_v1';
-export const STORY_GENDER_MAX_LEN = 16;
+export const STORY_GENDER_MAX_LEN = 100;
 
 export const STORY_GENDER_PRESETS = Object.freeze([
   { id: 'random', label: '随机', badge: '默认', raw: '' },
@@ -19,7 +19,7 @@ const MALE_ALIAS_RE = /^(?:男|男性|male)$/i;
  * - 清洗换行、制表符、多余空白，并剥离 Markdown/标签/嵌套引号字符（防破坏世界书加粗门禁或结构）；
  * - 空值及随机别名归为 `{ mode: 'random', value: '' }`；
  * - 标准女/男归为 `{ mode: 'female'|'male', value: '女性'|'男性' }`（世界书仍保留年龄段过滤与轮换）；
- * - 其余 ≤16 字自由词归为 `{ mode: 'custom', value }`（不强拼随机年龄段）。
+ * - 其余 ≤100 字自由词归为 `{ mode: 'custom', value }`（不强拼随机年龄段）。
  */
 export function normalizeStoryGenderPref(raw) {
   const cleaned = String(raw ?? '')

@@ -420,9 +420,12 @@ function buildLauncherDrawer(sa, bond) {
     },
   );
 
+  const shortGenderPref = ui.storyGenderPref && ui.storyGenderPref.length > 24
+    ? `${ui.storyGenderPref.slice(0, 24)}…`
+    : ui.storyGenderPref;
   const genderNote = ui.storyGenderPref
     ? el('div', 'qh-story-gender-note', [
-        el('span', null, `当前原创性别偏好：${ui.storyGenderPref}（同时作用于旅途偶遇）`),
+        el('span', null, `当前原创性别偏好：${shortGenderPref}（同时作用于旅途偶遇）`, { title: ui.storyGenderPref }),
         el(
           'button',
           'qh-story-gender-link',

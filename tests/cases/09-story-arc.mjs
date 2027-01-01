@@ -2137,9 +2137,14 @@ test('#023 原创主角性别偏好（方案 0 + B-ZeroSync）：锚点分层随
     { mode: 'custom', value: '男娘script测试' },
     '自由词应剥离加粗/反引号/尖括号与书名引号，防止破坏世界书输出门禁',
   );
-  const longNorm = normalizeStoryGenderPref('一二三四五六七八九十一二三四五六七八九十');
+  assert.equal(STORY_GENDER_MAX_LEN, 100, '自由词上限应放宽至 100 字');
+  const midPref = '重伤的漂亮的少女治疗者，无衣物，性格冷淡却心地善良，擅长水系治愈与古老草药术';
+  const midNorm = normalizeStoryGenderPref(midPref);
+  assert.equal(midNorm.mode, 'custom');
+  assert.equal(midNorm.value, midPref, '100 字以内的较长偏好描述应完整保留');
+  const longNorm = normalizeStoryGenderPref('一二三四五六七八九十'.repeat(12));
   assert.equal(longNorm.mode, 'custom');
-  assert.equal(longNorm.value.length, STORY_GENDER_MAX_LEN, '自由词应截断至 <=16 字');
+  assert.equal(longNorm.value.length, STORY_GENDER_MAX_LEN, '超过 100 字的小作文应截断至 <=100 字');
 
   const backing = new Map();
   const readSt = (k) => (backing.has(k) ? backing.get(k) : '');
@@ -3132,19 +3137,37 @@ test('剧情与空间设置二级页迁移与版本号输入框选择器隔离�
     const genderInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-story-gender-input'));
     const quietInputs = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-quiet-zone-input'));
     assert.equal(genderInputs.length, 1, '二级页应渲染原创剧情主角性别输入框');
+    assert.equal(genderInputs[0].getAttribute('maxlength'), '100', '性别输入框 maxlength 应与 STORY_GENDER_MAX_LEN=100 同步');
     assert.equal(quietInputs.length, 1, '二级页应渲染自定义静默空间输入框');
     assert.equal(String(genderInputs[0].className).includes('qh-setting-ver-input'), false, '性别输入框严禁携带 qh-setting-ver-input 类名');
     assert.equal(String(quietInputs[0].className).includes('qh-setting-ver-input'), false, '静默空间输入框严禁携带 qh-setting-ver-input 类名');
 
-    // 2b) 保存按钮脏态反馈：无改动时显示「✓ 已保存」并禁用，输入新词后实时切换为可点「保存」
+    // 2b) 保存按钮脏态反馈与字数计数：无改动时显示「✓ 已保存」并禁用，输入新词后实时切换为可点「保存」并更新字数
     const applyBtns = findAll(subNode, (n) => String(n.className || '').includes('qh-setting-story-gender-apply'));
+    const countNodes = findAll(subNode, (n) => String(n.className || '').includes('qh-story-gender-count'));
     assert.equal(applyBtns.length, 1);
+    assert.equal(countNodes.length, 1, '二级页应渲染性别偏好实时字数计数');
     assert.equal(applyBtns[0].disabled, true, '初始未改动时保存按钮应处于已保存禁用态');
     assert.match(applyBtns[0].innerHTML || applyBtns[0].textContent || '', /已保存/);
     for (const fn of genderInputs[0]._listeners?.get('input') || []) fn({ target: { value: '少女' } });
     assert.equal(applyBtns[0].disabled, false, '输入新偏好词后保存按钮应实时亮起为可点击状态');
     assert.equal(applyBtns[0].textContent, '保存');
+    assert.equal(countNodes[0].textContent, '2 / 100 字', '输入时应实时更新字数计数');
     ui.storyGenderDraft = null;
+
+    // 2c) 超长自定义偏好（<=100 字）在顶栏 pill 应截断显示并保留 title 完整内容，避免撑爆顶栏
+    const prevPref = ui.storyGenderPref;
+    try {
+      const longPref = '重伤的漂亮的少女治疗者，无衣物，性格冷淡却心地善良，随身带着破损圣徽';
+      ui.storyGenderPref = longPref;
+      const longSubNode = renderStorySpaceSubPage({ qb: sampleState.questBoard, compact: false });
+      const topPills = findAll(longSubNode, (n) => String(n.className || '').includes('qh-cust-topbar-pill'));
+      assert.equal(topPills.length, 1);
+      assert.match(topPills[0].innerHTML || topPills[0].textContent || '', /性别：重伤的漂亮的少女治疗…/, '顶栏 pill 应对超长偏好词做省略截断');
+      assert.match(String(topPills[0].getAttribute('title') || ''), new RegExp(longPref), '顶栏 pill 的 title 应保留完整偏好内容');
+    } finally {
+      ui.storyGenderPref = prevPref;
+    }
 
     // 3) 委托板顶部「静默管理」与空闲剧情横幅「主角偏好」点击均可打开 storySpace 二级页
     ui.boardSubPage = '';
