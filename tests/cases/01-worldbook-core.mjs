@@ -2990,7 +2990,7 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   assert.doesNotMatch(racePlot, /已跟踪任务（[^）]*（[^）]*）[^）]*）:/, '列表头不得出现双层全角括号嵌套');
   assert.match(raceUpd, new RegExp(`板上任务（${updAnchorRe.source}）:`));
   assert.doesNotMatch(raceUpd, /防早泄与步幅:|后台 `定调`\/`阻力`\/`实情`|文末行动选项|选项与选项思考/, '变量更新条不得泄漏剧情规则或选项思考');
-  assert.doesNotMatch(raceUpd, /板上任务（[^）]*（[^）]*）[^）]*）:/, 'order:99999 列表头不得出现双层全角括号嵌套');
+  assert.doesNotMatch(raceUpd, /板上任务（[^）]*（[^）]*）[^）]*）:/, 'order:101500 列表头不得出现双层全角括号嵌套');
 
   // 2) 纯支线活跃兜底（无单轮步幅、无幕后真相）
   const sideOnlyStat = {
@@ -3065,7 +3065,7 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   const mentionChat = [{ is_user: true, mes: '我在公会委托板前打听南坡林道清障的详情。' }];
   const dlcPlot = renderEjs(mentionedAndDlcStat, { source: plotTpl, chat: mentionChat, lastUserMessageId: 0 });
   const dlcUpd = renderEjs(mentionedAndDlcStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
-  assert.match(dlcUpd, /\[1□\]优良伐木手斧×1/, 'mentioned 项在 order:99999 中必须带 [1□] 标记而非裸明文');
+  assert.match(dlcUpd, /\[1□\]优良伐木手斧×1/, 'mentioned 项在 order:101500 中必须带 [1□] 标记而非裸明文');
   assert.match(dlcPlot, secretRuleRe, 'refill 轮与 mentioned 场景下剧情引导条须展开完整保密规则');
   assert.match(dlcPlot, /不泄露后台定调、阻力或真相；并入条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」）/, '公会委托板看榜态须封堵后台设定与未兑现非货币明细');
 
@@ -4725,7 +4725,7 @@ test('薄引子原地生长（未立项→起势→变局→终局）、高阶�
   assert.match(dynPendingUpd, /`阶段`="起势"、`定调`="<12~25字后台基调>"、`阻力`="<原样取自 [^ ]+ 任一词条名/);
   assert.match(dynPendingUpd, /不照搬 `摘要`，任务外纯日常回合没有新见闻时不写笔记/, '笔记规则必须禁止纯日常回合照搬后台摘要新建笔记');
   assert.match(dynPendingUpd, /仅本轮涉及该任务时，可结合上轮接取经过与本轮正文/, '空笔记首建引导必须锚定仅本轮涉及该任务时生效');
-  assert.match(dynPendingUpd, /先执行子字段更新，最后按索引从大到小倒序 `remove`/, '99999 必须写明先子字段更新后倒序 remove 的防错位顺序');
+  assert.match(dynPendingUpd, /先执行子字段更新，最后按索引从大到小倒序 `remove`/, '101500 必须写明先子字段更新后倒序 remove 的防错位顺序');
 
   const dynStartStat = {
     ...dynPendingStat,

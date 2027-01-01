@@ -12,7 +12,7 @@
 - **Token 估算口径**：估算世界书条目或提示词注入的 Token 消耗时，查阅 [Gemini 分词器与 Token 估算参考](docs/gemini-tokenizer-estimation.md)。
 - **单一真源（SSoT）同步**：跨端共享的配置、地理正则、状态判定与骨架/微词条目录统一维护在 [shared/](shared/)（如 `shared/config.js`、`shared/geo.js`、`shared/statusRules.js`、`shared/skeletons.js`、`shared/cdn.js`），由 `build.mjs` 自动编译注入前端与世界书（含 `@data-begin` 与 `@shared-bundle`），并由 `npm run lint`（[tools/lint-repo.mjs](tools/lint-repo.mjs)）强校验一致性；禁止在 `src/` 或 `worldbook/` 中重复硬编码共享规则。
 - **扩展接口与开发者文档同步**：每当新增重要玩法或模块（如行动笔记、新词条机制、新事件链能力等），需同步评估是否为事件链作者或外部扩展预留可选接入接口（如在 `qa_event_hooks` 中增加按需开关与字段），并同步更新 [事件链作者接入指南](docs/event-chain-integration.md) 等开发者文档与复制模板。
-- **双条目称谓约定**：官方世界书导出的两个条目均带 `[mvu_plot]` 标签并随主模型注入（不再支持额外模型）；日常交流、文档与提交说明中统一称呼为**「剧情引导条」**（`order: 1150`，源码内部角色 `plot`）与**「变量更新条」**（`order: 99999`，源码内部角色 `update`），避免将后者简称为 `update` 或 `update 模式` 造成“仍支持额外模型”的误解。
+- **双条目称谓约定**：官方世界书导出的两个条目均带 `[mvu_plot]` 标签并随主模型注入（不再支持额外模型）；日常交流、文档与提交说明中统一称呼为**「剧情引导条」**（`order: 1600`，源码内部角色 `plot`）与**「变量更新条」**（`order: 101500`，源码内部角色 `update`），避免将后者简称为 `update` 或 `update 模式` 造成“仍支持额外模型”的误解。
 - **构建与发版节奏**：
   - 阶段性修改**不要擅自升版本号、打 Git Tag 或按正式发版流程对外发布新版包**。
   - 仅在 lili 明确确认进入打包或发版阶段时，再按 [打包与发版注意事项](docs/release-guide.md) 统一升级版本号、运行 `node build.mjs` 生成产物、跑全量 `node --test test.mjs` 并打 Tag 推送。

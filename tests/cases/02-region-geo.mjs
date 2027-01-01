@@ -1163,8 +1163,8 @@ test('跨区刷新死锁与版本假匹配综合加固：防重复脚本冲突�
 test('方案 1.5：野外冒险区默认冻结 + 显式免费探索野外轻模式 + 原版冒险区域与标准城市双端对齐', () => {
   const wbJson = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
   const entries = Object.values(wbJson.entries || {});
-  const plotTpl = entries.find((e) => Number(e.order) === 1150)?.content;
-  const updTpl = entries.find((e) => Number(e.order) === 99999)?.content;
+  const plotTpl = entries.find((e) => Number(e.order) === 1600)?.content;
+  const updTpl = entries.find((e) => Number(e.order) === 101500)?.content;
   assert.ok(plotTpl && updTpl, '应加载双条目模板');
 
   // 1) 原版冒险区域全量识别（无图谱与有图谱下均为野外冒险区）

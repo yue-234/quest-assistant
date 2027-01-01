@@ -138,11 +138,11 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   const builtWbJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.deepEqual(wbJson, builtWbJson, `${builtWorldbookName} 应与 buildWorldbookJson 产物完全一致`);
   assert.equal(wbJson?.entries?.['0']?.comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
-  assert.equal(wbJson?.entries?.['0']?.order, 1150);
+  assert.equal(wbJson?.entries?.['0']?.order, 1600);
   assert.equal(wbJson?.entries?.['0']?.constant, true);
   assert.equal(wbJson?.entries?.['0']?.disable, false);
   assert.equal(wbJson?.entries?.['1']?.comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
-  assert.equal(wbJson?.entries?.['1']?.order, 99999);
+  assert.equal(wbJson?.entries?.['1']?.order, 101500);
   assert.equal(wbJson?.entries?.['1']?.constant, true);
   assert.equal(wbJson?.entries?.['1']?.disable, false);
   assert.ok(code.length > 5000, '产物内容过短');
@@ -689,7 +689,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.throws(() => buildWorldbookJson(ejsSource, 'v9.9.9'), /@version/);
   const dualJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.equal(dualJson.entries['0'].comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
-  assert.equal(dualJson.entries['0'].order, 1150);
+  assert.equal(dualJson.entries['0'].order, 1600);
   assert.equal(dualJson.entries['1'].comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
 
   // 纯前端升级兼容：脚本 v2.0.1（worldbookVersion: v2.0.0）与 v2.0.0 世界书应判定 matched（0 告警），旧版 v1.4.13 仍报 mismatch
@@ -719,7 +719,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.doesNotMatch(compatWbNewer.message, /建议更新世界书/);
   assert.deepEqual(worldbookCompatibilityBadge(compatWbNewer, {}), { text: '脚本偏低 · 请更新脚本', tone: 'warn' });
 
-  assert.equal(dualJson.entries['1'].order, 99999);
+  assert.equal(dualJson.entries['1'].order, 101500);
   assert.doesNotMatch(dualJson.entries['0'].comment, /\[mvu_update\]/i);
   assert.doesNotMatch(dualJson.entries['1'].comment, /\[mvu_update\]/i);
 

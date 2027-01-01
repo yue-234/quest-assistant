@@ -4492,7 +4492,7 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
 
   // 世界书 EJS（双条目变量更新条）同样不得把分段状态误判为已结案，且正向断言已接取条目仍在输出
   const wbJsonForStage = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
-  const updTplStage = Object.values(wbJsonForStage.entries).find((e) => e.order === 99999)?.content || ejsSource;
+  const updTplStage = Object.values(wbJsonForStage.entries).find((e) => e.order === 101500)?.content || ejsSource;
   const ejsMidUpdate = renderEjs(midStageStat, { source: updTplStage });
   assert.match(ejsMidUpdate, /已接取:深渊封锁线/, '世界书侧应正向保留分段进行中的已接取任务');
   assert.doesNotMatch(ejsMidUpdate, /同步将已完结任务移出任务情报板：[^\n]*深渊封锁线/, '世界书侧不得将分段进行中的板上任务归入已完结移出');
@@ -4651,8 +4651,8 @@ test('分段目标状态识别、终局回退守门与原版/DLC 任务等级兼
 test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门控 + 兽盟双档案区分）', () => {
   const wbJson = JSON.parse(fs.readFileSync(path.join(__dirname, `命定任务助手世界书${WORLDBOOK_VERSION}.json`), 'utf8'));
   const wbEntries = Object.values(wbJson.entries);
-  const plotTpl = wbEntries.find((e) => e.order === 1150)?.content;
-  const updTpl = wbEntries.find((e) => e.order === 99999)?.content;
+  const plotTpl = wbEntries.find((e) => e.order === 1600)?.content;
+  const updTpl = wbEntries.find((e) => e.order === 101500)?.content;
   assert.ok(plotTpl && updTpl, '应能读取导出的双条目剧情引导条与变量更新条');
 
   const defaultBoardList = () => [
@@ -5227,7 +5227,7 @@ test('记忆插件隐藏旧楼层（is_system: true）双轨免疫回归与末�
   // 5f) 空白字符串输入不得被 toFiniteNum 误当 0
   assert.equal(rescanFresh({ 消息数: '   ' }, { chatCount: 5 }), false);
 
-  // 6) 末尾 99999 协议渲染输出放行已授权共存世界书节点（不出现排他绝对措辞，且 L8/L24 口径统一）
+  // 6) 末尾 101500 协议渲染输出放行已授权共存世界书节点（不出现排他绝对措辞，且 L8/L24 口径统一）
   const updRendered = renderEjs(rescanBaseStat, { chat: hidden10Chat, source: updTpl });
   assert.match(updRendered, /本条目仅授权维护 `\/事件\/任务情报板` 与联动的 `\/任务列表`，不修改原卡无关或未授权变量，也不影响其他已明确授权的世界书条目对应节点并行写入/);
   assert.doesNotMatch(updRendered, /外不修改无关变量/);

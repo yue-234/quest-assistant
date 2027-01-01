@@ -38,7 +38,7 @@ test('exp/living-story：init 薄引子生成规范（无预制真相与预期�
   assert.doesNotMatch(updOut, /严禁|务必|切勿|底牌|玩家/);
 });
 
-test('exp/living-story：本地主线原地立项与原地演进（1150 三条铁律 + 单任务绑定 + 防卷宗剧透 + 对象型增量刷新保护）', () => {
+test('exp/living-story：本地主线原地立项与原地演进（1600 三条铁律 + 单任务绑定 + 防卷宗剧透 + 对象型增量刷新保护）', () => {
   const baseStat = {
     世界: { 地点: '苍风王国-星辉城', 时间: '复兴纪元488年-5月-10日' },
     任务列表: {
@@ -98,7 +98,7 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
     },
   };
 
-  // 刚接取、未写阶段：触发原地立项指引 + 1150 演进引导
+  // 刚接取、未写阶段：触发原地立项指引 + 1600 演进引导
   const p1 = renderEjs(baseStat, { source: plotSrc });
   const u1 = renderEjs(baseStat, { source: updateSrc });
   assertCleanOutput(u1, 'living-start-update');
@@ -121,7 +121,7 @@ test('exp/living-story：本地主线原地立项与原地演进（1150 三条�
   }
   assert.doesNotMatch(u1, /展开后段|假象余震/);
 
-  // 已立项进入起势：1150 单任务展示公开动态 + 后台定调 + 必碰阻力；update 产出原地演进 Patch
+  // 已立项进入起势：1600 单任务展示公开动态 + 后台定调 + 必碰阻力；update 产出原地演进 Patch
   const activeStat = structuredClone(baseStat);
   Object.assign(activeStat.事件.任务情报板.列表.q1, {
     阶段: '起势',

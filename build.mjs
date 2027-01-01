@@ -684,13 +684,13 @@ export function buildWorldbookJson(ejsContent, version = WORLDBOOK_VERSION) {
       '0': createWorldbookEntry({
         uid: 0,
         comment: `[mvu_plot]任务助手-剧情引导${ver}`,
-        order: 1150,
+        order: 1600,
         content: renderRole('plot'),
       }),
       '1': createWorldbookEntry({
         uid: 1,
         comment: `[mvu_plot]任务助手-变量更新${ver}`,
-        order: 99999,
+        order: 101500,
         content: renderRole('update'),
       }),
     },
