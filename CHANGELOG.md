@@ -4,6 +4,38 @@
 
 ---
 
+## 2027-01-02
+
+### `v3.21.0`（`3c65ed9` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书与前端（原版任务与事件链按需开启行动笔记、双条目注入号段迁移至 `1600 / 101500`、冒险者公会与狩猎行会委托板让路原版数量、原创剧情主角性别上限放宽至 100 字并改多行输入，以及多轮地理层级解析加固与奖励解析修复），**须导入新版 `v3.21.0` 世界书（[命定任务助手世界书v3.21.0.json](命定任务助手世界书v3.21.0.json)）并升级前端脚本至 `v3.21.0`**；零存档迁移，旧存档与既有任务完全兼容。
+
+#### 重要更新
+- **【原版任务与事件链按需开启行动笔记】**（`f8eb82b`）【需更新世界书】【需更新脚本】：
+  - 支持在面板中为原版任务与事件链按需开启「行动笔记」，同步打通前后端与世界书的 `optIn` 注入范围、建桶/收尾规则与提示词衔接（涉及 [shared/statusRules.js](shared/statusRules.js)、[shared/worldbookBridge.js](shared/worldbookBridge.js)、`src/actions/`、`src/state/`、`src/ui/`、[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 与 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）；未开启笔记的目标保持零额外注入。
+- **【双条目注入号段迁移至 `1600 / 101500`】**（`d635d41`）【需更新世界书】：
+  - 在 [build.mjs](build.mjs) 将剧情引导条与变量更新条的注入 `order` 从 `1150 / 99999` 迁移至 `1600 / 101500`，并同步更新 [AGENTS.md](AGENTS.md)、[README.md](README.md)、[docs/roadmap.md](docs/roadmap.md) 及相关单测断言。
+
+#### 优化
+- **【原创剧情主角性别自由词放宽至 100 字】**（`27c07c2`、`243b7c0`）【需更新世界书】【需更新脚本】：
+  - 在 [shared/storyGender.js](shared/storyGender.js)、[src/ui/storySpacePage.js](src/ui/storySpacePage.js)、[src/ui/storyBanner.js](src/ui/storyBanner.js)、[src/styles/02-board-left.css](src/styles/02-board-left.css) 与 [src/styles/06-settings.css](src/styles/06-settings.css) 将原创剧情主角性别自由词上限放宽至 100 字，输入控件改为多行文本框并标注字数上限，同时适配长文本展示。
+- **【顶部统计分片防断词】**（`3c65ed9`）【需更新脚本】：
+  - 优化委托板顶部统计分片布局样式（[src/styles/02-board-left.css](src/styles/02-board-left.css)、[src/ui/boardDossier.js](src/ui/boardDossier.js)），防止统计标签意外断词。
+
+#### 修复
+- **【地理层级解析加固：省经自然过渡段下钻与跨省边界防护】**（`3c65ed9`、`74c2889`、`29fe116`、`dd38b00`）【需更新世界书】【需更新脚本】：
+  - 修复省级经道路/方位段进入城镇外围未下钻的问题，贯通「省 - 自然过渡段 - 城镇」解析路径，加固后缀边界、跨层停机与索引缓存，并完成一审与二审收口：补齐冰原剥尾、短路径防误升格、过渡子区白名单、片区下钻、孤儿城镇匹配以及跨省前缀/后缀边界防护（[shared/geo.js](shared/geo.js)、[tests/cases/02-region-geo.mjs](tests/cases/02-region-geo.mjs)）。
+- **【冒险者公会与狩猎行会委托板让路原版数量】**（`1148063`）【需更新世界书】：
+  - 在 [worldbook/50-prompt-rules.js](worldbook/50-prompt-rules.js) 调整委托板规则：按原规则与应有数量正常生成、不缩减委托数；存在合适且标为「公开」的在板可接条目时顺带并入，其余栏位照常补足，仍禁止填入「非公开」条目或泄露后台字段。
+- **【奖励括号/领取方式误拆与品质误判修复】**（`f8eb82b`）【需更新脚本】：
+  - 修复括号说明与领取方式文本导致的奖励误拆，并在 [src/rewardDisplay.js](src/rewardDisplay.js) 调整 `classifyRewardSlot` 匹配顺序：先匹配去括号主文本的显式品级，再按括号首位显式品质词兜底，避免括号后半句比喻（如「对标史诗级上限」）抢先劫持品质判定（补齐回归测试 [tests/cases/04-notes-lore-aftermath.mjs](tests/cases/04-notes-lore-aftermath.mjs)）。
+
+#### 其他
+- **【`v3.21.0` 正式打包发布与验证】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION`（[shared/config.js](shared/config.js)）与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.21.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)，运行 `node build.mjs` 生成全套正式产物并自动清理旧版 `v3.20.0` 交付文件，通过 `npm run lint` 与全量 `node --test test.mjs`（`155/155` 全部通过）。
+
+---
+
 ## 2026-12-27
 
 ### `v3.20.0`（`5680183` ~ 本次发版）
