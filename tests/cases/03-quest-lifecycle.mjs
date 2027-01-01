@@ -4804,10 +4804,14 @@ test('外部任务兼容分层与冒险者拓展惰性嗅探联动（0增量门�
   assert.doesNotMatch(guildAskPlot, /\*\*/);
   assert.match(guildAskPlot, /冒险者公会联动:/);
   assert.match(guildAskPlot, /\[GuildBoard\]/);
+  assert.match(guildAskPlot, /按冒险者公会原规则与应有数量正常生成，不缩减委托数/);
+  assert.match(guildAskPlot, /有适合当前冒险者公会的在板「公开」可接条目时顺带并入/);
+  assert.match(guildAskPlot, /其余栏位照常按原规则补足/);
   assert.match(guildAskPlot, /禁止填入「非公开」条目/);
   assert.match(guildAskPlot, /另含对应品质额外收获/);
-  assert.match(guildAskPlot, /如实展示现有公开项、不必为凑满 3 项硬编超标或换皮委托/);
-  assert.match(guildAskPlot, /上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在冒险者公会另接高阶委托时不受低阶条目限制/);
+  assert.match(guildAskPlot, /不额外添加超标物品/);
+  assert.doesNotMatch(guildAskPlot, /如实展示现有公开项|不必为凑满 3 项/, '不得再出现诱导模型掐断冒险者公会原版委托数量的旧措辞');
+  assert.match(guildAskPlot, /并入的公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在冒险者公会另接高阶委托时不受低阶条目限制/);
 
   const privateOnlyBoard = mkBoardStat({
     loc: '雾晶港-冒险者公会',

@@ -3067,7 +3067,7 @@ test('未兑现 [□] 与已错失 [✕] 非货币收益防提前剧透全链路
   const dlcUpd = renderEjs(mentionedAndDlcStat, { source: updTpl, chat: mentionChat, lastUserMessageId: 0 });
   assert.match(dlcUpd, /\[1□\]优良伐木手斧×1/, 'mentioned 项在 order:99999 中必须带 [1□] 标记而非裸明文');
   assert.match(dlcPlot, secretRuleRe, 'refill 轮与 mentioned 场景下剧情引导条须展开完整保密规则');
-  assert.match(dlcPlot, /不泄露后台定调、阻力或真相；所填条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」）/, '公会委托板看榜态须封堵后台设定与未兑现非货币明细');
+  assert.match(dlcPlot, /不泄露后台定调、阻力或真相；并入条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」）/, '公会委托板看榜态须封堵后台设定与未兑现非货币明细');
 
   // 4) 静默门控（全 [✓]、0 跟踪空闲、纯事件链）vs 仅剩 [✕] 保持激活
   const allClaimedStat = {

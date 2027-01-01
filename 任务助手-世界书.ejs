@@ -4874,7 +4874,7 @@ const _advDlcShowBoardListing = Boolean(
   && _qbOpenPublicItems.length > 0,
 );
 const _advDlcBoardListingRule = _advDlcShowBoardListing
-  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，优先把任务情报板中标为「公开」的在板可接条目按原标题、等级、地点与明面需求填入${_advDlcProfile.kind === 'hunt' ? '（D~S 级对应 1~5 阶）' : ''}，禁止填入「非公开」条目，不泄露后台定调、阻力或真相；所填条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」），如实展示现有公开项、不必为凑满 3 项硬编超标或换皮委托；上述公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
+  ? `输出 \`${_advDlcProfile.boardTag}\` 委托板时，按${_advDlcProfile.orgName}原规则与应有数量正常生成，不缩减委托数；有适合当前${_advDlcProfile.orgName}的在板「公开」可接条目时顺带并入（沿用原标题、等级、地点与明面需求${_advDlcProfile.kind === 'hunt' ? '，D~S 级对应 1~5 阶' : ''}），其余栏位照常按原规则补足，禁止填入「非公开」条目，不泄露后台定调、阻力或真相；并入条目的明面报酬沿用摘要定额货币或同级委托基准（可附「另含对应品质额外收获」），不额外添加超标物品；并入的公开项仅用于 <user> 的常规栏位，高阶同伴或高阶队伍在${_advDlcProfile.orgName}另接高阶委托时不受低阶条目限制`
   : '';
 const _advDlcShowTurninAlign = Boolean(
   _advDlcProfile
