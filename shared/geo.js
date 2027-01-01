@@ -47,6 +47,10 @@ const CONCRETE_SETTLEMENT_LABEL_RE =
 const UPPER_GEO_LABEL_RE = /^(?:冒险区域|超巨型雨林|帝国|王国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国|大陆)$/;
 const MACRO_ZONE_SEG_RE = /(?:核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区)$/;
 const BOUNDED_REGION_PREFIX_SEP_RE = /[-－—>＞/／,，、;；·•・]$/;
+const SHORT_SINGLE_CHAR_PROV_RE = /(?:省|州|郡|领)$/;
+const NATURAL_SUBZONE_SUFFIX = /(?:河谷|峡谷|山谷|幽谷|谷原|谷地|谷|森林|密林|古林|林海|林带|林间|林地|林|沼泽|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|山地|岭|峰|雪原|冰原|荒原|荒野|峡湾|海湾)$/;
+const TRANSITIONAL_PLACE_LABEL_RE = /^(?:河谷|峡谷|山谷|谷地|山地|丘陵|林地|森林|洼地|高地|子区|片区)$/;
+const NON_TRANSITIONAL_PLACE_SUFFIX_RE = /(?:城邦|聚落|聚集地|据点|大营|遗迹|废墟|深渊|秘境|禁地|地城|陵寝|圣所)$/;
 
 function matchesAdventureWildExact(rawName) {
   const clean = text(rawName).trim().replace(/\s+/g, '');
@@ -137,8 +141,8 @@ function isNaturalSubZoneSeg(rawSeg) {
   if (INDEPENDENT_LANDMARK_RE.test(s) || STANDARD_SETTLEMENT_NAME_RE.test(s)) return false;
   if (isStrictSettlementName(s)) return false;
   if (PROVINCE_REGION_SUFFIX.test(s) || MACRO_REGION_SUFFIX.test(s) || MACRO_ZONE_SEG_RE.test(s)) return false;
-  if (SUB_PLACE_SUFFIX.test(s)) return false;
-  return WILD_REGION_SUFFIX.test(s);
+  if (SUB_PLACE_SUFFIX.test(s) || NON_TRANSITIONAL_PLACE_SUFFIX_RE.test(s)) return false;
+  return NATURAL_SUBZONE_SUFFIX.test(s);
 }
 
 function isTransitionalChildPlace(place) {
@@ -162,30 +166,59 @@ function isTransitionalChildPlace(place) {
   if (isStrictSettlementName(pname) || MACRO_REGION_SUFFIX.test(pname) || PROVINCE_REGION_SUFFIX.test(pname) || MACRO_ZONE_SEG_RE.test(pname)) {
     return false;
   }
-  if (SUB_PLACE_SUFFIX.test(pname)) return false;
-  return true;
+  if (SUB_PLACE_SUFFIX.test(pname) || NON_SETTLEMENT_PREFIX_RE.test(pname) || NON_TRANSITIONAL_PLACE_SUFFIX_RE.test(pname)) {
+    return false;
+  }
+  if (labels.some((l) => TRANSITIONAL_PLACE_LABEL_RE.test(l))) return true;
+  return NATURAL_SUBZONE_SUFFIX.test(pname);
 }
 
-function hasBoundedRegionSuffix(targetNorm, childNorm, places = []) {
+function isValidUpperRegionPrefix(rawPrefix, region, places = []) {
+  const prefix = text(rawPrefix).trim();
+  if (!prefix || prefix.length < 2) return false;
+  if (SHORT_SINGLE_CHAR_PROV_RE.test(prefix) && prefix.length < 3) return false;
+  const idxObj = places.length ? getPlacesIndex(places) : null;
+  const rPlace = places.length && region ? findPlaceByKeyOrName(places, region.key, region.name) : null;
+  const pPlace = places.length ? findPlaceByKeyOrName(places, prefix, prefix) : null;
+  if (pPlace) {
+    if (pPlace.is_geographic === false) return false;
+    if (rPlace && pPlace.id && rPlace.id && pPlace.id !== rPlace.id) {
+      const rAncs = idxObj ? idxObj.ancestorsByPlace.get(rPlace) : null;
+      if (rAncs && rAncs.size > 0) {
+        return rAncs.has(pPlace.id) && (isProvincePlace(pPlace) || isUpperRegionName(pPlace.name));
+      }
+    }
+    return isProvincePlace(pPlace) || isUpperRegionName(pPlace.name);
+  }
+  return isUpperRegionName(prefix);
+}
+
+function hasBoundedRegionSuffix(targetNorm, childNorm, region = null, places = []) {
   if (!targetNorm || !childNorm || childNorm.length < 2 || targetNorm.length <= childNorm.length) return false;
   if (!targetNorm.endsWith(childNorm)) return false;
   const prefix = targetNorm.slice(0, targetNorm.length - childNorm.length);
   if (!prefix) return false;
-  if (BOUNDED_REGION_PREFIX_SEP_RE.test(prefix)) return true;
-  if (isUpperRegionName(prefix)) return true;
-  if (places.length) {
-    const p = findPlaceByKeyOrName(places, prefix, prefix);
-    if (p && p.is_geographic !== false && (isProvincePlace(p) || isUpperRegionName(p.name))) return true;
+  if (BOUNDED_REGION_PREFIX_SEP_RE.test(prefix)) {
+    const head = prefix.replace(/[-－—>＞/／,，、;；·•・]+$/, '').trim();
+    if (!head) return false;
+    const headSegs = splitLoc(head);
+    const lastSeg = headSegs.length ? headSegs[headSegs.length - 1] : head;
+    return isValidUpperRegionPrefix(lastSeg, region, places);
   }
-  return false;
+  return isValidUpperRegionPrefix(prefix, region, places);
 }
 
 function stripWildNameTail(rawName) {
   const s = text(rawName).trim().replace(/\s+/g, '');
   if (!s) return '';
-  let cur = s.replace(WILD_TAIL_PAREN_RE, '').trim();
-  const stripped = cur.replace(WILD_TAIL_LAYER_RE, '').trim();
-  if (stripped.length >= 2) cur = stripped;
+  let cur = s;
+  for (let i = 0; i < 4; i += 1) {
+    let next = cur.replace(WILD_TAIL_PAREN_RE, '').trim();
+    const stripped = next.replace(WILD_TAIL_LAYER_RE, '').trim();
+    if (stripped.length >= 2) next = stripped;
+    if (next === cur) break;
+    cur = next;
+  }
   return cur;
 }
 
@@ -242,7 +275,7 @@ function getPlacesIndex(places) {
       if (n && !byNameNorm.has(n)) byNameNorm.set(n, p);
     }
     const descendantsById = new Map();
-    const ancestorsById = new Map();
+    const ancestorsByPlace = new Map();
     const orphanPlaces = [];
     for (const p of geoPlaces) {
       if (!p.parent || !byId[p.parent]) {
@@ -262,9 +295,9 @@ function getPlacesIndex(places) {
         list.push(p);
         cur = byId[pid];
       }
-      if (p.id) ancestorsById.set(p.id, ancSet);
+      ancestorsByPlace.set(p, ancSet);
     }
-    idx = { byId, byIdNorm, byNameNorm, descendantsById, ancestorsById, orphanPlaces };
+    idx = { byId, byIdNorm, byNameNorm, descendantsById, ancestorsByPlace, orphanPlaces };
     placesIndexMemo.set(places, idx);
   }
   return idx;
@@ -428,6 +461,10 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           || isUpperRegionName(curName)
           || curLabels.some((l) => UPPER_GEO_LABEL_RE.test(text(l).trim()))
         );
+        const curIsNaturalSubZone = !curIsUpper && !curIsSettlementByLabel
+          && isTransitionalChildPlace(curPlace) && isNaturalSubZoneSeg(curName);
+        const allowUpperDrill = curIsUpper && (!fallbackName || fallbackIsWild);
+        const allowNaturalDrill = curIsNaturalSubZone && (!fallbackName || fallbackIsWild);
         const descendants = (curPlace.id && idxObj.descendantsById.get(curPlace.id)) || [];
         if (fallbackName && !fallbackIsWild) {
           if (INDEPENDENT_LANDMARK_RE.test(rawSegs[i])) {
@@ -444,7 +481,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           break;
         }
         const childHit = descendants.length
-          ? matchSegInPool(i, descendants, { allowEdgeStrip: curIsUpper })
+          ? matchSegInPool(i, descendants, { allowEdgeStrip: curIsUpper || curIsNaturalSubZone })
           : null;
         if (childHit) {
           curPlace = childHit.place;
@@ -453,10 +490,10 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           passedTransit = false;
           continue;
         }
-        if (curIsUpper && (!fallbackName || fallbackIsWild)) {
-          const curAncs = curPlace.id ? idxObj.ancestorsById.get(curPlace.id) : null;
+        if (allowUpperDrill) {
+          const curAncs = idxObj.ancestorsByPlace.get(curPlace);
           const orphanPool = idxObj.orphanPlaces.filter(
-            (p) => p.id !== curPlace.id && !(curAncs && p.id && curAncs.has(p.id)),
+            (p) => p !== curPlace && p.id !== curPlace.id && !(curAncs && p.id && curAncs.has(p.id)),
           );
           const orphanHit = orphanPool.length
             ? matchSegInPool(i, orphanPool, { allowEdgeStrip: true })
@@ -469,7 +506,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
             continue;
           }
         }
-        if (curIsUpper && (!fallbackName || fallbackIsWild)) {
+        if (allowUpperDrill || allowNaturalDrill) {
           const strictEdge = pickStrictSettlementEdge(rawSegs[i]);
           if (strictEdge) {
             fallbackName = strictEdge;
@@ -478,7 +515,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           }
         }
         if (isSubPlaceSeg(i)) {
-          if (curIsUpper && (!fallbackName || fallbackIsWild) && isTransitRouteSeg(rawSegs[i])) {
+          if ((allowUpperDrill || allowNaturalDrill) && isTransitRouteSeg(rawSegs[i])) {
             passedTransit = true;
             continue;
           }
@@ -498,16 +535,22 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           passedTransit = false;
           continue;
         }
-        if (curIsUpper && fallbackName && fallbackIsWild && isStrictSettlementName(rawSegs[i])) {
+        if (((curIsUpper && fallbackName && fallbackIsWild) || allowNaturalDrill) && isStrictSettlementName(rawSegs[i])) {
           fallbackName = rawSegs[i];
           fallbackIsWild = false;
+          passedTransit = false;
+          continue;
+        }
+        if (((curIsUpper && fallbackName && fallbackIsWild) || allowNaturalDrill) && matchesAdventureWildExact(rawSegs[i])) {
+          fallbackName = rawSegs[i];
+          fallbackIsWild = true;
           passedTransit = false;
           continue;
         }
         if (MACRO_REGION_SUFFIX.test(rawSegs[i]) || PROVINCE_REGION_SUFFIX.test(rawSegs[i]) || isMacroZone(rawSegs[i])) {
           continue;
         }
-        if (curIsUpper && (!fallbackName || fallbackIsWild) && isTransitRouteSeg(rawSegs[i])) {
+        if ((allowUpperDrill || allowNaturalDrill) && isTransitRouteSeg(rawSegs[i])) {
           passedTransit = true;
           continue;
         }
@@ -570,11 +613,20 @@ function resolveRegionTextUncached(rawText, geoData = null) {
       break;
     }
     if (
+      prevNaturalSubZone
+      && !isStrictSettlementName(seg)
+      && !STANDARD_SETTLEMENT_NAME_RE.test(seg)
+      && !INDEPENDENT_LANDMARK_RE.test(seg)
+      && !isUpperRegionName(seg)
+    ) {
+      break;
+    }
+    if (
       i >= 4
       && !MACRO_REGION_SUFFIX.test(rawSegs[i - 1])
       && !PROVINCE_REGION_SUFFIX.test(rawSegs[i - 1])
       && !INDEPENDENT_LANDMARK_RE.test(seg)
-      && !(prevNaturalSubZone && (isStrictSettlementName(seg) || STANDARD_SETTLEMENT_NAME_RE.test(seg)))
+      && !(prevNaturalSubZone && (isStrictSettlementName(seg) || STANDARD_SETTLEMENT_NAME_RE.test(seg) || isUpperRegionName(seg)))
     ) {
       break;
     }
@@ -614,7 +666,7 @@ export function isWildRegion(region, geoData = null) {
   const place = places.length ? findPlaceByKeyOrName(places, key, name) : null;
   const labels = Array.isArray(place && place.labels) ? place.labels.map((l) => text(l).trim()) : [];
   const isExcludedWild = WILD_EXCLUDE_SETTLEMENT_RE.test(cleanName) || (!!baseWildName && WILD_EXCLUDE_SETTLEMENT_RE.test(baseWildName));
-  const hitAdventureWild = ADVENTURE_WILD_REGION_RE.test(cleanName) || (!!baseWildName && ADVENTURE_WILD_REGION_RE.test(baseWildName));
+  const hitAdventureWild = matchesAdventureWildExact(cleanName) || (!!baseWildName && matchesAdventureWildExact(baseWildName));
 
   if (!isExcludedWild) {
     if (STANDARD_SETTLEMENT_NAME_RE.test(cleanName) || INDEPENDENT_LANDMARK_RE.test(cleanName)) return false;
@@ -698,7 +750,7 @@ export function classifyQuietSpace(
     for (const seg of list) {
       const cleanSeg = seg.replace(/\s+/g, '');
       const baseSeg = stripWildNameTail(cleanSeg);
-      if (ADVENTURE_WILD_REGION_RE.test(cleanSeg) || (baseSeg && ADVENTURE_WILD_REGION_RE.test(baseSeg))) return true;
+      if (matchesAdventureWildExact(cleanSeg) || (baseSeg && matchesAdventureWildExact(baseSeg))) return true;
       if (STANDARD_SETTLEMENT_NAME_RE.test(cleanSeg) || INDEPENDENT_LANDMARK_RE.test(cleanSeg)) return true;
       if (MACRO_REGION_SUFFIX.test(cleanSeg) || PROVINCE_REGION_SUFFIX.test(cleanSeg)) return true;
       if (places.length) {
@@ -766,7 +818,7 @@ export function isIsolatedLoc(rawLoc, region = null, geoData = null) {
     const seg = list[i];
     const cleanSeg = seg.replace(/\s+/g, '');
     const baseSeg = stripWildNameTail(cleanSeg);
-    if (ADVENTURE_WILD_REGION_RE.test(cleanSeg) || (baseSeg && ADVENTURE_WILD_REGION_RE.test(baseSeg))) return true;
+    if (matchesAdventureWildExact(cleanSeg) || (baseSeg && matchesAdventureWildExact(baseSeg))) return true;
     if (STANDARD_SETTLEMENT_NAME_RE.test(cleanSeg) || INDEPENDENT_LANDMARK_RE.test(cleanSeg)) return false;
     if (places.length && !WILD_EXCLUDE_SETTLEMENT_RE.test(cleanSeg)) {
       const segPlace = findPlaceByKeyOrName(places, '', seg);
@@ -853,7 +905,7 @@ export function sameRegion(region, boardKeyRaw, boardNameRaw, geoData = null) {
   };
   if (isWildRegion(region, geoData) !== isWildRegion(boardRef, geoData)) return false;
   const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
-  if (rn && (hasBoundedRegionSuffix(bn, rn, places) || hasBoundedRegionSuffix(bk, rn, places))) return true;
+  if (rn && (hasBoundedRegionSuffix(bn, rn, region, places) || hasBoundedRegionSuffix(bk, rn, region, places))) return true;
   if (isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData)) return true;
   if (parsedBoard.name && isDirectProvinceChild({ ...parsedBoard, raw: text(boardNameRaw || boardKeyRaw) }, region.key, region.name, geoData)) {
     return true;

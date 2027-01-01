@@ -2507,15 +2507,32 @@ test('地理图谱解析加固：省-自然过渡段-城镇贯通、跨层停机
     assert.equal(rCustomRoad.name, '白桦镇');
     assert.equal(isDirectProvinceChild(rCustomRoad, 'bishuang_province', '碧霜省', gd), true);
   }
-  // 负向防误升格：自然过渡段后接非聚落设施/废墟不得误判为城镇
-  assert.equal(resolveRegionText('阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-橡木伐木场').name, '银月河谷');
-  assert.equal(resolveRegionText('阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-古堡入口').name, '银月河谷');
-  assert.equal(resolveRegionText('阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-橡木伐木场', bishuangGeo).name, '银月河谷');
+  // 负向防误升格：自然过渡段后接非聚落设施/废墟不得误判为城镇（3/4/5 段全覆盖）
+  for (const nonSettleLoc of [
+    '碧霜省-银月河谷-橡木伐木场',
+    '奥古斯提姆帝国-碧霜省-银月河谷-橡木伐木场',
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-橡木伐木场',
+    '碧霜省-银月河谷-废弃古堡',
+    '碧霜省-银月河谷-古堡入口',
+    '阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-古堡入口',
+  ]) {
+    assert.equal(resolveRegionText(nonSettleLoc).name, '银月河谷', `无图谱不得误升格: ${nonSettleLoc}`);
+    assert.equal(resolveRegionText(nonSettleLoc, bishuangGeo).name, '银月河谷', `有图谱不得误升格: ${nonSettleLoc}`);
+  }
+  // 过渡段/道路后接官方野外区双端对称
+  for (const wildAfterValley of [
+    '碧霜省-银月河谷-永寂雷林',
+    '碧霜省-银月河谷-东北大道-永寂雷林',
+  ]) {
+    assert.equal(resolveRegionText(wildAfterValley).name, '永寂雷林');
+    assert.equal(resolveRegionText(wildAfterValley, bishuangGeo).name, '永寂雷林');
+  }
 
-  // 2) 图谱内存在「省 → 非聚落过渡子区 → 城镇」时允许跨层延续，但遇城镇/另一省/政体/野外边界必须停机
+  // 2) 图谱内存在「省 → 非聚落过渡子区 → 城镇」时允许跨层延续与未收录子镇下钻，但遇城镇/另一省/政体/无labels城邦/野外边界必须停机
   for (const valleyLabels of [['河谷'], []]) {
     const nestedValleyGeo = {
       places: [
+        { id: 'augustium_empire', name: '奥古斯提姆帝国', labels: ['帝国'], is_geographic: true, parent: 'continent' },
         { id: 'bishuang_province', name: '碧霜省', labels: ['行省'], is_geographic: true, parent: 'augustium_empire' },
         { id: 'silver_moon_valley', name: '银月河谷', labels: valleyLabels, is_geographic: true, parent: 'bishuang_province' },
         { id: 'silver_creek_town', name: '银溪镇', labels: ['城镇'], is_geographic: true, parent: 'silver_moon_valley' },
@@ -2525,7 +2542,34 @@ test('地理图谱解析加固：省-自然过渡段-城镇贯通、跨层停机
     assert.equal(rNested.key, 'silver_creek_town');
     assert.equal(isDirectProvinceChild(rNested, 'bishuang_province', '碧霜省', nestedValleyGeo), true);
     assert.equal(sameRegion(rNested, 'bishuang_province', '碧霜省', nestedValleyGeo), true);
+    // 图谱收录银月河谷但未收录白桦镇时，仍应正确下钻至白桦镇（不卡死野外），但不得误升格伐木场
+    const rUnlisted = resolveRegionText('阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-白桦镇-商业区', nestedValleyGeo);
+    assert.equal(rUnlisted.name, '白桦镇');
+    assert.equal(isWildRegion(rUnlisted, nestedValleyGeo), false);
+    assert.equal(isIsolatedLoc('阿斯塔利亚大陆中东部-奥古斯提姆帝国-碧霜省-银月河谷-白桦镇-商业区', rUnlisted, nestedValleyGeo), false);
+    assert.equal(resolveRegionText(customTownOutskirts, nestedValleyGeo).name, '白桦镇');
+    assert.equal(resolveRegionText(customTownViaRoad, nestedValleyGeo).name, '白桦镇');
+    assert.equal(resolveRegionText('碧霜省-银月河谷-橡木伐木场', nestedValleyGeo).name, '银月河谷');
+    assert.equal(resolveRegionText('碧霜省-银月河谷-永寂雷林', nestedValleyGeo).name, '永寂雷林');
   }
+  // 无 labels 精简图谱不得误穿透城邦/音译城/自治区/废墟
+  const noLabelStopGeo = {
+    places: [
+      { id: 'bishuang_province', name: '碧霜省', parent: 'augustium_empire' },
+      { id: 'star_city_state', name: '星海城邦', parent: 'bishuang_province' },
+      { id: 'pine_town', name: '青松镇', parent: 'star_city_state' },
+      { id: 'avalon', name: '阿瓦隆', parent: 'bishuang_province' },
+      { id: 'north_town', name: '北郊镇', parent: 'avalon' },
+      { id: 'serelia', name: '赛瑞利亚', parent: 'bishuang_province' },
+      { id: 'celestial_theater', name: '苍籁剧场', parent: 'serelia' },
+      { id: 'bone_ruins', name: '骸骨废墟', parent: 'bishuang_province' },
+      { id: 'ruin_town', name: '废墟镇', parent: 'bone_ruins' },
+    ],
+  };
+  assert.equal(isDirectProvinceChild({ key: 'pine_town', name: '青松镇', raw: '碧霜省-星海城邦-青松镇' }, 'bishuang_province', '碧霜省', noLabelStopGeo), false);
+  assert.equal(isDirectProvinceChild({ key: 'north_town', name: '北郊镇', raw: '碧霜省-阿瓦隆-北郊镇' }, 'bishuang_province', '碧霜省', noLabelStopGeo), false);
+  assert.equal(isDirectProvinceChild({ key: 'celestial_theater', name: '苍籁剧场', raw: '碧霜省-赛瑞利亚-苍籁剧场' }, 'bishuang_province', '碧霜省', noLabelStopGeo), false);
+  assert.equal(isDirectProvinceChild({ key: 'ruin_town', name: '废墟镇', raw: '碧霜省-骸骨废墟-废墟镇' }, 'bishuang_province', '碧霜省', noLabelStopGeo), false);
   assert.equal(
     isDirectProvinceChild(
       { key: 'whitestone_abbey', name: '白石修道院', raw: '奥古斯提姆帝国-艾瑟尼亚省-白石镇-白石修道院' },
@@ -2561,10 +2605,25 @@ test('地理图谱解析加固：省-自然过渡段-城镇贯通、跨层停机
     false,
     '无图谱时不得穿透官方野外冒险区',
   );
+  assert.equal(
+    isDirectProvinceChild({ key: '白桦镇', name: '白桦镇', raw: '碧霜省-黑暗深渊-白桦镇' }, '碧霜省', '碧霜省', null),
+    false,
+    '无图谱时不得穿透深渊/遗迹等高危地貌',
+  );
+  assert.equal(
+    isDirectProvinceChild({ key: '白桦镇', name: '白桦镇', raw: '碧霜省-禁忌遗迹-白桦镇' }, '碧霜省', '碧霜省', null),
+    false,
+    '无图谱时不得穿透禁忌遗迹',
+  );
 
-  // 3) sameRegion 后缀边界保护：保留上位省名连写兼容，杜绝同名后缀撞车
+  // 3) sameRegion 后缀边界保护：保留上位省名连写兼容，杜绝跨城/跨省/短前缀/连字符键撞车
   assert.equal(sameRegion({ key: 'windmill_town', name: '风车镇' }, '', '红丘省风车镇', bishuangGeo), true);
   assert.equal(sameRegion({ key: '风车镇', name: '风车镇' }, '', '红丘省-风车镇'), true);
+  assert.equal(sameRegion({ key: 'windmill_town', name: '风车镇' }, '', '碧霜省风车镇', bishuangGeo), false);
+  assert.equal(sameRegion({ key: 'silver_creek_town', name: '银溪镇' }, '', '风车镇-银溪镇', bishuangGeo), false);
+  assert.equal(sameRegion({ key: 'white_port', name: '白港' }, '', '领白港'), false);
+  assert.equal(sameRegion({ key: 'white_port', name: '白港' }, '', '州白港'), false);
+  assert.equal(sameRegion({ key: 'windmill_town', name: '风车镇' }, '', '首领风车镇'), false);
   assert.equal(sameRegion({ key: 'pale_sea', name: '苍白海' }, 'inner_pale_sea', '内苍白海', bishuangGeo), false);
   assert.equal(sameRegion({ key: 'pale_sea', name: '苍白海' }, 'outer_pale_sea', '外苍白海', bishuangGeo), false);
   assert.equal(sameRegion({ key: '风车镇', name: '风车镇' }, '新风车镇', '新风车镇'), false);
@@ -2572,21 +2631,46 @@ test('地理图谱解析加固：省-自然过渡段-城镇贯通、跨层停机
   assert.equal(sameRegion({ key: '银溪镇', name: '银溪镇' }, '小银溪镇', '小银溪镇'), false);
   assert.equal(sameRegion({ key: '黑港', name: '黑港' }, '深黑港', '深黑港'), false);
   assert.equal(sameRegion({ key: 'port', name: 'port' }, 'iron_port', 'iron_port'), false);
+  assert.equal(sameRegion({ key: 'port', name: 'port' }, 'iron-port', '铁港'), false);
 
-  // 4) POPULATED_END_RE 无后行断言、永冻冰原括号收口与缓存上限兜底
+  // 4) POPULATED_END_RE 无后行断言、永冻冰原（含括号+层词组合）、空 id 祖先防护与缓存上限兜底
   assert.doesNotMatch(sharedGeo.POPULATED_END_RE.source, /\(\?<[=!]/);
   assert.equal(sharedGeo.POPULATED_END_RE.test('隐风关'), true);
   assert.equal(sharedGeo.POPULATED_END_RE.test('关'), true);
   assert.equal(sharedGeo.POPULATED_END_RE.test('机关'), false);
   assert.equal(sharedGeo.POPULATED_END_RE.test('铁机关'), false);
-  for (const iceLoc of ['北部冻海-永冻冰原（北）', '北部冻海-永冻冰原(南)', '大陆-东侧-永冻冰原（北）']) {
+  for (const iceLoc of [
+    '北部冻海-永冻冰原（北）',
+    '北部冻海-永冻冰原(南)',
+    '大陆-东侧-永冻冰原（北）',
+    '永冻冰原（北）外围',
+    '永冻冰原(南)深层',
+    '永冻冰原（北）边缘',
+    '永冻冰原（北）核心区',
+  ]) {
     const rIce = resolveRegionText(iceLoc);
     assert.equal(isWildRegion(rIce), true, `应识别为野外冒险区: ${iceLoc}`);
     assert.equal(isIsolatedLoc(iceLoc, rIce), true, `应识别为信息隔绝: ${iceLoc}`);
   }
+  assert.equal(isIsolatedLoc('永冻冰原（北）外围-冒险者营地'), true);
+  const emptyIdAncGeo = {
+    places: [
+      { id: 'continent', name: '大陆', labels: ['大陆'], is_geographic: true, parent: '' },
+      { id: '', name: '碧霜省', labels: ['行省'], is_geographic: true, parent: 'continent' },
+    ],
+  };
+  assert.equal(resolveRegionText('碧霜省-大陆', emptyIdAncGeo).name, '碧霜省');
   const cacheTestGeo = { places: [...bishuangGeo.places] };
-  for (let i = 0; i < 600; i += 1) {
-    const res = resolveRegionText(`奥古斯提姆帝国-碧霜省-银溪镇-商业区-第${i}号商铺`, cacheTestGeo);
-    assert.equal(res.key, 'silver_creek_town');
+  const firstCached = resolveRegionText('奥古斯提姆帝国-碧霜省-银溪镇-商业区-第0号商铺', cacheTestGeo);
+  assert.equal(resolveRegionText('奥古斯提姆帝国-碧霜省-银溪镇-商业区-第0号商铺', cacheTestGeo), firstCached, '超限前应复用缓存对象引用');
+  for (let i = 1; i < 600; i += 1) {
+    const loc = i % 2 === 0
+      ? `奥古斯提姆帝国-碧霜省-银溪镇-商业区-第${i}号商铺`
+      : `奥古斯提姆帝国-红丘省-风车镇-东区-第${i}号磨坊`;
+    const res = resolveRegionText(loc, cacheTestGeo);
+    assert.equal(res.key, i % 2 === 0 ? 'silver_creek_town' : 'windmill_town');
   }
+  const afterClear = resolveRegionText('奥古斯提姆帝国-碧霜省-银溪镇-商业区-第0号商铺', cacheTestGeo);
+  assert.notEqual(afterClear, firstCached, '超过 512 上限触发清空后应重新生成结果对象');
+  assert.equal(afterClear.key, 'silver_creek_town');
 });
