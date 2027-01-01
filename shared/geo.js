@@ -5,7 +5,7 @@ import { normalizeQuietKey, normalizeQuietZoneEntry } from './quietZones.js';
 const text = (v) => (typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v) ? String(v) : String(v ?? '')));
 
 export const SUB_PLACE_SUFFIX =
-  /(?:区|街|巷|道|路|路段|广场|市场|集市|酒馆|旅馆|客栈|大厅|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|外层|中层|浅层|深层|边缘|中层区域|浅层区域|深层区域|雨林中层区域|雨林浅层区域|雨林深层区域|港口区|地牢|地下城|下水道|地下水渠|地下室|地窖|暗牢|密室|地宫|矿井|矿洞|矿坑|水渠|监牢|囚室|甬道|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|城门内|城门外|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山口|狩猎小屋|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|温室|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/;
+  /(?:区|街|巷|道|路|路段|广场|市场|集市|客栈|大殿|宫殿|房|室|店|铺|阁|楼|层|号|码头|站台|营地|入口|门口|走廊|甲板|房间|内部|露台|塔顶|地下|外廊|庭院|花园|外围|边缘|中层区域|浅层区域|深层区域|地牢|地下城|地窖|暗牢|地宫|矿井|矿洞|矿坑|水渠|监牢|回廊|谷仓|粮仓|仓库|货栈|货仓|粮库|马厩|磨坊|工坊|作坊|船坞|麦田|农田|果园|菜园|打谷场|晒场|宅|邸|厅|大堂|礼堂|会堂|馆|诊所|书库|公会|行会|协会|商会|分部|分会|商行|银行|钱庄|驿站|车行|兵营|哨所|岗哨|城门|城门内|镇门|东门|西门|南门|北门|正门|侧门|村口|街口|巷口|路口|桥头|山口|狩猎小屋|山坡|北坡|南坡|东坡|西坡|河畔|河岸|小院|药院|别院|后院|前院|药田|药圃|花田|花圃|茶园|钟楼下|阶下|廊下|树下|屋后|门前|门外|窗边|墙角|阳台|凉亭|井边|井旁|祭坛|神龛|墓园|墓地|澡堂|食堂|酒窖|马棚|中庭|宿舍|礼拜堂|祈祷间|军械库|演武场|校场|铁匠炉|炼金台|喷泉|水井|学院|大学|修道院|教堂|神殿|剧场|屋顶|楼顶|天台|台阶|空地|草坪|林荫|树荫|田埂|小径|苗圃|沟渠|桥洞|护城河|堤岸|渡口|石桥|木桥|栈桥|船舱|客舱|底舱|车厢|传送阵|法阵|外侧|内侧|里侧|前侧|后侧|左侧|右侧|东侧|西侧|南侧|北侧|外沿|近旁)$/;
 export const INDEPENDENT_LANDMARK_RE = /^(?:白石修道院|苍籁剧场|凛冬大学)$/;
 export const INDEPENDENT_LANDMARK_LABEL_RE = /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院|教堂|神殿|王国|帝国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国)$/;
 export const MACRO_REGION_SUFFIX = /(?:大陆|大区|帝国|王国|联盟|公国|法环|群岛|海域|山脉|高原|荒原)$/;
@@ -18,10 +18,10 @@ export const WILD_GEO_LABEL_RE = /^(?:冒险区域|极危区域|高危区域|中
 export const WILD_EXCLUDE_SETTLEMENT_RE = /^(?:臭鱼窝)$/;
 export const WILD_INFO_HUB_SUBPLACE_RE = /(?:冒险者公会|狩猎行会|公会|行会|驿站|前哨站|哨站)(?:大厅|柜台|前台|分部|分会)?$/;
 export const DOT_COMPOUND_PLACE_RE = /^(?:伯恩·瑞瑟喃斯|艾琉德雷姆·尼尔|拜特·纳尔|达尔·苏克|诺瓦·瓦伦蒂亚城?)$/;
-export const ADVENTURE_WILD_REGION_RE = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻冰原（北）|永冻冰原（南）|永冻冰原\(北\)|永冻冰原\(南\)|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/;
+export const ADVENTURE_WILD_REGION_RE = /^(?:无尽树海|永寂雷林|无尽地城|生态瓶|恐龙生态瓶|埋骨圣所|龙骨丘陵|真菌洼地|臭鱼窝|诺瓦尔河|诺瓦尔河流域|诺瓦尔河水域|悲鸣沼泽|伯恩·瑞瑟喃斯|伯恩瑞瑟喃斯|骸响之都|骸骨之都|碎星群岛|落星之岛|永冻冰原|永冻平原北部|永冻平原南部|龙脊山脉|龙眠之地|泣歌云海|艾琉德雷姆·尼尔|艾琉德雷姆尼尔|泣空遗迹|克摩什大陆|克摩什|龙头大陆|巨龙大陆|绝望之巢|巨龙之井|金蚀荒海|钢脊山脉|无尽风痕草原|低语针叶森林|低语针叶林带|低语针叶林|放逐之地|北部冻海|巨大旋涡|碎冕冰脊|赤金沙海|鹰之山脉|北部边境带|烁露林间|冬帷林海|风泣雪原|月隐谷原|鹿鸣峡湾|诸王陵寝)$/;
 export const STANDARD_SETTLEMENT_NAME_RE = /^(?:黑沼镇|第一前哨站|文明哨站|黑色据点|白色据点|边陲之国|比比喇泊|圣都梵尼亚|山脚聚集地|镇海坝|黑方舟|艾瑟嘉德|卢泰西亚|阿兹哈尔|阿勒穆特|拜特·纳尔|拜特纳尔|达尔·苏克|达尔苏克|琥珀加德|艾尔文海姆|梵尼亚|巡天王庭|巡天巨兽|潮汐王座|珍珠湾|眠根谷|曙光瞭望|隐风关|凛风渡|龙渊京)$/;
 export const POPULATED_LOC_RE = /(?:城|镇|村|港|堡垒|堡|关口|渡口|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所|(?:^|[^机])关$|(?:^|.)渡$)/;
-export const POPULATED_END_RE = /(?:城|镇|村|港|堡垒|堡|(?<!机)关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
+export const POPULATED_END_RE = /(?:城|镇|村|港|堡垒|堡|(?:^|[^机])关|渡|京|前哨站|哨站|圣都|修道院|剧场|大学|聚集地|王国|帝国|公国|王朝|圣国|法环|酒馆|旅馆|客栈|集市|市场|广场|学院|商会|协会|公会|行会|驿站|营地|王都|主城|街|巷|坊|码头|店|铺|殿|府|教堂|神殿|驻地|要塞|哨所)$/;
 export const ISOLATED_LOC_RE = /(?:荒野|地牢|密室|遗迹|废墟|森林|深林|丛林|树海|林海|林带|林间|云海|沙海|荒海|冻海|洞窟|洞穴|山洞|矿洞|矿坑|牢房|监狱|深渊|沼泽|荒漠|沙漠|雪原|冰原|冰脊|峡谷|丘陵|洼地|山脉|群岛|墓穴|陵寝|圣所|地宫|地下城|地城|古墓|禁地|荒原|山谷|谷原|密道|暗道|秘境|绝壁|孤岛|无人区|地下水渠|下水道|地下室|暗牢|地窖)/;
 // 额外空间、命定核心专属空间、神国与异位面（高置信度，不误伤天空圣域、琉璃回廊与普通城镇图书馆/咖啡馆）
 export const SPECIAL_QUIET_SPACE_RE = /(?:向日葵之居|图书馆之梦|虚空回廊|虚空万藏|白梦之庭|禁忌书库|迷宫书库|真理图书馆|纯白庭院|黄金摇篮|摇篮之梦|源石摇篮|UNN演播室|银钥之门|银钥秘匣|遥远的幻梦境|幻梦境|拉曼查原野|夜梦咖啡馆|雪下小屋|荒废神国|诸神之国度|神国|世界之外|位面之外|现世之外|界外|虚海|空间夹缝|次元夹缝|时空夹缝|时间夹缝|虚空夹缝|虚空之中|星界|(?:意识|精神|心象|灵魂|系统|命定|个人|私人|专属|随身|独立|隐藏|折叠|储物|口袋|梦境|次元|异|亚|纯白|空白|秘境)空间|(?:次|半|亚|异|独立|私人|专属)位面|小世界|掌中界|里世界|镜中界|梦境世界|梦界|心象风景|心象世界)/i;
@@ -46,12 +46,21 @@ const CONCRETE_SETTLEMENT_LABEL_RE =
   /^(?:.*城邦|.*城镇|.*村庄|.*城市|树城|主城|王都|首都|圣都|都市|村镇|村落|聚落|聚集地|封闭的文明|巨大海船|港口|军港|要塞|堡垒|营地|哨站|关口|学院|大学|剧场|修道院)$/;
 const UPPER_GEO_LABEL_RE = /^(?:冒险区域|超巨型雨林|帝国|王国|公国|王朝|联盟|联邦|盟约|王庭|法环|圣国|大陆)$/;
 const MACRO_ZONE_SEG_RE = /(?:核心区|自治区|特区|战区|行政区|城邦区|山林区|平原区|海岸区|岛链区)$/;
+const BOUNDED_REGION_PREFIX_SEP_RE = /[-－—>＞/／,，、;；·•・]$/;
+
+function matchesAdventureWildExact(rawName) {
+  const clean = text(rawName).trim().replace(/\s+/g, '');
+  if (!clean) return false;
+  if (ADVENTURE_WILD_REGION_RE.test(clean)) return true;
+  const noParen = clean.replace(WILD_TAIL_PAREN_RE, '').trim();
+  return !!noParen && noParen !== clean && ADVENTURE_WILD_REGION_RE.test(noParen);
+}
 
 function isUpperRegionName(rawSeg) {
   const s = text(rawSeg).trim();
   if (!s) return false;
   if (INDEPENDENT_LANDMARK_RE.test(s)) return false;
-  if (ADVENTURE_WILD_REGION_RE.test(s)) return true;
+  if (matchesAdventureWildExact(s)) return true;
   if (STANDARD_SETTLEMENT_NAME_RE.test(s)) return false;
   return MACRO_REGION_SUFFIX.test(s)
     || MACRO_REGION_WITH_DIR_RE.test(s)
@@ -121,6 +130,56 @@ function isTransitRouteSeg(rawSeg) {
   return TRANSIT_PURE_DIR_SEG_RE.test(s) || TRANSIT_ROAD_SEG_RE.test(s);
 }
 
+function isNaturalSubZoneSeg(rawSeg) {
+  const s = text(rawSeg).trim();
+  if (!s) return false;
+  if (matchesAdventureWildExact(s)) return false;
+  if (INDEPENDENT_LANDMARK_RE.test(s) || STANDARD_SETTLEMENT_NAME_RE.test(s)) return false;
+  if (isStrictSettlementName(s)) return false;
+  if (PROVINCE_REGION_SUFFIX.test(s) || MACRO_REGION_SUFFIX.test(s) || MACRO_ZONE_SEG_RE.test(s)) return false;
+  if (SUB_PLACE_SUFFIX.test(s)) return false;
+  return WILD_REGION_SUFFIX.test(s);
+}
+
+function isTransitionalChildPlace(place) {
+  if (!place || place.is_geographic === false) return false;
+  const pname = text(place.name).trim();
+  const labels = Array.isArray(place.labels) ? place.labels.map((l) => text(l).trim()) : [];
+  if (
+    labels.some((l) => (
+      SETTLEMENT_LABEL_RE.test(l)
+      || PROVINCE_LABEL_RE.test(l)
+      || WILD_GEO_LABEL_RE.test(l)
+      || UPPER_GEO_LABEL_RE.test(l)
+    ))
+  ) {
+    return false;
+  }
+  if (!pname) return false;
+  if (INDEPENDENT_LANDMARK_RE.test(pname) || STANDARD_SETTLEMENT_NAME_RE.test(pname) || matchesAdventureWildExact(pname)) {
+    return false;
+  }
+  if (isStrictSettlementName(pname) || MACRO_REGION_SUFFIX.test(pname) || PROVINCE_REGION_SUFFIX.test(pname) || MACRO_ZONE_SEG_RE.test(pname)) {
+    return false;
+  }
+  if (SUB_PLACE_SUFFIX.test(pname)) return false;
+  return true;
+}
+
+function hasBoundedRegionSuffix(targetNorm, childNorm, places = []) {
+  if (!targetNorm || !childNorm || childNorm.length < 2 || targetNorm.length <= childNorm.length) return false;
+  if (!targetNorm.endsWith(childNorm)) return false;
+  const prefix = targetNorm.slice(0, targetNorm.length - childNorm.length);
+  if (!prefix) return false;
+  if (BOUNDED_REGION_PREFIX_SEP_RE.test(prefix)) return true;
+  if (isUpperRegionName(prefix)) return true;
+  if (places.length) {
+    const p = findPlaceByKeyOrName(places, prefix, prefix);
+    if (p && p.is_geographic !== false && (isProvincePlace(p) || isUpperRegionName(p.name))) return true;
+  }
+  return false;
+}
+
 function stripWildNameTail(rawName) {
   const s = text(rawName).trim().replace(/\s+/g, '');
   if (!s) return '';
@@ -171,16 +230,41 @@ function getPlacesIndex(places) {
     const byId = Object.create(null);
     const byIdNorm = new Map();
     const byNameNorm = new Map();
+    const geoPlaces = [];
     for (const p of places) {
       if (!p) continue;
       if (p.id) byId[p.id] = p;
       if (p.is_geographic === false) continue;
+      geoPlaces.push(p);
       const k = normGeo(p.id);
       const n = normGeo(p.name);
       if (k && !byIdNorm.has(k)) byIdNorm.set(k, p);
       if (n && !byNameNorm.has(n)) byNameNorm.set(n, p);
     }
-    idx = { byId, byIdNorm, byNameNorm };
+    const descendantsById = new Map();
+    const ancestorsById = new Map();
+    const orphanPlaces = [];
+    for (const p of geoPlaces) {
+      if (!p.parent || !byId[p.parent]) {
+        orphanPlaces.push(p);
+        continue;
+      }
+      const ancSet = new Set();
+      let cur = p;
+      while (cur && cur.parent && !ancSet.has(cur.parent)) {
+        const pid = cur.parent;
+        ancSet.add(pid);
+        let list = descendantsById.get(pid);
+        if (!list) {
+          list = [];
+          descendantsById.set(pid, list);
+        }
+        list.push(p);
+        cur = byId[pid];
+      }
+      if (p.id) ancestorsById.set(p.id, ancSet);
+    }
+    idx = { byId, byIdNorm, byNameNorm, descendantsById, ancestorsById, orphanPlaces };
     placesIndexMemo.set(places, idx);
   }
   return idx;
@@ -217,17 +301,6 @@ function resolveRegionTextUncached(rawText, geoData = null) {
   const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
   if (places.length) {
     const idxObj = getPlacesIndex(places);
-    const byId = idxObj.byId;
-    const isDescendant = (place, ancId) => {
-      let cur = place;
-      const seen = new Set();
-      while (cur && cur.parent && !seen.has(cur.parent)) {
-        if (cur.parent === ancId) return true;
-        seen.add(cur.parent);
-        cur = byId[cur.parent];
-      }
-      return false;
-    };
     const isLandmarkPlace = (place) => {
       const pname = text(place && place.name).trim();
       if (pname && INDEPENDENT_LANDMARK_RE.test(pname)) return true;
@@ -355,7 +428,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           || isUpperRegionName(curName)
           || curLabels.some((l) => UPPER_GEO_LABEL_RE.test(text(l).trim()))
         );
-        const descendants = places.filter((p) => p && p.is_geographic !== false && isDescendant(p, curPlace.id));
+        const descendants = (curPlace.id && idxObj.descendantsById.get(curPlace.id)) || [];
         if (fallbackName && !fallbackIsWild) {
           if (INDEPENDENT_LANDMARK_RE.test(rawSegs[i])) {
             const lmHit = descendants.length ? matchSegInPool(i, descendants) : null;
@@ -381,8 +454,9 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           continue;
         }
         if (curIsUpper && (!fallbackName || fallbackIsWild)) {
-          const orphanPool = places.filter(
-            (p) => p && p.is_geographic !== false && p.id !== curPlace.id && (!p.parent || !byId[p.parent]) && !isDescendant(curPlace, p.id),
+          const curAncs = curPlace.id ? idxObj.ancestorsById.get(curPlace.id) : null;
+          const orphanPool = idxObj.orphanPlaces.filter(
+            (p) => p.id !== curPlace.id && !(curAncs && p.id && curAncs.has(p.id)),
           );
           const orphanHit = orphanPool.length
             ? matchSegInPool(i, orphanPool, { allowEdgeStrip: true })
@@ -395,7 +469,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
             continue;
           }
         }
-        if (curIsUpper && !fallbackName) {
+        if (curIsUpper && (!fallbackName || fallbackIsWild)) {
           const strictEdge = pickStrictSettlementEdge(rawSegs[i]);
           if (strictEdge) {
             fallbackName = strictEdge;
@@ -404,7 +478,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           }
         }
         if (isSubPlaceSeg(i)) {
-          if (curIsUpper && !fallbackName && isTransitRouteSeg(rawSegs[i])) {
+          if (curIsUpper && (!fallbackName || fallbackIsWild) && isTransitRouteSeg(rawSegs[i])) {
             passedTransit = true;
             continue;
           }
@@ -416,15 +490,15 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           : ((!!segForSettle && SETTLEMENT_NAME_SUFFIX.test(segForSettle))
             || STANDARD_SETTLEMENT_NAME_RE.test(rawSegs[i]));
         const segIsWild = passedTransit
-          ? ADVENTURE_WILD_REGION_RE.test(rawSegs[i])
-          : (WILD_REGION_SUFFIX.test(rawSegs[i]) || ADVENTURE_WILD_REGION_RE.test(rawSegs[i]));
+          ? matchesAdventureWildExact(rawSegs[i])
+          : (WILD_REGION_SUFFIX.test(rawSegs[i]) || matchesAdventureWildExact(rawSegs[i]));
         if (curIsUpper && !fallbackName && (segIsSettlement || segIsWild)) {
           fallbackName = rawSegs[i];
           fallbackIsWild = segIsWild && !segIsSettlement;
           passedTransit = false;
           continue;
         }
-        if (curIsUpper && fallbackName && fallbackIsWild && segIsSettlement) {
+        if (curIsUpper && fallbackName && fallbackIsWild && isStrictSettlementName(rawSegs[i])) {
           fallbackName = rawSegs[i];
           fallbackIsWild = false;
           passedTransit = false;
@@ -433,7 +507,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
         if (MACRO_REGION_SUFFIX.test(rawSegs[i]) || PROVINCE_REGION_SUFFIX.test(rawSegs[i]) || isMacroZone(rawSegs[i])) {
           continue;
         }
-        if (curIsUpper && !fallbackName && isTransitRouteSeg(rawSegs[i])) {
+        if (curIsUpper && (!fallbackName || fallbackIsWild) && isTransitRouteSeg(rawSegs[i])) {
           passedTransit = true;
           continue;
         }
@@ -459,7 +533,8 @@ function resolveRegionTextUncached(rawText, geoData = null) {
   for (let i = 1; i < rawSegs.length; i += 1) {
     const seg = rawSegs[i];
     const prevUpper = isUpperRegionName(rawSegs[endIdx]);
-    if (prevUpper) {
+    const prevNaturalSubZone = isNaturalSubZoneSeg(rawSegs[endIdx]);
+    if (prevUpper || prevNaturalSubZone) {
       const strictEdge = pickStrictSettlementEdge(seg);
       if (strictEdge) {
         refinedName = strictEdge;
@@ -478,20 +553,20 @@ function resolveRegionTextUncached(rawText, geoData = null) {
       break;
     }
     if (isSubPlaceSeg(i)) {
-      if (prevUpper && isTransitRouteSeg(seg)) {
+      if ((prevUpper || prevNaturalSubZone) && isTransitRouteSeg(seg)) {
         passedTransit = true;
         continue;
       }
       break;
     }
     if (isTransitRouteSeg(seg)) {
-      if (prevUpper) {
+      if (prevUpper || prevNaturalSubZone) {
         passedTransit = true;
         continue;
       }
       break;
     }
-    if (!prevUpper && (SETTLEMENT_EDGE_TAIL_RE.test(seg) || SETTLEMENT_EMBEDDED_EDGE_RE.test(seg))) {
+    if (!prevUpper && !prevNaturalSubZone && (SETTLEMENT_EDGE_TAIL_RE.test(seg) || SETTLEMENT_EMBEDDED_EDGE_RE.test(seg))) {
       break;
     }
     if (
@@ -499,6 +574,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
       && !MACRO_REGION_SUFFIX.test(rawSegs[i - 1])
       && !PROVINCE_REGION_SUFFIX.test(rawSegs[i - 1])
       && !INDEPENDENT_LANDMARK_RE.test(seg)
+      && !(prevNaturalSubZone && (isStrictSettlementName(seg) || STANDARD_SETTLEMENT_NAME_RE.test(seg)))
     ) {
       break;
     }
@@ -520,7 +596,10 @@ export function resolveRegionText(rawText, geoData = null) {
   }
   if (cache && cache.has(rawText)) return cache.get(rawText);
   const res = resolveRegionTextUncached(rawText, geoData);
-  if (cache) cache.set(rawText, res);
+  if (cache) {
+    if (cache.size >= 512) cache.clear();
+    cache.set(rawText, res);
+  }
   return res;
 }
 
@@ -720,7 +799,20 @@ export function isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData
     const rPlace = findPlaceByKeyOrName(places, region.key, region.name);
     const bPlace = findPlaceByKeyOrName(places, boardKeyRaw, boardNameRaw);
     if (rPlace && bPlace && rPlace.id !== bPlace.id) {
-      return rPlace.parent === bPlace.id && isProvincePlace(bPlace, boardNameRaw || bPlace.name);
+      if (!isProvincePlace(bPlace, boardNameRaw || bPlace.name)) return false;
+      const idxObj = getPlacesIndex(places);
+      const byId = idxObj ? idxObj.byId : Object.create(null);
+      let cur = rPlace;
+      const seen = new Set([rPlace.id]);
+      for (let depth = 0; depth < 3 && cur && cur.parent; depth += 1) {
+        if (cur.parent === bPlace.id) return true;
+        if (seen.has(cur.parent)) break;
+        seen.add(cur.parent);
+        const parentPlace = byId[cur.parent];
+        if (!parentPlace || !isTransitionalChildPlace(parentPlace)) break;
+        cur = parentPlace;
+      }
+      return false;
     }
   }
   const provName = text(boardNameRaw || parsedBoard.name).trim();
@@ -736,7 +828,7 @@ export function isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData
       const segNorm = segs[j];
       const edgeNorms = extractSettlementEdgeCandidates(rawSegs[j]).map(normGeo);
       if (segNorm === childNorm || edgeNorms.includes(childNorm)) return true;
-      if (!isTransitRouteSeg(rawSegs[j])) break;
+      if (!isTransitRouteSeg(rawSegs[j]) && !isNaturalSubZoneSeg(rawSegs[j])) break;
     }
   }
   return false;
@@ -760,7 +852,8 @@ export function sameRegion(region, boardKeyRaw, boardNameRaw, geoData = null) {
     name: text(boardNameRaw).trim() || parsedBoard.name,
   };
   if (isWildRegion(region, geoData) !== isWildRegion(boardRef, geoData)) return false;
-  if (rn && ((bn && bn.endsWith(rn)) || (bk && bk.endsWith(rn)))) return true;
+  const places = Array.isArray(geoData && geoData.places) ? geoData.places : [];
+  if (rn && (hasBoundedRegionSuffix(bn, rn, places) || hasBoundedRegionSuffix(bk, rn, places))) return true;
   if (isDirectProvinceChild(region, boardKeyRaw, boardNameRaw, geoData)) return true;
   if (parsedBoard.name && isDirectProvinceChild({ ...parsedBoard, raw: text(boardNameRaw || boardKeyRaw) }, region.key, region.name, geoData)) {
     return true;
