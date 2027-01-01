@@ -49,7 +49,7 @@ const MACRO_ZONE_SEG_RE = /(?:核心区|自治区|特区|战区|行政区|城邦
 const BOUNDED_REGION_PREFIX_SEP_RE = /[-－—>＞/／,，、;；·•・]$/;
 const SHORT_SINGLE_CHAR_PROV_RE = /(?:省|州|郡|领)$/;
 const NATURAL_SUBZONE_SUFFIX = /(?:河谷|峡谷|山谷|幽谷|谷原|谷地|谷|森林|密林|古林|林海|林带|林间|林地|林|沼泽|草原|平原|高地|湿地|丘陵|洼地|山脉|群山|山岭|山地|岭|峰|雪原|冰原|荒原|荒野|峡湾|海湾)$/;
-const TRANSITIONAL_PLACE_LABEL_RE = /^(?:河谷|峡谷|山谷|谷地|山地|丘陵|林地|森林|洼地|高地|子区|片区)$/;
+const TRANSITIONAL_PLACE_LABEL_RE = /^(?:河谷|峡谷|山谷|谷地|山地|丘陵|林地|洼地|高地|子区|片区)$/;
 const NON_TRANSITIONAL_PLACE_SUFFIX_RE = /(?:城邦|聚落|聚集地|据点|大营|遗迹|废墟|深渊|秘境|禁地|地城|陵寝|圣所)$/;
 
 function matchesAdventureWildExact(rawName) {
@@ -166,7 +166,7 @@ function isTransitionalChildPlace(place) {
   if (isStrictSettlementName(pname) || MACRO_REGION_SUFFIX.test(pname) || PROVINCE_REGION_SUFFIX.test(pname) || MACRO_ZONE_SEG_RE.test(pname)) {
     return false;
   }
-  if (SUB_PLACE_SUFFIX.test(pname) || NON_SETTLEMENT_PREFIX_RE.test(pname) || NON_TRANSITIONAL_PLACE_SUFFIX_RE.test(pname)) {
+  if (SUB_PLACE_SUFFIX.test(pname) || NON_TRANSITIONAL_PLACE_SUFFIX_RE.test(pname)) {
     return false;
   }
   if (labels.some((l) => TRANSITIONAL_PLACE_LABEL_RE.test(l))) return true;
@@ -176,21 +176,30 @@ function isTransitionalChildPlace(place) {
 function isValidUpperRegionPrefix(rawPrefix, region, places = []) {
   const prefix = text(rawPrefix).trim();
   if (!prefix || prefix.length < 2) return false;
-  if (SHORT_SINGLE_CHAR_PROV_RE.test(prefix) && prefix.length < 3) return false;
   const idxObj = places.length ? getPlacesIndex(places) : null;
   const rPlace = places.length && region ? findPlaceByKeyOrName(places, region.key, region.name) : null;
+  const rAncs = (rPlace && idxObj) ? idxObj.ancestorsByPlace.get(rPlace) : null;
   const pPlace = places.length ? findPlaceByKeyOrName(places, prefix, prefix) : null;
   if (pPlace) {
     if (pPlace.is_geographic === false) return false;
-    if (rPlace && pPlace.id && rPlace.id && pPlace.id !== rPlace.id) {
-      const rAncs = idxObj ? idxObj.ancestorsByPlace.get(rPlace) : null;
-      if (rAncs && rAncs.size > 0) {
-        return rAncs.has(pPlace.id) && (isProvincePlace(pPlace) || isUpperRegionName(pPlace.name));
-      }
+    if (rPlace && pPlace !== rPlace && pPlace.id && rAncs && rAncs.size > 0) {
+      return rAncs.has(pPlace.id) && (isProvincePlace(pPlace) || isUpperRegionName(pPlace.name));
     }
     return isProvincePlace(pPlace) || isUpperRegionName(pPlace.name);
   }
-  return isUpperRegionName(prefix);
+  if (SHORT_SINGLE_CHAR_PROV_RE.test(prefix) && prefix.length < 3) return false;
+  if (!isUpperRegionName(prefix)) return false;
+  if (rPlace && rAncs && rAncs.size > 0) {
+    const pNorm = normGeo(prefix);
+    for (const p of places) {
+      if (!p || p.is_geographic === false || !p.id || p === rPlace || !isProvincePlace(p)) continue;
+      const pn = normGeo(p.name);
+      if (pn && pn.length >= 2 && pNorm.endsWith(pn)) {
+        return rAncs.has(p.id);
+      }
+    }
+  }
+  return true;
 }
 
 function hasBoundedRegionSuffix(targetNorm, childNorm, region = null, places = []) {
@@ -461,8 +470,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           || isUpperRegionName(curName)
           || curLabels.some((l) => UPPER_GEO_LABEL_RE.test(text(l).trim()))
         );
-        const curIsNaturalSubZone = !curIsUpper && !curIsSettlementByLabel
-          && isTransitionalChildPlace(curPlace) && isNaturalSubZoneSeg(curName);
+        const curIsNaturalSubZone = !curIsUpper && !curIsSettlementByLabel && isTransitionalChildPlace(curPlace);
         const allowUpperDrill = curIsUpper && (!fallbackName || fallbackIsWild);
         const allowNaturalDrill = curIsNaturalSubZone && (!fallbackName || fallbackIsWild);
         const descendants = (curPlace.id && idxObj.descendantsById.get(curPlace.id)) || [];
@@ -490,7 +498,7 @@ function resolveRegionTextUncached(rawText, geoData = null) {
           passedTransit = false;
           continue;
         }
-        if (allowUpperDrill) {
+        if (allowUpperDrill || allowNaturalDrill) {
           const curAncs = idxObj.ancestorsByPlace.get(curPlace);
           const orphanPool = idxObj.orphanPlaces.filter(
             (p) => p !== curPlace && p.id !== curPlace.id && !(curAncs && p.id && curAncs.has(p.id)),

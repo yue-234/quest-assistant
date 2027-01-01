@@ -2673,4 +2673,28 @@ test('地理图谱解析加固：省-自然过渡段-城镇贯通、跨层停机
   const afterClear = resolveRegionText('奥古斯提姆帝国-碧霜省-银溪镇-商业区-第0号商铺', cacheTestGeo);
   assert.notEqual(afterClear, firstCached, '超过 512 上限触发清空后应重新生成结果对象');
   assert.equal(afterClear.key, 'silver_creek_town');
+
+  // 5) 二审收口回归：片区标签下钻、过渡子区孤儿城镇匹配、古老河谷对称性及复合/空id/2字州名前缀校验
+  const customSubZoneGeo = {
+    places: [
+      ...bishuangGeo.places,
+      { id: 'silver_heartland', name: '银月腹地', labels: ['片区'], is_geographic: true, parent: 'bishuang_province' },
+      { id: 'heartland_town', name: '腹地镇', labels: ['城镇'], is_geographic: true, parent: 'silver_heartland' },
+      { id: 'ancient_valley', name: '古老河谷', labels: ['河谷'], is_geographic: true, parent: 'bishuang_province' },
+      { id: 'ancient_spring_town', name: '古泉镇', labels: ['城镇'], is_geographic: true, parent: 'ancient_valley' },
+      { id: 'orphan_avalon', name: '阿瓦隆', labels: ['城市'], is_geographic: true, parent: '' },
+      { id: '', name: '空镇', labels: ['城镇'], is_geographic: true, parent: 'redhill_province' },
+      { id: 'qingzhou', name: '青州', labels: ['州'], is_geographic: true, parent: 'augustium_empire' },
+      { id: 'white_port', name: '白港', labels: ['港口'], is_geographic: true, parent: 'qingzhou' },
+    ],
+  };
+  assert.equal(resolveRegionText('碧霜省-银月腹地-白桦镇', customSubZoneGeo).name, '白桦镇');
+  assert.equal(resolveRegionText('碧霜省-银月腹地-腹地镇东门', customSubZoneGeo).key, 'heartland_town');
+  assert.equal(resolveRegionText('碧霜省-银月腹地-阿瓦隆', customSubZoneGeo).key, 'orphan_avalon');
+  assert.equal(resolveRegionText('碧霜省-古老河谷-白桦镇', customSubZoneGeo).name, '白桦镇');
+  assert.equal(isDirectProvinceChild({ key: 'ancient_spring_town', name: '古泉镇' }, 'bishuang_province', '碧霜省', customSubZoneGeo), true);
+  assert.equal(sameRegion({ key: '', name: '空镇' }, '', '碧霜省空镇', customSubZoneGeo), false);
+  assert.equal(sameRegion({ key: 'silver_creek_town', name: '银溪镇' }, '', '奥古斯提姆帝国红丘省银溪镇', customSubZoneGeo), false);
+  assert.equal(sameRegion({ key: 'windmill_town', name: '风车镇' }, '', '奥古斯提姆帝国红丘省风车镇', customSubZoneGeo), true);
+  assert.equal(sameRegion({ key: 'white_port', name: '白港' }, '', '青州白港', customSubZoneGeo), true);
 });
