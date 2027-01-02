@@ -2748,12 +2748,11 @@ if (_needGenRoll && !_noLocation) {
         const landmark = _txt(rawVal['地标']).trim();
         if (!landmark) continue;
         if (!_sameRegion(_region, landmark, landmark)) continue;
-        const topic = _txt(rawVal['主题'])
+        const rawTopic = _txt(rawVal['主题'])
           .replace(/[\r\n\t]+/g, ' ')
           .replace(/\s{2,}/g, ' ')
-          .trim()
-          .slice(0, 28)
           .trim();
+        const topic = Array.from(rawTopic).slice(0, 28).join('').trim();
         if (!topic || seenEaTopics.has(topic)) continue;
         seenEaTopics.add(topic);
         _eaSameRegionTopics.push(topic);

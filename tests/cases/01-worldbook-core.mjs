@@ -4873,24 +4873,26 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
   const updTpl = dual.entries['1'].content;
 
   const sampleEaActive = {
-    e1: { 地标: '风车镇', 主题: '南门酒馆酒桶夜间漏酸', 状态: '萌芽' },
+    e1: { 地标: '风车镇', 主题: '南门酒馆\n酒桶\t夜间漏酸', 状态: '萌芽' },
     e2: { 地标: '奥古斯都行省-风车镇', 主题: '铁匠铺炭炉异响与火星外溢', 状态: '发展' },
-    e3: { 地标: '风车镇', 主题: '南门酒馆酒桶夜间漏酸', 状态: '发展' }, // 重复主题应去重
+    e3: { 地标: '风车镇', 主题: '南门酒馆 酒桶 夜间漏酸', 状态: '发展' }, // 压缩空白后与 e1 重复应去重
     e4: { 地标: '雾晶港', 主题: '雾晶港外海灯塔熄灭', 状态: '发展' }, // 跨区不得混入
     e5: { 地标: '', 主题: '缺失地标的脏数据不得误匹配' }, // 空地标不得触发 sameRegion 空串放行
     e6: { 地标: '风车镇', 主题: '' }, // 缺主题跳过
     e7: 'not-an-object',
     e8: ['array-dirty'],
+    constructor: { 地标: '风车镇', 主题: '原型危险键不得混入' },
     e9: { 地标: '风车镇', 主题: '旧磨坊水闸齿轮卡死' },
     e10: { 地标: '风车镇', 主题: '东街面包房面粉潮解并出现奇怪荧光斑点需要裁剪超过二十八字上限测试' },
     e11: { 地标: '风车镇', 主题: '第五条超出上限不得出现' },
   };
-  const expectedAvoidRe = /同区局部避重（以下地标动态已独立追踪，仅作避重参考，不提前泄露未显现内容；本轮刷板与剧情追加不改写为板上任务，也不重复立项）: 南门酒馆酒桶夜间漏酸、铁匠铺炭炉异响与火星外溢、旧磨坊水闸齿轮卡死、东街面包房面粉潮解并出现奇怪荧光斑点需要裁剪超过二十八字/;
+  const expectedAvoidRe = /同区局部避重（以下地标动态已独立追踪，仅作避重参考，不提前泄露未显现内容；本轮刷板与剧情追加不改写为板上任务，也不重复立项）: 南门酒馆 酒桶 夜间漏酸、铁匠铺炭炉异响与火星外溢、旧磨坊水闸齿轮卡死、东街面包房面粉潮解并出现奇怪荧光斑点需要裁剪超过二十八字/;
 
-  // 1) init / relocate / refill / rescan 四种 _qbNeedGen 模式均输出独立避重行，且去重、裁剪、截断至 4 条、剔除跨区与脏数据
+  // 1) init / relocate / refill / rescan 四种 _qbNeedGen 模式均进入对应模式并输出独立避重行，且去重、空白压缩、裁剪、截断至 4 条、剔除跨区/原型键/脏数据
   const modeCases = [
     [
       'init',
+      /首次初始化任务情报板/,
       {
         世界: { 地点: '风车镇', 时间: '复兴纪元488年-7月-10日-09:00' },
         事件: { 事件助手: { 活跃: sampleEaActive } },
@@ -4898,6 +4900,7 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
     ],
     [
       'relocate',
+      /已跨区域迁入「风车镇」/,
       {
         世界: { 地点: '风车镇', 时间: '复兴纪元488年-7月-10日-09:00' },
         事件: {
@@ -4917,6 +4920,7 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
     ],
     [
       'refill',
+      /补足空缺/,
       {
         世界: { 地点: '风车镇', 时间: '复兴纪元488年-7月-10日-09:00' },
         事件: {
@@ -4934,6 +4938,7 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
     ],
     [
       'rescan',
+      /启动地区情报重扫/,
       {
         世界: { 地点: '风车镇', 时间: '复兴纪元488年-7月-10日-09:00' },
         事件: {
@@ -4954,14 +4959,33 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
     ],
   ];
 
-  for (const [modeName, st] of modeCases) {
+  for (const [modeName, modeRe, st] of modeCases) {
     const updOut = renderEjs(st, { source: updTpl });
     const plotOut = renderEjs(st, { source: plotTpl });
+    assert.match(updOut, modeRe, `${modeName} 模式测试样本必须真正命中对应模式指令`);
     assert.match(updOut, expectedAvoidRe, `${modeName} 模式同区局部动态非空时必须输出独立避重行`);
-    assert.doesNotMatch(updOut, /雾晶港外海灯塔熄灭|缺失地标的脏数据|第五条超出上限|上限测试/, `${modeName} 模式须过滤跨区、空地标脏项与超限裁剪尾部`);
+    assert.doesNotMatch(updOut, /雾晶港外海灯塔熄灭|缺失地标的脏数据|原型危险键|第五条超出上限|上限测试/, `${modeName} 模式须过滤跨区、空地标、原型危险键与超限裁剪尾部`);
     assert.doesNotMatch(updOut, /事件助手/, `${modeName} 模式不得点名事件助手`);
     assert.doesNotMatch(plotOut, /同区局部避重|事件助手/, `${modeName} 模式剧情引导条不得输出避重行或点名事件助手`);
   }
+
+  // 1b) all 单条目合并模式输出一致，且异常 getter 经 try/catch 静默降级不破坏主流程
+  const allModeOut = renderEjs(modeCases[0][2], { source: ejsSource });
+  assert.match(allModeOut, expectedAvoidRe, 'all 单条目模式刷板也须正确输出避重行');
+  assert.doesNotMatch(allModeOut, /事件助手/);
+  const throwingEaActive = {};
+  Object.defineProperty(throwingEaActive, 'boom', {
+    enumerable: true,
+    get() {
+      throw new Error('simulated broken getter');
+    },
+  });
+  const degradedOut = renderEjs({
+    世界: { 地点: '风车镇', 时间: '复兴纪元488年-7月-10日-09:00' },
+    事件: { 事件助手: { 活跃: throwingEaActive } },
+  }, { source: updTpl });
+  assert.match(degradedOut, /首次初始化任务情报板/, '跨插件只读抛错时必须经 try/catch 静默降级、不中断主流程');
+  assert.doesNotMatch(degradedOut, /同区局部避重|事件助手/);
 
   // 2) 跨区、空池、无节点、脏容器及常规 maintain 停留轮：严格零输出且与单开基线逐字节一致（+0 Token）
   const baseInitStat = {
@@ -5075,11 +5099,13 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
         区域键: '风车镇',
         区域: '风车镇',
         更新日: '复兴纪元488年-7月-09日',
-        待重扫: { 日期: '复兴纪元488年-7月-10日', 进度: 1, 类型: '野外探索' },
+        待重扫: { 日期: '复兴纪元488年-7月-10日', 进度: 1, 野外免费探索: true },
         列表: [],
       },
     },
   }, { source: updTpl, geoData: provinceGeo });
+  assert.match(wildGeoRescanUpd, /已启动当前野外区域机遇探索（免费）/);
+  assert.match(wildGeoRescanUpd, /野外探索配额/);
   assert.match(wildGeoRescanUpd, /同区局部避重（[^）]+）: 黑松林枯树菌雾扩散/);
   assert.doesNotMatch(wildGeoRescanUpd, /北巷谷仓夜半失火隐患|同省邻镇雾晶港盐税风波/, '野外重扫避重不得混入同省城镇动态');
 });
