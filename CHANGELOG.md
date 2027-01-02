@@ -6,6 +6,24 @@
 
 ## 2027-01-02
 
+### `v3.22.0`（`c51a4fa` ~ 本次发版）
+
+> **兼容提示**：本版本同步升级了世界书与前端（刷板全模式同区局部动态条件避重、区域与世界词条及旅途见闻微观边界收口、双 `[mvu_plot]` 条目对齐 `ignoreBudget: true` 防长对话预算误裁），**须导入新版 `v3.22.0` 世界书（[命定任务助手世界书v3.22.0.json](命定任务助手世界书v3.22.0.json)）并升级前端脚本至 `v3.22.0`**；零存档迁移，对未安装其他生态扩展的单开玩家保持零额外开销。
+
+#### 优化
+- **【生态协同 · 刷板全模式同区局部动态避重】**（`c51a4fa`、`58c203b`、`b60f265`）【需更新世界书】：
+  - 在 `init` / `relocate` / `refill` / `rescan` 四种刷板模式下，防御性只读检查 `/事件/事件助手/活跃` 并按当前区域精准匹配同城/同区活跃条目，仅提取精简 `主题`（去重、空白折叠、安全截断至 28 字符、至多 4 条，附 `try/catch` 静默降级）并在命中非空时输出独立避重行，避免与同区正在追踪的局部地标动态线索重影或提前泄露未显现内容；未安装、无匹配或非刷板轮严格 `+0 Token` 且零点名外部插件（[worldbook/40-notes-board-state.js](worldbook/40-notes-board-state.js)、[worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs)）。
+- **【区域与世界词条、旅途见闻微观边界收口】**（`c51a4fa`）【需更新世界书】：
+  - 在 [worldbook/70-tpl-update.ejs](worldbook/70-tpl-update.ejs) 完整版与精简版词条规则中同步明确：单处街巷、铺面或地标的短期局部异动，在未波及区域秩序、物价或常态时不写入区域词条；离开旧区域满 14 天重返改写仅反映区域级常态变化；旅途见闻同步明确不把进行中的局部突发异常写成静态见闻。
+
+#### 修复
+- **【世界书双条目启用 `ignoreBudget: true` 防预算误裁】**（`c51a4fa`）【需更新世界书】：
+  - 在 [build.mjs](build.mjs) 将 `createWorldbookEntry` 的 `ignoreBudget` 由 `false` 改为 `true`，与生态内其他双 `[mvu_plot]` 扩展对齐，避免长对话触发酒馆世界书 Token 预算裁剪时静默裁掉剧情引导或变量更新条目导致状态残留。
+
+#### 其他
+- **【`v3.22.0` 正式打包发布与验证】**（本次发版）【需更新世界书】【需更新脚本】：
+  - 同步升级 `SCRIPT_VERSION`、`WORLDBOOK_VERSION`（[shared/config.js](shared/config.js)）与 [worldbook/00-header-data.ejs](worldbook/00-header-data.ejs) `@version` 至 `v3.22.0`，更新 [README.md](README.md)、[使用说明.md](使用说明.md) 与 [AGENTS.md](AGENTS.md)，补齐刷板全模式避重、地理树同省异镇隔离、野外探索隔离、`try/catch` 降级与 `ignoreBudget: true` 强断言回归测试（[tests/cases/01-worldbook-core.mjs](tests/cases/01-worldbook-core.mjs)、[tests/cases/04-notes-lore-aftermath.mjs](tests/cases/04-notes-lore-aftermath.mjs)、[tests/cases/08-build-updater-contract.mjs](tests/cases/08-build-updater-contract.mjs)），运行 `node build.mjs` 生成全套正式产物并自动清理旧版 `v3.21.0` 交付文件，通过 `npm run lint` 与全量 `node --test test.mjs`（`156/156` 全部通过）。
+
 ### `v3.21.0`（`3c65ed9` ~ 本次发版）
 
 > **兼容提示**：本版本同步升级了世界书与前端（原版任务与事件链按需开启行动笔记、双条目注入号段迁移至 `1600 / 101500`、冒险者公会与狩猎行会委托板让路原版数量、原创剧情主角性别上限放宽至 100 字并改多行输入，以及多轮地理层级解析加固与奖励解析修复），**须导入新版 `v3.21.0` 世界书（[命定任务助手世界书v3.21.0.json](命定任务助手世界书v3.21.0.json)）并升级前端脚本至 `v3.21.0`**；零存档迁移，旧存档与既有任务完全兼容。
