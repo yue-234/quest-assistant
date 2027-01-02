@@ -88,7 +88,7 @@ test('区域与世界词条持久化：按当前区域精准注入、异区 0 �
   assert.doesNotMatch(outNone, /默认写入 3 条常驻词条/, 'maintain 常规停留不应冗余注入初始 3 条词条规则');
   assert.doesNotMatch(outNone, /离开满 14 天/, 'maintain 常规停留不应冗余注入 14 天重返规则');
   assert.match(outNone, /禁止以 <user> 或冒险者为主语写战绩/);
-  assert.match(outNone, /支线任务与日常琐事不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
+  assert.match(outNone, /支线任务、日常琐事与局部单点的短期异动不改写词条；传闻、前兆与单城局部波动不写入 `世界` 词条/);
   assert.match(outNone, /本地主线或剧情任务结案且留下可见变化、或发生重大剧情与事件链变故时按规则更新区域或世界词条/);
   assert.match(outNone, /禁止整块覆写 `\/事件` 或 `\/事件\/任务情报板`/);
   assert.match(outNone, /"op": "insert", "path": "\/事件\/任务情报板\/余波"/);

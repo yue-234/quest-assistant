@@ -141,10 +141,12 @@ test(`构建产物 dist/quest-assistant.js、${builtScriptJsonName}、${builtOff
   assert.equal(wbJson?.entries?.['0']?.order, 1600);
   assert.equal(wbJson?.entries?.['0']?.constant, true);
   assert.equal(wbJson?.entries?.['0']?.disable, false);
+  assert.equal(wbJson?.entries?.['0']?.ignoreBudget, true);
   assert.equal(wbJson?.entries?.['1']?.comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
   assert.equal(wbJson?.entries?.['1']?.order, 101500);
   assert.equal(wbJson?.entries?.['1']?.constant, true);
   assert.equal(wbJson?.entries?.['1']?.disable, false);
+  assert.equal(wbJson?.entries?.['1']?.ignoreBudget, true);
   assert.ok(code.length > 5000, '产物内容过短');
   assert.doesNotMatch(code, /<\/script>/i, '产物不得包含未转义 </script>');
   assert.doesNotMatch(code, /UNNCore|unn-core-studio|unn-core-fab|unn_studio_fab_pos_v1|unn_qb_seen_progress/, '不得与 UNN 命名空间冲突');
@@ -690,6 +692,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   const dualJson = buildWorldbookJson(ejsSource, WORLDBOOK_VERSION);
   assert.equal(dualJson.entries['0'].comment, `[mvu_plot]任务助手-剧情引导${WORLDBOOK_VERSION}`);
   assert.equal(dualJson.entries['0'].order, 1600);
+  assert.equal(dualJson.entries['0'].ignoreBudget, true);
   assert.equal(dualJson.entries['1'].comment, `[mvu_plot]任务助手-变量更新${WORLDBOOK_VERSION}`);
 
   // 纯前端升级兼容：脚本 v2.0.1（worldbookVersion: v2.0.0）与 v2.0.0 世界书应判定 matched（0 告警），旧版 v1.4.13 仍报 mismatch
@@ -720,6 +723,7 @@ test('脚本版本号配置与实时最新版本拉取：归一化、Semver排�
   assert.deepEqual(worldbookCompatibilityBadge(compatWbNewer, {}), { text: '脚本偏低 · 请更新脚本', tone: 'warn' });
 
   assert.equal(dualJson.entries['1'].order, 101500);
+  assert.equal(dualJson.entries['1'].ignoreBudget, true);
   assert.doesNotMatch(dualJson.entries['0'].comment, /\[mvu_update\]/i);
   assert.doesNotMatch(dualJson.entries['1'].comment, /\[mvu_update\]/i);
 
