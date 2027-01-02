@@ -5045,4 +5045,41 @@ test('生态协同边界收口：刷板全模式同区局部避重、单开零�
   assert.match(loreMaintainUpd, /支线任务、日常琐事与局部单点的短期异动不改写词条/);
   assert.match(loreMaintainUpd, /不复述任务或词条，也不把进行中的局部突发异常写成静态见闻/);
   assert.doesNotMatch(loreMaintainUpd, /事件助手/);
+
+  // 4) 带真实 geoData 地理树：同省不同镇严格隔离、未显现条目正常避重、野外重扫不混入城镇动态
+  const provinceGeo = {
+    places: [
+      { id: 'prov_aug', name: '奥古斯都行省', is_geographic: true, parent: '', keywords: ['奥古斯都行省'] },
+      { id: 'town_wind', name: '风车镇', is_geographic: true, parent: 'prov_aug', keywords: ['风车镇'] },
+      { id: 'town_mist', name: '雾晶港', is_geographic: true, parent: 'prov_aug', keywords: ['雾晶港'] },
+      { id: 'wild_pine', name: '黑松林', is_geographic: true, parent: 'prov_aug', keywords: ['黑松林'] },
+    ],
+  };
+  const provinceEaActive = {
+    t1: { 地标: '奥古斯都行省-风车镇', 主题: '北巷谷仓夜半失火隐患', 状态: '发展', 已显现: false },
+    t2: { 地标: '雾晶港', 主题: '同省邻镇雾晶港盐税风波', 状态: '发展', 已显现: true },
+    t3: { 地标: '奥古斯都行省-黑松林', 主题: '黑松林枯树菌雾扩散', 状态: '萌芽', 已显现: false },
+  };
+  const townGeoUpd = renderEjs({
+    世界: { 地点: '奥古斯都行省-风车镇-广场', 时间: '复兴纪元488年-7月-10日-09:00' },
+    事件: { 事件助手: { 活跃: provinceEaActive } },
+  }, { source: updTpl, geoData: provinceGeo });
+  assert.match(townGeoUpd, /同区局部避重（[^）]+）: 北巷谷仓夜半失火隐患/);
+  assert.doesNotMatch(townGeoUpd, /同省邻镇雾晶港盐税风波|黑松林枯树菌雾扩散/, '带 geoData 时同省邻镇与野外动态不得混入当前城镇避重');
+
+  const wildGeoRescanUpd = renderEjs({
+    世界: { 地点: '奥古斯都行省-黑松林', 时间: '复兴纪元488年-7月-10日-09:00' },
+    事件: {
+      事件助手: { 活跃: provinceEaActive },
+      任务情报板: {
+        区域键: '风车镇',
+        区域: '风车镇',
+        更新日: '复兴纪元488年-7月-09日',
+        待重扫: { 日期: '复兴纪元488年-7月-10日', 进度: 1, 类型: '野外探索' },
+        列表: [],
+      },
+    },
+  }, { source: updTpl, geoData: provinceGeo });
+  assert.match(wildGeoRescanUpd, /同区局部避重（[^）]+）: 黑松林枯树菌雾扩散/);
+  assert.doesNotMatch(wildGeoRescanUpd, /北巷谷仓夜半失火隐患|同省邻镇雾晶港盐税风波/, '野外重扫避重不得混入同省城镇动态');
 });

@@ -1110,29 +1110,33 @@ if (_needGenRoll) {
 }
 const _eaSameRegionTopics = [];
 if (_needGenRoll && !_noLocation) {
-  const eaRoot = _evRoot['事件助手'];
-  const eaActive = eaRoot && typeof eaRoot === 'object' && !Array.isArray(eaRoot)
-    ? eaRoot['活跃']
-    : null;
-  if (eaActive && typeof eaActive === 'object' && !Array.isArray(eaActive)) {
-    const seenEaTopics = new Set();
-    for (const [rawKey, rawVal] of Object.entries(eaActive)) {
-      if (_eaSameRegionTopics.length >= 4) break;
-      if (!rawKey || _unsafeHookKeys.has(rawKey)) continue;
-      if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
-      const landmark = _txt(rawVal['地标']).trim();
-      if (!landmark) continue;
-      if (!_sameRegion(_region, landmark, landmark)) continue;
-      const topic = _txt(rawVal['主题'])
-        .replace(/[\r\n\t]+/g, ' ')
-        .replace(/\s{2,}/g, ' ')
-        .trim()
-        .slice(0, 28)
-        .trim();
-      if (!topic || seenEaTopics.has(topic)) continue;
-      seenEaTopics.add(topic);
-      _eaSameRegionTopics.push(topic);
+  try {
+    const eaRoot = _evRoot['事件助手'];
+    const eaActive = eaRoot && typeof eaRoot === 'object' && !Array.isArray(eaRoot)
+      ? eaRoot['活跃']
+      : null;
+    if (eaActive && typeof eaActive === 'object' && !Array.isArray(eaActive)) {
+      const seenEaTopics = new Set();
+      for (const [rawKey, rawVal] of Object.entries(eaActive)) {
+        if (_eaSameRegionTopics.length >= 4) break;
+        if (!rawKey || _unsafeHookKeys.has(rawKey)) continue;
+        if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
+        const landmark = _txt(rawVal['地标']).trim();
+        if (!landmark) continue;
+        if (!_sameRegion(_region, landmark, landmark)) continue;
+        const topic = _txt(rawVal['主题'])
+          .replace(/[\r\n\t]+/g, ' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim()
+          .slice(0, 28)
+          .trim();
+        if (!topic || seenEaTopics.has(topic)) continue;
+        seenEaTopics.add(topic);
+        _eaSameRegionTopics.push(topic);
+      }
     }
+  } catch (e) {
+    // 跨插件只读异常静默降级，绝不影响任务情报板主流程
   }
 }
 const _rescanSalt = _qbMode === 'rescan'
